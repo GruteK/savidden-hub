@@ -1,0 +1,87 @@
+# Launcher-feeden (`summary`) – kontrakt v1 (förslag)
+
+Status: **förslag**, inte byggt fullt ut. Dagens `apiSummary_` (backend/Api.js) är en första version med platta fält.
+Det här dokumentet är det gemensamma avtalet mellan **savidden-hub** (servern) och **gk-launcher** (klienten).
+Ändringar i kontraktet görs här först, sedan i båda repona.
+
+## Varför
+
+GK Launcher hämtar i dag Tibber och Victron VRM direkt från telefonen med egna token
+(`sync/Tibber.kt`, `sync/Vrm.kt`). En VRM-token med full behörighet kan i princip användas för att styra
+växelriktaren, och token följer med i telefonens tema till admin-backend. Med hubben som enda källa:
+
+- ligger Tibber- och VRM-token bara i hubbens Script Properties,
+- telefonen har bara en **FEED_KEY** som enbart kan läsa aggregat,
+- en stulen telefon eller läckt nyckel ger aldrig styrning, bara siffror (och nyckeln byts på ett ställe).
+
+## Anrop
+
+```
+POST <hubbens Apps Script-URL>          (följ 302-redirect, Content-Type: text/plain)
+{ "action": "summary", "feedKey": "<FEED_KEY>", "params": { "v": 1, "include": ["month","hours"], "since": "<version>" } }
+```
+
+- `params.v`: kontraktsversion klienten förstår. Saknas = dagens platta format (bakåtkompatibelt).
+- `params.include`: valfria tunga block. Standard (utan include) = `now`, `price`, `today`, `yesterday`.
+  - `"month"` lägger till `month` (dagar i innevarande månad).
+  - `"hours"` lägger till `today.hours` (förbrukning per timme i dag).
+- `params.since`: senaste `version` klienten har. Om inget ändrats svarar servern `{ "notModified": true, "version": … }`.
+
+Apps Script svarar alltid HTTP 200. Fel ligger i kroppen: `{ ok:false, status:401|403|429|500, error:"…" }`.
+- 403 = feeden avstängd (FEED_KEY saknas). 401 = fel nyckel. 429 = för många anrop.
+
+## Svar (`data`) för v=1
+
+```jsonc
+{
+  "v": 1,
+  "version": "2026-12-16T18:40:00.000Z",   // när "nu"-läget hämtades
+  "stale": false,                           // true om nu-läget är äldre än 10 min (VRM nere)
+  "now": {                                  // null om VRM inte svarar
+    "soc": 87,            // batteri %
+    "batteryW": -420,     // + laddar, − laddar ur
+    "pvW": 2310,
+    "loadW": 1450,
+    "gridW": -440         // + köper, − säljer
+  },
+  "price": {
+    "currency": "SEK", "unit": "kr/kWh", "stepMin": 15,
+    "now":  { "t": "2026-12-16T19:30:00+01:00", "p": 1.234, "l": "EXPENSIVE" },
+    "today":    [ { "t": "…", "p": 0.91, "l": "NORMAL" } ],
+    "tomorrow": [ ],                        // tom före ca 13:00
+    "cheapest": { "1h": { "start": "…", "avgPrice": 0.41 }, "3h": { "start": "…", "avgPrice": 0.48 } },
+    "dayAvg": 0.97, "dayMin": 0.38, "dayMax": 2.10
+  },
+  "today": {             // kWh och kr, null där data saknas än
+    "solarKwh": 4.2, "usedKwh": 12.8, "gridKwh": 7.1, "soldKwh": 0.3,
+    "costKr": 9.85, "profitKr": 0.12,
+    "selfPct": 45,       // andel av förbrukningen som täcktes av sol/batteri
+    "hours": [ { "h": "00", "kwh": 0.6, "kr": 0.55 } ]   // bara med include "hours"
+  },
+  "yesterday": { "solarKwh": 6.0, "usedKwh": 14.1, "costKr": 12.4 },
+  "month": {             // bara med include "month"
+    "usedKwh": 310.2, "costKr": 285.5, "solarKwh": 72.0,
+    "days": [ { "d": "2026-12-01", "solar": 3.1, "used": 15.0, "kr": 13.2 } ]
+  },
+  "errors": { "vrm": null, "tibber": null }   // korta felmeddelanden, aldrig stackar
+}
+```
+
+Avrundning: effekter heltal W, energi 0,1 kWh, pris 3 decimaler, kronor 2 decimaler.
+
+## Regler (gäller alla versioner)
+
+1. **Bara läsning.** `summary` får aldrig ta emot något som styr en enhet. Inga nya fält i anropet utöver `v`, `include`, `since`.
+2. **Bara aggregat.** Inga token, inget VRM site-id, inga adresser, inga namn, ingen historik äldre än innevarande månad.
+3. **Liten.** Standardsvaret ska hålla sig under ~10 kB (96+96 kvartspriser är den största delen).
+4. **Hastighet.** Launchern frågar högst var 5:e minut i förgrunden och var 15:e i bakgrunden. Servern cachar nu-läget 2 min.
+   Servern begränsar till 60 anrop/timme per nyckel och svarar 429 över det.
+5. **Nyckeln.** FEED_KEY är minst 32 slumpade tecken, sparas bara i telefonens lokala inställningar
+   (inte i temat som synkas till admin-backend) och byts genom att ändra Script Property FEED_KEY.
+6. **Framåtkompatibelt.** Klienten ignorerar okända fält. Servern tar aldrig bort eller byter typ på ett fält inom samma `v`.
+
+## Framtid: surfplatte-launcher
+
+Surfplattan bäddar in hubbens surfplatteläge (GitHub Pages) i en WebView. Google-inloggning fungerar inte i WebView,
+så den loggar in med hubbens lösenord/enhetsnyckel. Lampstyrning blir en **separat** åtgärd med allowlist av lampor,
+aldrig via `summary`, och det kommer aldrig att finnas någon åtgärd som styr växelriktaren.
