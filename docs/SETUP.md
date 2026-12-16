@@ -5,8 +5,12 @@ Fem steg, ungefär 10 minuter. Klistra aldrig in token eller lösenord i chatt e
 1. **GitHub Pages:** i repot, **Settings > Pages > Source: GitHub Actions**.
 2. **Apps Script API:** slå på reglaget på <https://script.google.com/home/usersettings>.
    (Samma inställning som Fordonshantering använder för att hämta kod från GitHub.)
-3. **Öppna skriptet** *Savidden Hub backend* i Drive-mappen *Savidden Smarthome*.
-   Gå till **Projektinställningar > Script properties** och lägg till:
+3. **Skapa skriptet** (en gång): i Drive-mappen *Savidden Smarthome*, **Ny > Mer > Google Apps Script**. Döp det till *Savidden Hub backend*.
+   - Kugghjulet **Projektinställningar**: kryssa i **Visa manifestfilen "appsscript.json" i redigeraren**.
+   - Öppna `appsscript.json` i editorn och ersätt allt med [appsscript.json](https://raw.githubusercontent.com/GruteK/savidden-hub/main/backend/appsscript.json).
+   - Öppna `Kod.gs` och ersätt allt med [Savidden-Hub.gs](https://raw.githubusercontent.com/GruteK/savidden-hub/main/install/Savidden-Hub.gs) (Ctrl+A, Ctrl+C på sidan, Ctrl+A, Ctrl+V i editorn). Spara.
+
+   Därefter, i **Projektinställningar > Script properties**, lägg till:
 
    | Nyckel | Värde |
    | --- | --- |

@@ -21,3 +21,6 @@ jobs:
           node-version: 20
       - run: for f in backend/*.js; do node --check "$f"; done
       - run: node -e "JSON.parse(require('fs').readFileSync('backend/appsscript.json','utf8'))"
+      - name: Installationsfilen ska innehålla samma kod som backend/
+        run: |
+          for f in backend/*.js; do grep -qF "// ===== $(basename $f) =====" install/Savidden-Hub.gs || { echo "Saknas i install/Savidden-Hub.gs: $f"; exit 1; }; done
