@@ -38,5 +38,8 @@ Byta lösenord: lägg in `HUB_LOSENORD` igen. Det byts mot en hash vid nästa in
 ## Felsökning
 
 - **Loggen** för import och GitHub-uppdateringar finns på fliken `logg` i *Savidden Hub – Import*.
-- **"Apps Script API är avstängt"**: steg 2.
+- **"Apps Script API är avstängt för ditt konto"**: steg 2.
+- **"Google Cloud-projekt (standardprojektet) kan inte använda Apps Script API"**: Apps Script tillåter inte API-anrop
+  från ett skripts dolda standardprojekt. Byt under **Projektinställningar > Google Cloud Platform-projekt > Byt projekt**
+  till ett vanligt projekt där Apps Script API är på (t.ex. samma som Fordonshantering) och kör `installera` igen.
 - **Inga VRM-värden**: anläggningar rapporterar olika. Åtgärden `vrmCodes` visar vad din anläggning skickar.

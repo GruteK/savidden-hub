@@ -119,8 +119,13 @@ function scriptApi_(method, path, body) {
   var code = res.getResponseCode();
   if (code < 200 || code >= 300) {
     var msg = res.getContentText().slice(0, 300);
-    if (/has not been used|is disabled|SERVICE_DISABLED|User has not enabled the Apps Script API/i.test(msg)) {
-      throw new Error('Apps Script API är avstängt. Slå på det på https://script.google.com/home/usersettings och kör igen.');
+    if (/User has not enabled the Apps Script API/i.test(msg)) {
+      throw new Error('Apps Script API är avstängt för ditt konto. Slå på det på https://script.google.com/home/usersettings och kör igen.');
+    }
+    if (/has not been used in project|SERVICE_DISABLED|accessNotConfigured/i.test(msg)) {
+      throw new Error('Skriptets Google Cloud-projekt (standardprojektet) kan inte använda Apps Script API. ' +
+        'Byt projekt under Projektinställningar > Google Cloud Platform-projekt till samma projektnummer som ' +
+        'Fordonshantering använder, och kör installera igen.');
     }
     throw new Error('Apps Script API svarade ' + code + ': ' + msg);
   }
