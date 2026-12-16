@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="sv" data-mode="desktop">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; frame-src 'none'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0f0f0f">
+  <title>Ekonomi – Savidden Hub</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=14">
+  <script src="config.js?v=14"></script>
+  <script src="kort.js?v=14" defer></script>
+  <script src="ekonomi.js?v=14" defer></script>
+</head>
+<body class="eko">
+  <header class="menyrad" id="side">
+    <nav class="meny" aria-label="Huvudmeny">
+      <a class="logga" href="./" title="Till hubbens översikt"><img src="icons/logo.svg" alt="Savidden Hub" width="316" height="46"></a>
+      <div class="sida" id="tabs">
+        <button type="button" class="mv aktiv active" data-view="eo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7M5 10v10h14V10"/></svg><span>Översikt</span></button>
+        <button type="button" class="mv" data-view="et"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg><span>Transaktioner</span></button>
+        <button type="button" class="mv" data-view="ek"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/></svg><span>Konton</span></button>
+        <button type="button" class="mv" data-view="es"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Sparande</span></button>
+        <button type="button" class="mv" data-view="ex"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg><span>Skatt</span></button>
+        <button type="button" class="mv" data-view="ef"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11M9 20v-6h6v6"/></svg><span>Företaget</span></button>
+        <button type="button" class="mv" data-view="ey" id="tab-flytt" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h12M12 6l6 6-6 6M20 4v16"/></svg><span>Flytt</span></button>
+      </div>
+      <div class="sida hoger">
+        <div class="avdgrupp">
+          <button type="button" class="mv avd" id="avd-knapp" aria-haspopup="true" aria-expanded="false"><span>Avdelning</span><svg class="pil" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <div class="rull" role="menu">
+            <a role="menuitem" class="rv" href="./">Savidden Hub</a>
+            <a role="menuitem" class="rv aktiv" href="ekonomi.html" aria-current="page">Ekonomi</a>
+          </div>
+        </div>
+        <div class="dolda" id="dolda">
+          <span id="sync-status" class="synk"></span>
+          <button type="button" class="ikb" id="uppdatera" title="Hämta om från servern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+        </div>
+        <button type="button" class="ikb" id="mer" title="Fler val" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
+      </div>
+    </nav>
+  </header>
+
+  <main id="app">
+    <header class="sidhuvud">
+      <div class="sidrub"><img class="mobil-logga" src="icons/logo.svg" alt="Savidden Hub" width="165" height="24">
+        <h1 id="page-title">Översikt</h1>
+        <div id="page-date" class="dov"></div>
+      </div>
+      <div class="filter" id="ar-filter"><span class="filter-rub">År</span></div>
+      <div class="filter" id="vem-filter"><span class="filter-rub">Vem</span></div>
+      <div class="sidval">
+        <div class="ts" role="group" aria-label="Textstorlek för sidan">
+          <button type="button" id="ts-minus">A−</button><span id="ts-nu">100 %</span><button type="button" id="ts-plus">A+</button>
+        </div>
+        <button type="button" class="knapp" id="layout-knapp">Layout</button>
+      </div>
+    </header>
+    <p id="eko-meddelande" class="dov" hidden></p>
+
+    <section data-view="eo" class="view rut">
+      <article class="kort" data-id="eo-ink" data-w="1" data-h="1" data-ikon="plånbok"><h2>Inkomster</h2><div class="kpi" id="eo-ink"></div></article>
+      <article class="kort" data-id="eo-utg" data-w="1" data-h="1" data-ikon="plånbok"><h2>Utgifter</h2><div class="kpi" id="eo-utg"></div></article>
+      <article class="kort" data-id="eo-spar" data-w="1" data-h="1" data-ikon="trend"><h2>Sparande</h2><div class="kpi" id="eo-spar"></div></article>
+      <article class="kort" data-id="eo-netto" data-w="1" data-h="1" data-ikon="diagram"><h2>Kvar efter allt</h2><div class="kpi" id="eo-netto"></div></article>
+      <article class="kort" data-id="eo-man" data-w="4" data-h="2" data-ikon="diagram" data-layouter="Diagram|Tabell"><h2>Utgifter per månad <small id="eo-man-info"></small></h2><div id="eo-man-chart" class="chart fyll"></div></article>
+      <article class="kort" data-id="eo-kat" data-w="2" data-h="a" data-ikon="lista"><h2>Största kategorierna</h2><div class="table-wrap"><table id="eo-kat"></table></div></article>
+      <article class="kort" data-id="eo-stalle" data-w="2" data-h="a" data-ikon="lista"><h2>Största inköpsställena</h2><div class="table-wrap"><table id="eo-stalle"></table></div></article>
+    </section>
+
+    <section data-view="et" class="view rut" hidden>
+      <article class="kort" data-id="et-filter" data-w="4" data-h="a" data-ikon="lista"><h2>Sök i alla transaktioner</h2>
+        <form id="et-form" class="calc" autocomplete="off">
+          <input id="et-sok" type="search" placeholder="Sök företag, beskrivning, kategori" aria-label="Sök">
+          <select id="et-kat" aria-label="Kategori"><option value="">Alla kategorier</option></select>
+          <select id="et-typ" aria-label="Typ"><option value="">Alla typer</option><option>Utgift</option><option>Inkomst</option><option>Sparande</option><option>Överföring</option><option>Företaget</option></select>
+          <label>Från <input id="et-fran" type="date"></label>
+          <label>Till <input id="et-till" type="date"></label>
+        </form>
+        <div class="cards" id="et-cards"></div>
+      </article>
+      <article class="kort" data-id="et-lista" data-w="4" data-h="a" data-ikon="tabell"><h2>Resultat <small id="et-info"></small></h2>
+        <div class="table-wrap"><table id="et-tabell"></table></div>
+        <button type="button" class="knapp" id="et-fler" hidden>Visa fler</button>
+      </article>
+    </section>
+
+    <section data-view="ek" class="view rut" hidden>
+      <article class="kort" data-id="ek-lista" data-w="4" data-h="a" data-ikon="plånbok"><h2>Konton <small>senaste import och saldo</small></h2><div class="cards" id="ek-cards"></div></article>
+      <article class="kort" data-id="ek-man" data-w="4" data-h="a" data-ikon="tabell"><h2>Per månad <small id="ek-man-info"></small></h2>
+        <div class="seg" id="ek-val"></div>
+        <div class="table-wrap"><table id="ek-tabell"></table></div>
+      </article>
+    </section>
+
+    <section data-view="es" class="view rut" hidden>
+      <article class="kort" data-id="es-rutor" data-w="4" data-h="a" data-ikon="trend"><h2>Sparande <small id="es-info"></small></h2><div class="cards" id="es-cards"></div></article>
+      <article class="kort" data-id="es-konton" data-w="4" data-h="a" data-ikon="tabell"><h2>Konton</h2><div class="table-wrap"><table id="es-konton"></table></div></article>
+      <article class="kort" data-id="es-mal" data-w="2" data-h="a" data-ikon="kalender"><h2>Sparmål</h2><dl class="kv" id="es-mal"></dl></article>
+      <article class="kort" data-id="es-ar" data-w="2" data-h="a" data-ikon="diagram"><h2>År för år</h2><div class="table-wrap"><table id="es-ar"></table></div></article>
+    </section>
+
+    <section data-view="ex" class="view rut" hidden>
+      <article class="kort" data-id="ex-konton" data-w="4" data-h="a" data-ikon="tabell"><h2>Deklarationsunderlag <small>Avanza, valt år</small></h2><div id="ex-innehall"></div></article>
+    </section>
+
+    <section data-view="ef" class="view rut" hidden>
+      <article class="kort" data-id="ef-rutor" data-w="4" data-h="a" data-ikon="plånbok"><h2>Företaget <small>valt år</small></h2><div class="cards" id="ef-cards"></div></article>
+      <article class="kort" data-id="ef-salj" data-w="2" data-h="a" data-ikon="tabell"><h2>Försäljning</h2><div class="table-wrap"><table id="ef-salj"></table></div></article>
+      <article class="kort" data-id="ef-kost" data-w="2" data-h="a" data-ikon="tabell"><h2>Kostnader</h2><div class="table-wrap"><table id="ef-kost"></table></div></article>
+      <article class="kort" data-id="ef-fakt" data-w="4" data-h="a" data-ikon="tabell"><h2>Fakturor</h2><div class="table-wrap"><table id="ef-fakt"></table></div></article>
+    </section>
+
+    <section data-view="ey" class="view rut" hidden>
+      <article class="kort" data-id="ey-flytt" data-w="4" data-h="a" data-ikon="kugg"><h2>Flytta ekonomin till hubben</h2>
+        <p class="dov" id="ey-status"></p>
+        <div><button type="button" class="knapp prim" id="ey-migrera">Flytta från kalkylarken nu</button>
+          <button type="button" class="knapp" id="ey-kontroll">Jämför med kalkylarken</button></div>
+        <p class="dov small">Flytten läser de tre kalkylarken och skriver en kopia till hubbens egna filer i Drive. Arken och gamla appen ändras inte. Kör flytten igen om du har importerat nytt i gamla appen; kopian i hubben skrivs då över.</p>
+        <div id="ey-resultat"></div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

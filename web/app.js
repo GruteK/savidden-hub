@@ -198,6 +198,8 @@
 
   var started = false;
   function start() {
+    // Kom man från en annan avdelning (t.ex. Ekonomi) utan inloggning: tillbaka dit efter inloggningen
+    if (new URLSearchParams(location.search).get('till') === 'ekonomi') { location.replace('ekonomi.html'); return; }
     showLogin(false);
     if (started) { renderAll(); sync(true); return; }
     started = true;
