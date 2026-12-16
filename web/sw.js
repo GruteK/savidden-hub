@@ -1,5 +1,5 @@
 // Cachar bara appens egna filer. API-svar cachas aldrig här (de sparas per partition i appen).
-var CACHE = 'savidden-shell-v2';
+var CACHE = 'savidden-shell-v3';
 var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'analys.js', 'config.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', function (e) {
@@ -12,13 +12,19 @@ self.addEventListener('activate', function (e) {
   }).then(function () { return self.clients.claim(); }));
 });
 
-// Nätverk först för egna filer (så uppdateringar från GitHub syns direkt), cache som reserv offline.
+// Sparad kopia direkt (snabb start, även offline), uppdateras i bakgrunden från GitHub Pages.
+// En ny version av appen syns därför vid nästa laddning.
 self.addEventListener('fetch', function (e) {
   var url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
-  e.respondWith(fetch(e.request).then(function (res) {
-    var copy = res.clone();
-    caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
-    return res;
-  }).catch(function () { return caches.match(e.request); }));
+  e.respondWith(caches.open(CACHE).then(function (c) {
+    return c.match(e.request).then(function (hit) {
+      var net = fetch(e.request).then(function (res) {
+        if (res.ok) c.put(e.request, res.clone());
+        return res;
+      });
+      if (hit) { e.waitUntil(net.catch(function () {})); return hit; }
+      return net;
+    });
+  }));
 });

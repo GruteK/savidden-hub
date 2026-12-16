@@ -1035,7 +1035,9 @@ function apiSync_(params) {
     var part = readPart_(key);
     if (part) changed[key] = part;
   });
-  return { indexVersion: index.version || null, keys: wanted.filter(function (k) { return index.parts[k]; }), changed: changed };
+  var res = { indexVersion: index.version || null, keys: wanted.filter(function (k) { return index.parts[k]; }), changed: changed };
+  if (params.withNow) res.now = apiNow_(); // startanrop: nu-läget i samma svar
+  return res;
 }
 
 /**
