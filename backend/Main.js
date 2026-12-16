@@ -30,9 +30,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   ekoForetag: function () { return ekoForetag_(); },
   ekoMigrera: function (params, session) { return ekoMigrera_(session); },
   ekoKontroll: function (params, session) { return ekoKontroll_(session); },
-  // Inställningar: användare och nycklar (bara ägaren, ändringar kräver bekräftat lösenord, se Admin.js)
+  // Inställningar: användare och nycklar (bara ägaren, se Admin.js)
   adminOverview: function (params, session) { return apiAdminOverview_(session); },
-  adminUnlock: function (params, session) { return apiAdminUnlock_(session, params); },
   adminSetUser: function (params, session) { return apiAdminSetUser_(session, params); },
   adminDeleteUser: function (params, session) { return apiAdminDeleteUser_(session, params); },
   adminLogoutUser: function (params, session) { return apiAdminLogoutUser_(session, params); },

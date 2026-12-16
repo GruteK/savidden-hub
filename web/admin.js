@@ -7,15 +7,6 @@
 
   function fel(msg) { $('adm-fel').hidden = !msg; $('adm-fel').textContent = msg || ''; }
 
-  function setUnlocked(on) {
-    $('adm-unlock').hidden = on;
-    $('adm-status').textContent = on
-      ? 'Ändringar är upplåsta i 10 minuter på den här enheten.'
-      : 'Bekräfta ditt lösenord för att ändra något. Det gäller i 10 minuter på den här enheten.';
-    document.querySelectorAll('[data-view="installningar"] .krav-las').forEach(function (b) { b.disabled = !on; });
-    $('adm-user-form').querySelector('button').disabled = !on;
-  }
-
   function knapp(text, cls, onClick) {
     var b = C.el('button', 'knapp krav-las' + (cls ? ' ' + cls : ''), text);
     b.type = 'button';
@@ -26,7 +17,6 @@
   function run(action, params) {
     fel('');
     return C.api(action, params).then(render).catch(function (e) {
-      if (/Bekräfta ditt lösenord/.test(e.message)) setUnlocked(false);
       fel(e.message);
     });
   }
@@ -91,7 +81,6 @@
       krows.push(tr);
     });
     C.fill('adm-keys', krows);
-    setUnlocked(d.unlocked);
     loadLog();
   }
 
@@ -123,14 +112,6 @@
   function bind() {
     if (bound) return;
     bound = true;
-    $('adm-unlock').addEventListener('submit', function (e) {
-      e.preventDefault();
-      var pw = $('adm-unlock-pw').value;
-      $('adm-unlock-pw').value = '';
-      fel('');
-      C.api('adminUnlock', { password: pw }).then(function () { return C.api('adminOverview'); })
-        .then(render).catch(function (err) { fel(err.message); });
-    });
     $('adm-user-form').addEventListener('submit', function (e) {
       e.preventDefault();
       var name = $('adm-user-name').value.trim(), pw = $('adm-user-pw').value;
