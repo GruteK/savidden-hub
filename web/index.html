@@ -10,12 +10,13 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=17">
-  <script src="config.js?v=17"></script>
-  <script src="kort.js?v=17" defer></script>
-  <script src="analys.js?v=17" defer></script>
-  <script src="admin.js?v=17" defer></script>
-  <script src="app.js?v=17" defer></script>
+  <link rel="stylesheet" href="styles.css?v=18">
+  <script src="config.js?v=18"></script>
+  <script src="diagram.js?v=18" defer></script>
+  <script src="kort.js?v=18" defer></script>
+  <script src="analys.js?v=18" defer></script>
+  <script src="admin.js?v=18" defer></script>
+  <script src="app.js?v=18" defer></script>
 </head>
 <body>
   <header class="menyrad" id="side" hidden>
@@ -84,10 +85,10 @@
     </header>
 
     <section data-view="now" class="view rut">
-      <article class="kort" data-id="pris" data-w="1" data-h="1" data-ikon="blixt"><h2>Elpris nu</h2><div class="kpi" id="kpi-pris"></div></article>
-      <article class="kort" data-id="kostnad" data-w="1" data-h="1" data-ikon="plånbok"><h2>Kostnad idag <small>gården</small></h2><div class="kpi" id="kpi-kostnad"></div></article>
+      <article class="kort" data-id="pris" data-w="1" data-h="1" data-ikon="blixt" data-layouter="Auto|Nyckeltal|Linje|Staplar"><h2>Elpris nu</h2><div class="kpi" id="kpi-pris"></div></article>
+      <article class="kort" data-id="kostnad" data-w="1" data-h="1" data-ikon="plånbok" data-layouter="Auto|Nyckeltal|Linje|Staplar"><h2>Kostnad idag <small>gården</small></h2><div class="kpi" id="kpi-kostnad"></div></article>
       <article class="kort" data-id="frys" data-w="2" data-h="1" data-ikon="snö"><h2>Frysar &amp; djurstuga <small>Victron</small></h2><div class="nt-rad" id="vrm-cards"></div></article>
-      <article class="kort" data-id="prisdiagram" data-w="3" data-h="2" data-ikon="diagram" data-layouter="Diagram|Tabell"><h2>Elpris idag och imorgon <small>öre/kWh</small></h2>
+      <article class="kort" data-id="prisdiagram" data-w="3" data-h="2" data-ikon="diagram" data-layouter="Auto|Staplar|Linje|Yta|Tabell|Nyckeltal"><h2>Elpris idag och imorgon <small>öre/kWh</small></h2>
         <div class="legend"><span class="lg-cheap">Billigt</span><span class="lg-normal">Normalt</span><span class="lg-exp">Dyrt</span></div>
         <div id="now-price-chart" class="chart fyll"></div>
         <div id="now-cheapest" class="chips"></div>
@@ -96,34 +97,34 @@
         <dl id="today-list" class="kv"></dl>
         <div id="today-vrm"></div>
       </article>
-      <article class="kort" data-id="dag30" data-w="4" data-h="2" data-ikon="diagram" data-layouter="Diagram|Tabell"><h2>Kostnad per dag, 30 dagar <small id="month-total"></small></h2>
+      <article class="kort" data-id="dag30" data-w="4" data-h="2" data-ikon="diagram" data-layouter="Auto|Staplar|Linje|Yta|Tabell|Nyckeltal"><h2>Kostnad per dag, 30 dagar <small id="month-total"></small></h2>
         <div id="now-30-chart" class="chart fyll"></div>
       </article>
     </section>
 
     <section data-view="prices" class="view rut" hidden>
-      <article class="kort" data-id="pc1" data-w="1" data-h="1" data-ikon="klocka"><h2>Billigaste timmen</h2><div class="kpi" id="p-c1"></div></article>
-      <article class="kort" data-id="pc3" data-w="1" data-h="1" data-ikon="klocka"><h2>Billigaste 3 timmarna</h2><div class="kpi" id="p-c3"></div></article>
-      <article class="kort" data-id="pe3" data-w="1" data-h="1" data-ikon="klocka"><h2>Dyraste 3 timmarna</h2><div class="kpi" id="p-e3"></div></article>
-      <article class="kort" data-id="psnitt" data-w="1" data-h="1" data-ikon="blixt"><h2>Snitt idag och imorgon</h2><div class="kpi" id="p-snitt"></div></article>
-      <article class="kort" data-id="pdiagram" data-w="4" data-h="3" data-ikon="diagram" data-layouter="Diagram|Tabell"><h2>Elpris per period <small>öre/kWh inkl. skatt och moms</small></h2>
+      <article class="kort" data-id="pc1" data-w="1" data-h="1" data-ikon="klocka" data-layouter="Auto|Nyckeltal|Linje|Staplar"><h2>Billigaste timmen</h2><div class="kpi" id="p-c1"></div></article>
+      <article class="kort" data-id="pc3" data-w="1" data-h="1" data-ikon="klocka" data-layouter="Auto|Nyckeltal|Linje|Staplar"><h2>Billigaste 3 timmarna</h2><div class="kpi" id="p-c3"></div></article>
+      <article class="kort" data-id="pe3" data-w="1" data-h="1" data-ikon="klocka" data-layouter="Auto|Nyckeltal|Linje|Staplar"><h2>Dyraste 3 timmarna</h2><div class="kpi" id="p-e3"></div></article>
+      <article class="kort" data-id="psnitt" data-w="1" data-h="1" data-ikon="blixt" data-layouter="Auto|Nyckeltal|Linje|Staplar"><h2>Snitt idag och imorgon</h2><div class="kpi" id="p-snitt"></div></article>
+      <article class="kort" data-id="pdiagram" data-w="4" data-h="3" data-ikon="diagram" data-layouter="Auto|Staplar|Linje|Yta|Tabell|Nyckeltal"><h2>Elpris per period <small>öre/kWh inkl. skatt och moms</small></h2>
         <div class="legend"><span class="lg-cheap">Billigt</span><span class="lg-normal">Normalt</span><span class="lg-exp">Dyrt</span></div>
         <div id="prices-chart" class="chart fyll"></div>
       </article>
     </section>
 
     <section data-view="history" class="view rut" hidden>
-      <article class="kort" data-id="hkopt" data-w="1" data-h="1" data-ikon="blixt"><h2>Köpt el</h2><div class="kpi" id="h-kopt"></div></article>
-      <article class="kort" data-id="hsnitt" data-w="1" data-h="1" data-ikon="plånbok"><h2>Snittpris köpt</h2><div class="kpi" id="h-snitt"></div></article>
-      <article class="kort" data-id="hsol" data-w="1" data-h="1" data-ikon="sol"><h2>Sol i ösystemet</h2><div class="kpi" id="h-sol"></div></article>
-      <article class="kort" data-id="hspar" data-w="1" data-h="1" data-ikon="batteri"><h2>Ösystemet sparade</h2><div class="kpi" id="h-spar"></div></article>
-      <article class="kort" data-id="hdiagram" data-w="4" data-h="2" data-ikon="diagram" data-layouter="Diagram|Tabell"><h2 id="history-chart-title">Kostnad per dag</h2>
+      <article class="kort" data-id="hkopt" data-w="1" data-h="1" data-ikon="blixt" data-layouter="Auto|Nyckeltal|Linje|Staplar"><h2>Köpt el</h2><div class="kpi" id="h-kopt"></div></article>
+      <article class="kort" data-id="hsnitt" data-w="1" data-h="1" data-ikon="plånbok" data-layouter="Auto|Nyckeltal|Linje|Staplar"><h2>Snittpris köpt</h2><div class="kpi" id="h-snitt"></div></article>
+      <article class="kort" data-id="hsol" data-w="1" data-h="1" data-ikon="sol" data-layouter="Auto|Nyckeltal|Linje|Staplar"><h2>Sol i ösystemet</h2><div class="kpi" id="h-sol"></div></article>
+      <article class="kort" data-id="hspar" data-w="1" data-h="1" data-ikon="batteri" data-layouter="Auto|Nyckeltal|Linje|Staplar"><h2>Ösystemet sparade</h2><div class="kpi" id="h-spar"></div></article>
+      <article class="kort" data-id="hdiagram" data-w="4" data-h="2" data-ikon="diagram" data-layouter="Auto|Staplar|Linje|Yta|Tabell|Nyckeltal"><h2 id="history-chart-title">Kostnad per dag</h2>
         <div id="history-chart" class="chart fyll"></div>
       </article>
       <article class="kort" data-id="htabell" data-w="4" data-h="a" data-ikon="tabell"><h2>Detaljer <small>per dag</small></h2>
         <div class="table-wrap"><table id="history-table"></table></div>
       </article>
-      <article class="kort" data-id="hsald" data-w="1" data-h="1" data-ikon="plånbok"><h2>Såld el</h2><div class="kpi" id="h-sald"></div></article>
+      <article class="kort" data-id="hsald" data-w="1" data-h="1" data-ikon="plånbok" data-layouter="Auto|Nyckeltal|Linje|Staplar"><h2>Såld el</h2><div class="kpi" id="h-sald"></div></article>
     </section>
     <section data-view="launcher" class="view rut" hidden>
       <article class="kort" data-id="gk0" data-w="4" data-h="a" data-ikon="telefon">
@@ -169,7 +170,7 @@
       </article>
     </section>
     <section data-view="analys" class="view rut" hidden>
-      <article class="kort" data-id="an0" data-w="4" data-h="a" data-ikon="klocka">
+      <article class="kort" data-id="an0" data-w="4" data-h="a" data-ikon="klocka" data-layouter="Auto|Staplar|Linje|Yta|Tabell">
         <h2>Idag och imorgon <span class="muted small">kostnad för köpt el, prognos utifrån er vanliga förbrukning</span></h2>
         <div class="cards" id="an-day-cards"></div>
         <div id="an-day-chart" class="chart"></div>
@@ -179,7 +180,7 @@
         <h2>Månaden <span class="muted small" id="an-month-title"></span></h2>
         <div class="cards" id="an-month-cards"></div>
       </article>
-      <article class="kort" data-id="an2" data-w="2" data-h="a" data-ikon="trend">
+      <article class="kort" data-id="an2" data-w="2" data-h="a" data-ikon="trend" data-layouter="Auto|Staplar|Linje|Yta|Tabell">
         <div class="panel-head">
           <h2>Trend 13 månader</h2>
           <div class="seg" id="an-trend-metric">
@@ -203,7 +204,7 @@
         <div class="cards" id="an-solar-cards"></div>
         <p class="muted small">Värde = ösystemets last som täckts av sol och batteri × gårdens snittpris hos Tibber samma dag, alltså vad det hade kostat att driva frysarna och djurstugan på gårdens el. Överskottssol kan inte säljas, så den räknas inte.</p>
       </article>
-      <article class="kort" data-id="an4" data-w="4" data-h="a" data-ikon="snö">
+      <article class="kort" data-id="an4" data-w="4" data-h="a" data-ikon="snö" data-layouter="Auto|Staplar|Linje|Yta|Tabell">
         <div class="panel-head">
           <h2>Kostnad för frysar och djurstuga <span class="muted small">ösystemets förbrukning × elpriset samma kvart/timme</span></h2>
           <div class="seg" id="an-island-range">
@@ -215,7 +216,7 @@
         <div id="an-island-chart" class="chart"></div>
         <p class="muted small">Vad det kostar att hålla frysarna och djurstugan igång, räknat som om all el köpts till gårdens pris hos Tibber just den timmen (snitt av timmens kvartspriser när de finns sparade, annars Tibbers timpris). Gråa staplar är uppskattade med dagens snittpris, för dagar innan timdata fanns.</p>
       </article>
-      <article class="kort" data-id="an5" data-w="4" data-h="a" data-ikon="diagram">
+      <article class="kort" data-id="an5" data-w="4" data-h="a" data-ikon="diagram" data-layouter="Auto|Staplar|Linje|Yta|Tabell">
         <h2>Dygnsprofil <span class="muted small">senaste 14 dagarna: köpt el per timme (stapel) och snittpris den timmen</span></h2>
         <div id="an-profile-chart" class="chart"></div>
         <div class="cards" id="an-profile-cards"></div>

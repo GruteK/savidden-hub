@@ -274,14 +274,34 @@
   /** Datum enligt riktlinjerna (§3c): "torsdag 17 december", aldrig 12-17 eller 17/12. */
   function dayName(t) { return new Date(t).toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }); }
   function dagMan(t) { return new Date(t).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' }); }
-  function kpi(id, value, sub, cls, extra) {
+  /** Nyckeltal. serie = { items, form: 'linje'|'staplar' } ger en liten kurva när kortet är större än 1×1
+   *  eller när kugghjulets layout säger Linje/Staplar. Layout Nyckeltal visar bara talet. */
+  function kpi(id, value, sub, cls, extra, serie) {
     var host = $(id);
     if (!host) return;
     var v = el('div', 'kpi-v' + (cls ? ' ' + cls : ''), value);
     var nodes = [v];
     if (extra) nodes.push(extra);
     if (sub) nodes.push(el('div', 'kpi-s', sub));
+    var kort = host.closest('.kort'), vald = kort ? kort.dataset.vald : '', st = kort ? kort.dataset.storlek : '';
+    var medGraf = serie && serie.items && serie.items.length && vald !== 'nyckeltal' && !(st === 'liten' && (!vald || vald === 'auto'));
+    var g = medGraf ? el('div', 'kpi-graf') : null;
+    if (g) nodes.push(g);
+    host.classList.toggle('med-graf', !!medGraf);
+    var forra = host.dataset.tal ? Number(host.dataset.tal) : null;
     host.replaceChildren.apply(host, nodes);
+    // Talet räknas upp när det ändras (inte vid varje omritning)
+    var nytt = window.HubDiagram.tal(value);
+    if (nytt != null && nytt !== forra) { window.HubDiagram.rakna(v, forra); host.dataset.tal = nytt; }
+    if (g) window.HubDiagram.spark(g, serie.items, vald === 'staplar' || vald === 'linje' ? vald : serie.form || 'linje');
+  }
+  /** Dagsrader som serie för små kurvor. */
+  function dagSerie(rows, f, cls) {
+    var idag = new Date().toLocaleDateString('sv-SE');
+    return rows.map(function (r) {
+      var v = f(r);
+      return { v: v, cls: (cls || 'buy') + (r.date === idag ? ' cur' : ''), title: dagMan(r.date + 'T12:00') + ': ' + (v == null ? '–' : nf(1).format(v)) };
+    });
   }
   var LEVEL = { VERY_CHEAP: 'Mycket billigt', CHEAP: 'Billigt', NORMAL: 'Normalt', EXPENSIVE: 'Dyrt', VERY_EXPENSIVE: 'Mycket dyrt' };
 
@@ -312,50 +332,10 @@
     return e;
   }
 
-  /** Stapeldiagram. items: [{v, label, cls, title, sep}] */
+  /** Diagram i ett kort: staplar, linje, yta, tabell eller nyckeltal efter kortets val och storlek (diagram.js). */
   function barChart(hostId, items, opts) {
-    var host = $(hostId);
-    var kort = host.closest('.kort');
-    if (kort && kort.dataset.vald === 'tabell') { tableChart(host, items, opts); return; }
-    var W = Math.max(240, host.clientWidth || 1000), H = host.classList.contains('tall') ? 300 : 220;
-    if (host.classList.contains('fyll') && kort && !kort.classList.contains('folj')) H = Math.max(110, host.clientHeight || H);
-    var L = 44, R = 8, T = 10, B = 28;
-    var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, role: 'img', 'aria-label': opts.title || '' });
-    if (!items.length) { host.replaceChildren(el('p', 'muted', 'Ingen data ännu.')); return; }
-    var max = Math.max.apply(null, items.map(function (i) { return i.v || 0; })) || 1;
-    var nice = niceMax(max), plotH = H - T - B, bw = (W - L - R) / items.length;
-    for (var g = 0; g <= 4; g++) {
-      var y = T + plotH - plotH * g / 4;
-      svg.appendChild(svgEl('line', { x1: L, x2: W - R, y1: y, y2: y, class: 'grid' }));
-      svg.appendChild(svgEl('text', { x: L - 6, y: y + 4, 'text-anchor': 'end', class: 'axis' }, opts.fmt(nice * g / 4)));
-    }
-    items.forEach(function (it, i) {
-      var h = Math.max(0, (it.v || 0) / nice * plotH), x = L + i * bw;
-      var r = svgEl('rect', { x: x + bw * 0.1, y: T + plotH - h, width: Math.max(1, bw * 0.8), height: h, class: 'bar ' + (it.cls || '') });
-      r.appendChild(svgEl('title', {}, it.title || ''));
-      svg.appendChild(r);
-      if (it.sep) svg.appendChild(svgEl('line', { x1: x, x2: x, y1: T, y2: T + plotH, class: 'day-sep' }));
-      if (it.label) svg.appendChild(svgEl('text', { x: x + bw / 2, y: H - 8, 'text-anchor': 'middle', class: 'axis' }, it.label));
-    });
-    host.replaceChildren(svg);
-  }
-  /** Samma data som tabell (kortets layout Tabell, riktlinjerna §3). */
-  function tableChart(host, items, opts) {
-    var wrap = el('div', 'table-wrap'), t = el('table');
-    var head = el('tr');
-    head.appendChild(el('th', null, 'Period'));
-    head.appendChild(el('th', null, opts.title || 'Värde'));
-    var rows = items.map(function (it) {
-      var tr = el('tr'), txt = String(it.title || '');
-      var i = txt.lastIndexOf(': ');
-      tr.appendChild(el('td', null, i > 0 ? txt.slice(0, i) : txt));
-      tr.appendChild(el('td', null, i > 0 ? txt.slice(i + 2) : opts.fmt(it.v)));
-      if (it.cls && /\bcur\b/.test(it.cls)) tr.className = 'nu';
-      return tr;
-    });
-    t.replaceChildren.apply(t, [head].concat(rows));
-    wrap.appendChild(t);
-    host.replaceChildren(wrap);
+    var host = typeof hostId === 'string' ? $(hostId) : hostId;
+    window.HubDiagram.rita(host, items, opts);
   }
   function niceMax(v) {
     var p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p;
@@ -417,9 +397,10 @@
     var change = nextLevelChange(slots, cur);
     var todayRow = todayDaily();
     kpi('kpi-pris', cur ? ore(cur.p) + ' öre' : '–', cur ? (LEVEL[cur.l] || '') + (change ? ' · ' + change : '') : 'Väntar på data',
-      cur ? levelClass(cur.l) : '');
+      cur ? levelClass(cur.l) : '', null, { items: priceItems(slots, null), form: 'staplar' });
     kpi('kpi-kostnad', todayRow && todayRow.cost != null ? kr(todayRow.cost) : '–',
-      todayRow && todayRow.kwh != null ? kwh(todayRow.kwh) + ' köpt' : 'Köpt el från Tibber');
+      todayRow && todayRow.kwh != null ? kwh(todayRow.kwh) + ' köpt' : 'Köpt el från Tibber', '', null,
+      { items: dagSerie(dailyRows().slice(-14), function (r) { return r.cost; }), form: 'staplar' });
     var vrmCards = [
       sourceCard('src-solar', 'Sol', v ? kw(v.pvPower) : '–', todayRow && todayRow.solar != null ? 'Idag ' + kwh(todayRow.solar) : 'Solceller'),
       sourceCard('src-battery', 'Batteri', v && v.batterySoc != null ? Math.round(v.batterySoc) + ' %' : '–',
@@ -431,9 +412,15 @@
     if (grid != null && Math.abs(grid) >= 1) {
       vrmCards.push(sourceCard('src-grid', 'AC-ingång', kw(Math.abs(grid)), grid >= 0 ? 'Tar in' : 'Matar ut'));
     }
+    // Litet kort (1×1): bara batteriet stort, sol och last som text
+    var frysKort = $('vrm-cards').closest('.kort');
+    if (frysKort && frysKort.dataset.storlek === 'liten') {
+      vrmCards = [sourceCard('src-battery', 'Batteri', v && v.batterySoc != null ? Math.round(v.batterySoc) + ' %' : '–',
+        v ? 'Sol ' + kw(v.pvPower) + ' · last ' + kw(load) : '', v && v.batterySoc != null ? meter(v.batterySoc) : null)];
+    }
     fill('vrm-cards', vrmCards);
     var best = window_(slots, 3, true), worst = window_(slots, 3, false);
-    barChart('now-price-chart', priceItems(slots, null), { fmt: function (x) { return nf(0).format(x); }, title: 'Elpris öre per kWh' });
+    barChart('now-price-chart', priceItems(slots, null), { fmt: function (x) { return nf(0).format(x); }, stor: function (x) { return nf(0).format(x) + ' öre'; }, nyckel: 'nu', title: 'Elpris öre per kWh' });
     var chips = [];
     if (best) chips.push(chip('chip-cheap', 'Billigaste 3 h: ' + dayName(best.start) + ' ' + hhmm(best.start) + '–' + hhmm(best.end) + ', snitt ' + ore(best.avg) + ' öre'));
     if (worst) chips.push(chip('chip-exp', 'Dyrast: ' + dayName(worst.start) + ' ' + hhmm(worst.start) + '–' + hhmm(worst.end) + ', snitt ' + ore(worst.avg) + ' öre'));
@@ -498,19 +485,25 @@
     $('month-total').textContent = rows.length ? 'Totalt ' + kr(sum('cost')) + ' · ' + kwh(sum('kwh'), 0) + ' köpt · sol frysar ' + kwh(sum('solar'), 0) : '';
     barChart('now-30-chart', rows.map(function (r, i) {
       return { v: r.cost, cls: 'buy', label: i % (innerWidth < 600 ? 10 : 6) === 0 ? dagMan(r.date + 'T12:00') : '', title: r.date + ': ' + kr(r.cost) + ', ' + kwh(r.kwh) + ', sol ' + kwh(r.solar) };
-    }), { fmt: function (x) { return nf(0).format(x); }, title: 'Kostnad per dag' });
+    }), { fmt: function (x) { return nf(0).format(x); }, stor: kr, nyckel: 'summa', title: 'Kostnad per dag' });
   }
 
   function renderPrices() {
     var slots = prices(), best = window_(slots, 3, true);
-    barChart('prices-chart', priceItems(slots, null), { fmt: function (x) { return nf(0).format(x); }, title: 'Elpris öre per kWh' });
-    var w = function (id, x) {
-      kpi(id, x ? ore(x.avg) + ' öre' : '–', x ? dayName(x.start) + ' ' + hhmm(x.start) + '–' + hhmm(x.end) : 'Ingen kommande data');
+    barChart('prices-chart', priceItems(slots, null), { fmt: function (x) { return nf(0).format(x); }, stor: function (x) { return nf(0).format(x) + ' öre'; }, nyckel: 'nu', title: 'Elpris öre per kWh' });
+    // Små kurvor: perioden markerad, resten nedtonat
+    var w = function (id, x, dyr) {
+      var items = slots.map(function (sl) {
+        var t = Date.parse(sl.t), inne = x && t >= Date.parse(x.start) && t < x.end;
+        return { v: sl.p * 100, cls: inne ? (dyr ? 'lv-exp' : 'lv-cheap') : 'dim', title: hhmm(sl.t) + ': ' + ore(sl.p) + ' öre' };
+      });
+      kpi(id, x ? ore(x.avg) + ' öre' : '–', x ? dayName(x.start) + ' ' + hhmm(x.start) + '–' + hhmm(x.end) : 'Ingen kommande data', '', null, { items: items, form: 'staplar' });
     };
     var c1 = window_(slots, 1, true), c3 = best, e3 = window_(slots, 3, false);
     var all = slots.map(function (s) { return s.p; });
-    w('p-c1', c1); w('p-c3', c3); w('p-e3', e3);
-    kpi('p-snitt', all.length ? ore(all.reduce(function (a, b) { return a + b; }, 0) / all.length) + ' öre' : '–', slots.length + ' prisperioder');
+    w('p-c1', c1); w('p-c3', c3); w('p-e3', e3, true);
+    kpi('p-snitt', all.length ? ore(all.reduce(function (a, b) { return a + b; }, 0) / all.length) + ' öre' : '–', slots.length + ' prisperioder', '', null,
+      { items: priceItems(slots, null), form: 'linje' });
   }
 
   function renderHistory() {
@@ -521,11 +514,14 @@
     var bought = sum('kwh'), cost = sum('cost'), solar = sum('solar'), sold = sum('soldKwh'), profit = sum('profit');
     var selfUse = sum('solarToHouse') + sum('batteryToHouse');
     var avgPrice = bought ? cost / bought : null;
-    kpi('h-kopt', kwh(bought, 0), kr(cost));
-    kpi('h-snitt', avgPrice == null ? '–' : ore(avgPrice) + ' öre', 'per kWh inkl. skatt och moms');
-    kpi('h-sol', kwh(solar, 0), 'Till frysar och djurstuga ' + kwh(selfUse, 0), 'c-solar');
-    kpi('h-spar', avgPrice == null ? '–' : kr(selfUse * avgPrice), 'dess last × gårdens snittpris', 'c-battery');
-    kpi('h-sald', kwh(sold, 0), kr(profit));
+    kpi('h-kopt', kwh(bought, 0), kr(cost), '', null, { items: dagSerie(rows, function (r) { return r.kwh; }), form: 'staplar' });
+    kpi('h-snitt', avgPrice == null ? '–' : ore(avgPrice) + ' öre', 'per kWh inkl. skatt och moms', '', null,
+      { items: dagSerie(rows, function (r) { return r.kwh ? r.cost / r.kwh * 100 : null; }), form: 'linje' });
+    kpi('h-sol', kwh(solar, 0), 'Till frysar och djurstuga ' + kwh(selfUse, 0), 'c-solar', null,
+      { items: dagSerie(rows, function (r) { return r.solar; }, 'solar'), form: 'staplar' });
+    kpi('h-spar', avgPrice == null ? '–' : kr(selfUse * avgPrice), 'dess last × gårdens snittpris', 'c-battery', null,
+      { items: dagSerie(rows, function (r) { return ((r.solarToHouse || 0) + (r.batteryToHouse || 0)) * (r.kwh ? r.cost / r.kwh : avgPrice || 0); }, 'battery'), form: 'staplar' });
+    kpi('h-sald', kwh(sold, 0), kr(profit), '', null, { items: dagSerie(rows, function (r) { return r.soldKwh; }), form: 'staplar' });
 
     if (days <= 7) {
       var hrs = hourlyRows().filter(function (r) { return r.from.slice(0, 10) >= since; });
@@ -533,12 +529,12 @@
       barChart('history-chart', hrs.map(function (r) {
         var d = new Date(r.from);
         return { v: r.cost, sep: d.getHours() === 0, label: d.getHours() === 12 ? dagMan(r.from) : '', title: dayName(r.from) + ' ' + hhmm(r.from) + ': ' + kr(r.cost) + ', ' + kwh(r.kwh, 2) };
-      }), { fmt: function (x) { return nf(1).format(x); }, title: 'Kostnad per timme' });
+      }), { fmt: function (x) { return nf(1).format(x); }, stor: kr, title: 'Kostnad per timme' });
     } else if (days <= 31) {
       $('history-chart-title').textContent = 'Kostnad per dag';
       barChart('history-chart', rows.map(function (r, i) {
         return { v: r.cost, label: i % (innerWidth < 600 ? 10 : 6) === 0 ? dagMan(r.date + 'T12:00') : '', title: dayName(r.date + 'T12:00') + ': ' + kr(r.cost) + ', ' + kwh(r.kwh) };
-      }), { fmt: function (x) { return nf(0).format(x); }, title: 'Kostnad per dag' });
+      }), { fmt: function (x) { return nf(0).format(x); }, stor: kr, title: 'Kostnad per dag' });
     } else {
       var months = {};
       rows.forEach(function (r) { var m = r.date.slice(0, 7); months[m] = (months[m] || 0) + (r.cost || 0); });
@@ -546,7 +542,7 @@
       barChart('history-chart', Object.keys(months).sort().map(function (m) {
         var namn = new Date(m + '-15T12:00').toLocaleDateString('sv-SE', { month: 'long', year: 'numeric' });
         return { v: months[m], label: namn.split(' ')[0], title: namn + ': ' + kr(months[m]) };
-      }), { fmt: function (x) { return nf(0).format(x); }, title: 'Kostnad per månad' });
+      }), { fmt: function (x) { return nf(0).format(x); }, stor: kr, title: 'Kostnad per månad' });
     }
 
     var table = $('history-table');
