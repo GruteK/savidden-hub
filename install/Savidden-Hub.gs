@@ -1424,7 +1424,7 @@ function feedSummary_(params) {
   if (Number(params.v) !== 1) return apiSummary_();
   var include = Array.isArray(params.include) ? params.include : [];
   var opts = {};
-  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
+  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
   var data = feedBuildV1_(opts);
   if (params.since && params.since === data.version) return { notModified: true, version: data.version };
   return data;
@@ -1481,6 +1481,7 @@ function feedBuildV1_(opts) {
   if (opts.tibber) out.tibber = feedTibberBlock_(todayStr);
   if (opts.history) out.history = feedHistoryBlock_();
   if (opts.cards) out.cards = feedCards_(out);
+  if (opts.prognos) out.prognos = feedPrognos_(todayStr, month);
   // Månadens budget (avdelningen Ekonomi). Av tills ägaren slår på FEED_EKONOMI, eftersom FEED_KEY då även ger
   // ekonomisiffror. Bara summor och högst tre kategorinamn, aldrig enskilda köp.
   if (opts.budget) {
@@ -1787,6 +1788,44 @@ function feedCards_(out) {
         ['Från sol och batteri', v.today.selfPct === null ? '–' : v.today.selfPct + ' %']] });
   }
   return cards;
+}
+
+/* Månadsprognos för gårdens el (bara Tibber): hittills, prognos för hela månaden och samma månad i fjol.
+   Prognosen = hela dagar hittills + snittet för de senaste (upp till 7) hela dagarna × återstående dagar. */
+function feedPrognos_(todayStr, month) {
+  var y = +todayStr.slice(0, 4), m = +todayStr.slice(5, 7), dagar = new Date(y, m, 0).getDate(), idag = +todayStr.slice(8, 10);
+  var rows = (month.rows || []).filter(function (r) { return r.date && r.date.slice(0, 7) === todayStr.slice(0, 7) && r.kwh !== undefined && r.kwh !== null; })
+    .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  var hela = rows.filter(function (r) { return r.date < todayStr && r.cost !== undefined && r.cost !== null; });
+  var sum = function (list, f) { return list.reduce(function (a, r) { return a + (Number(f(r)) || 0); }, 0); };
+  var hittillsKr = sum(rows, function (r) { return r.cost; }), hittillsKwh = sum(rows, function (r) { return r.kwh; });
+  var senaste = hela.slice(-7);
+  var snittKr = senaste.length ? sum(senaste, function (r) { return r.cost; }) / senaste.length : null;
+  var snittKwh = senaste.length ? sum(senaste, function (r) { return r.kwh; }) / senaste.length : null;
+  var rest = dagar - hela.length;
+  var prognosKr = snittKr === null ? null : sum(hela, function (r) { return r.cost; }) + snittKr * rest;
+  var prognosKwh = snittKwh === null ? null : sum(hela, function (r) { return r.kwh; }) + snittKwh * rest;
+  // Samma månad i fjol (ligger i arkivet när den är äldre än ARCHIVE_DAYS).
+  var fKey = 'daily/' + (y - 1) + '-' + todayStr.slice(5, 7);
+  var fjol = readPart_(fKey) || readPart_(fKey, true);
+  var fRows = fjol && fjol.rows ? fjol.rows.filter(function (r) { return r.kwh !== undefined && r.kwh !== null; }) : [];
+  var ifjol = null;
+  if (fRows.length >= 20) {
+    var fHitt = fRows.filter(function (r) { return +String(r.date).slice(8, 10) <= idag; });
+    ifjol = {
+      kr: roundTo_(sum(fRows, function (r) { return r.cost; }), 0), kwh: roundTo_(sum(fRows, function (r) { return r.kwh; }), 0),
+      hittillsKr: roundTo_(sum(fHitt, function (r) { return r.cost; }), 0), hittillsKwh: roundTo_(sum(fHitt, function (r) { return r.kwh; }), 0),
+      dagKr: fRows.map(function (r) { return roundTo_(r.cost, 1); })
+    };
+  }
+  return {
+    manad: todayStr.slice(0, 7), dagar: dagar, dagarGatt: idag, helaDagar: hela.length,
+    hittillsKr: roundTo_(hittillsKr, 0), hittillsKwh: roundTo_(hittillsKwh, 0),
+    prognosKr: prognosKr === null ? null : roundTo_(prognosKr, 0), prognosKwh: prognosKwh === null ? null : roundTo_(prognosKwh, 0),
+    snittKrDag: snittKr === null ? null : roundTo_(snittKr, 1),
+    dagKr: rows.map(function (r) { return roundTo_(r.cost, 1); }),
+    ifjol: ifjol
+  };
 }
 
 /* Budgetblocket räknas om högst en gång i kvarten (ekonomin ändras bara vid import). */
