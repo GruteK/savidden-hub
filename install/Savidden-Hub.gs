@@ -2185,6 +2185,7 @@ var GH_REPO_ = 'GruteK/savidden-hub';
 var GH_BRANCH_ = 'main';
 var GH_DIR_ = 'backend/';
 var GH_QUIET_MS_ = 3 * 60000; // vänta tills det varit lugnt i 3 min, så flera pushar blir en version
+var GH_MAX_WAIT_MS_ = 12 * 60000; // men vänta aldrig längre än så när ändringar kommer tätt
 
 function jobGithubUpdate() {
   var lock = LockService.getScriptLock();
@@ -2214,7 +2215,12 @@ function githubUpdate_(force) {
       unsigned.slice(0, 5).join(', ') + '). Koden i skriptet är oförändrad.');
   }
   var when = Date.parse(commit.commit && commit.commit.committer && commit.commit.committer.date) || 0;
-  if (!force && Date.now() - when < GH_QUIET_MS_) return null; // nästa körning tar den
+  var waitingSince = Number(props.getProperty('GITHUB_WAITING_SINCE')) || 0;
+  if (!force && Date.now() - when < GH_QUIET_MS_) {
+    // Nästa körning tar den, utom när nya commits kommit hela tiden i över 12 minuter
+    if (!waitingSince) { props.setProperty('GITHUB_WAITING_SINCE', String(Date.now())); return null; }
+    if (Date.now() - waitingSince < GH_MAX_WAIT_MS_) return null;
+  }
 
   var tree = ghGet_('/repos/' + GH_REPO_ + '/git/trees/' + sha + '?recursive=1');
   var blobs = {};
@@ -2225,6 +2231,7 @@ function githubUpdate_(force) {
   });
   if (!force && props.getProperty('GITHUB_BLOBS') === JSON.stringify(blobs)) {
     props.setProperty('GITHUB_SHA', sha);
+    props.deleteProperty('GITHUB_WAITING_SINCE');
     return null; // ändringen gällde bara webbsidan
   }
 
@@ -2264,6 +2271,7 @@ function githubUpdate_(force) {
   }
   props.setProperty('GITHUB_SHA', sha);
   props.setProperty('GITHUB_INSTALLED_SHA', sha);
+  props.deleteProperty('GITHUB_WAITING_SINCE');
   props.setProperty('GITHUB_BLOBS', JSON.stringify(blobs));
   var note = version.versionNumber > 180 ? ' VARNING: ' + version.versionNumber + ' av 200 versioner använda.' : '';
   return 'Uppdaterad till GitHub ' + sha.slice(0, 7) + ' (version ' + version.versionNumber + ').' + note;
