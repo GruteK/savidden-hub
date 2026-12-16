@@ -1088,7 +1088,7 @@ function refreshNow_() {
   if (!prices || !prices.today.length || !isToday_(prices.today[0].t)) importPrices_();
   var vrm = null, vrmError = null;
   var vrmErrorCode = null;
-  try { vrm = vrmNow_(); } catch (err) { vrmError = err.message; vrmErrorCode = err.code || 'unavailable'; }
+  try { vrm = vrmNow_(); feedStoreDiag_(); } catch (err) { vrmError = err.message; vrmErrorCode = err.code || 'unavailable'; }
   var obj = { key: 'now', version: new Date().toISOString(), vrm: vrm, vrmError: vrmError, vrmErrorCode: vrmErrorCode };
   writeNow_(obj);
   return obj;
@@ -1341,12 +1341,14 @@ function feedSummary_(params) {
   params = params && typeof params === 'object' ? params : {};
   if (Number(params.v) !== 1) return apiSummary_();
   var include = Array.isArray(params.include) ? params.include : [];
-  var data = feedBuildV1_(include.indexOf('month') >= 0, include.indexOf('hours') >= 0);
+  var opts = {};
+  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
+  var data = feedBuildV1_(opts);
   if (params.since && params.since === data.version) return { notModified: true, version: data.version };
   return data;
 }
 
-function feedBuildV1_(withMonth, withHours) {
+function feedBuildV1_(opts) {
   var tz = 'Europe/Stockholm';
   var nowPart = readNow_();
   var prices = readPart_('prices') || { today: [], tomorrow: [] };
@@ -1379,13 +1381,17 @@ function feedBuildV1_(withMonth, withHours) {
       tibber: pricesFresh ? null : { code: 'no_data', msg: 'Dagens priser saknas' }
     }
   };
-  if (withHours) {
+  if (opts.hours) {
     var hourly = readPart_('hourly/' + todayStr) || { rows: [] };
     out.today.hours = hourly.rows.map(function (r) {
       return { h: Utilities.formatDate(new Date(r.from), tz, 'HH'), kwh: roundTo_(r.kwh, 1), kr: roundTo_(r.cost, 2) };
     });
   }
-  if (withMonth) {
+  if (opts.vrm) out.vrm = feedVrmBlock_(todayStr);
+  if (opts.tibber) out.tibber = feedTibberBlock_(todayStr);
+  if (opts.history) out.history = feedHistoryBlock_();
+  if (opts.cards) out.cards = feedCards_(out);
+  if (opts.month) {
     var sum = function (f) {
       var vals = month.rows.map(f).filter(function (v) { return v !== null && v !== undefined; });
       return vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) : null;
@@ -1485,6 +1491,174 @@ function roundTo_(v, decimals) {
   if (v === null || v === undefined || v === '' || isNaN(Number(v))) return null;
   var f = Math.pow(10, decimals);
   return Math.round(Number(v) * f) / f;
+}
+
+/* ---------- Detaljblock för GK Launcher (include "vrm", "tibber", "history", "cards") ---------- */
+
+/**
+ * VRM-koder som launcherns kort visar. Bara mätvärden: inga id, namn på installationen eller inställningar.
+ * Sparas av refreshNow_ (via feedStoreDiag_) så att feeden aldrig anropar VRM själv.
+ */
+var FEED_DIAG_CODES_ = ['PVP', 'Pdc', 'PVV', 'PVI', 'ScS', 'ScMm', 'ScI', 'ScOR', 'MCPT', 'MCPY', 'YT', 'YY', 'YU',
+  'ScERR', 'bs', 'SOC', 'bp', 'bst', 'bt', 'V', 'bv', 'I', 'bc', 'CE', 'ba', 'ca', 'TTG', 'H9', 'bT', 'H4', 'H5',
+  'H1', 'H7', 'H8', 'H22', 'H21', 'a1', 'o1', 'dc', 'OV1', 'OI1', 'OF', 'S', 'g1', 'IV1', 'II1', 'IF1', 'AI',
+  'AILIM', 'Agl'];
+
+/** Anropas av refreshNow_ efter vrmNow_ (diagnostiken ligger då redan i cache). Fel här stoppar aldrig nu-läget. */
+function feedStoreDiag_() {
+  try {
+    var wanted = {}, seen = {}, out = [];
+    FEED_DIAG_CODES_.forEach(function (c) { wanted[c] = true; });
+    vrmDiagnostics_().forEach(function (r) {
+      if (!wanted[r.code] || seen[r.code]) return;
+      seen[r.code] = true;
+      out.push({ c: r.code, r: r.raw === undefined ? null : r.raw, f: r.value === undefined ? null : String(r.value).slice(0, 40) });
+    });
+    var text = JSON.stringify({ at: new Date().toISOString(), d: out });
+    CacheService.getScriptCache().put('feed:diag', text, 21600);
+    if (text.length < 8000) PropertiesService.getScriptProperties().setProperty('FEED_DIAG', text);
+  } catch (e) { /* diagnostiken är bara extra */ }
+}
+
+function feedReadDiag_() {
+  var raw = CacheService.getScriptCache().get('feed:diag') || PropertiesService.getScriptProperties().getProperty('FEED_DIAG');
+  return raw ? JSON.parse(raw) : null;
+}
+
+/** VRM-serie-nycklar (samma som VRM:s stats) → fält i hubbens partitioner. */
+var FEED_VRM_SERIES_ = { Pc: 'solarToHouse', Pb: 'solarToBattery', Pg: 'solarToGrid', Gc: 'gridToHouse',
+  Gb: 'gridToBattery', Bc: 'batteryToHouse', Bg: 'batteryToGrid' };
+
+/** Rader → { Pc: [[ms, kWh], …], …, kwh: [[ms, husets kWh]] }, samma form som VRM:s stats-records. */
+function feedSeries_(rows, timeOf) {
+  var out = {};
+  Object.keys(FEED_VRM_SERIES_).forEach(function (k) { out[k] = []; });
+  out.kwh = [];
+  rows.forEach(function (r) {
+    var t = timeOf(r);
+    if (isNaN(t)) return;
+    var any = false;
+    Object.keys(FEED_VRM_SERIES_).forEach(function (k) {
+      var v = r[FEED_VRM_SERIES_[k]];
+      if (v !== null && v !== undefined) { out[k].push([t, roundTo_(v, 3)]); any = true; }
+    });
+    var house = r.house !== undefined && r.house !== null ? r.house : (any ? houseKwh_(r) : null);
+    if (house !== null) out.kwh.push([t, roundTo_(house, 3)]);
+  });
+  return out;
+}
+
+function feedVrmBlock_(todayStr) {
+  var tz = 'Europe/Stockholm';
+  var diag = feedReadDiag_();
+  var hourly = readPart_('hourly/' + todayStr) || { rows: [] };
+  // Dagar: från månadens början men minst 7 dagar bakåt (som launchern hämtade från VRM själv).
+  var from = Utilities.formatDate(new Date(Date.now() - 7 * 86400000), tz, 'yyyy-MM-dd');
+  if (from > todayStr.slice(0, 7) + '-01') from = todayStr.slice(0, 7) + '-01';
+  var months = [from.slice(0, 7)];
+  if (months[0] !== todayStr.slice(0, 7)) months.push(todayStr.slice(0, 7));
+  var days = [];
+  months.forEach(function (m) { days = days.concat((readPart_('daily/' + m) || { rows: [] }).rows); });
+  days = days.filter(function (r) { return r.date >= from && r.solar !== undefined; });
+  return {
+    diagAt: diag ? diag.at : null,
+    diag: diag ? diag.d : [],
+    hours: feedSeries_(hourly.rows.filter(function (r) { return r.house !== undefined || r.solar !== undefined; }),
+      function (r) { return Date.parse(r.from); }),
+    days: feedSeries_(days, function (r) { return dayStartMs_(r.date); })
+  };
+}
+
+/** Midnatt svensk tid för "yyyy-MM-dd" i millisekunder. */
+function dayStartMs_(date) {
+  var probe = new Date(date + 'T12:00:00Z');
+  var offset = Utilities.formatDate(probe, 'Europe/Stockholm', 'XXX'); // "+01:00" eller "+02:00"
+  return Date.parse(date + 'T00:00:00' + offset);
+}
+
+/** Tibber-blocket i samma form som Tibbers GraphQL-hem, så att launcherns befintliga kod kan läsa det. */
+function feedTibberBlock_(todayStr) {
+  var tz = 'Europe/Stockholm';
+  var prices = readPart_('prices') || { today: [], tomorrow: [] };
+  var all = prices.today.concat(prices.tomorrow || []);
+  var t = Date.now(), cur = null;
+  all.forEach(function (p) { if (Date.parse(p.t) <= t) cur = p; });
+  var gp = function (p) { return { total: roundTo_(p.p, 4), startsAt: p.t, level: p.l }; };
+  var yStr = Utilities.formatDate(new Date(Date.now() - 86400000), tz, 'yyyy-MM-dd');
+  var hourly = [];
+  [yStr, todayStr].forEach(function (d) {
+    (readPart_('hourly/' + d) || { rows: [] }).rows.forEach(function (r) {
+      if (r.kwh !== undefined && r.kwh !== null) hourly.push({ from: r.from, consumption: r.kwh, cost: r.cost === undefined ? null : r.cost });
+    });
+  });
+  var daily = [];
+  var monthStart = todayStr.slice(0, 7) + '-01';
+  (readPart_('daily/' + todayStr.slice(0, 7)) || { rows: [] }).rows.forEach(function (r) {
+    if (r.kwh !== undefined && r.kwh !== null && r.date >= monthStart) {
+      daily.push({ from: Utilities.formatDate(new Date(dayStartMs_(r.date)), tz, "yyyy-MM-dd'T'HH:mm:ss.SSSXXX"),
+        consumption: r.kwh, cost: r.cost === undefined ? null : r.cost });
+    }
+  });
+  var step = all.length > 1 ? (Date.parse(all[1].t) - Date.parse(all[0].t)) / 60000 : 60;
+  return {
+    quarter: step === 15,
+    home: {
+      appNickname: null,
+      currentSubscription: { priceInfo: {
+        current: cur ? Object.assign(gp(cur), { currency: 'SEK' }) : null,
+        today: prices.today.map(gp),
+        tomorrow: (prices.tomorrow || []).map(gp)
+      } },
+      hourly: { nodes: hourly },
+      daily: { nodes: daily }
+    }
+  };
+}
+
+/** Timpriser (kr/kWh) de senaste 14 dygnen från hubbens timpartitioner (Tibbers enhetspris per timme). */
+function feedHistoryBlock_() {
+  var tz = 'Europe/Stockholm', nodes = [];
+  for (var d = 14; d >= 0; d--) {
+    var key = 'hourly/' + Utilities.formatDate(new Date(Date.now() - d * 86400000), tz, 'yyyy-MM-dd');
+    (readPart_(key) || { rows: [] }).rows.forEach(function (r) {
+      if (r.unitPrice !== undefined && r.unitPrice !== null) nodes.push({ total: roundTo_(r.unitPrice, 4), startsAt: r.from });
+    });
+  }
+  return nodes;
+}
+
+/**
+ * Generiska kort. Launchern ritar dem rakt av i Mitt Flöde, så nya tjänster i hubben syns utan ny launcher.
+ * Fält: id, title, value, sub, level (good|warn|bad|info), icon, chart (tal), chartLabel, details [[etikett, värde]].
+ */
+function feedCards_(out) {
+  var cards = [];
+  var sv = function (x, d) { return x === null || x === undefined ? '–' : Number(x).toFixed(d).replace('.', ','); };
+  var levelOf = function (l) { return { VERY_CHEAP: 'good', CHEAP: 'good', NORMAL: 'info', EXPENSIVE: 'warn', VERY_EXPENSIVE: 'bad' }[l] || 'info'; };
+  var hm = function (iso) { return Utilities.formatDate(new Date(iso), 'Europe/Stockholm', 'HH:mm'); };
+  if (out.price && out.price.now) {
+    var c3 = out.price.cheapest && out.price.cheapest['3h'];
+    cards.push({ id: 'hub.price', title: 'Elpris nu', value: Math.round(out.price.now.p * 100) + ' öre/kWh',
+      sub: c3 ? 'Billigaste 3 h från ' + hm(c3.start) : null, level: levelOf(out.price.now.l), icon: 'bolt',
+      chart: out.price.today.map(function (p) { return Math.round(p.p * 100); }), chartLabel: 'Pris idag (öre/kWh)',
+      details: [['Snitt idag', Math.round(out.price.dayAvg * 100) + ' öre'], ['Lägst idag', Math.round(out.price.dayMin * 100) + ' öre'],
+        ['Högst idag', Math.round(out.price.dayMax * 100) + ' öre']] });
+  }
+  if (out.now) {
+    var g = out.now.gridW;
+    cards.push({ id: 'hub.home', title: 'Hemmet nu', value: sv(out.now.soc, 0) + ' %',
+      sub: 'Sol ' + sv(out.now.pvW, 0) + ' W · ' + (g === null ? 'nät –' : g > 30 ? 'köper ' + g + ' W' : g < -30 ? 'säljer ' + (-g) + ' W' : 'nät 0 W'),
+      level: out.stale ? 'warn' : 'info', icon: 'battery',
+      details: [['Förbrukning', sv(out.now.loadW, 0) + ' W'], ['Batteri', sv(out.now.batteryW, 0) + ' W']] });
+  }
+  if (out.today && (out.today.solarKwh !== null || out.today.usedKwh !== null)) {
+    cards.push({ id: 'hub.today', title: 'Idag', value: sv(out.today.usedKwh, 1) + ' kWh',
+      sub: 'Sol ' + sv(out.today.solarKwh, 1) + ' kWh' + (out.today.selfPct !== null ? ' · ' + out.today.selfPct + ' % eget' : ''),
+      level: 'info', icon: 'home',
+      details: [['Kostnad', out.today.costKr === null ? 'kommer i morgon' : sv(out.today.costKr, 2) + ' kr'],
+        ['Från nätet', sv(out.today.gridKwh, 1) + ' kWh']] });
+  }
+  return cards;
 }
 
 // ===== Uppdatera.js =====

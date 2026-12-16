@@ -25,6 +25,8 @@ POST <hubbens Apps Script-URL>          (följ 302-redirect, Content-Type: text/
 - `params.include`: valfria tunga block. Standard (utan include) = `now`, `price`, `today`, `yesterday`.
   - `"month"` lägger till `month` (dagar i innevarande månad).
   - `"hours"` lägger till `today.hours` (förbrukning per timme i dag).
+  - `"cards"` lägger till `cards`: generiska kort som launchern ritar rakt av (se nedan).
+  - `"vrm"`, `"tibber"`, `"history"`: detaljblock för GK Launchers befintliga widgets (se nedan).
 - `params.since`: senaste `version` klienten har. Om inget ändrats svarar servern `{ "notModified": true, "version": … }`.
   `version` är en kort hash av svarets innehåll (inte en tidsstämpel), så den byts bara när siffrorna ändras.
 
@@ -77,6 +79,36 @@ Fel hos Tibber eller VRM ger **aldrig** `ok:false`, bara `errors.tibber`/`errors
 `cheapest` räknar bara fönster som börjar nu eller senare (ett påbörjat kvarts- eller timpris räknas inte).
 
 Avrundning: effekter heltal W, energi 0,1 kWh, pris 3 decimaler, kronor 2 decimaler.
+
+## Generiska kort (`include: ["cards"]`)
+
+Hubben bestämmer innehållet. Launchern visar varje kort i Mitt Flöde utan att känna till tjänsten,
+så en ny tjänst i hubben syns i launchern utan ny launcher-version.
+
+```jsonc
+"cards": [ {
+  "id": "hub.price",            // stabilt id, prefix = tjänst
+  "title": "Elpris nu", "value": "84 öre/kWh", "sub": "Billigaste 3 h från 02:00",   // sub kan vara null
+  "level": "good",              // good | info | warn | bad
+  "icon": "bolt",               // samma ikonnamn som launcherns FeedCard (bolt, sun, battery, home, chart, clock …)
+  "chart": [84, 80, 77],        // valfri minikurva
+  "chartLabel": "Pris idag (öre/kWh)",
+  "details": [["Snitt idag", "97 öre"]]   // valfria rader i det öppnade kortet
+} ]
+```
+
+## Detaljblock för GK Launchers widgets
+
+För att launcherns befintliga widgets (Sol, Elpris, Energi, Eltips, analyser) ska kunna byta källa utan att
+skrivas om har blocken **samma form som Tibbers och VRM:s egna svar**:
+
+- `vrm.diag`: `[{ "c": "bs", "r": 87.2, "f": "87.2 %" }]`, en allowlist av VRM-diagnostikkoder (bara mätvärden,
+  inga id eller inställningar), sparad av nu-triggern. `vrm.diagAt` = när.
+- `vrm.hours` / `vrm.days`: `{ "Pc": [[ms, kWh], …], "Pb", "Pg", "Gc", "Gb", "Bc", "Bg", "kwh" }` som VRM:s stats-records.
+  `hours` = i dag per timme, `days` = från månadens början men minst 7 dagar bakåt.
+- `tibber.quarter` (kvartspriser) och `tibber.home`: som Tibbers GraphQL-hem
+  (`currentSubscription.priceInfo.{current,today,tomorrow}`, `hourly.nodes` sedan i går, `daily.nodes` denna månad).
+- `history`: `[{ "total": 0.91, "startsAt": "…" }]`, timpriser 14 dygn bakåt. Tyngst, hämta högst en gång i timmen.
 
 ## Regler (gäller alla versioner)
 

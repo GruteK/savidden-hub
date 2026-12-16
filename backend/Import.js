@@ -194,7 +194,7 @@ function refreshNow_() {
   if (!prices || !prices.today.length || !isToday_(prices.today[0].t)) importPrices_();
   var vrm = null, vrmError = null;
   var vrmErrorCode = null;
-  try { vrm = vrmNow_(); } catch (err) { vrmError = err.message; vrmErrorCode = err.code || 'unavailable'; }
+  try { vrm = vrmNow_(); feedStoreDiag_(); } catch (err) { vrmError = err.message; vrmErrorCode = err.code || 'unavailable'; }
   var obj = { key: 'now', version: new Date().toISOString(), vrm: vrm, vrmError: vrmError, vrmErrorCode: vrmErrorCode };
   writeNow_(obj);
   return obj;
