@@ -280,3 +280,13 @@ html[data-mode="mobile"] .kort-inne { padding: 0 14px 14px; }
 html[data-mode="mobile"] .kort-info, html[data-mode="mobile"] .legend { display: none; }
 html[data-mode="mobile"] .mv { min-width: 52px; }
 html[data-mode="mobile"] .card .value { font-size: 1.35em; }
+
+/* ---------- Avdelningen Ekonomi ---------- */
+.eko .calc { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.eko .calc #et-sok { flex: 1 1 280px; min-width: 220px; width: auto; }
+.eko .calc input[type=date] { width: auto; }
+.eko table th:not(.num), .eko table td:not(.num) { text-align: left; }
+.eko table .num { text-align: right; }
+.eko .kort h3 { margin: 8px 0 0; font: 600 13px Inter, sans-serif; letter-spacing: .4px; }
+.eko .sidhuvud .filter button { padding: 6px 10px; }
+html[data-mode="mobile"] body.eko #tabs .mv span { display: none; }

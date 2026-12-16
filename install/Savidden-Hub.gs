@@ -2219,6 +2219,621 @@ function ensureDeployment_() {
   return 'https://script.google.com/macros/s/' + id + '/exec';
 }
 
+// ===== Ekonomi.js =====
+/**
+ * Avdelningen Ekonomi: läs-API som bygger på hubbens egna JSON-filer (se EkoData.js).
+ *
+ * Kalkylarken används bara vid flytten. Deras id:n ligger i Script Property EKO_KONFIG (JSON) och
+ * finns aldrig i koden:
+ *   {
+ *     "gemensam": "<ark-id>",
+ *     "personer": [
+ *       { "id": "<hubbens användarnamn>", "namn": "<visningsnamn>", "ark": "<ark-id>",
+ *         "overforing": "<regex: överföring till de gemensamma kontona>",
+ *         "konton": [ { "flik": "<flik>", "typ": "bank|swed|avanza", "namn": "<visningsnamn>" } ] }
+ *     ]
+ *   }
+ * Personernas ordning följer gemensamma inställningarna C11 (första) och C12 (andra).
+ * Alla inloggade hubbanvändare ser hela ekonomin (Niklas 2026-12-16).
+ */
+
+var EKO_CACHE_TTL_ = 21600;
+var EKO_OV_ = { flik: 'Egna kategorier', forsta: 7, sista: 300 };
+var EKO_LABEL_EXT_ = 'Utökade inställningar (JSON)';
+var EKO_DEF_MERGE_ = 'youtube* = YouTube';
+
+/* Arkens id:n, bara för flytten och kontrollen. */
+function ekoKonfig_() {
+  var raw = PropertiesService.getScriptProperties().getProperty('EKO_KONFIG');
+  if (!raw) throw httpError_(503, 'Lägg in EKO_KONFIG i hubbens Script Properties först.');
+  var k;
+  try { k = JSON.parse(raw); } catch (e) { throw httpError_(503, 'EKO_KONFIG är inte giltig JSON.'); }
+  if (!k || !k.gemensam || !Array.isArray(k.personer) || !k.personer.length) throw httpError_(503, 'EKO_KONFIG saknar gemensam eller personer.');
+  k.personer.forEach(function (p) { p.id = normalizeUser_(p.id); p.konton = Array.isArray(p.konton) ? p.konton : []; });
+  return k;
+}
+/* Personer och konton efter flytten. */
+function ekoKonfigJson_() {
+  var k = ekoLas_('konfig');
+  if (!k) throw httpError_(409, 'Ekonomin är inte flyttad till hubben än.');
+  return k;
+}
+
+/* ---------- hjälpare (samma tolkning som gamla appen) ---------- */
+function ekoIso_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, 'Europe/Stockholm', 'yyyy-MM-dd');
+  var m = String(v == null ? '' : v).trim().match(/(\d{4})-(\d{2})-(\d{2})/);
+  return m ? m[0] : '';
+}
+function ekoNum_(v) {
+  if (typeof v === 'number') return v;
+  var s = String(v == null ? '' : v).replace(/[−–]/g, '-').replace(/[\s ]/g, '').replace(/kr$/i, '');
+  if (s === '') return null;
+  if (s.indexOf(',') > -1 && s.indexOf('.') > -1) s = s.replace(/\./g, '');
+  s = s.replace(',', '.');
+  var n = parseFloat(s);
+  return isNaN(n) ? null : n;
+}
+function ekoTxt_(v) { return String(v == null ? '' : v).trim(); }
+function ekoN2_(v) { var x = ekoNum_(v); return x === null ? '' : Math.round(x * 100) / 100; }
+function ekoOvKey_(date, desc, amt) { return ekoIso_(date) + '|' + ekoTxt_(desc) + '|' + ekoN2_(amt); }
+function ekoEsc_(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+/* Gzippad JSON i skriptcachen, i bitar under 100 kB, nyckel med datans version. */
+function ekoCachePut_(name, obj) {
+  try {
+    var z = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(obj), 'application/octet-stream', 'x')).getBytes());
+    var n = Math.ceil(z.length / 90000), m = {};
+    m['eko:' + name + ':n'] = String(n);
+    for (var i = 0; i < n; i++) m['eko:' + name + ':' + i] = z.substr(i * 90000, 90000);
+    CacheService.getScriptCache().putAll(m, EKO_CACHE_TTL_);
+  } catch (e) { /* för stort eller cachen nere: räkna om nästa gång */ }
+}
+function ekoCacheGet_(name) {
+  try {
+    var c = CacheService.getScriptCache(), n = +c.get('eko:' + name + ':n');
+    if (!n) return null;
+    var keys = [];
+    for (var i = 0; i < n; i++) keys.push('eko:' + name + ':' + i);
+    var got = c.getAll(keys), z = '';
+    for (var j = 0; j < n; j++) { var p = got['eko:' + name + ':' + j]; if (p == null) return null; z += p; }
+    return JSON.parse(Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(z), 'application/x-gzip', 'x')).getDataAsString());
+  } catch (e) { return null; }
+}
+function ekoCached_(name, params, fn) {
+  var key = name + ':' + ekoVersion_();
+  if (!params.force) { var hit = ekoCacheGet_(key); if (hit) return hit; }
+  var res = fn();
+  res.version = ekoVersion_();
+  ekoCachePut_(key, res);
+  return res;
+}
+
+/* ---------- inställningar ---------- */
+function ekoInst_() { return ekoLas_('installningar', { celler: {}, etiketter: {} }); }
+function ekoExt_(inst) {
+  var o = {};
+  try { var s = (inst.etiketter || {})[EKO_LABEL_EXT_]; if (s) o = JSON.parse(s); } catch (e) { o = {}; }
+  var ex = o.external || {};
+  return {
+    external: { names: ekoTxt_(ex.names).replace(/[\r\n]+/g, '|').slice(0, 400), income: !!ex.income },
+    merge: o.merge === undefined || o.merge === null ? EKO_DEF_MERGE_ : ekoTxt_(o.merge).replace(/\r/g, '').slice(0, 1500)
+  };
+}
+function ekoMergeRegler_(s) {
+  var out = [];
+  String(s || '').split(/\n+/).forEach(function (l) {
+    var i = l.indexOf('='); if (i < 1) return;
+    var f = ekoTxt_(l.slice(0, i)).toLowerCase(), t = ekoTxt_(l.slice(i + 1)); if (!f || !t) return;
+    var pre = f.charAt(f.length - 1) === '*'; if (pre) f = f.slice(0, -1);
+    if (f) out.push({ f: f, pre: pre, t: t });
+  });
+  return out;
+}
+function ekoMergeNamn_(rules, v) {
+  var l = String(v || '').toLowerCase();
+  for (var i = 0; i < rules.length; i++) { if (rules[i].pre ? l.indexOf(rules[i].f) === 0 : l === rules[i].f) return rules[i].t; }
+  return v;
+}
+
+/* ---------- gemensamma kontona ---------- */
+function ekoKontoRoll_(konfig, roll) {
+  return konfig.konton.filter(function (k) { return k.agare === 'gem' && k.roll === roll; })[0] || null;
+}
+function ekoIcaRader_(konto) {
+  if (!konto) return [];
+  var out = [];
+  (ekoLas_('tx-' + konto.id, { rader: [] }).rader || []).forEach(function (r) {
+    var dt = ekoIso_(r[0]), a = ekoNum_(r[3]);
+    if (dt && a !== null) out.push([dt, ekoTxt_(r[1]).replace(/\s+/g, ' '), ekoTxt_(r[2]), a]);
+  });
+  return out;
+}
+
+/* Köp och avgifter på det gemensamma kontot blir utgifter. Kategori och inköpsställe lånas från hur liknande köp
+ * kategoriserats hos personerna. */
+function ekoIcaUtgifter_(ica, personal, defCat, src, ext) {
+  var memo = {}, rows = [];
+  function guess(text) {
+    var key = text.toLowerCase().slice(0, 11);
+    if (memo[key]) return memo[key];
+    var votes = {}, best = null;
+    personal.forEach(function (r) {
+      if (r[4] !== 'Utgift' || String(r[1]).toLowerCase().indexOf(key) < 0) return;
+      var k = r[3] + '|' + r[2];
+      votes[k] = (votes[k] || 0) + 1;
+      if (!best || votes[k] > votes[best]) best = k;
+    });
+    var res = best ? { cat: best.split('|')[0], co: best.split('|').slice(1).join('|') } : { cat: defCat, co: text };
+    memo[key] = res;
+    return res;
+  }
+  ica.forEach(function (r) {
+    var typ = r[2], a = r[3];
+    if (src === 'rak') {
+      if (a < 0) { var gr = guess(r[1]); rows.push([r[0], r[1], gr.co, gr.cat, 'Utgift', a, 0, '', '', 0, 0, 'rak']); }
+    } else if (ext && a > 0 && ext.rx.test(r[1])) rows.push([r[0], r[1], r[1], ext.cat, 'Inkomst', a, 0, '', '', 0, 0, 'ica']);
+    else if (typ === 'Korttransaktion' && a < 0) { var g = guess(r[1]); rows.push([r[0], r[1], g.co, g.cat, 'Utgift', a, 0, '', '', 0, 0, 'ica']); }
+    else if (/^avgift/i.test(r[1]) && a < 0) rows.push([r[0], r[1], 'ICA Banken', 'Försäkring & Avgifter', 'Utgift', a, 0, '', '', 0, 0, 'ica']);
+  });
+  return rows;
+}
+
+function ekoGemAndringar_(rows) {
+  if (!rows.length) return;
+  var rules = [];
+  (ekoLas_('regler-gem', { regler: [] }).regler || []).forEach(function (r) {
+    if (ekoTxt_(r[0])) { try { rules.push({ rx: new RegExp(ekoTxt_(r[0]), 'i'), co: ekoTxt_(r[1]), cat: ekoTxt_(r[2]) }); } catch (e) { /* ogiltigt mönster */ } }
+  });
+  var ov = ekoEgnaKarta_('gem');
+  rows.forEach(function (r) {
+    for (var i = 0; i < rules.length; i++) {
+      if (rules[i].rx.test(r[1])) { if (rules[i].co) r[2] = rules[i].co; if (rules[i].cat) r[3] = rules[i].cat; break; }
+    }
+    var o = ov[ekoOvKey_(r[0], r[1], r[5])];
+    if (!o) return;
+    if (o.cat) { r[3] = o.cat; r[6] = 1; if (o.cat === 'Intern överföring') { r[10] = 1; r[4] = 'Överföring'; } }
+    if (o.newco) { r[2] = o.newco; r[9] = 1; }
+    r[7] = o.own; r[8] = o.note;
+  });
+}
+
+/* Transaktioner som flyttats till företaget (Källa = "<person>:<nyckel>") räknas inte som privata. */
+function ekoForetagNycklar_() {
+  var out = {}, f = ekoLas_('foretag', {});
+  ['sales', 'costs'].forEach(function (kind) { (f[kind] || []).forEach(function (r) { var x = ekoTxt_(r.src); if (x) out[x] = 1; }); });
+  return out;
+}
+
+/* ---------- Transaktioner ----------
+ * Rad: [datum, beskrivning, företag, kategori, typ, belopp, egenKategori(0/1), egenBeskrivning, anteckning,
+ *       egetFöretag(0/1), räknasInte(0/1: intern överföring eller företaget), källa ('ica'|'rak' för gemensamma)]
+ */
+function ekoTransaktioner_(params) {
+  return ekoCached_('trans', params, function () {
+    var konfig = ekoKonfigJson_(), inst = ekoInst_(), c = inst.celler || {};
+    var on = ekoTxt_(c.C10).toLowerCase() === 'ja';
+    var rx = [c.C11, c.C12].map(function (p) {
+      try { return (on && p) ? new RegExp(String(p), 'i') : null; } catch (e) { return null; }
+    });
+    var ext = ekoExt_(inst), extRx = null;
+    if (ext.external.income && ext.external.names) {
+      var nm = ext.external.names.split('|').map(function (z) { return ekoEsc_(ekoTxt_(z)); }).filter(function (z) { return z.length >= 2; });
+      if (nm.length) try { extRx = new RegExp(nm.join('|'), 'i'); } catch (e) { extRx = null; }
+    }
+    var ica = ekoIcaRader_(ekoKontoRoll_(konfig, 'ica')), rak = ekoIcaRader_(ekoKontoRoll_(konfig, 'rak'));
+    var start = ica.length ? ica.reduce(function (m, r) { return r[0] < m ? r[0] : m; }, '9999-99-99') : '';
+    var bizKeys = ekoForetagNycklar_();
+    var out = { personer: [], gemensam: [], kategorier: {}, standard: {} }, alla = [];
+    konfig.personer.forEach(function (p, i) {
+      var t = ekoKategorisera_(konfig, p.id), over = null;
+      try { over = p.overforing ? new RegExp(String(p.overforing), 'i') : null; } catch (e) { over = null; }
+      t.rows.forEach(function (r) {
+        var food = start && r[0] >= start && over && over.test(r[1]);
+        var isBiz = bizKeys[p.id + ':' + ekoOvKey_(r[0], r[1], r[5])];
+        if (isBiz) r[4] = 'Företaget';
+        r.push((rx[i] && rx[i].test(r[1])) || food || isBiz ? 1 : 0);
+      });
+      out.personer.push({ id: p.id, namn: p.namn, rader: t.rows });
+      out.kategorier[p.id] = t.cats;
+      out.standard[p.id] = t.defs;
+      alla = alla.concat(t.rows);
+    });
+    var sist = konfig.personer[konfig.personer.length - 1].id, forst = konfig.personer[0].id;
+    var defExp = out.standard[sist].exp || out.standard[forst].exp || 'Övrigt';
+    var defInc = out.standard[sist].inc || out.standard[forst].inc || 'Övriga inkomster';
+    out.gemensam = ekoIcaUtgifter_(ica, alla, defExp, 'ica', extRx ? { rx: extRx, cat: defInc } : null)
+      .concat(ekoIcaUtgifter_(rak, alla, 'Räkningar', 'rak'));
+    ekoGemAndringar_(out.gemensam);
+    var mr = ekoMergeRegler_(ext.merge);
+    if (mr.length) {
+      out.personer.concat([{ id: '_gem', rader: out.gemensam }]).forEach(function (p) {
+        p.rader.forEach(function (r) { r[2] = ekoMergeNamn_(mr, r[2]); r[3] = ekoMergeNamn_(mr, r[3]); });
+        if (out.kategorier[p.id]) {
+          var cs = {}; out.kategorier[p.id].forEach(function (n) { cs[ekoMergeNamn_(mr, n)] = 1; });
+          out.kategorier[p.id] = Object.keys(cs).sort();
+        }
+      });
+    }
+    var gc = {}; alla.forEach(function (r) { if (r[3]) gc[r[3]] = 1; });
+    out.kategorier.gemensam = Object.keys(gc).sort();
+    return out;
+  });
+}
+
+/* ---------- Konton: senaste datum, saldo och per månad för varje konto ---------- */
+function ekoKontoManader_(rows) {
+  // rows: {d, a, s}
+  var M = {};
+  rows.forEach(function (r) {
+    var key = r.d.slice(0, 7), m = M[key] || (M[key] = { inn: 0, ut: 0, n: 0, last: '', rs: [] });
+    if (r.a >= 0) m.inn += r.a; else m.ut += -r.a;
+    m.n++;
+    if (r.d > m.last) { m.last = r.d; m.rs = []; }
+    if (r.d === m.last) m.rs.push(r);
+  });
+  return Object.keys(M).sort().map(function (key) {
+    var m = M[key], rs = m.rs.filter(function (r) { return r.s !== null; });
+    // sista raden den dagen = raden vars saldo inte är utgångssaldo för någon annan rad samma dag
+    var prev = {}; rs.forEach(function (r) { prev[Math.round((r.s - r.a) * 100)] = 1; });
+    var fin = rs.filter(function (r) { return !prev[Math.round(r.s * 100)]; })[0] || rs[0];
+    return { m: key, inn: Math.round(m.inn * 100) / 100, ut: Math.round(m.ut * 100) / 100, n: m.n, saldo: fin ? fin.s : null, sist: m.last };
+  });
+}
+function ekoKonton_(params) {
+  return ekoCached_('konton', params, function () {
+    var konfig = ekoKonfigJson_(), out = { konton: [] };
+    konfig.konton.forEach(function (k) {
+      var rows = [];
+      (ekoLas_('tx-' + k.id, { rader: [] }).rader || []).forEach(function (r) {
+        var dt, a, s;
+        if (k.typ === 'swed') { dt = ekoIso_(r[1]); a = ekoNum_(r[6]); s = ekoNum_(r[7]); }
+        else if (k.typ === 'avanza') { dt = ekoIso_(r[0]); a = ekoNum_(r[6]); s = null; }
+        else if (k.typ === 'ica') { dt = ekoIso_(r[0]); a = ekoNum_(r[3]); s = ekoNum_(r[4]); }
+        else { dt = ekoIso_(r[0]); a = ekoNum_(r[2]); s = ekoNum_(r[3]); }
+        if (dt && a !== null) rows.push({ d: dt, a: a, s: s });
+      });
+      var man = ekoKontoManader_(rows), lm = man[man.length - 1];
+      out.konton.push({ id: k.id, agare: k.agare, namn: k.namn, typ: k.typ, roll: k.roll || '', antal: rows.length,
+        senast: lm ? { d: lm.sist, saldo: lm.saldo } : null, manader: man.slice(-24) });
+    });
+    return out;
+  });
+}
+
+/* ---------- Sparande: ögonblicksbilden av fliken Sparande (fas 1) ---------- */
+function ekoSparandeTolka_(snap) {
+  var o = { rutor: [], konton: [], totalt: 0, mal: [], ar: [], fel: '' };
+  if (!snap) { o.fel = 'Inget sparande sparat.'; return o; }
+  var v = snap.varden, d = snap.visas, fm = snap.formler, n = d.length, i;
+  if (n >= 6) [1, 3, 5, 7].forEach(function (c) { if (d[3][c]) o.rutor.push({ l: d[3][c], v: d[4][c], s: d[5][c] }); });
+  var h = -1;
+  for (i = 0; i < n; i++) { if (d[i][1] === 'Konto') { h = i; break; } }
+  if (h >= 0) {
+    for (i = h + 1; i < n; i++) {
+      if (d[i][1] === 'Totalt') { o.totalt = ekoNum_(v[i][6]) || 0; break; }
+      if (!d[i][1]) continue;
+      var val = typeof v[i][6] === 'number' ? v[i][6] : (ekoNum_(d[i][6]) || 0);
+      o.konton.push({ rad: i + 1, auto: !!fm[i][3], n: d[i][1], t: d[i][2], v: val, andel: d[i][7], senast: d[i][8], per: d[i][4], dagar: d[i][10], hur: d[i][9] });
+    }
+  }
+  var g = -1;
+  for (i = 0; i < n; i++) { if (d[i][1] === 'Sparmål') { g = i; break; } }
+  if (g >= 0) for (i = g + 1; i < n; i++) { if (/^Takten bygger/.test(d[i][1])) break; if (d[i][1] && d[i][2]) o.mal.push({ l: d[i][1], v: d[i][2] }); }
+  var y = -1;
+  for (i = 0; i < n; i++) { if (d[i][1] === 'Värdeökning år för år') { y = i; break; } }
+  if (y >= 0 && y + 1 < n) {
+    o.arRubrik = [d[y + 1][1], d[y + 1][2], d[y + 1][3], d[y + 1][4]];
+    for (i = y + 2; i < n; i++) {
+      if (!d[i][1]) { if (o.ar.length) break; else continue; }
+      o.ar.push([d[i][1], d[i][2], d[i][3], d[i][4]]);
+      if (d[i][1] === 'Totalt') break;
+    }
+  }
+  return o;
+}
+function ekoSparande_(params) {
+  return ekoCached_('sparande', params, function () {
+    var konfig = ekoKonfigJson_(), out = { personer: [] };
+    konfig.personer.forEach(function (p) { var o = ekoSparandeTolka_(ekoLas_('sparande-' + p.id)); o.id = p.id; o.namn = p.namn; out.personer.push(o); });
+    out.gemensam = ekoSparandeTolka_(ekoLas_('sparande-gem'));
+    out.gemensam.namn = 'Gemensamt';
+    out.ogonblick = konfig.flyttad;
+    return out;
+  });
+}
+
+/* ---------- Skatt: Avanza-transaktioner per år och konto ---------- */
+function ekoSkatt_(params) {
+  return ekoCached_('skatt', params, function () {
+    var konfig = ekoKonfigJson_(), out = { personer: [] };
+    konfig.personer.forEach(function (p) {
+      var konton = konfig.konton.filter(function (k) { return k.agare === p.id && k.typ === 'avanza'; });
+      if (!konton.length) return;
+      var o = { id: p.id, namn: p.namn, ar: {} };
+      konton.forEach(function (k) {
+        (ekoLas_('tx-' + k.id, { rader: [] }).rader || []).forEach(function (r) {
+          var dt = ekoIso_(r[0]), am = ekoNum_(r[6]);
+          if (!dt || am === null) return;
+          var y = dt.slice(0, 4), typ = ekoTxt_(r[2]) || 'Okänd', ko = ekoTxt_(r[1]) || 'Okänt konto';
+          var Y = o.ar[y] || (o.ar[y] = { typer: {}, konton: {} });
+          var T = Y.typer[typ] || (Y.typer[typ] = { s: 0, n: 0 }); T.s += am; T.n++;
+          var A = Y.konton[ko] || (Y.konton[ko] = { inn: 0, ut: 0, ranta: 0, skatt: 0, res: 0, n: 0 }); A.n++;
+          if (/ins[aä]ttning/i.test(typ)) A.inn += am;
+          else if (/uttag/i.test(typ)) A.ut += Math.abs(am);
+          else if (/ränta/i.test(typ) && !/skatt/i.test(typ)) A.ranta += am;
+          else if (/skatt/i.test(typ)) A.skatt += am;
+          var rs = ekoNum_(r[12]); if (rs !== null && /s[äa]lj/i.test(typ)) A.res += rs;
+        });
+      });
+      out.personer.push(o);
+    });
+    return out;
+  });
+}
+
+/* ---------- Företaget ---------- */
+function ekoForetag_() { var f = ekoLas_('foretag', {}); f.version = ekoVersion_(); return f; }
+
+/* Vem som är inloggad och vilka personer som finns, för att visa "dina" siffror först. */
+function ekoStart_(session) {
+  var konfig = ekoLas_('konfig');
+  if (!konfig) return { flyttad: false, agare: session.user === hubOwner_(), konfigurerad: !!prop_('EKO_KONFIG') };
+  return { flyttad: true, flyttadTid: konfig.flyttad, jag: session.user, agare: session.user === hubOwner_(), version: ekoVersion_(),
+    personer: konfig.personer.map(function (p) { return { id: p.id, namn: p.namn }; }) };
+}
+
+// ===== EkoData.js =====
+/**
+ * Ekonomi: lagring i hubbens egna JSON-filer och regelmotorn som ersätter kalkylarkens formler.
+ *
+ * Filer i Drive-mappen data/eko/ (bara ägarens Drive, aldrig i repot):
+ *   konfig.json               { personer: [{id, namn, overforing}], konton: [{id, agare, namn, typ}] }
+ *   tx-<konto>.json           { rader: [[...kolumner som i banken...]] }  hela historiken per konto
+ *   regler-<agare>.json       personer: { sparande, defInk, defUtg, defStalle, inkomst:[[m,k]], utgift:[[m,k]], stallen:[[m,n]] }
+ *                             gem:      { regler: [[mönster, inköpsställe, kategori]] }
+ *   egna-<agare>.json         { rader: [[datum, företag, beskrivning, kategori, typ, belopp, egen beskr, anteckning, nytt företag]] }
+ *   installningar.json        { celler: {C10, C11, C12}, etiketter: {etikett: värde} }  (gemensamma inställningar)
+ *   sparande-<agare>.json     ögonblicksbild av fliken Sparande (fas 1)
+ *   foretag.json              { sales, costs, made, inv, prods } listor med objekt
+ *
+ * <agare> är en persons id (hubbens användarnamn) eller "gem" för de gemensamma kontona.
+ *
+ * Flytten (ekoMigrera_) läser kalkylarken EN gång och rör dem inte. Arkens id:n behövs bara då och läses
+ * från Script Property EKO_KONFIG (se Ekonomi.js), aldrig från koden.
+ */
+
+var EKO_NAMN_RE_ = /^[a-z0-9åäö._ -]{1,60}$/;
+
+/* ---------- lagring ---------- */
+function ekoMapp_() { return dataFolder_('eko'); }
+function ekoFilId_(namn) {
+  var ck = 'id:eko:' + namn, cache = CacheService.getScriptCache(), id = cache.get(ck);
+  if (id) { try { return DriveApp.getFileById(id); } catch (e) { cache.remove(ck); } }
+  var it = ekoMapp_().getFilesByName(namn + '.json');
+  if (!it.hasNext()) return null;
+  var f = it.next();
+  cache.put(ck, f.getId(), 21600);
+  return f;
+}
+function ekoLas_(namn, standard) {
+  if (!EKO_NAMN_RE_.test(namn)) throw httpError_(400, 'Ogiltigt filnamn');
+  var f = ekoFilId_(namn);
+  if (!f) return standard === undefined ? null : standard;
+  return JSON.parse(f.getBlob().getDataAsString('UTF-8'));
+}
+function ekoSkriv_(namn, obj) {
+  if (!EKO_NAMN_RE_.test(namn)) throw httpError_(400, 'Ogiltigt filnamn');
+  var text = JSON.stringify(obj), f = ekoFilId_(namn);
+  if (f) f.setContent(text);
+  else ekoMapp_().createFile(namn + '.json', text, 'application/json');
+  ekoNyVersion_();
+}
+/* Versionen ändras vid varje skrivning och styr cachen för beräknade svar. */
+function ekoVersion_() { return PropertiesService.getScriptProperties().getProperty('EKO_VERSION') || '0'; }
+function ekoNyVersion_() { PropertiesService.getScriptProperties().setProperty('EKO_VERSION', String(Date.now())); }
+
+/* ---------- regelmotorn (samma resultat som formlerna i fliken AI) ---------- */
+/* Mönster som i arket: flera sökord med |, * är ett vanligt tecken, skiftlägesokänsligt. Tomt mönster träffar inget. */
+function ekoMonster_(p) {
+  var c = ekoTxt_(p).replace(/\s*\|\s*/g, '|').replace(/\|+/g, '|').replace(/^\||\|$/g, '').replace(/(^|[^\\])\*/g, '$1[*]');
+  if (!c) return null;
+  try { return new RegExp(c, 'i'); } catch (e) { return null; }
+}
+function ekoTraff_(rx, text) { return !!(rx && rx.test(String(text))); }
+
+function ekoKompileraRegler_(r) {
+  r = r || {};
+  function lista(l) { return (l || []).map(function (x) { return { rx: ekoMonster_(x[0]), v: ekoTxt_(x[1]) }; }).filter(function (x) { return x.rx; }); }
+  return {
+    sparande: ekoMonster_(r.sparande),
+    defInk: ekoTxt_(r.defInk) || 'Övriga inkomster', defUtg: ekoTxt_(r.defUtg) || 'Övrigt', defStalle: ekoTxt_(r.defStalle) || 'Övriga inköp',
+    inkomst: lista(r.inkomst), utgift: lista(r.utgift), stallen: lista(r.stallen)
+  };
+}
+function ekoForsta_(lista, text) {
+  for (var i = 0; i < lista.length; i++) { if (ekoTraff_(lista[i].rx, text)) return lista[i].v; }
+  return null;
+}
+
+/* Egna ändringar per nyckel datum|beskrivning|belopp. */
+function ekoEgnaKarta_(agare) {
+  var map = {};
+  (ekoLas_('egna-' + agare, { rader: [] }).rader || []).forEach(function (v) {
+    map[ekoOvKey_(v[0], v[2], v[5])] = { co: ekoTxt_(v[1]), cat: ekoTxt_(v[3]), own: ekoTxt_(v[6]), note: ekoTxt_(v[7]), newco: ekoTxt_(v[8]) };
+  });
+  return map;
+}
+
+/* En persons transaktioner i den form fliken AI hade: [datum, beskrivning, belopp, saldo, konto]. */
+function ekoPersonKallor_(konfig, pid) {
+  var out = [];
+  konfig.konton.filter(function (k) { return k.agare === pid && (k.typ === 'bank' || k.typ === 'swed'); }).forEach(function (k) {
+    (ekoLas_('tx-' + k.id, { rader: [] }).rader || []).forEach(function (r) {
+      if (k.typ === 'bank') {
+        if (ekoIso_(r[0])) out.push([ekoIso_(r[0]), ekoTxt_(r[1]), ekoNum_(r[2]) || 0, ekoNum_(r[3]), k.namn]);
+      } else {
+        var dt = ekoIso_(r[1]);
+        if (!dt) return;
+        var b = ekoTxt_(r[5]), e = ekoTxt_(r[4]);
+        out.push([dt, (b + (e === '' || b.indexOf(e) >= 0 ? '' : ' ' + e)).trim(), ekoNum_(r[6]) || 0, ekoNum_(r[7]), k.namn]);
+      }
+    });
+  });
+  // Nyast först, och i samma ordning som banken inom samma dag
+  return out.map(function (r, i) { return { r: r, i: i }; })
+    .sort(function (a, b) { return a.r[0] < b.r[0] ? 1 : a.r[0] > b.r[0] ? -1 : a.i - b.i; })
+    .map(function (x) { return x.r; });
+}
+
+/* Kategoriserade rader för en person:
+ * [datum, beskrivning, företag, kategori, typ, belopp, egenKat(0/1), egenBeskr, anteckning, egetFtg(0/1)] */
+function ekoKategorisera_(konfig, pid) {
+  var R = ekoKompileraRegler_(ekoLas_('regler-' + pid, {})), ov = ekoEgnaKarta_(pid), cats = {}, rows = [];
+  ekoPersonKallor_(konfig, pid).forEach(function (s) {
+    var dt = s[0], d = s[1], b = s[2], o = ov[ekoOvKey_(dt, d, b)];
+    var typ = o && o.cat === 'Intern överföring' ? 'Överföring' : ekoTraff_(R.sparande, d) ? 'Sparande' : b < 0 ? 'Utgift' : 'Inkomst';
+    var kat = b > 0 ? (ekoForsta_(R.inkomst, d) || R.defInk) : ekoTraff_(R.sparande, d) ? 'Sparande' : (ekoForsta_(R.utgift, d) || R.defUtg);
+    if (o && o.cat) kat = o.cat;
+    var stalle = o && o.newco ? o.newco : (ekoForsta_(R.stallen, d) || R.defStalle);
+    if (kat) cats[kat] = 1;
+    rows.push([dt, d, stalle, kat, typ, b, o && o.cat ? 1 : 0, o ? o.own : '', o ? o.note : '', o && o.newco ? 1 : 0]);
+  });
+  return { rows: rows, cats: Object.keys(cats).sort(function (x, y) { return x.localeCompare(y, 'sv'); }), defs: { inc: R.defInk, exp: R.defUtg, place: R.defStalle } };
+}
+
+/* ---------- flytten från kalkylarken (en gång, ändrar inget i arken) ---------- */
+var EKO_LAYOUT_ = { bank: { forsta: 2, kol: 4, nyckel: 1 }, swed: { forsta: 9, kol: 8, nyckel: 2 }, avanza: { forsta: 2, kol: 13, nyckel: 1 }, ica: { forsta: 2, kol: 5, nyckel: 1 } };
+
+function ekoCell_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, 'Europe/Stockholm', 'yyyy-MM-dd');
+  return v === '' ? null : v;
+}
+function ekoLasKonto_(ss, flik, typ) {
+  var L = EKO_LAYOUT_[typ], sh = ss.getSheetByName(flik);
+  if (!sh) throw new Error('Fliken ' + flik + ' saknas.');
+  var last = sh.getLastRow();
+  if (last < L.forsta) return [];
+  return sh.getRange(L.forsta, 1, last - L.forsta + 1, L.kol).getValues()
+    .filter(function (r) { return r[L.nyckel - 1] !== '' && r[L.nyckel - 1] !== null; })
+    .map(function (r) { return r.map(ekoCell_); });
+}
+function ekoRegelLista_(sh, kol, bredd) {
+  var h = sh.getRange(1, kol, sh.getMaxRows(), 1).getValues(), start = 0;
+  for (var i = 0; i < h.length; i++) { if (ekoTxt_(h[i][0]) === 'Mönster') { start = i + 2; break; } }
+  if (!start || sh.getLastRow() < start) return [];
+  return sh.getRange(start, kol, sh.getLastRow() - start + 1, bredd).getValues()
+    .filter(function (r) { return ekoTxt_(r[0]); }).map(function (r) { return r.map(ekoTxt_); });
+}
+function ekoLasEgna_(ss) {
+  var sh = ss.getSheetByName(EKO_OV_.flik);
+  if (!sh) return [];
+  return sh.getRange(EKO_OV_.forsta, 2, EKO_OV_.sista - EKO_OV_.forsta + 1, 9).getValues()
+    .filter(function (r) { return r[0] !== '' && r[0] !== null; }).map(function (r) { return r.map(ekoCell_); });
+}
+function ekoLasSparandeFlik_(ss) {
+  var sh = ss.getSheetByName('Sparande');
+  if (!sh) return null;
+  var n = Math.min(sh.getLastRow(), 90), rng = sh.getRange(1, 1, n, 11);
+  return { varden: rng.getValues().map(function (r) { return r.map(ekoCell_); }), visas: rng.getDisplayValues(), formler: rng.getFormulas().map(function (r) { return r.map(function (f) { return f ? 1 : 0; }); }) };
+}
+var EKO_FORETAG_ = {
+  sales: { flik: 'Företag Försäljning', keys: ['id', 'd', 'p', 'q', 'pr', 'c', 'f', 'fee', 'ch', 'n', 'src'] },
+  costs: { flik: 'Företag Kostnader', keys: ['id', 'd', 't', 'k', 'a', 'n', 'src'] },
+  made: { flik: 'Företag Produktion', keys: ['id', 'd', 'p', 'q', 'n'] },
+  inv: { flik: 'Företag Fakturor', keys: ['id', 'no', 'd', 'due', 'cu', 'ci', 'li', 'vr', 'in', 'st', 'pd', 'n'] },
+  prods: { flik: 'Företag Produkter', keys: ['id', 'p', 'pr', 'c', 'act', 'n', 'img'] }
+};
+
+function ekoMigrera_(session) {
+  if (session.user !== hubOwner_()) throw httpError_(403, 'Bara ägaren kan flytta ekonomin.');
+  var k = ekoKonfig_(), lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) throw httpError_(429, 'En flytt pågår redan.');
+  try {
+    var konfig = { personer: [], konton: [], flyttad: new Date().toISOString() }, rapport = [];
+    function konton(ss, agare, lista) {
+      lista.forEach(function (t) {
+        var id = (agare + '.' + t.flik).toLowerCase().replace(/[^a-z0-9åäö]+/g, '-');
+        var rader = ekoLasKonto_(ss, t.flik, t.typ);
+        ekoSkriv_('tx-' + id, { rader: rader });
+        konfig.konton.push({ id: id, agare: agare, namn: t.namn || t.flik, typ: t.typ, roll: t.roll || '' });
+        rapport.push(t.namn + ': ' + rader.length + ' rader');
+      });
+    }
+    k.personer.forEach(function (p) {
+      var ss = SpreadsheetApp.openById(p.ark);
+      konfig.personer.push({ id: p.id, namn: p.namn, overforing: p.overforing || '' });
+      konton(ss, p.id, p.konton.map(function (t) { return { flik: t.flik, typ: t.typ, namn: t.namn }; }));
+      var rs = ss.getSheetByName('Regler'), d = rs.getRange('C5:C8').getDisplayValues();
+      ekoSkriv_('regler-' + p.id, {
+        sparande: d[0][0], defInk: d[1][0], defUtg: d[2][0], defStalle: d[3][0],
+        inkomst: ekoRegelLista_(rs, 2, 2), utgift: ekoRegelLista_(rs, 5, 2), stallen: ekoRegelLista_(rs, 8, 2)
+      });
+      var egna = ekoLasEgna_(ss);
+      ekoSkriv_('egna-' + p.id, { rader: egna });
+      ekoSkriv_('sparande-' + p.id, ekoLasSparandeFlik_(ss));
+      rapport.push(p.namn + ': regler och ' + egna.length + ' egna ändringar');
+    });
+    var gem = SpreadsheetApp.openById(k.gemensam);
+    konton(gem, 'gem', [{ flik: 'ICA Konto', typ: 'ica', namn: 'ICA-kontot', roll: 'ica' }, { flik: 'ICA Räkningar', typ: 'ica', namn: 'Räkningskontot', roll: 'rak' }]);
+    var gr = gem.getSheetByName('Regler'), gregler = [];
+    if (gr && gr.getLastRow() >= 5) gregler = gr.getRange(5, 2, gr.getLastRow() - 4, 3).getValues().filter(function (r) { return ekoTxt_(r[0]); }).map(function (r) { return r.map(ekoTxt_); });
+    ekoSkriv_('regler-gem', { regler: gregler });
+    ekoSkriv_('egna-gem', { rader: ekoLasEgna_(gem) });
+    ekoSkriv_('sparande-gem', ekoLasSparandeFlik_(gem));
+    var inst = gem.getSheetByName('Inställningar'), iv = inst.getRange(1, 2, Math.max(inst.getLastRow(), 12), 2).getDisplayValues(), et = {};
+    iv.forEach(function (r) { if (ekoTxt_(r[0])) et[ekoTxt_(r[0])] = r[1]; });
+    ekoSkriv_('installningar', { celler: { C10: iv[9][1], C11: iv[10][1], C12: iv[11][1] }, etiketter: et });
+    var ftg = {};
+    k.personer.forEach(function (p) {
+      var ss = SpreadsheetApp.openById(p.ark);
+      Object.keys(EKO_FORETAG_).forEach(function (kind) {
+        var d = EKO_FORETAG_[kind], sh = ss.getSheetByName(d.flik);
+        if (!sh || sh.getLastRow() < 2) return;
+        var v = sh.getRange(2, 1, sh.getLastRow() - 1, d.keys.length).getValues();
+        ftg[kind] = (ftg[kind] || []).concat(v.filter(function (r) { return ekoTxt_(r[0]); }).map(function (r) {
+          var o = { agare: p.id }; d.keys.forEach(function (key, i) { o[key] = ekoCell_(r[i]); }); return o;
+        }));
+      });
+    });
+    ekoSkriv_('foretag', ftg);
+    Object.keys(ftg).forEach(function (kind) { rapport.push('Företag ' + kind + ': ' + ftg[kind].length); });
+    ekoSkriv_('konfig', konfig);
+    logJob_('ekonomi', 'OK', 'Flyttad till JSON: ' + rapport.join(', '));
+    return { ok: true, rapport: rapport };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* Jämför regelmotorn med fliken AI i varje persons ark. Rör inget. */
+function ekoKontroll_(session) {
+  if (session.user !== hubOwner_()) throw httpError_(403, 'Bara ägaren kan köra kontrollen.');
+  var k = ekoKonfig_(), konfig = ekoLas_('konfig');
+  if (!konfig) throw httpError_(409, 'Ekonomin är inte flyttad än.');
+  return k.personer.map(function (p) {
+    var sh = SpreadsheetApp.openById(p.ark).getSheetByName('AI'), last = sh.getLastRow(), forv = {};
+    if (last >= 2) sh.getRange(2, 1, last - 1, 7).getValues().forEach(function (v) {
+      var dt = ekoIso_(v[0]); if (!dt) return;
+      var key = ekoOvKey_(dt, v[1], ekoNum_(v[2]) || 0);
+      (forv[key] = forv[key] || []).push([ekoTxt_(v[4]), ekoTxt_(v[5]), ekoTxt_(v[6])]);
+    });
+    var vara = ekoKategorisera_(konfig, p.id).rows, fel = [], saknas = 0, antalArk = 0;
+    Object.keys(forv).forEach(function (key) { antalArk += forv[key].length; });
+    vara.forEach(function (r) {
+      var key = ekoOvKey_(r[0], r[1], r[5]), lista = forv[key];
+      if (!lista || !lista.length) { saknas++; return; }
+      var f = lista.shift();
+      if (f[0] !== r[4] || f[1] !== r[3] || f[2] !== r[2]) {
+        if (fel.length < 15) fel.push({ datum: r[0], beskrivning: r[1], belopp: r[5], ark: f, hubben: [r[4], r[3], r[2]] });
+        else fel.push(null);
+      }
+    });
+    var over = 0; Object.keys(forv).forEach(function (key) { over += forv[key].length; });
+    return { person: p.namn, raderArk: antalArk, raderHubben: vara.length, saknasIArket: saknas, saknasIHubben: over, olika: fel.length, exempel: fel.filter(Boolean) };
+  });
+}
+
 // ===== Main.js =====
 /**
  * Savidden Hub backend. Ett JSON-API som BARA läser data.
@@ -2242,7 +2857,16 @@ var OWNER_ACTIONS_ = Object.freeze({
   // Bygg APK till GK Launcher (bara ägaren, se Launcher.js). Styr ingen enhet.
   launcherBuildStatus: function (params, session) { return apiLauncherBuildStatus_(session); },
   launcherBuild: function (params, session) { return apiLauncherBuild_(session); },
-  launcherPair: function (params, session) { return apiLauncherPair_(session, params); }
+  launcherPair: function (params, session) { return apiLauncherPair_(session, params); },
+  // Avdelningen Ekonomi (Ekonomi.js, EkoData.js). Alla inloggade ser allt; flytt och kontroll bara ägaren.
+  ekoStart: function (params, session) { return ekoStart_(session); },
+  ekoTransaktioner: function (params) { return ekoTransaktioner_(params); },
+  ekoKonton: function (params) { return ekoKonton_(params); },
+  ekoSparande: function (params) { return ekoSparande_(params); },
+  ekoSkatt: function (params) { return ekoSkatt_(params); },
+  ekoForetag: function () { return ekoForetag_(); },
+  ekoMigrera: function (params, session) { return ekoMigrera_(session); },
+  ekoKontroll: function (params, session) { return ekoKontroll_(session); }
 });
 
 function doGet() {
