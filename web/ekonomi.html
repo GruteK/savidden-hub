@@ -10,15 +10,15 @@
   <title>Ekonomi – Savidden Hub</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=13">
-  <script src="config.js?v=13"></script>
-  <script src="kort.js?v=13" defer></script>
-  <script src="ekonomi.js?v=13" defer></script>
+  <link rel="stylesheet" href="styles.css?v=14">
+  <script src="config.js?v=14"></script>
+  <script src="kort.js?v=14" defer></script>
+  <script src="ekonomi.js?v=14" defer></script>
 </head>
 <body class="eko">
   <header class="menyrad" id="side">
-    <a class="logga" href="./" title="Savidden Hub" aria-label="Savidden Hub, till översikten"><span>S</span></a>
     <nav class="meny" aria-label="Huvudmeny">
+      <a class="logga" href="./" title="Till hubbens översikt"><img src="icons/logo.svg" alt="Savidden Hub" width="316" height="46"></a>
       <div class="sida" id="tabs">
         <button type="button" class="mv aktiv active" data-view="eo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7M5 10v10h14V10"/></svg><span>Översikt</span></button>
         <button type="button" class="mv" data-view="et"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg><span>Transaktioner</span></button>
@@ -47,7 +47,7 @@
 
   <main id="app">
     <header class="sidhuvud">
-      <div class="sidrub">
+      <div class="sidrub"><img class="mobil-logga" src="icons/logo.svg" alt="Savidden Hub" width="165" height="24">
         <h1 id="page-title">Översikt</h1>
         <div id="page-date" class="dov"></div>
       </div>
