@@ -131,14 +131,14 @@
             <button data-metric="cost" class="active">Kostnad</button>
             <button data-metric="kwh">Köpt el</button>
             <button data-metric="solar">Sol</button>
-            <button data-metric="self">Självförsörjning</button>
+            <button data-metric="island">Ösystemets last</button>
           </div>
         </div>
         <div id="an-trend-chart" class="chart"></div>
       </div>
       <div class="panel">
         <div class="panel-head">
-          <h2>Sol och batteri</h2>
+          <h2>Ösystemet <span class="muted small">Victron: frysar och djurstuga, skilt från gårdens el</span></h2>
           <div class="seg" id="an-solar-range">
             <button data-range="month" class="active">Denna månad</button>
             <button data-range="30">30 dagar</button>
@@ -146,7 +146,7 @@
           </div>
         </div>
         <div class="cards" id="an-solar-cards"></div>
-        <p class="muted small">Besparing = el från sol och batteri till huset (minus el som laddats in i batteriet från nätet) × dagens snittpris. Intäkt = såld el enligt Tibber.</p>
+        <p class="muted small">Värde = ösystemets last som täckts av sol och batteri × gårdens snittpris hos Tibber samma dag, alltså vad det hade kostat att driva frysarna och djurstugan på gårdens el. Överskottssol kan inte säljas, så den räknas inte.</p>
       </div>
       <div class="panel">
         <h2>Dygnsprofil <span class="muted small">senaste 14 dagarna: köpt el per timme (stapel) och snittpris den timmen</span></h2>

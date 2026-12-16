@@ -379,8 +379,8 @@
       sourceCard('src-battery', 'Batteri', v && v.batterySoc != null ? Math.round(v.batterySoc) + ' %' : '–',
         bat == null ? '' : Math.abs(bat) < 50 ? 'Vilar' : (bat >= 0 ? 'Laddar ' : 'Laddar ur ') + kw(Math.abs(bat)),
         v && v.batterySoc != null ? meter(v.batterySoc) : null),
-      sourceCard('src-grid', 'Elnät', grid == null ? '–' : kw(Math.abs(grid)), grid == null ? '' : grid >= 0 ? 'Köper från nätet' : 'Säljer till nätet'),
-      sourceCard('src-house', 'Huset', v ? kw(house) : '–', tabletMode && todayRow && todayRow.cost != null ? 'Idag ' + kr(todayRow.cost) : 'Förbrukning nu')
+      sourceCard('src-grid', 'AC-ingång (ösystem)', grid == null ? '–' : kw(Math.abs(grid)), grid == null ? '' : grid >= 0 ? 'Tar in' : 'Matar ut'),
+      sourceCard('src-house', 'Frysar och stuga', v ? kw(house) : '–', tabletMode && todayRow && todayRow.cost != null ? 'Idag ' + kr(todayRow.cost) : 'Förbrukning nu')
     ]);
     var best = window_(slots, 3, true), worst = window_(slots, 3, false);
     barChart('now-price-chart', priceItems(slots, null), { fmt: function (x) { return nf(0).format(x); }, title: 'Elpris öre per kWh' });
@@ -416,7 +416,7 @@
     row('Köpt', kwh(r.kwh));
     row('Snittpris köpt', avgPrice == null ? '–' : ore(avgPrice) + ' öre');
     row('Sol producerat', kwh(r.solar), 'c-solar');
-    row('Sparat med sol + batteri', avgPrice == null ? '–' : kr(own * avgPrice), 'c-battery');
+    row('Ösystemet sparade', avgPrice == null ? '–' : kr(own * avgPrice), 'c-battery');
     list.replaceChildren.apply(list, rows);
 
     var g = r.gridToHouse || 0, so = r.solarToHouse || 0, b = r.batteryToHouse || 0, tot = g + so + b;
@@ -429,7 +429,7 @@
       bar.appendChild(seg);
       legend.appendChild(el('span', 'c-' + x[0], x[1] + ' ' + nf(0).format(share) + ' %'));
     });
-    mix.replaceChildren(el('div', 'muted small', 'Var husets el kom ifrån'), bar, legend);
+    mix.replaceChildren(el('div', 'muted small', 'Ösystemet (frysar och djurstuga): var elen kom ifrån'), bar, legend);
   }
 
   function renderLast30() {
@@ -467,8 +467,8 @@
     fill('history-cards', [
       card('Köpt el', kwh(bought, 0), kr(cost)),
       card('Snittpris köpt', avgPrice == null ? '–' : ore(avgPrice) + ' öre', 'per kWh inkl. skatt och moms'),
-      card('Solproduktion', kwh(solar, 0), 'Egenanvändning ' + kwh(selfUse, 0)),
-      card('Uppskattad besparing', avgPrice == null ? '–' : kr(selfUse * avgPrice), 'Sol + batteri till huset × snittpris'),
+      card('Sol i ösystemet', kwh(solar, 0), 'Till frysar och djurstuga ' + kwh(selfUse, 0)),
+      card('Ösystemet sparade', avgPrice == null ? '–' : kr(selfUse * avgPrice), 'dess last × gårdens snittpris'),
       card('Såld el', kwh(sold, 0), kr(profit))
     ]);
 
@@ -495,7 +495,7 @@
 
     var table = $('history-table');
     var head = el('tr');
-    ['Datum', 'Köpt', 'Kostnad', 'Snittpris', 'Sol', 'Sol till hus', 'Batteri till hus', 'Såld'].forEach(function (h) { head.appendChild(el('th', null, h)); });
+    ['Datum', 'Köpt', 'Kostnad', 'Snittpris', 'Sol', 'Sol till frysar/stuga', 'Batteri till frysar/stuga', 'Såld'].forEach(function (h) { head.appendChild(el('th', null, h)); });
     var body = rows.slice().reverse().map(function (r) {
       var tr = el('tr');
       [r.date, kwh(r.kwh), kr(r.cost), r.kwh ? ore(r.cost / r.kwh) + ' öre' : '–', kwh(r.solar), kwh(r.solarToHouse),
