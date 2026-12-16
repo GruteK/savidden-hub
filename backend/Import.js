@@ -48,17 +48,34 @@ function jobArchive() {
   withLock_('arkiv', function () { return archive_(); });
 }
 
+var LOCK_HELD_ = false; // true medan den här körningen håller skriptlåset
+
 function withLock_(job, fn) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) { logJob_(job, 'HOPPAD', 'Annat jobb körs'); return; }
+  LOCK_HELD_ = true;
   try {
     logJob_(job, 'OK', fn());
   } catch (err) {
     logJob_(job, 'FEL', err.message);
     throw err;
   } finally {
+    LOCK_HELD_ = false;
     lock.releaseLock();
   }
+}
+
+/**
+ * Kör fn under skriptlåset så att index.json inte skrivs av två körningar samtidigt.
+ * Håller körningen redan låset körs fn direkt. Är låset upptaget i waitMs hoppas fn över
+ * (returnerar false): det jobb som håller låset skriver samma data.
+ */
+function withIndexLock_(waitMs, fn) {
+  if (LOCK_HELD_) { fn(); return true; }
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(waitMs)) return false;
+  LOCK_HELD_ = true;
+  try { fn(); return true; } finally { LOCK_HELD_ = false; lock.releaseLock(); }
 }
 
 /* ---------- Import ---------- */
@@ -120,7 +137,12 @@ function importDaily_(days) {
   return changed;
 }
 
+/** Hämtar priser. Från webbanrop och nu-triggern hoppas den över om ett importjobb redan kör. */
 function importPrices_() {
+  withIndexLock_(5000, importPricesLocked_);
+}
+
+function importPricesLocked_() {
   CacheService.getScriptCache().remove('tibber:prices');
   var p = tibberPrices_();
   var now = new Date();
@@ -139,7 +161,7 @@ function refreshNow_() {
   var vrm = null, vrmError = null;
   try { vrm = vrmNow_(); } catch (err) { vrmError = err.message; }
   var obj = { key: 'now', version: new Date().toISOString(), vrm: vrm, vrmError: vrmError };
-  writePart_('now', obj);
+  writeNow_(obj);
   return obj;
 }
 
