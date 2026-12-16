@@ -959,7 +959,7 @@ function feedSummary_(params) {
 
 function feedBuildV1_(withMonth, withHours) {
   var tz = 'Europe/Stockholm';
-  var nowPart = readPart_('now');
+  var nowPart = readNow_();
   var prices = readPart_('prices') || { today: [], tomorrow: [] };
   var todayStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   var yStr = Utilities.formatDate(new Date(Date.now() - 86400000), tz, 'yyyy-MM-dd');
