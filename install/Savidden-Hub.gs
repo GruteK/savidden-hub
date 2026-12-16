@@ -276,6 +276,8 @@ var SHEETS_ = {
   tibber_priser: ['start', 'totalt_kr', 'energi_kr', 'skatt_kr', 'nivå', 'importerad'],
   vrm_dag: ['datum', 'sol_kwh', 'sol_till_hus', 'sol_till_batteri', 'sol_till_nät', 'nät_till_hus',
     'nät_till_batteri', 'batteri_till_hus', 'batteri_till_nät', 'importerad'],
+  vrm_timme: ['från', 'sol_kwh', 'sol_till_hus', 'sol_till_batteri', 'sol_till_nät', 'nät_till_hus',
+    'nät_till_batteri', 'batteri_till_hus', 'batteri_till_nät', 'hus_kwh', 'soc_medel', 'soc_min', 'soc_max', 'importerad'],
   logg: ['tid', 'jobb', 'status', 'meddelande']
 };
 
@@ -857,6 +859,24 @@ function importHourly_(hours) {
   upsertSheet_('tibber_timme', rows.map(function (r) {
     return [r.from, '', r.kwh, r.cost, r.unitPrice, r.soldKwh, r.profit, now];
   }));
+
+  // VRM per timme (sol, batteri, nät, laddnivå). Slås ihop med Tibbers rader på `from`.
+  var vrm = [];
+  try { vrm = vrmHourlyRange_(hours); } catch (err) { logJob_('import', 'VARNING', 'VRM timme: ' + err.message); }
+  upsertSheet_('vrm_timme', vrm.map(function (v) {
+    return [v.from, v.solar, v.solarToHouse, v.solarToBattery, v.solarToGrid, v.gridToHouse, v.gridToBattery,
+      v.batteryToHouse, v.batteryToGrid, v.house, v.socAvg === undefined ? '' : v.socAvg,
+      v.socMin === undefined ? '' : v.socMin, v.socMax === undefined ? '' : v.socMax, now];
+  }));
+  rows = rows.concat(vrm.map(function (v) {
+    var r = {
+      from: v.from, solar: num_(v.solar), solarToHouse: num_(v.solarToHouse), solarToBattery: num_(v.solarToBattery),
+      solarToGrid: num_(v.solarToGrid), gridToHouse: num_(v.gridToHouse), gridToBattery: num_(v.gridToBattery),
+      batteryToHouse: num_(v.batteryToHouse), batteryToGrid: num_(v.batteryToGrid), house: num_(v.house)
+    };
+    if (v.socAvg !== undefined) { r.socAvg = v.socAvg; r.socMin = v.socMin; r.socMax = v.socMax; }
+    return r;
+  }));
   var index = readIndex_();
   var changed = 0;
   groupBy_(rows, function (r) { return r.from.slice(0, 10); }).forEach(function (g) {
@@ -921,8 +941,9 @@ function refreshNow_() {
   var prices = readPart_('prices');
   if (!prices || !prices.today.length || !isToday_(prices.today[0].t)) importPrices_();
   var vrm = null, vrmError = null;
-  try { vrm = vrmNow_(); } catch (err) { vrmError = err.message; }
-  var obj = { key: 'now', version: new Date().toISOString(), vrm: vrm, vrmError: vrmError };
+  var vrmErrorCode = null;
+  try { vrm = vrmNow_(); } catch (err) { vrmError = err.message; vrmErrorCode = err.code || 'unavailable'; }
+  var obj = { key: 'now', version: new Date().toISOString(), vrm: vrm, vrmError: vrmError, vrmErrorCode: vrmErrorCode };
   writeNow_(obj);
   return obj;
 }
@@ -932,7 +953,7 @@ function refreshNow_() {
 function archive_() {
   var cutoff = Utilities.formatDate(new Date(Date.now() - archiveDays_() * 86400000), 'Europe/Stockholm', 'yyyy-MM-dd');
   var moved = 0;
-  ['tibber_timme', 'tibber_priser', 'vrm_dag'].forEach(function (name) { moved += archiveSheetRows_(name, cutoff); });
+  ['tibber_timme', 'tibber_priser', 'vrm_dag', 'vrm_timme'].forEach(function (name) { moved += archiveSheetRows_(name, cutoff); });
 
   // Partitioner som helt ligger före cutoff flyttas till data/arkiv/ (dagar: före cutoff, månader: före cutoff-månaden)
   var index = readIndex_(), arkiv = readIndex_(true), parts = 0;
@@ -1067,9 +1088,11 @@ function currentPrice_(prices) {
 
 /** Billigaste sammanhängande fönster om `hours` timmar bland kommande priser. */
 function cheapestWindow_(slots, hours) {
-  var future = slots.filter(function (p) { return Date.parse(p.t) + 3600000 > Date.now(); });
+  if (slots.length < 2) return null;
+  var stepMin = (Date.parse(slots[1].t) - Date.parse(slots[0].t)) / 60000 || 60;
+  // Ta med pågående steg (startat för mindre än ett steg sedan), inte ett som redan är slut.
+  var future = slots.filter(function (p) { return Date.parse(p.t) + stepMin * 60000 > Date.now(); });
   if (future.length < 2) return null;
-  var stepMin = (Date.parse(future[1].t) - Date.parse(future[0].t)) / 60000 || 60;
   var n = Math.max(1, Math.round(hours * 60 / stepMin));
   var best = null;
   for (var i = 0; i + n <= future.length; i++) {
