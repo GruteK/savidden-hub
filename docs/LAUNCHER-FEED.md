@@ -75,6 +75,9 @@ Två skilda anläggningar som **aldrig blandas**:
     "yesterday": { … samma fält … },
     "month": { "solarKwh": 30.1, "loadKwh": 110.0, "days": [ { "d": "2026-12-01", "solar": 1.0, "load": 3.6 } ] }  // med include "month"
   },
+  "alerts": [           // alltid med (litet). Tom lista = inga larm. Viktigast först.
+    { "id": "victron.lowSoc", "level": "bad", "text": "Djurstugans batteri är 14 % och laddar ur med 200 W", "since": "…" }
+  ],                     // id: victron.lowSoc | victron.offline (fler kan komma), level: bad | warn | info
   "errors": {            // null = OK. Annars { code, msg }, code: "auth" | "rate_limited" | "unavailable" | "no_data"
     "vrm": null,
     "tibber": { "code": "auth", "msg": "Tibber-token godtas inte" }
