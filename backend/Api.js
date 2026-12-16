@@ -37,10 +37,13 @@ function apiSync_(params) {
   return { indexVersion: index.version || null, keys: wanted.filter(function (k) { return index.parts[k]; }), changed: changed };
 }
 
-/** Läget just nu (litet). Uppdateras av trigger var 5:e minut, eller direkt om det är äldre än 2 min. */
+/**
+ * Läget just nu (litet). Uppdateras av trigger var 5:e minut. Hämtas bara direkt om triggern
+ * uppenbarligen inte hunnit (äldre än 6 min), så att vanliga anrop aldrig väntar på VRM.
+ */
 function apiNow_() {
-  var now = readPart_('now');
-  if (!now || Date.now() - Date.parse(now.version) > 120000) now = refreshNow_();
+  var now = readNow_();
+  if (!now || Date.now() - Date.parse(now.version) > 360000) now = refreshNow_();
   var prices = readPart_('prices') || { today: [], tomorrow: [] };
   return { version: now.version, vrm: now.vrm, vrmError: now.vrmError, price: currentPrice_(prices) };
 }
