@@ -317,3 +317,14 @@ html[data-mode="mobile"] .mobil-logga { display: block; height: 24px; width: aut
 @media (min-width: 901px) and (max-width: 1150px) {
   html[data-mode="desktop"] .menyrad, html:not([data-mode]) .menyrad { margin-left: 74px; }
 }
+
+/* Insikter (analyskortet på varje sida) */
+.insikt { display: flex; flex-direction: column; gap: 10px; }
+.insikt-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.insikt-lista li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.4; }
+.ins-tag { flex: none; margin-top: 2px; font: 600 9.5px Inter, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: var(--yta2); color: var(--dov); }
+.ins-bra .ins-tag { background: rgba(60,200,180,.15); color: var(--cheap-ink); }
+.ins-varning .ins-tag { background: rgba(242,133,58,.15); color: var(--exp-ink); }
+.ins-detalj { color: var(--dov); font-size: .9em; margin-top: 2px; }
+.ins-rub { font: 600 10.5px Inter, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ljus); margin-top: 4px; }
+.kort[data-storlek="liten"] .insikt-lista li, .kort.liten .insikt-lista li { font-size: .92em; }

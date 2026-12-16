@@ -14,6 +14,7 @@
   <script src="config.js?v=17"></script>
   <script src="kort.js?v=17" defer></script>
   <script src="analys.js?v=17" defer></script>
+  <script src="insikt.js?v=17" defer></script>
   <script src="admin.js?v=17" defer></script>
   <script src="app.js?v=17" defer></script>
 </head>
@@ -99,7 +100,8 @@
       <article class="kort" data-id="dag30" data-w="4" data-h="2" data-ikon="diagram" data-layouter="Diagram|Tabell"><h2>Kostnad per dag, 30 dagar <small id="month-total"></small></h2>
         <div id="now-30-chart" class="chart fyll"></div>
       </article>
-    </section>
+          <article class="kort" data-id="insikt" data-w="2" data-h="a" data-ikon="trend"><h2>Insikter <small>översikten</small></h2><div class="insikt"></div></article>
+</section>
 
     <section data-view="prices" class="view rut" hidden>
       <article class="kort" data-id="pc1" data-w="1" data-h="1" data-ikon="klocka"><h2>Billigaste timmen</h2><div class="kpi" id="p-c1"></div></article>
@@ -110,7 +112,8 @@
         <div class="legend"><span class="lg-cheap">Billigt</span><span class="lg-normal">Normalt</span><span class="lg-exp">Dyrt</span></div>
         <div id="prices-chart" class="chart fyll"></div>
       </article>
-    </section>
+          <article class="kort" data-id="insikt" data-w="2" data-h="a" data-ikon="trend"><h2>Insikter <small>elpriset</small></h2><div class="insikt"></div></article>
+</section>
 
     <section data-view="history" class="view rut" hidden>
       <article class="kort" data-id="hkopt" data-w="1" data-h="1" data-ikon="blixt"><h2>Köpt el</h2><div class="kpi" id="h-kopt"></div></article>
@@ -124,7 +127,8 @@
         <div class="table-wrap"><table id="history-table"></table></div>
       </article>
       <article class="kort" data-id="hsald" data-w="1" data-h="1" data-ikon="plånbok"><h2>Såld el</h2><div class="kpi" id="h-sald"></div></article>
-    </section>
+          <article class="kort" data-id="insikt" data-w="2" data-h="a" data-ikon="trend"><h2>Insikter <small>historiken</small></h2><div class="insikt"></div></article>
+</section>
     <section data-view="launcher" class="view rut" hidden>
       <article class="kort" data-id="gk0" data-w="4" data-h="a" data-ikon="telefon">
         <div class="panel-head">
@@ -235,7 +239,8 @@
         </form>
         <div class="cards" id="an-calc-cards"></div>
       </article>
-    </section>
+          <article class="kort" data-id="insikt" data-w="2" data-h="a" data-ikon="trend"><h2>Insikter <small>analyserna</small></h2><div class="insikt"></div></article>
+</section>
   </main>
 </body>
 </html>
