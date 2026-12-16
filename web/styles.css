@@ -307,3 +307,13 @@ html[data-mode="mobile"] .mobil-logga { display: block; height: 24px; width: aut
 .adm-json { width: 100%; min-height: 6em; font-family: ui-monospace, Menlo, monospace !important; font-size: 12px !important; }
 .adm-inst .adm-knappar:has(.adm-json) { flex: 1 1 100%; }
 .adm-fel { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50; max-width: min(90vw, 640px); padding: 10px 16px; border-radius: 12px; background: var(--yta2); border: 1px solid rgba(224,145,138,.5); box-shadow: var(--skugga); }
+
+/* Menyn indragen från vänster som i Fordonshantering (Niklas 2026-12-16): där börjar listen efter bollarna, ca 194 px in.
+   Sidans innehåll får samma luft som där: min(219px, max(28px, (100% - 1280px) / 2)) på båda sidor. */
+@media (min-width: 901px) {
+  html[data-mode="desktop"] .menyrad, html:not([data-mode]) .menyrad { margin-left: 194px; }
+  html[data-mode="desktop"] main, html:not([data-mode]) main { max-width: none; padding-left: min(219px, max(28px, calc((100% - 1280px) / 2))); padding-right: min(219px, max(28px, calc((100% - 1280px) / 2))); }
+}
+@media (min-width: 901px) and (max-width: 1150px) {
+  html[data-mode="desktop"] .menyrad, html:not([data-mode]) .menyrad { margin-left: 74px; }
+}
