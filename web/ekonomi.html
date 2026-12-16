@@ -10,11 +10,11 @@
   <title>Ekonomi – Savidden Hub</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=21">
-  <script src="config.js?v=21"></script>
-  <script src="diagram.js?v=21" defer></script>
-  <script src="kort.js?v=21" defer></script>
-  <script src="ekonomi.js?v=21" defer></script>
+  <link rel="stylesheet" href="styles.css?v=22">
+  <script src="config.js?v=22"></script>
+  <script src="diagram.js?v=22" defer></script>
+  <script src="kort.js?v=22" defer></script>
+  <script src="ekonomi.js?v=22" defer></script>
 </head>
 <body class="eko">
   <header class="menyrad" id="side">
@@ -90,10 +90,23 @@
       <article class="kort" data-id="et-lista" data-w="4" data-h="a" data-ikon="tabell"><h2>Resultat <small id="et-info"></small></h2>
         <div class="table-wrap"><table id="et-tabell"></table></div>
         <button type="button" class="knapp" id="et-fler" hidden>Visa fler</button>
+        <p class="dov small">Klicka på en rad för att ändra kategori, företag, beskrivning eller anteckning, eller skapa en regel för alla liknande köp.</p>
+      </article>
+      <article class="kort" data-id="et-regler" data-w="4" data-h="a" data-ikon="lista"><h2>Regler <small>första träffen uppifrån gäller</small></h2>
+        <div class="calc"><div class="seg" id="er-vem"></div><div class="seg" id="er-lista"></div></div>
+        <div id="er-innehall"></div>
       </article>
     </section>
 
     <section data-view="ek" class="view rut" hidden>
+      <article class="kort" data-id="ek-import" data-w="4" data-h="a" data-ikon="kugg"><h2>Importera kontoutdrag <small>CSV eller Excel från banken</small></h2>
+        <div class="eko-import" id="ei-drop">
+          <label class="knapp prim" for="ei-fil">Välj fil…</label><input type="file" id="ei-fil" accept=".csv,.txt,.tsv,.xlsx,.xls" hidden>
+          <span class="dov small">eller släpp filen här. Rader som redan finns hoppas över, så exporten kan börja samma dag som senaste importen.</span>
+        </div>
+        <div class="eko-senast small" id="ei-senast"></div>
+        <div id="ei-ut"></div>
+      </article>
       <article class="kort" data-id="ek-lista" data-w="4" data-h="a" data-ikon="plånbok"><h2>Konton <small>senaste import och saldo</small></h2><div class="cards" id="ek-cards"></div></article>
       <article class="kort" data-id="ek-man" data-w="4" data-h="a" data-ikon="tabell"><h2>Per månad <small id="ek-man-info"></small></h2>
         <div class="seg" id="ek-val"></div>
@@ -127,5 +140,19 @@
       </article>
     </section>
   </main>
+  <dialog id="tx-dlg" class="eko-dlg" aria-labelledby="tx-titel">
+    <form method="dialog" id="tx-form" autocomplete="off">
+      <h2 id="tx-titel">Ändra transaktion</h2>
+      <dl class="kv" id="tx-kv"></dl>
+      <label>Kategori <select id="tx-kat"></select></label>
+      <label>Företag <input id="tx-ftg" maxlength="80" list="tx-ftg-lista" placeholder="Skriv eller välj ett företag"><datalist id="tx-ftg-lista"></datalist></label>
+      <label class="check"><input type="checkbox" id="tx-regel-ck"> Gäller alla liknande köp (skapar regler)</label>
+      <div id="tx-regel" hidden><label>Beskrivningen innehåller <input id="tx-regel-text" maxlength="80"></label><p class="dov small" id="tx-regel-info"></p></div>
+      <label>Egen beskrivning (valfritt) <input id="tx-egen" maxlength="200"></label>
+      <label>Anteckning (valfritt) <textarea id="tx-not" maxlength="500" rows="3"></textarea></label>
+      <p class="small" id="tx-status"></p>
+      <div class="eko-dlg-knappar"><button type="button" class="knapp prim" id="tx-spara">Spara</button><button type="button" class="knapp" id="tx-avbryt">Avbryt</button><span class="sp"></span><button type="button" class="knapp fara" id="tx-aterstall" hidden>Återställ</button></div>
+    </form>
+  </dialog>
 </body>
 </html>

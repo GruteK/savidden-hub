@@ -31,6 +31,12 @@ var OWNER_ACTIONS_ = Object.freeze({
   ekoSkatt: function (params) { return ekoSkatt_(params); },
   ekoForetag: function () { return ekoForetag_(); },
   ekoBudget: function (params) { return ekoBudget_(params); },
+  ekoImport: function (params) { return ekoImport_(params); },
+  ekoSparaEgen: function (params) { return ekoSparaEgen_(params); },
+  ekoTestaRegel: function (params) { return ekoTestaRegel_(params); },
+  ekoSkapaRegel: function (params) { return ekoSkapaRegel_(params); },
+  ekoRegler: function () { return ekoRegler_(); },
+  ekoSparaRegler: function (params) { return ekoSparaRegler_(params); },
   ekoMigrera: function (params, session) { return ekoMigrera_(session); },
   ekoKontroll: function (params, session) { return ekoKontroll_(session); },
   // Inställningar: användare och nycklar (bara ägaren, se Admin.js)
@@ -51,7 +57,8 @@ function doGet() {
 function doPost(e) {
   try {
     var body = (e && e.postData && e.postData.contents) || '';
-    if (body.length > 10000) throw httpError_(413, 'För stort anrop');
+    // Bara import av kontoutdrag och reglerlistan får skicka mer (en hel fil med rader)
+    if (body.length > 10000 && !(body.length <= 1500000 && /^\{"action":"eko(Import|SparaRegler)"/.test(body))) throw httpError_(413, 'För stort anrop');
     var req = body ? JSON.parse(body) : {};
     var action = String(req.action || '');
 
