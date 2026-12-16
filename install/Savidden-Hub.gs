@@ -1482,11 +1482,11 @@ function feedBuildV1_(opts) {
   if (opts.history) out.history = feedHistoryBlock_();
   if (opts.cards) out.cards = feedCards_(out);
   if (opts.prognos) out.prognos = feedPrognos_(todayStr, month);
-  // Månadens budget (avdelningen Ekonomi). Av tills ägaren slår på FEED_EKONOMI, eftersom FEED_KEY då även ger
-  // ekonomisiffror. Bara summor och högst tre kategorinamn, aldrig enskilda köp.
+  // Månadens budget (avdelningen Ekonomi). På som standard sedan ekonomidatan bekräftats (2026-12-16); FEED_EKONOMI=0
+  // stänger av. FEED_KEY ger då även ekonomisiffror: bara summor och högst tre kategorinamn, aldrig enskilda köp.
   if (opts.budget) {
     out.budget = null;
-    if (prop_('FEED_EKONOMI') === '1') {
+    if ((prop_('FEED_EKONOMI') || '1') === '1') {
       try { out.budget = feedBudget_(); } catch (e) { out.errors = Object.assign(out.errors || {}, { budget: { code: 'unavailable', message: 'Ekonomin svarar inte' } }); }
     }
   }
@@ -2168,7 +2168,7 @@ var ADMIN_SETTINGS_ = Object.freeze({
   LARM_OFFLINE_MIN: { group: 'Larm', label: 'Larma när VRM varit tyst i', unit: 'minuter', min: 10, max: 1440, dflt: 30 },
   FEED_MAX_PER_TIMME: { group: 'Mobiler', label: 'Högst antal anrop från telefonerna per timme', unit: 'anrop', min: 10, max: 600, dflt: 60 },
   FEED_GAMMAL_MIN: { group: 'Mobiler', label: 'Telefonerna visar "gammal data" efter', unit: 'minuter', min: 2, max: 120, dflt: 10 },
-  FEED_EKONOMI: { group: 'Ekonomi', label: 'Skicka månadens budget till telefonerna (0 = av, 1 = på)', options: [0, 1], dflt: 0 },
+  FEED_EKONOMI: { group: 'Ekonomi', label: 'Skicka månadens budget till telefonerna (0 = av, 1 = på)', options: [0, 1], dflt: 1 },
   EKO_KONFIG: { group: 'Ekonomi', label: 'Ekonomins kalkylark (JSON med gemensam och personer)', json: true }
 });
 
