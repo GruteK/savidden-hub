@@ -65,3 +65,5 @@ html[data-mode="mobile"] main { padding: 12px; }
 html[data-mode="mobile"] .cards { grid-template-columns: 1fr 1fr; gap: 10px; }
 html[data-mode="mobile"] .card .value { font-size: 1.5em; }
 html[data-mode="mobile"] #sync-status { display: none; }
+#login-form { display: flex; gap: 8px; margin: 16px 0 8px; }
+#login-form input[type=password] { flex: 1; font: inherit; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); }

@@ -1,56 +1,23 @@
-name: Publicera backend (Apps Script)
+name: Kontrollera backend
 
-# Pushar backend/ till Apps Script och uppdaterar SAMMA deployment, så webbadressen aldrig ändras.
-# Kräver repo-secrets: CLASPRC_JSON, SCRIPT_ID, DEPLOYMENT_ID (se docs/SETUP.md).
+# Apps Script hämtar själv ny kod från backend/ (Uppdatera.js). Det här jobbet stoppar bara
+# uppenbara fel innan dess: syntaxfel i .js och trasig appsscript.json.
 on:
   push:
     branches: [main]
-    paths: ['backend/**', '.github/workflows/backend.yml']
+    paths: ['backend/**']
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: backend
-  cancel-in-progress: false
-
 jobs:
-  deploy:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Kontrollera secrets
-        id: check
-        env:
-          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
-          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
-        run: |
-          if [ -z "$CLASPRC_JSON" ] || [ -z "$SCRIPT_ID" ]; then
-            echo "::notice::Secrets saknas ännu, hoppar över publicering."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Syntaxkontroll
-        run: for f in backend/*.js; do node --check "$f"; done
-      - name: Push och uppdatera deployment
-        if: steps.check.outputs.ready == 'true'
-        env:
-          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
-          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
-          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
-        run: |
-          umask 077
-          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
-          printf '{"scriptId":"%s","rootDir":"backend"}' "$SCRIPT_ID" > .clasp.json
-          npx --yes @google/clasp@2.4.2 push --force
-          if [ -n "$DEPLOYMENT_ID" ]; then
-            npx --yes @google/clasp@2.4.2 deploy --deploymentId "$DEPLOYMENT_ID" --description "GitHub ${GITHUB_SHA::7}"
-          else
-            echo "::notice::DEPLOYMENT_ID saknas: koden är pushad men webbappen är inte uppdaterad."
-          fi
-          rm -f "$HOME/.clasprc.json" .clasp.json
+      - run: for f in backend/*.js; do node --check "$f"; done
+      - run: node -e "JSON.parse(require('fs').readFileSync('backend/appsscript.json','utf8'))"

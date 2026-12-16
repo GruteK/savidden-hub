@@ -1,22 +1,26 @@
 /**
- * Importjobb. Körs av tidsstyrda triggers (installeras med setupTriggers()).
+ * Importjobb. Körs av tidsstyrda triggers (installeras av installera()).
  * Allt här LÄSER från Tibber/VRM och SKRIVER bara till dina egna Sheets/JSON-filer i Drive.
  */
 
-/** Installerar triggers. Kör en gång från editorn. */
-function setupTriggers() {
-  var handlers = ['jobImport', 'jobRefreshNow', 'jobArchive'];
+/** Installerar triggers. Körs av installera(). */
+function setupTriggers_() {
+  var handlers = ['jobImport', 'jobRefreshNow', 'jobArchive', 'jobGithubUpdate', 'jobBackfillOnce'];
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (handlers.indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('jobImport').timeBased().everyHours(1).nearMinute(10).create();
   ScriptApp.newTrigger('jobRefreshNow').timeBased().everyMinutes(5).create();
   ScriptApp.newTrigger('jobArchive').timeBased().onMonthDay(1).atHour(3).create();
-  console.log('Triggers installerade: import varje timme, nu-läge var 5:e minut, arkivering den 1:a varje månad.');
+  ScriptApp.newTrigger('jobGithubUpdate').timeBased().everyMinutes(5).create();
+  return 'import varje timme, nu-läge och GitHub-koll var 5:e minut, arkivering den 1:a varje månad';
 }
 
-/** Hämtar historik bakåt i tiden. Kör en gång från editorn efter setup. */
-function backfill() {
+/** Hämtar historik bakåt i tiden. Startas automatiskt en gång av installera(). */
+function jobBackfillOnce() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'jobBackfillOnce') ScriptApp.deleteTrigger(t);
+  });
   withLock_('backfill', function () {
     importHourly_(744);
     importDaily_(Math.min(archiveDays_(), 365));
@@ -27,6 +31,7 @@ function backfill() {
 }
 
 function jobImport() {
+  if (new Date().getHours() === 3) { try { pruneSessions_(); } catch (e) { /* inte kritiskt */ } }
   withLock_('import', function () {
     var h = importHourly_(48);
     var d = importDaily_(3);

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; img-src 'self' data: https://*.googleusercontent.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; frame-src 'none'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#0f172a">
   <title>Savidden Hub</title>
@@ -13,7 +13,6 @@
   <link rel="stylesheet" href="styles.css">
   <script src="config.js"></script>
   <script src="app.js" defer></script>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
   <header class="top">
@@ -32,8 +31,12 @@
 
   <section id="login" class="login" hidden>
     <h1>Savidden Hub</h1>
-    <p class="muted">Logga in med ditt Google-konto för att se elpris, sol och förbrukning.</p>
-    <div id="gsi-button"></div>
+    <form id="login-form" autocomplete="on">
+      <input type="text" name="username" value="savidden" autocomplete="username" hidden>
+      <input id="password" type="password" autocomplete="current-password" placeholder="Lösenord" required minlength="10">
+      <button type="submit" class="active">Logga in</button>
+    </form>
+    <p class="muted small">Enheten förblir inloggad i 90 dagar.</p>
     <p id="login-error" class="error" hidden></p>
   </section>
 

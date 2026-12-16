@@ -2,10 +2,11 @@
 
 **Hubben kan bara läsa. Den kan inte slå av, slå på eller ändra växelriktare, batteri eller något annat.**
 
-1. **Inloggning.** Varje anrop till backend kräver ett Google ID-token. Backend verifierar det hos Google
-   (rätt client ID, verifierad e-post, inte utgånget) och att e-posten är `OWNER_EMAIL`. Allt annat nekas.
-2. **Inga hemligheter i repot.** Tibber- och VRM-token, ägarens e-post och fil-id:n ligger i Script Properties.
-   `web/config.js` innehåller bara publika värden (OAuth client ID och backend-adressen).
+1. **Inloggning.** Ett lösenord (minst 10 tecken) ger en slumpad enhetsnyckel som gäller i 90 dagar.
+   Servern sparar bara saltade hashar av lösenord och nycklar. 5 fel på 15 minuter stänger inloggningen i 15 minuter.
+   Varje anrop utom inloggningen kräver en giltig nyckel. Nytt lösenord loggar ut alla enheter.
+2. **Inga hemligheter i repot.** Tibber- och VRM-token, lösenordshashen och fil-id:n ligger i Script Properties.
+   `web/config.js` innehåller bara backend-adressen.
 3. **Endast läsning i koden.**
    - API:t har en fast lista med läs-åtgärder (`Main.js`, `OWNER_ACTIONS_`). Det finns ingen styråtgärd.
    - Tibber-klienten avvisar `mutation` och `subscription` innan något skickas.
@@ -16,7 +17,10 @@
 5. **Launcher-feeden** (`summary`) kräver `FEED_KEY` (minst 32 tecken) och ger bara en liten sammanfattning.
    Den är avstängd tills nyckeln sätts.
 6. **Webbsidan** har en strikt Content-Security-Policy och sparar data lokalt bara efter inloggning.
-   "Logga ut" rensar den lokala cachen.
+   "Logga ut" rensar den lokala cachen och nyckeln.
+7. **Kodvägen.** Apps Script hämtar ny kod bara från `backend/` på `main` i GruteK/savidden-hub, kontrollerar
+   syntaxen och publicerar den som en ny version (`Uppdatera.js`). Den som kan pusha till `main` styr alltså koden,
+   så skrivrätten till repot ska bara ha ägaren.
 
 Framtida styrning (t.ex. lampor via Nedis/SmartThings) blir en separat modul med en uttrycklig lista över
 tillåtna enheter och kommandon. Victron-utrustning kan aldrig hamna på den listan.

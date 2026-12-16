@@ -5,7 +5,7 @@
   var CFG = window.HUB_CONFIG || {};
   var LS_PREFIX = 'hub:p:';
   var HOURLY_DAYS = 14, DAILY_MONTHS = 13;
-  var state = { token: null, tokenExp: 0, now: null, view: 'now', historyDays: 7, waiters: [] };
+  var state = { token: null, now: null, view: 'now', historyDays: 7 };
   var $ = function (id) { return document.getElementById(id); };
 
   /* ---------- Visningsläge: dator, surfplatta, mobil ---------- */
@@ -30,44 +30,9 @@
   });
   applyMode();
 
-  /* ---------- Inloggning (Google Identity Services) ---------- */
-  function initAuth() {
-    if (!window.google || !google.accounts || !google.accounts.id) { setTimeout(initAuth, 100); return; }
-    google.accounts.id.initialize({
-      client_id: CFG.googleClientId,
-      callback: onCredential,
-      auto_select: true,
-      use_fedcm_for_prompt: true,
-      cancel_on_tap_outside: false
-    });
-    google.accounts.id.renderButton($('gsi-button'), { theme: 'outline', size: 'large', text: 'signin_with', locale: 'sv' });
-    showLogin(true);
-    google.accounts.id.prompt();
-  }
-
-  function onCredential(resp) {
-    var payload = decodeJwt(resp.credential);
-    if (!payload) return;
-    state.token = resp.credential;
-    state.tokenExp = payload.exp * 1000;
-    state.waiters.splice(0).forEach(function (fn) { fn(); });
-    if ($('app').hidden) start();
-  }
-
-  function decodeJwt(jwt) {
-    try {
-      var b = jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-      return JSON.parse(decodeURIComponent(escape(atob(b))));
-    } catch (e) { return null; }
-  }
-
-  function freshToken() {
-    if (state.token && state.tokenExp - Date.now() > 120000) return Promise.resolve(state.token);
-    return new Promise(function (resolve) {
-      state.waiters.push(function () { resolve(state.token); });
-      google.accounts.id.prompt();
-    });
-  }
+  /* ---------- Inloggning: lösenord ger en enhetsnyckel som gäller i 90 dagar ---------- */
+  var TOKEN_KEY = 'hub:token';
+  state.token = localStorage.getItem(TOKEN_KEY);
 
   function showLogin(on, message) {
     $('login').hidden = !on;
@@ -76,30 +41,58 @@
     $('logout').hidden = on;
     $('login-error').hidden = !message;
     $('login-error').textContent = message || '';
+    if (on) setTimeout(function () { $('password').focus(); }, 50);
+  }
+
+  $('login-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = e.target.querySelector('button');
+    btn.disabled = true;
+    post({ action: 'login', password: $('password').value, device: deviceName() }).then(function (res) {
+      btn.disabled = false;
+      if (!res.ok) { showLogin(true, res.error || 'Kunde inte logga in'); return; }
+      $('password').value = '';
+      state.token = res.data.token;
+      localStorage.setItem(TOKEN_KEY, state.token);
+      start();
+    }).catch(function () { btn.disabled = false; showLogin(true, 'Ingen kontakt med servern'); });
+  });
+
+  function deviceName() {
+    var ua = navigator.userAgent;
+    var kind = /iPad|Tablet/i.test(ua) ? 'Surfplatta' : /Mobi|Android|iPhone/i.test(ua) ? 'Mobil' : 'Dator';
+    return kind + ' (' + (/Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : 'okänt') + ')';
+  }
+
+  function signedOut(message) {
+    state.token = null;
+    localStorage.removeItem(TOKEN_KEY);
+    Object.keys(localStorage).filter(function (k) { return k.indexOf(LS_PREFIX) === 0; })
+      .forEach(function (k) { localStorage.removeItem(k); });
+    showLogin(true, message);
   }
 
   $('logout').addEventListener('click', function () {
-    google.accounts.id.disableAutoSelect();
-    state.token = null;
-    Object.keys(localStorage).filter(function (k) { return k.indexOf(LS_PREFIX) === 0; })
-      .forEach(function (k) { localStorage.removeItem(k); });
-    showLogin(true);
+    api('logout').catch(function () {});
+    signedOut();
   });
 
   /* ---------- API ---------- */
+  function post(body) {
+    return fetch(CFG.apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body),
+      redirect: 'follow',
+      credentials: 'omit'
+    }).then(function (r) { return r.json(); });
+  }
+
   function api(action, params) {
-    return freshToken().then(function (token) {
-      return fetch(CFG.apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: action, params: params || {}, idToken: token }),
-        redirect: 'follow',
-        credentials: 'omit'
-      });
-    }).then(function (r) { return r.json(); }).then(function (res) {
+    if (!state.token) return Promise.reject(new Error('Inte inloggad'));
+    return post({ action: action, params: params || {}, token: state.token }).then(function (res) {
       if (res.ok) return res.data;
-      if (res.status === 401) { state.token = null; }
-      if (res.status === 403) { showLogin(true, 'Kontot har inte behörighet till hubben.'); }
+      if (res.status === 401) signedOut(res.error);
       throw new Error(res.error || 'Fel från servern');
     });
   }
@@ -139,8 +132,11 @@
     $('sync-status').textContent = text + ' · ' + new Date().toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
   }
 
+  var started = false;
   function start() {
     showLogin(false);
+    if (started) { renderAll(); refreshNow(); sync(); return; }
+    started = true;
     renderAll();
     refreshNow();
     sync();
@@ -373,9 +369,11 @@
 
   /* ---------- Start ---------- */
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
-  if (!CFG.googleClientId || CFG.googleClientId.indexOf('SÄTT') === 0) {
+  if (!CFG.apiUrl || CFG.apiUrl.indexOf('SÄTT') === 0) {
     showLogin(true, 'Hubben är inte konfigurerad ännu (config.js).');
+  } else if (state.token) {
+    start();
   } else {
-    initAuth();
+    showLogin(true);
   }
 })();

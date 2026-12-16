@@ -1,0 +1,128 @@
+/**
+ * Självuppdatering från GitHub, samma princip som Fordonshantering (github.gs):
+ * var 5:e minut kollar skriptet om mappen backend/ på main i GruteK/savidden-hub har ändrats.
+ * I så fall hämtas filerna, syntaxkontrolleras, skrivs in i skriptet och samma webbapp-deployment
+ * uppdateras till en ny version. Adressen ändras aldrig och du behöver inte publicera något.
+ *
+ * Bara kod från repots main-gren och mappen backend/ används. Inga nycklar till GitHub behövs
+ * (repot är publikt). Valfritt: GITHUB_TOKEN (läsbehörighet) om GitHub börjar begränsa anropen.
+ */
+var GH_REPO_ = 'GruteK/savidden-hub';
+var GH_BRANCH_ = 'main';
+var GH_DIR_ = 'backend/';
+var GH_QUIET_MS_ = 3 * 60000; // vänta tills det varit lugnt i 3 min, så flera pushar blir en version
+
+function jobGithubUpdate() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return;
+  try {
+    var result = githubUpdate_(false);
+    if (result) logJob_('github', 'OK', result);
+  } catch (err) {
+    logJob_('github', 'FEL', err.message);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Returnerar en text om något uppdaterades, annars null. */
+function githubUpdate_(force) {
+  var props = PropertiesService.getScriptProperties();
+  var commit = ghGet_('/repos/' + GH_REPO_ + '/commits/' + GH_BRANCH_, 'GH_ETAG_COMMIT');
+  if (!commit) return null; // 304: inget nytt
+  var sha = commit.sha;
+  if (!force && props.getProperty('GITHUB_SHA') === sha) return null;
+  var when = Date.parse(commit.commit && commit.commit.committer && commit.commit.committer.date) || 0;
+  if (!force && Date.now() - when < GH_QUIET_MS_) return null; // nästa körning tar den
+
+  var tree = ghGet_('/repos/' + GH_REPO_ + '/git/trees/' + sha + '?recursive=1');
+  var blobs = {};
+  (tree.tree || []).forEach(function (t) {
+    if (t.type === 'blob' && t.path.indexOf(GH_DIR_) === 0 && /^[A-Za-z0-9_-]+\.(js|json)$/.test(t.path.slice(GH_DIR_.length))) {
+      blobs[t.path.slice(GH_DIR_.length)] = t.sha;
+    }
+  });
+  if (!force && props.getProperty('GITHUB_BLOBS') === JSON.stringify(blobs)) {
+    props.setProperty('GITHUB_SHA', sha);
+    return null; // ändringen gällde bara webbsidan
+  }
+
+  var files = Object.keys(blobs).sort().map(function (name) {
+    var url = 'https://raw.githubusercontent.com/' + GH_REPO_ + '/' + sha + '/' + GH_DIR_ + name;
+    var res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) throw new Error('Kunde inte hämta ' + name + ' (' + res.getResponseCode() + ')');
+    var isManifest = name === 'appsscript.json';
+    return { name: isManifest ? 'appsscript' : name.replace(/\.js$/, ''), type: isManifest ? 'JSON' : 'SERVER_JS', source: res.getContentText('UTF-8') };
+  });
+
+  var errors = [];
+  files.forEach(function (f) {
+    try {
+      if (f.type === 'JSON') JSON.parse(f.source);
+      else new Function(f.source); // kompilerar bara, kör inget
+    } catch (e) { errors.push(f.name + ': ' + e.message); }
+  });
+  var names = files.map(function (f) { return f.name; });
+  if (names.indexOf('appsscript') === -1) errors.push('appsscript.json saknas');
+  if (names.indexOf('Uppdatera') === -1) errors.push('Uppdatera.js saknas (då kan skriptet inte uppdatera sig själv längre)');
+  if (errors.length) {
+    props.setProperty('GITHUB_SHA', sha); // försök inte igen med samma commit
+    throw new Error('GitHub ' + sha.slice(0, 7) + ' installerades inte: ' + errors.join(' · '));
+  }
+
+  scriptApi_('put', '/content', { files: files });
+  var version = scriptApi_('post', '/versions', { description: 'GitHub ' + sha.slice(0, 7) });
+  var deploymentId = prop_('DEPLOYMENT_ID');
+  if (deploymentId) {
+    scriptApi_('put', '/deployments/' + deploymentId, {
+      deploymentConfig: {
+        scriptId: ScriptApp.getScriptId(), versionNumber: version.versionNumber,
+        manifestFileName: 'appsscript', description: 'GitHub ' + sha.slice(0, 7)
+      }
+    });
+  }
+  props.setProperty('GITHUB_SHA', sha);
+  props.setProperty('GITHUB_BLOBS', JSON.stringify(blobs));
+  var note = version.versionNumber > 180 ? ' VARNING: ' + version.versionNumber + ' av 200 versioner använda.' : '';
+  return 'Uppdaterad till GitHub ' + sha.slice(0, 7) + ' (version ' + version.versionNumber + ').' + note;
+}
+
+/** GET mot GitHubs API. Med etagKey används villkorlig hämtning (304 räknas inte mot GitHubs gräns). */
+function ghGet_(path, etagKey) {
+  var props = PropertiesService.getScriptProperties();
+  var headers = { Accept: 'application/vnd.github+json' };
+  var token = props.getProperty('GITHUB_TOKEN');
+  if (token) headers.Authorization = 'Bearer ' + token;
+  var etag = etagKey && props.getProperty(etagKey);
+  if (etag) headers['If-None-Match'] = etag;
+  var res = UrlFetchApp.fetch('https://api.github.com' + path, { headers: headers, muteHttpExceptions: true });
+  var code = res.getResponseCode();
+  if (code === 304) return null;
+  if (code !== 200) throw new Error('GitHub svarade ' + code + ' för ' + path);
+  if (etagKey) {
+    var h = res.getHeaders();
+    var newTag = h.ETag || h.Etag || h.etag;
+    if (newTag) props.setProperty(etagKey, newTag);
+  }
+  return JSON.parse(res.getContentText());
+}
+
+/** Anrop till Apps Script API för det egna projektet. Kräver att Apps Script API är påslaget. */
+function scriptApi_(method, path, body) {
+  var opts = {
+    method: method,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    muteHttpExceptions: true
+  };
+  if (body) { opts.contentType = 'application/json'; opts.payload = JSON.stringify(body); }
+  var res = UrlFetchApp.fetch('https://script.googleapis.com/v1/projects/' + ScriptApp.getScriptId() + path, opts);
+  var code = res.getResponseCode();
+  if (code < 200 || code >= 300) {
+    var msg = res.getContentText().slice(0, 300);
+    if (/has not been used|is disabled|SERVICE_DISABLED|User has not enabled the Apps Script API/i.test(msg)) {
+      throw new Error('Apps Script API är avstängt. Slå på det på https://script.google.com/home/usersettings och kör igen.');
+    }
+    throw new Error('Apps Script API svarade ' + code + ': ' + msg);
+  }
+  return res.getContentText() ? JSON.parse(res.getContentText()) : {};
+}

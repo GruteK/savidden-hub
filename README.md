@@ -21,4 +21,6 @@ Läget väljs efter skärmen, kan bytas med knappen **Läge**, eller låsas med 
 
 ## Publicering
 
-Push till `main` publicerar automatiskt: `web/` till GitHub Pages och `backend/` till samma Apps Script-deployment (via clasp), så adressen aldrig ändras.
+Push till `main` publicerar automatiskt, precis som Fordonshantering: `web/` går till GitHub Pages, och Apps Script
+hämtar själv nya filer i `backend/` inom ungefär 5–10 minuter och uppdaterar samma webbapp (`Uppdatera.js`).
+Adressen ändras aldrig och inget behöver publiceras för hand.

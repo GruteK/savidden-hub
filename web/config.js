@@ -1,5 +1,4 @@
-// Publika värden (inga hemligheter). Fylls i efter installationen, se docs/SETUP.md.
+// Publikt värde (ingen hemlighet): adressen till Apps Script-backend. Sätts efter installationen.
 window.HUB_CONFIG = {
-  googleClientId: 'SÄTT_GOOGLE_CLIENT_ID',
   apiUrl: 'SÄTT_APPS_SCRIPT_URL'
 };

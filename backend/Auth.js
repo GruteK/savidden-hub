@@ -1,44 +1,101 @@
-var GOOGLE_ISSUERS_ = ['accounts.google.com', 'https://accounts.google.com'];
+/**
+ * Inloggning med lösenord, samma princip som Fordonshantering (PIN-inloggningen):
+ *  - Lösenordet sparas bara som saltad SHA-256 (HUB_LOSENORD_HASH). Ett lösenord i klartext i
+ *    Script Property HUB_LOSENORD byts automatiskt mot hashen och raderas.
+ *  - Lyckad inloggning ger en slumpad enhetsnyckel som gäller i 90 dagar. Servern sparar bara nyckelns hash.
+ *  - Spärr: 5 fel på 15 minuter stänger inloggningen i 15 minuter.
+ */
+var SESSION_DAYS_ = 90;
+var LOCK_MAX_FAILS_ = 5;
+var LOCK_SECONDS_ = 900;
+var HASH_ROUNDS_ = 2000;
 
-/** Verifierar ett Google ID-token och att det tillhör ägaren. Kastar 401/403 annars. */
-function verifyIdToken_(idToken) {
-  if (typeof idToken !== 'string' || idToken.length < 100 || idToken.length > 4096) {
-    throw httpError_(401, 'Inte inloggad');
-  }
+/** Byter HUB_LOSENORD (klartext) mot en saltad hash. Körs av installera() och vid inloggning. */
+function passwordMigrate_() {
+  var props = PropertiesService.getScriptProperties();
+  var plain = props.getProperty('HUB_LOSENORD');
+  if (!plain) return;
+  if (plain.length < 10) throw httpError_(500, 'HUB_LOSENORD måste vara minst 10 tecken');
+  var salt = Utilities.getUuid().replace(/-/g, '');
+  props.setProperty('HUB_LOSENORD_HASH', salt + ':' + passwordHash_(salt, plain));
+  props.deleteProperty('HUB_LOSENORD');
+  // Ett nytt lösenord loggar ut alla enheter
+  Object.keys(props.getProperties()).forEach(function (k) { if (k.indexOf('SESS_') === 0) props.deleteProperty(k); });
+}
+
+function passwordHash_(salt, password) {
+  var h = salt + ':' + password;
+  for (var i = 0; i < HASH_ROUNDS_; i++) h = sha256Hex_(h);
+  return h;
+}
+
+/** Inloggning: returnerar en enhetsnyckel. */
+function login_(password, device) {
   var cache = CacheService.getScriptCache();
-  var cacheKey = 'idt:' + sha256Hex_(idToken);
-  var cached = cache.get(cacheKey);
-  if (cached) return JSON.parse(cached);
+  var fails = Number(cache.get('login:fails') || 0);
+  if (fails >= LOCK_MAX_FAILS_) throw httpError_(429, 'För många felaktiga försök. Vänta 15 minuter.');
+  passwordMigrate_();
+  var stored = prop_('HUB_LOSENORD_HASH');
+  if (!stored) throw httpError_(500, 'Inget lösenord är satt. Lägg in HUB_LOSENORD i Script Properties.');
+  var parts = stored.split(':');
+  var ok = typeof password === 'string' && password.length <= 200 &&
+    constantTimeEquals_(passwordHash_(parts[0], password), parts[1]);
+  if (!ok) {
+    cache.put('login:fails', String(fails + 1), LOCK_SECONDS_);
+    Utilities.sleep(800);
+    throw httpError_(401, 'Fel lösenord');
+  }
+  cache.remove('login:fails');
+  var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  var session = {
+    exp: Date.now() + SESSION_DAYS_ * 86400000,
+    device: String(device || 'okänd enhet').slice(0, 60),
+    created: new Date().toISOString()
+  };
+  PropertiesService.getScriptProperties().setProperty('SESS_' + sha256Hex_(token).slice(0, 40), JSON.stringify(session));
+  return { token: token, expires: new Date(session.exp).toISOString() };
+}
 
-  var res = UrlFetchApp.fetch(
-    'https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken),
-    { muteHttpExceptions: true }
-  );
-  if (res.getResponseCode() !== 200) throw httpError_(401, 'Ogiltig inloggning');
-  var info = JSON.parse(res.getContentText());
+/** Kontrollerar enhetsnyckeln. Kastar 401 om den saknas, är fel eller har gått ut. */
+function verifySession_(token) {
+  if (typeof token !== 'string' || token.length !== 64) throw httpError_(401, 'Inte inloggad');
+  var key = 'SESS_' + sha256Hex_(token).slice(0, 40);
+  var cache = CacheService.getScriptCache();
+  var raw = cache.get(key) || PropertiesService.getScriptProperties().getProperty(key);
+  if (!raw) throw httpError_(401, 'Inloggningen har gått ut');
+  var s = JSON.parse(raw);
+  if (s.exp < Date.now()) {
+    PropertiesService.getScriptProperties().deleteProperty(key);
+    cache.remove(key);
+    throw httpError_(401, 'Inloggningen har gått ut');
+  }
+  cache.put(key, raw, 600);
+  return { key: key, device: s.device };
+}
 
-  var nowSec = Math.floor(Date.now() / 1000);
-  var owner = prop_('OWNER_EMAIL', true).trim().toLowerCase();
-  var ok = info.aud === prop_('GOOGLE_CLIENT_ID', true) &&
-    GOOGLE_ISSUERS_.indexOf(info.iss) !== -1 &&
-    String(info.email_verified) === 'true' &&
-    Number(info.exp) > nowSec;
-  if (!ok) throw httpError_(401, 'Ogiltig inloggning');
-  if (String(info.email || '').toLowerCase() !== owner) throw httpError_(403, 'Kontot har inte behörighet');
+function logout_(token) {
+  try {
+    var s = verifySession_(token);
+    PropertiesService.getScriptProperties().deleteProperty(s.key);
+    CacheService.getScriptCache().remove(s.key);
+  } catch (e) { /* redan utloggad */ }
+  return { ok: true };
+}
 
-  var user = { email: info.email };
-  var ttl = Math.min(300, Number(info.exp) - nowSec);
-  if (ttl > 10) cache.put(cacheKey, JSON.stringify(user), ttl);
-  return user;
+/** Tar bort utgångna enhetsnycklar. Körs av nattjobbet. */
+function pruneSessions_() {
+  var props = PropertiesService.getScriptProperties(), all = props.getProperties();
+  Object.keys(all).forEach(function (k) {
+    if (k.indexOf('SESS_') !== 0) return;
+    try { if (JSON.parse(all[k]).exp < Date.now()) props.deleteProperty(k); } catch (e) { props.deleteProperty(k); }
+  });
 }
 
 /** Launcher-feeden: kräver FEED_KEY (minst 32 tecken). Avstängd om den saknas. */
 function requireFeedKey_(given) {
   var expected = prop_('FEED_KEY');
   if (!expected || expected.length < 32) throw httpError_(403, 'Feeden är avstängd');
-  if (typeof given !== 'string' || !constantTimeEquals_(given, expected)) {
-    throw httpError_(401, 'Fel nyckel');
-  }
+  if (typeof given !== 'string' || !constantTimeEquals_(given, expected)) throw httpError_(401, 'Fel nyckel');
 }
 
 function constantTimeEquals_(a, b) {
