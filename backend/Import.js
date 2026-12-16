@@ -48,17 +48,34 @@ function jobArchive() {
   withLock_('arkiv', function () { return archive_(); });
 }
 
+var LOCK_HELD_ = false; // true medan den här körningen håller skriptlåset
+
 function withLock_(job, fn) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) { logJob_(job, 'HOPPAD', 'Annat jobb körs'); return; }
+  LOCK_HELD_ = true;
   try {
     logJob_(job, 'OK', fn());
   } catch (err) {
     logJob_(job, 'FEL', err.message);
     throw err;
   } finally {
+    LOCK_HELD_ = false;
     lock.releaseLock();
   }
+}
+
+/**
+ * Kör fn under skriptlåset så att index.json inte skrivs av två körningar samtidigt.
+ * Håller körningen redan låset körs fn direkt. Är låset upptaget i waitMs hoppas fn över
+ * (returnerar false): det jobb som håller låset skriver samma data.
+ */
+function withIndexLock_(waitMs, fn) {
+  if (LOCK_HELD_) { fn(); return true; }
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(waitMs)) return false;
+  LOCK_HELD_ = true;
+  try { fn(); return true; } finally { LOCK_HELD_ = false; lock.releaseLock(); }
 }
 
 /* ---------- Import ---------- */
@@ -77,6 +94,24 @@ function importHourly_(hours) {
   });
   upsertSheet_('tibber_timme', rows.map(function (r) {
     return [r.from, '', r.kwh, r.cost, r.unitPrice, r.soldKwh, r.profit, now];
+  }));
+
+  // VRM per timme (sol, batteri, nät, laddnivå). Slås ihop med Tibbers rader på `from`.
+  var vrm = [];
+  try { vrm = vrmHourlyRange_(hours); } catch (err) { logJob_('import', 'VARNING', 'VRM timme: ' + err.message); }
+  upsertSheet_('vrm_timme', vrm.map(function (v) {
+    return [v.from, v.solar, v.solarToHouse, v.solarToBattery, v.solarToGrid, v.gridToHouse, v.gridToBattery,
+      v.batteryToHouse, v.batteryToGrid, v.house, v.socAvg === undefined ? '' : v.socAvg,
+      v.socMin === undefined ? '' : v.socMin, v.socMax === undefined ? '' : v.socMax, now];
+  }));
+  rows = rows.concat(vrm.map(function (v) {
+    var r = {
+      from: v.from, solar: num_(v.solar), solarToHouse: num_(v.solarToHouse), solarToBattery: num_(v.solarToBattery),
+      solarToGrid: num_(v.solarToGrid), gridToHouse: num_(v.gridToHouse), gridToBattery: num_(v.gridToBattery),
+      batteryToHouse: num_(v.batteryToHouse), batteryToGrid: num_(v.batteryToGrid), house: num_(v.house)
+    };
+    if (v.socAvg !== undefined) { r.socAvg = v.socAvg; r.socMin = v.socMin; r.socMax = v.socMax; }
+    return r;
   }));
   var index = readIndex_();
   var changed = 0;
@@ -120,7 +155,12 @@ function importDaily_(days) {
   return changed;
 }
 
+/** Hämtar priser. Från webbanrop och nu-triggern hoppas den över om ett importjobb redan kör. */
 function importPrices_() {
+  withIndexLock_(5000, importPricesLocked_);
+}
+
+function importPricesLocked_() {
   CacheService.getScriptCache().remove('tibber:prices');
   var p = tibberPrices_();
   var now = new Date();
@@ -137,9 +177,10 @@ function refreshNow_() {
   var prices = readPart_('prices');
   if (!prices || !prices.today.length || !isToday_(prices.today[0].t)) importPrices_();
   var vrm = null, vrmError = null;
-  try { vrm = vrmNow_(); } catch (err) { vrmError = err.message; }
-  var obj = { key: 'now', version: new Date().toISOString(), vrm: vrm, vrmError: vrmError };
-  writePart_('now', obj);
+  var vrmErrorCode = null;
+  try { vrm = vrmNow_(); } catch (err) { vrmError = err.message; vrmErrorCode = err.code || 'unavailable'; }
+  var obj = { key: 'now', version: new Date().toISOString(), vrm: vrm, vrmError: vrmError, vrmErrorCode: vrmErrorCode };
+  writeNow_(obj);
   return obj;
 }
 
@@ -148,7 +189,7 @@ function refreshNow_() {
 function archive_() {
   var cutoff = Utilities.formatDate(new Date(Date.now() - archiveDays_() * 86400000), 'Europe/Stockholm', 'yyyy-MM-dd');
   var moved = 0;
-  ['tibber_timme', 'tibber_priser', 'vrm_dag'].forEach(function (name) { moved += archiveSheetRows_(name, cutoff); });
+  ['tibber_timme', 'tibber_priser', 'vrm_dag', 'vrm_timme'].forEach(function (name) { moved += archiveSheetRows_(name, cutoff); });
 
   // Partitioner som helt ligger före cutoff flyttas till data/arkiv/ (dagar: före cutoff, månader: före cutoff-månaden)
   var index = readIndex_(), arkiv = readIndex_(true), parts = 0;

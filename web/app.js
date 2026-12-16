@@ -361,7 +361,15 @@
   function renderAll() {
     if ($('app').hidden) return;
     renderNow(); renderPrices(); renderHistory();
+    if (window.HubAnalys && state.view === 'analys') window.HubAnalys.render(core);
   }
+
+  /* Delade hjälpfunktioner för analysfliken (analys.js). Bara läsning av lokal data. */
+  var core = {
+    localParts: localParts, prices: prices, dailyRows: dailyRows, hourlyRows: hourlyRows, currentSlot: currentSlot,
+    el: el, card: card, fill: fill, barChart: barChart,
+    nf: nf, ore: ore, kr: kr, kwh: kwh, hhmm: hhmm, dayName: dayName
+  };
 
   /* ---------- Navigering ---------- */
   $('tabs').addEventListener('click', function (e) {
