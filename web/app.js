@@ -122,9 +122,28 @@
     mem = {};
     Object.keys(localStorage).forEach(function (k) {
       if (k.indexOf(LS_PREFIX) !== 0) return;
-      try { mem[k.slice(LS_PREFIX.length)] = JSON.parse(localStorage.getItem(k)); } catch (e) { /* trasig post */ }
+      try { mem[k.slice(LS_PREFIX.length)] = decodePart(JSON.parse(localStorage.getItem(k))); } catch (e) { /* trasig post */ }
     });
     return mem;
+  }
+
+  /**
+   * Kolumnformat från servern: { "$c": [fält], "$r": [[värden]] } blir en lista av objekt igen.
+   * localStorage sparar det kompakta formatet; minnet håller objekten.
+   */
+  function decodePart(obj) {
+    if (!obj || typeof obj !== 'object') return obj;
+    var out = {};
+    Object.keys(obj).forEach(function (k) {
+      var v = obj[k];
+      if (!v || !Array.isArray(v.$c) || !Array.isArray(v.$r)) { out[k] = v; return; }
+      out[k] = v.$r.map(function (vals) {
+        var r = {};
+        v.$c.forEach(function (c, i) { if (vals[i] !== null && vals[i] !== undefined) r[c] = vals[i]; });
+        return r;
+      });
+    });
+    return out;
   }
 
   /** withNow: hämta även nu-läget i samma anrop (sparar ett anrop mot Apps Script vid start). */
@@ -132,10 +151,10 @@
     var parts = localParts(), have = {};
     Object.keys(parts).forEach(function (k) { have[k] = parts[k].version; });
     setStatus('Synkar…');
-    return api('sync', { have: have, hourlyDays: HOURLY_DAYS, dailyMonths: DAILY_MONTHS, withNow: !!withNow }).then(function (res) {
+    return api('sync', { have: have, hourlyDays: HOURLY_DAYS, dailyMonths: DAILY_MONTHS, withNow: !!withNow, fmt: 2 }).then(function (res) {
       var changed = Object.keys(res.changed);
       changed.forEach(function (k) {
-        parts[k] = res.changed[k];
+        parts[k] = decodePart(res.changed[k]);
         try { localStorage.setItem(LS_PREFIX + k, JSON.stringify(res.changed[k])); } catch (e) { console.warn(e); }
       });
       // Släng partitioner som fallit ur fönstret

@@ -31,7 +31,8 @@ function apiSync_(params) {
   wanted.forEach(function (key) {
     var version = index.parts[key];
     if (!version || have[key] === version) return;
-    var part = readPart_(key);
+    // fmt 2: webbappen förstår kolumnformatet och får filen som den är (mindre svar)
+    var part = params.fmt === 2 ? readPartRaw_(key) : readPart_(key);
     if (part) changed[key] = part;
   });
   var res = { indexVersion: index.version || null, keys: wanted.filter(function (k) { return index.parts[k]; }), changed: changed };
