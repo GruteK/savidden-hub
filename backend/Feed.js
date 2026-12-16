@@ -127,26 +127,36 @@ function dayRow_(part, date) {
   return (part.rows || []).filter(function (r) { return r.date === date; })[0] || {};
 }
 
-/** Husets förbrukning: från VRM-flödena om de finns, annars Tibbers köpta kWh. */
-function houseKwh_(r) {
+/**
+ * Victrons last (AC-utgången), summerad ur VRM-flödena. OBS: inte hela huset, bara det Victron matar.
+ */
+function vrmLoadKwh_(r) {
   var parts = [r.solarToHouse, r.batteryToHouse, r.gridToHouse];
-  if (parts.every(function (v) { return v === null || v === undefined; })) return r.kwh === undefined ? null : r.kwh;
+  if (parts.every(function (v) { return v === null || v === undefined; })) return null;
   return parts.reduce(function (a, v) { return a + (Number(v) || 0); }, 0);
 }
 
+/** Husets förbrukning: Tibbers mätare när den finns, annars Victron-lasten som tidig siffra. */
+function houseKwh_(r) {
+  if (r.kwh !== undefined && r.kwh !== null) return r.kwh;
+  return vrmLoadKwh_(r);
+}
+
 function feedDay_(r) {
+  var hasTibber = r.kwh !== undefined && r.kwh !== null;
   var used = houseKwh_(r);
   var own = (Number(r.solarToHouse) || 0) + (Number(r.batteryToHouse) || 0);
-  var gridParts = [r.gridToHouse, r.gridToBattery].filter(function (v) { return v !== null && v !== undefined; });
+  // Självförsörjning: sol och batteri mot allt som användes (Tibbers köpta kWh plus det egna).
+  var total = hasTibber ? r.kwh + own : null;
   return {
     solarKwh: roundTo_(r.solar, 1),
     usedKwh: roundTo_(used, 1),
-    gridKwh: roundTo_(r.kwh !== undefined && r.kwh !== null ? r.kwh
-      : (gridParts.length ? gridParts.reduce(function (a, b) { return a + Number(b); }, 0) : null), 1),
+    usedSource: used === null ? null : (hasTibber ? 'tibber' : 'victron'),
+    gridKwh: roundTo_(hasTibber ? r.kwh : null, 1),
     soldKwh: roundTo_(r.soldKwh, 1),
     costKr: roundTo_(r.cost, 2),
     profitKr: roundTo_(r.profit, 2),
-    selfPct: used && r.gridToHouse !== undefined && r.gridToHouse !== null ? Math.round(own / used * 100) : null
+    selfPct: total ? Math.round(own / total * 100) : null
   };
 }
 
@@ -221,7 +231,7 @@ function feedSeries_(rows, timeOf) {
       var v = r[FEED_VRM_SERIES_[k]];
       if (v !== null && v !== undefined) { out[k].push([t, roundTo_(v, 3)]); any = true; }
     });
-    var house = r.house !== undefined && r.house !== null ? r.house : (any ? houseKwh_(r) : null);
+    var house = r.house !== undefined && r.house !== null ? r.house : (any ? vrmLoadKwh_(r) : null);
     if (house !== null) out.kwh.push([t, roundTo_(house, 3)]);
   });
   return out;
@@ -332,7 +342,8 @@ function feedCards_(out) {
   }
   if (out.today && (out.today.solarKwh !== null || out.today.usedKwh !== null)) {
     cards.push({ id: 'hub.today', title: 'Idag', value: sv(out.today.usedKwh, 1) + ' kWh',
-      sub: 'Sol ' + sv(out.today.solarKwh, 1) + ' kWh' + (out.today.selfPct !== null ? ' · ' + out.today.selfPct + ' % eget' : ''),
+      sub: (out.today.usedSource === 'victron' ? 'Victron-last hittills · ' : '') + 'Sol ' + sv(out.today.solarKwh, 1) + ' kWh' +
+        (out.today.selfPct !== null ? ' · ' + out.today.selfPct + ' % eget' : ''),
       level: 'info', icon: 'home',
       details: [['Kostnad', out.today.costKr === null ? 'kommer i morgon' : sv(out.today.costKr, 2) + ' kr'],
         ['Från nätet', sv(out.today.gridKwh, 1) + ' kWh']] });
