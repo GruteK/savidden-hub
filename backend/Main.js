@@ -35,7 +35,8 @@ function doPost(e) {
     }
     if (action === 'summary') {
       requireFeedKey_(req.feedKey);
-      return json_({ ok: true, data: apiSummary_() });
+      feedRateLimit_();
+      return json_({ ok: true, data: feedSummary_(req.params) });
     }
 
     var session = verifySession_(req.token);

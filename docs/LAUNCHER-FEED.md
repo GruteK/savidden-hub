@@ -1,6 +1,6 @@
 # Launcher-feeden (`summary`) – kontrakt v1 (förslag)
 
-Status: **förslag**, inte byggt fullt ut. Dagens `apiSummary_` (backend/Api.js) är en första version med platta fält.
+Status: **överenskommet med API-tråden 2026-12-16** (felobjekt, hash-version, ingen synkron hämtning). Dagens `apiSummary_` (backend/Api.js) är en första version med platta fält.
 Det här dokumentet är det gemensamma avtalet mellan **savidden-hub** (servern) och **gk-launcher** (klienten).
 Ändringar i kontraktet görs här först, sedan i båda repona.
 
@@ -26,8 +26,10 @@ POST <hubbens Apps Script-URL>          (följ 302-redirect, Content-Type: text/
   - `"month"` lägger till `month` (dagar i innevarande månad).
   - `"hours"` lägger till `today.hours` (förbrukning per timme i dag).
 - `params.since`: senaste `version` klienten har. Om inget ändrats svarar servern `{ "notModified": true, "version": … }`.
+  `version` är en kort hash av svarets innehåll (inte en tidsstämpel), så den byts bara när siffrorna ändras.
 
-Apps Script svarar alltid HTTP 200. Fel ligger i kroppen: `{ ok:false, status:401|403|429|500, error:"…" }`.
+Apps Script svarar alltid HTTP 200. Fel på toppnivå ligger i kroppen: `{ ok:false, status:401|403|429|500, error:"…" }`.
+Fel hos Tibber eller VRM ger **aldrig** `ok:false`, bara `errors.tibber`/`errors.vrm` (se nedan) och `null` i de fält som saknas.
 - 403 = feeden avstängd (FEED_KEY saknas). 401 = fel nyckel. 429 = för många anrop.
 
 ## Svar (`data`) för v=1
@@ -35,7 +37,8 @@ Apps Script svarar alltid HTTP 200. Fel ligger i kroppen: `{ ok:false, status:40
 ```jsonc
 {
   "v": 1,
-  "version": "2026-12-16T18:40:00.000Z",   // när "nu"-läget hämtades
+  "version": "a1b2c3d4e5f6",                // kort hash av innehållet
+  "asOf": "2026-12-16T18:40:00.000Z",       // när nu-läget hämtades
   "stale": false,                           // true om nu-läget är äldre än 10 min (VRM nere)
   "now": {                                  // null om VRM inte svarar
     "soc": 87,            // batteri %
@@ -52,7 +55,8 @@ Apps Script svarar alltid HTTP 200. Fel ligger i kroppen: `{ ok:false, status:40
     "cheapest": { "1h": { "start": "…", "avgPrice": 0.41 }, "3h": { "start": "…", "avgPrice": 0.48 } },
     "dayAvg": 0.97, "dayMin": 0.38, "dayMax": 2.10
   },
-  "today": {             // kWh och kr, null där data saknas än
+  "today": {             // kWh och kr, null där data saknas än. Energi räknas från VRM (nästan realtid),
+                         // kostnaden från Tibber, som ofta kommer först nästa dag: costKr kan vara null under dagen.
     "solarKwh": 4.2, "usedKwh": 12.8, "gridKwh": 7.1, "soldKwh": 0.3,
     "costKr": 9.85, "profitKr": 0.12,
     "selfPct": 45,       // andel av förbrukningen som täcktes av sol/batteri
@@ -63,18 +67,25 @@ Apps Script svarar alltid HTTP 200. Fel ligger i kroppen: `{ ok:false, status:40
     "usedKwh": 310.2, "costKr": 285.5, "solarKwh": 72.0,
     "days": [ { "d": "2026-12-01", "solar": 3.1, "used": 15.0, "kr": 13.2 } ]
   },
-  "errors": { "vrm": null, "tibber": null }   // korta felmeddelanden, aldrig stackar
+  "errors": {            // null = OK. Annars { code, msg }, code: "auth" | "rate_limited" | "unavailable" | "no_data"
+    "vrm": null,
+    "tibber": { "code": "auth", "msg": "Tibber-token godtas inte" }
+  }
 }
 ```
+
+`cheapest` räknar bara fönster som börjar nu eller senare (ett påbörjat kvarts- eller timpris räknas inte).
 
 Avrundning: effekter heltal W, energi 0,1 kWh, pris 3 decimaler, kronor 2 decimaler.
 
 ## Regler (gäller alla versioner)
 
 1. **Bara läsning.** `summary` får aldrig ta emot något som styr en enhet. Inga nya fält i anropet utöver `v`, `include`, `since`.
-2. **Bara aggregat.** Inga token, inget VRM site-id, inga adresser, inga namn, ingen historik äldre än innevarande månad.
+2. **Bara aggregat.** Inga token, inget VRM site-id, inga adresser, inga namn, ingen historik äldre än innevarande månad
+   (undantag: `yesterday`, som den 1:a ligger i förra månaden).
 3. **Liten.** Standardsvaret ska hålla sig under ~10 kB (96+96 kvartspriser är den största delen).
-4. **Hastighet.** Launchern frågar högst var 5:e minut i förgrunden och var 15:e i bakgrunden. Servern cachar nu-läget 2 min.
+4. **Hastighet.** Launchern frågar högst var 5:e minut i förgrunden och var 15:e i bakgrunden.
+   Feeden läser bara det sparade nu-läget, som triggern håller högst cirka 5 min gammalt. Den hämtar aldrig från VRM eller Tibber i själva anropet.
    Servern begränsar till 60 anrop/timme per nyckel och svarar 429 över det.
 5. **Nyckeln.** FEED_KEY är minst 32 slumpade tecken, sparas bara i telefonens lokala inställningar
    (inte i temat som synkas till admin-backend) och byts genom att ändra Script Property FEED_KEY.
