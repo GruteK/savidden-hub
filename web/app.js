@@ -571,7 +571,7 @@
   /* Delade hjälpfunktioner för analysfliken (analys.js). Bara läsning av lokal data. */
   var core = {
     localParts: localParts, prices: prices, dailyRows: dailyRows, hourlyRows: hourlyRows, currentSlot: currentSlot,
-    el: el, card: card, fill: fill, barChart: barChart,
+    el: el, card: card, fill: fill, barChart: barChart, api: function (a, p) { return api(a, p); },
     nf: nf, ore: ore, kr: kr, kwh: kwh, hhmm: hhmm, dayName: dayName
   };
 
@@ -588,6 +588,7 @@
     $('history-range').hidden = vy !== 'history';
     renderAll();
     if (state.view === 'launcher') loadLauncher();
+    if (state.view === 'installningar' && window.HubAdmin) window.HubAdmin.load(core);
   }
   $('tabs').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-view]');
@@ -631,6 +632,7 @@
     api('me').then(function (me) {
       var agare = !!(me && me.owner);
       $('tab-launcher').hidden = !agare;
+      $('tab-installningar').hidden = !agare;
       document.querySelectorAll('.owner-only').forEach(function (x) { x.hidden = !agare; });
     }).catch(function () {});
   }

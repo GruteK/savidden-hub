@@ -5,6 +5,7 @@
  *   (namn: små bokstäver, siffror, . _ -, 2–30 tecken; lösenord minst 10 tecken).
  *   Vid nästa inloggning eller installera() byts klartexten mot HUB_HASH_<namn> (saltad hash) och raderas,
  *   och den användarens enheter loggas ut.
+ * Enklast: ägaren gör allt detta under Inställningar på webbsidan (Admin.js).
  * Ta bort en användare: radera HUB_HASH_<namn>. Användarens enheter slutar fungera inom 10 minuter.
  * Det gamla enkla lösenordet (HUB_LOSENORD / HUB_LOSENORD_HASH) flyttas till användaren HUB_FORSTA_ANVANDARE
  *   (standard "niklas"), och redan inloggade enheter fortsätter fungera.
@@ -61,13 +62,13 @@ function setUserPassword_(props, user, plain, sourceKey) {
   logoutUser_(props, user);
 }
 
-/** Loggar ut alla enheter för en användare, även de som ligger i cachen. */
-function logoutUser_(props, user) {
+/** Loggar ut alla enheter för en användare, även de som ligger i cachen. `keepKey` (valfri) behålls. */
+function logoutUser_(props, user, keepKey) {
   var all = props.getProperties(), keys = [];
   Object.keys(all).forEach(function (k) {
     if (k.indexOf('SESS_') !== 0) return;
     var s; try { s = JSON.parse(all[k]); } catch (e) { s = {}; }
-    if (sessionUser_(s) === user) { props.deleteProperty(k); keys.push(k); }
+    if (k !== keepKey && sessionUser_(s) === user) { props.deleteProperty(k); keys.push(k); }
   });
   if (keys.length) CacheService.getScriptCache().removeAll(keys);
 }

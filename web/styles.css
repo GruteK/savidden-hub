@@ -281,6 +281,12 @@ html[data-mode="mobile"] .kort-info, html[data-mode="mobile"] .legend { display:
 html[data-mode="mobile"] .mv { min-width: 52px; }
 html[data-mode="mobile"] .card .value { font-size: 1.35em; }
 
+/* Inställningar */
+.adm-rad { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+.adm-rad input, #adm-keys input { font: inherit; padding: 8px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: rgba(0,0,0,.35); color: var(--text); min-width: 12em; }
+.adm-knappar { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+.adm-knappar input { flex: 1; min-width: 10em; }
+
 /* ---------- Avdelningen Ekonomi ---------- */
 .eko .calc { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .eko .calc #et-sok { flex: 1 1 280px; min-width: 220px; width: auto; }

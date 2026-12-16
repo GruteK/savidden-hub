@@ -36,6 +36,11 @@ Sedan finns hubben på <https://grutek.github.io/savidden-hub/>.
 | `HUB_AGARE` | användaren som får bygga APK (standard: första användaren) |
 | `GITHUB_TOKEN` | läsnyckel om GitHub skulle börja begränsa skriptets anrop |
 
+**Inställningar på webbsidan.** Ägaren (du) ser fliken *Inställningar*. Där lägger du till och tar bort användare,
+byter lösenord, loggar ut enheter och klistrar in nycklar (Tibber, VRM, FEED_KEY, GITHUB_TOKEN, launcher-nycklarna)
+utan att öppna Apps Script. Ändringar kräver att du bekräftar ditt lösenord (gäller 10 minuter), nycklar visas aldrig
+(bara sista 4 tecknen) och varje ändring loggas.
+
 **Användare.** En Script Property per användare: `HUB_ANVANDARE_<namn>` = lösenordet (minst 10 tecken),
 t.ex. `HUB_ANVANDARE_sambo`. Användarnamnet är det som står efter `HUB_ANVANDARE_` (små bokstäver, siffror, `. _ -`).
 Lösenordet byts mot en hash (`HUB_HASH_<namn>`) vid nästa inloggning.

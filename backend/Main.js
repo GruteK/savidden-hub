@@ -1,5 +1,5 @@
 /**
- * Savidden Hub backend. Ett JSON-API som BARA läser data.
+ * Savidden Hub backend. Ett JSON-API som läser data. Ägaren kan dessutom ändra användare och nycklar (Admin.js).
  *
  * Säkerhetsprinciper:
  *  - Varje anrop utom "login" och "summary" kräver en giltig enhetsnyckel (se Auth.js).
@@ -29,7 +29,15 @@ var OWNER_ACTIONS_ = Object.freeze({
   ekoSkatt: function (params) { return ekoSkatt_(params); },
   ekoForetag: function () { return ekoForetag_(); },
   ekoMigrera: function (params, session) { return ekoMigrera_(session); },
-  ekoKontroll: function (params, session) { return ekoKontroll_(session); }
+  ekoKontroll: function (params, session) { return ekoKontroll_(session); },
+  // Inställningar: användare och nycklar (bara ägaren, ändringar kräver bekräftat lösenord, se Admin.js)
+  adminOverview: function (params, session) { return apiAdminOverview_(session); },
+  adminUnlock: function (params, session) { return apiAdminUnlock_(session, params); },
+  adminSetUser: function (params, session) { return apiAdminSetUser_(session, params); },
+  adminDeleteUser: function (params, session) { return apiAdminDeleteUser_(session, params); },
+  adminLogoutUser: function (params, session) { return apiAdminLogoutUser_(session, params); },
+  adminSetKey: function (params, session) { return apiAdminSetKey_(session, params); },
+  adminLog: function (params, session) { return apiAdminLog_(session); }
 });
 
 function doGet() {
