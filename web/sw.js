@@ -1,5 +1,5 @@
 // Cachar bara appens egna filer. API-svar cachas aldrig här (de sparas per partition i appen).
-var CACHE = 'savidden-shell-v7';
+var CACHE = 'savidden-shell-v8';
 var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'analys.js', 'config.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', function (e) {

@@ -9,14 +9,17 @@
  */
 
 var OWNER_ACTIONS_ = Object.freeze({
-  me: function (params, session) { return { user: session.user, device: session.device }; },
+  me: function (params, session) { return { user: session.user, device: session.device, owner: session.user === hubOwner_() }; },
   logout: function (params, session, req) { return logout_(req.token); },
   now: function () { return apiNow_(); },
   sync: function (params) { return apiSync_(params); },
   archive: function (params) { return apiArchive_(params); },
   archiveIndex: function () { return apiArchiveIndex_(); },
   vrmCodes: function () { return vrmCodes_(); },
-  status: function () { return apiStatus_(); }
+  status: function () { return apiStatus_(); },
+  // Bygg APK till GK Launcher (bara ägaren, se Launcher.js). Styr ingen enhet.
+  launcherBuildStatus: function (params, session) { return apiLauncherBuildStatus_(session); },
+  launcherBuild: function (params, session) { return apiLauncherBuild_(session); }
 });
 
 function doGet() {
