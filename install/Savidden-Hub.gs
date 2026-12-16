@@ -195,24 +195,41 @@ function sheet_(which, name) {
     sh.getRange(1, 1, 1, header.length).setValues([header]).setFontWeight('bold');
     sh.setFrozenRows(1);
   }
+  // Nyckelkolumnen (A) som text, annars gör Sheets om datum till datumvärden och nycklarna slutar matcha.
+  // Görs en gång per blad (flagga i Script Properties).
+  if (name !== 'logg') {
+    var flag = 'FMT_' + which + '_' + name, props = PropertiesService.getScriptProperties();
+    if (!props.getProperty(flag)) { sh.getRange('A:A').setNumberFormat('@'); props.setProperty(flag, '1'); }
+  }
   return sh;
 }
 
-/** Uppdaterar rader med samma nyckel (kolumn A) och lägger till nya i slutet. */
+/** Nyckel i kolumn A som text. Äldre rader kan vara datumvärden (Date) i stället för text. */
+function sheetKey_(v) {
+  return Object.prototype.toString.call(v) === '[object Date]' ? Utilities.formatDate(v, 'Europe/Stockholm', 'yyyy-MM-dd') : String(v);
+}
+
+/**
+ * Uppdaterar rader med samma nyckel (kolumn A) och lägger till nya i slutet.
+ * Allt görs i minnet och skrivs med högst två anrop (ändrat block + nya rader), inte ett per rad.
+ */
 function upsertSheet_(name, rows) {
   if (!rows.length) return 0;
   var sh = sheet_('import', name);
+  var width = rows[0].length;
   var last = sh.getLastRow();
-  var keys = last > 1 ? sh.getRange(2, 1, last - 1, 1).getDisplayValues().map(function (r) { return r[0]; }) : [];
+  var values = last > 1 ? sh.getRange(2, 1, last - 1, width).getValues() : [];
   var index = {};
-  keys.forEach(function (k, i) { index[k] = i + 2; });
-  var append = [];
+  values.forEach(function (r, i) { index[sheetKey_(r[0])] = i; });
+  var append = [], lo = Infinity, hi = -1;
   rows.forEach(function (row) {
-    var rowNum = index[String(row[0])];
-    if (rowNum) sh.getRange(rowNum, 1, 1, row.length).setValues([row]);
-    else append.push(row);
+    var i = index[String(row[0])];
+    if (i === undefined) { append.push(row); return; }
+    values[i] = row;
+    lo = Math.min(lo, i); hi = Math.max(hi, i);
   });
-  if (append.length) sh.getRange(sh.getLastRow() + 1, 1, append.length, append[0].length).setValues(append);
+  if (hi >= 0) sh.getRange(2 + lo, 1, hi - lo + 1, width).setValues(values.slice(lo, hi + 1));
+  if (append.length) sh.getRange(last + 1, 1, append.length, width).setValues(append);
   return rows.length;
 }
 
@@ -224,7 +241,10 @@ function archiveSheetRows_(name, cutoffIso) {
   var width = SHEETS_[name].length;
   var values = sh.getRange(2, 1, last - 1, width).getValues();
   var old = [], keep = [];
-  values.forEach(function (r) { (String(r[0]) < cutoffIso ? old : keep).push(r); });
+  values.forEach(function (r) {
+    r[0] = sheetKey_(r[0]);
+    (r[0] < cutoffIso ? old : keep).push(r);
+  });
   if (!old.length) return 0;
   var ar = sheet_('archive', name);
   ar.getRange(ar.getLastRow() + 1, 1, old.length, width).setValues(old);
@@ -258,15 +278,35 @@ function logJob_(job, status, message) {
 
 var PART_KEY_RE_ = /^(hourly\/\d{4}-\d{2}-\d{2}|daily\/\d{4}-\d{2}|prices|now)$/;
 
+/* Drive-id:n cachas så att en mapp eller fil inte behöver letas upp på namn varje gång. */
+var ID_TTL_ = 21600;
+
 function dataFolder_(path) {
+  var ck = 'id:dir:' + (path || '');
+  var cache = CacheService.getScriptCache();
+  var id = cache.get(ck);
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { cache.remove(ck); } }
   var folder = childFolder_(DriveApp.getFolderById(prop_('DRIVE_FOLDER_ID', true)), 'data');
   String(path || '').split('/').filter(String).forEach(function (p) { folder = childFolder_(folder, p); });
+  cache.put(ck, folder.getId(), ID_TTL_);
   return folder;
 }
 
 function childFolder_(parent, name) {
   var it = parent.getFoldersByName(name);
   return it.hasNext() ? it.next() : parent.createFolder(name);
+}
+
+/** Hittar partitionens fil (via cachat id, annars på namn). create=true skapar mappen om den saknas. */
+function partFile_(f) {
+  var ck = 'id:' + f.cacheKey, cache = CacheService.getScriptCache();
+  var id = cache.get(ck);
+  if (id) { try { return DriveApp.getFileById(id); } catch (e) { cache.remove(ck); } }
+  var it = dataFolder_(f.dir).getFilesByName(f.name);
+  if (!it.hasNext()) return null;
+  var file = it.next();
+  cache.put(ck, file.getId(), ID_TTL_);
+  return file;
 }
 
 function splitKey_(key, archived) {
@@ -282,9 +322,9 @@ function readPart_(key, archived) {
   var cache = CacheService.getScriptCache();
   var hit = cache.get(f.cacheKey);
   if (hit) return JSON.parse(hit);
-  var it = dataFolder_(f.dir).getFilesByName(f.name);
-  if (!it.hasNext()) return null;
-  var text = it.next().getBlob().getDataAsString('UTF-8');
+  var file = partFile_(f);
+  if (!file) return null;
+  var text = file.getBlob().getDataAsString('UTF-8');
   if (text.length < 95000) cache.put(f.cacheKey, text, 21600);
   return JSON.parse(text);
 }
@@ -292,11 +332,10 @@ function readPart_(key, archived) {
 function writePart_(key, obj, archived) {
   var f = splitKey_(key, archived);
   var text = JSON.stringify(obj);
-  var folder = dataFolder_(f.dir);
-  var it = folder.getFilesByName(f.name);
-  if (it.hasNext()) it.next().setContent(text);
-  else folder.createFile(f.name, text, 'application/json');
   var cache = CacheService.getScriptCache();
+  var file = partFile_(f);
+  if (file) file.setContent(text);
+  else cache.put('id:' + f.cacheKey, dataFolder_(f.dir).createFile(f.name, text, 'application/json').getId(), ID_TTL_);
   if (text.length < 95000) cache.put(f.cacheKey, text, 21600); else cache.remove(f.cacheKey);
 }
 
@@ -304,7 +343,7 @@ function deletePart_(key, archived) {
   var f = splitKey_(key, archived);
   var it = dataFolder_(f.dir).getFilesByName(f.name);
   while (it.hasNext()) it.next().setTrashed(true);
-  CacheService.getScriptCache().remove(f.cacheKey);
+  CacheService.getScriptCache().removeAll([f.cacheKey, 'id:' + f.cacheKey]);
 }
 
 /**
@@ -351,6 +390,21 @@ function mergeRows_(existing, incoming, key) {
   (existing || []).forEach(function (r) { map[r[key]] = r; });
   (incoming || []).forEach(function (r) { map[r[key]] = Object.assign({}, map[r[key]] || {}, r); });
   return Object.keys(map).sort().map(function (k) { return map[k]; });
+}
+
+/* ---------- Läget just nu ----------
+ * Ändras var 5:e minut och behövs bara som senaste värde, så det sparas i cache + Script Properties
+ * i stället för som Drive-fil (sparar en Drive-skrivning per körning).
+ */
+function readNow_() {
+  var raw = CacheService.getScriptCache().get('now') || PropertiesService.getScriptProperties().getProperty('NOW_JSON');
+  return raw ? JSON.parse(raw) : null;
+}
+
+function writeNow_(obj) {
+  var text = JSON.stringify(obj);
+  CacheService.getScriptCache().put('now', text, 21600);
+  if (text.length < 8000) PropertiesService.getScriptProperties().setProperty('NOW_JSON', text);
 }
 
 // ===== Tibber.js =====
@@ -600,17 +654,34 @@ function jobArchive() {
   withLock_('arkiv', function () { return archive_(); });
 }
 
+var LOCK_HELD_ = false; // true medan den här körningen håller skriptlåset
+
 function withLock_(job, fn) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) { logJob_(job, 'HOPPAD', 'Annat jobb körs'); return; }
+  LOCK_HELD_ = true;
   try {
     logJob_(job, 'OK', fn());
   } catch (err) {
     logJob_(job, 'FEL', err.message);
     throw err;
   } finally {
+    LOCK_HELD_ = false;
     lock.releaseLock();
   }
+}
+
+/**
+ * Kör fn under skriptlåset så att index.json inte skrivs av två körningar samtidigt.
+ * Håller körningen redan låset körs fn direkt. Är låset upptaget i waitMs hoppas fn över
+ * (returnerar false): det jobb som håller låset skriver samma data.
+ */
+function withIndexLock_(waitMs, fn) {
+  if (LOCK_HELD_) { fn(); return true; }
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(waitMs)) return false;
+  LOCK_HELD_ = true;
+  try { fn(); return true; } finally { LOCK_HELD_ = false; lock.releaseLock(); }
 }
 
 /* ---------- Import ---------- */
@@ -672,7 +743,12 @@ function importDaily_(days) {
   return changed;
 }
 
+/** Hämtar priser. Från webbanrop och nu-triggern hoppas den över om ett importjobb redan kör. */
 function importPrices_() {
+  withIndexLock_(5000, importPricesLocked_);
+}
+
+function importPricesLocked_() {
   CacheService.getScriptCache().remove('tibber:prices');
   var p = tibberPrices_();
   var now = new Date();
@@ -691,7 +767,7 @@ function refreshNow_() {
   var vrm = null, vrmError = null;
   try { vrm = vrmNow_(); } catch (err) { vrmError = err.message; }
   var obj = { key: 'now', version: new Date().toISOString(), vrm: vrm, vrmError: vrmError };
-  writePart_('now', obj);
+  writeNow_(obj);
   return obj;
 }
 
@@ -785,10 +861,13 @@ function apiSync_(params) {
   return { indexVersion: index.version || null, keys: wanted.filter(function (k) { return index.parts[k]; }), changed: changed };
 }
 
-/** Läget just nu (litet). Uppdateras av trigger var 5:e minut, eller direkt om det är äldre än 2 min. */
+/**
+ * Läget just nu (litet). Uppdateras av trigger var 5:e minut. Hämtas bara direkt om triggern
+ * uppenbarligen inte hunnit (äldre än 6 min), så att vanliga anrop aldrig väntar på VRM.
+ */
 function apiNow_() {
-  var now = readPart_('now');
-  if (!now || Date.now() - Date.parse(now.version) > 120000) now = refreshNow_();
+  var now = readNow_();
+  if (!now || Date.now() - Date.parse(now.version) > 360000) now = refreshNow_();
   var prices = readPart_('prices') || { today: [], tomorrow: [] };
   return { version: now.version, vrm: now.vrm, vrmError: now.vrmError, price: currentPrice_(prices) };
 }
