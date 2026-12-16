@@ -156,6 +156,7 @@ function feedError_(msg, code) {
     else if (/\b429\b/.test(m)) code = 'rate_limited';
     else code = 'unavailable';
   }
+  if (['auth', 'rate_limited', 'unavailable', 'no_data'].indexOf(code) < 0) code = 'unavailable';
   return { code: code, msg: m.slice(0, 120) };
 }
 
