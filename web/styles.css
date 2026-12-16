@@ -410,3 +410,4 @@ html:not([data-mode="mobile"]) .kort[data-storlek="bred"] .kort-inne:has(> #toda
 .eko-regel-std { display: grid; gap: 10px; max-width: 720px; }
 .eko-regel-std label { display: flex; flex-direction: column; gap: 5px; color: var(--dov); font-size: 12px; }
 #er-innehall > .calc, #er-innehall > .knapp { margin-top: 10px; }
+#today-list { align-content: start; align-self: start; }

@@ -4,7 +4,8 @@
  *
  * Ett kort i HTML: <article class="kort" data-id="pris" data-w="1" data-h="1" data-ikon="blixt"
  *                    data-layouter="Diagram|Tabell"><h2>Rubrik <small>info</small></h2> … innehåll … </article>
- * data-h: 1–4 rutor eller "a" (följ innehållet). data-layouter: valfria layouter (första = standard).
+ * data-h: 1–4 stora rutor (170 px) eller "a" (följ innehållet). Rutnätet har halva rader (1–8) och 6 kolumner på bred skärm;
+ * data-w gäller 4 kolumner, data-w6 (valfri) 6 kolumner, annars 1→1 och övriga ×1,5. data-layouter: valfria layouter (första = standard).
  */
 (function () {
   'use strict';
@@ -36,20 +37,35 @@
   var reducera = matchMedia('(prefers-reduced-motion: reduce)');
 
   function laeg() { return document.documentElement.dataset.mode || 'desktop'; }
-  function rutH() { return laeg() === 'mobile' ? 130 : 170; }
+  // Halva rader (Niklas 2026-12-16: finare rutnät): 2 rader + mellanrum = en gammal ruta (170 resp. 130 px)
+  function rutH() { return laeg() === 'mobile' ? 57 : 77; }
+  var MAXH = 8;
   function kolumner(rot) {
     var m = laeg(), w = rot.clientWidth || window.innerWidth;
     if (m === 'mobile') return 2;
     if (m === 'tablet') return window.innerWidth > window.innerHeight ? 4 : 2;
     if (w < 700) return 1;
     if (w < 1000) return 2;
-    return 4;
+    if (w < 1250) return 4;
+    return 6;
   }
 
   /* ---------- Sparat läge ---------- */
-  function nyckel(vy, kol) { return 'hub:kort:' + vy + ':' + kol; }
+  function nyckel(vy, kol) { return 'hub:kort2:' + vy + ':' + kol; }
   function las(vy, kol) {
-    try { return JSON.parse(localStorage.getItem(nyckel(vy, kol))) || {}; } catch (e) { return {}; }
+    try {
+      var s = localStorage.getItem(nyckel(vy, kol));
+      if (s) return JSON.parse(s) || {};
+      // Flytta en sparad layout från det gamla rutnätet (hela rader) till halva rader
+      var gammal = JSON.parse(localStorage.getItem('hub:kort:' + vy + ':' + kol) || 'null');
+      if (!gammal) return {};
+      Object.keys(gammal).forEach(function (id) {
+        var c = gammal[id];
+        if (c.y != null) c.y *= 2;
+        if (typeof c.h === 'number') c.h *= 2;
+      });
+      return gammal;
+    } catch (e) { return {}; }
   }
   function spara(vy, kol, s) { try { localStorage.setItem(nyckel(vy, kol), JSON.stringify(s)); } catch (e) { /* fullt */ } }
   function gemensamt(vy) { try { return JSON.parse(localStorage.getItem('hub:kortval:' + vy)) || {}; } catch (e) { return {}; } }
@@ -62,7 +78,8 @@
     Array.prototype.forEach.call(rot.querySelectorAll(':scope > .kort'), function (k) {
       var id = k.dataset.id;
       v.ordning.push(id);
-      v.def[id] = { w: Number(k.dataset.w) || 1, h: k.dataset.h === 'a' ? 'a' : Number(k.dataset.h) || 1 };
+      var w4 = Number(k.dataset.w) || 1;
+      v.def[id] = { w: w4, w6: Number(k.dataset.w6) || (w4 === 1 ? 1 : Math.round(w4 * 1.5)), h: k.dataset.h === 'a' ? 'a' : (Number(k.dataset.h) || 1) * 2 };
       bygg(v, k);
       v.kort[id] = k;
     });
@@ -131,12 +148,12 @@
     v.ordning.forEach(function (id) {
       var c = s[id] || {}, d = v.def[id];
       if ((g[id] || {}).bort) return;
-      var dw = d.w, dh = d.h;
-      if (kol <= 2 && !(d.w === 1 && d.h === 1)) {
+      var dw = kol >= 6 ? d.w6 : d.w, dh = d.h;
+      if (kol <= 2 && !(d.w === 1 && d.h === 2)) {
         // Smal skärm: större kort tar hela bredden, kort utan diagram följer innehållet
         dw = kol;
         if (!v.kort[id].querySelector('.fyll')) dh = 'a';
-        else if (dh > 2) dh = 2;
+        else if (dh > 4) dh = 4;
       }
       var w = Math.min(kol, c.w || dw), h = c.h || dh;
       var p = { id: id, w: w, h: h, x: c.x, y: c.y, min: !!c.min };
@@ -203,10 +220,12 @@
       k.dataset.vald = gg.lay || '';
       k.classList.toggle('ihop', p.min);
       k.classList.toggle('folj', p.h === 'a');
-      k.classList.toggle('liten', p.w === 1 && p.h === 1);
-      // Storleksklass som innehållet anpassar sig efter: liten 1×1, bred 2+×1, hög 1×2+, stor 2+×2+ (följ innehållet räknas som hög)
-      var hojd = p.h === 'a' ? 2 : p.h;
-      k.dataset.storlek = p.w === 1 ? (hojd === 1 ? 'liten' : 'hog') : (hojd === 1 ? 'bred' : 'stor');
+      // Storleksklass som innehållet anpassar sig efter, i pixlar så att den gäller för 4 och 6 kolumner:
+      // liten (smal och låg), bred (bred och låg), hog (smal och hög), stor. Följ innehållet räknas som hög.
+      var bredPx = colW * p.w + GAP * (p.w - 1), smal = bredPx < 400 || (v.kol <= 2 && p.w === 1);
+      var lag = p.h !== 'a' && p.h <= 2;
+      k.dataset.storlek = smal ? (lag ? 'liten' : 'hog') : (lag ? 'bred' : 'stor');
+      k.classList.toggle('liten', k.dataset.storlek === 'liten');
       if (p.h === 'a' && !p.min) {
         k.style.width = (colW * p.w + GAP * (p.w - 1)) + 'px';
         // Mät med höjd auto, annars växer kortet med sin egen gamla höjd
@@ -294,7 +313,7 @@
         k.style.left = l + 'px'; k.style.top = t + 'px'; k.style.width = (r - l) + 'px'; k.style.height = (b - t) + 'px';
         var cw = v.colW + GAP, ch = rutH() + GAP;
         var w = Math.max(1, Math.min(v.kol, Math.round((r - l + GAP) / cw)));
-        var hh = Math.max(1, Math.min(4, Math.round((b - t + GAP) / ch)));
+        var hh = Math.max(1, Math.min(MAXH, Math.round((b - t + GAP) / ch)));
         if (h.indexOf('w') >= 0) p.x = Math.max(0, akt.p0.x + akt.p0.w - w);
         if (h.indexOf('n') >= 0) p.y = Math.max(0, akt.p0.y + rutor(v, akt.p0).h - hh);
         p.w = w; p.h = hh; p.min = false;
@@ -412,7 +431,7 @@
       var kids = [huv, rad('Rubrik', rub)];
       if (lays.length > 1) kids.push(rad('Layout', val(lays.map(function (x) { return [x.toLowerCase(), x]; }), gg.lay || lays[0].toLowerCase(), function (x) { gg.lay = x; verkst(); })));
       kids.push(rad('Bredd', val(bredd, w, function (x) { c.w = x; verkst(); })));
-      kids.push(rad('Höjd', val([['a', 'Följ innehållet'], [1, '1'], [2, '2'], [3, '3'], [4, '4']], h, function (x) { c.h = x === 'a' ? 'a' : Number(x); c.min = false; verkst(); })));
+      kids.push(rad('Höjd', val([['a', 'Följ innehållet']].concat([1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return [n, String(n)]; })), h, function (x) { c.h = x === 'a' ? 'a' : Number(x); c.min = false; verkst(); })));
       kids.push(rad('Textstorlek', ts));
       var fot = document.createElement('div');
       fot.className = 'kp-fot';
