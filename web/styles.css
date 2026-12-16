@@ -109,6 +109,7 @@ main { flex: 1 1 auto; min-width: 0; max-width: 1440px; padding: 26px 32px 40px;
 .chart .bar.now { fill: var(--warn); opacity: 1; }
 .chart .bar.best { fill: var(--good); opacity: 1; }
 .chart .bar.solar { fill: var(--solar); opacity: 1; }
+.chart .bar.battery { fill: var(--battery); opacity: 1; }
 .chart .axis { fill: var(--muted); font-size: 11px; }
 .chart .grid { stroke: var(--line); }
 .chart .day-sep { stroke: var(--muted); stroke-dasharray: 3 3; }

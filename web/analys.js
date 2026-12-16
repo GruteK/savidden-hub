@@ -117,7 +117,7 @@
     C.barChart('an-day-chart', items, { fmt: function (v) { return C.nf(1).format(v); }, title: 'Kostnad per timme idag och imorgon' });
     $('an-day-note').textContent = 'Blå staplar är verklig förbrukning från Tibber, grå är prognos. ' +
       (t.actualHours ? '' : 'Tibber har inte fått dagens mätvärden ännu, så hela idag är prognos. ') +
-      'Prognosen räknar med att solen täcker lika mycket som de senaste två veckorna.';
+      'Gäller gårdens el via Tibber (ösystemet med frysar och djurstuga ingår inte).';
   }
 
   /* ---------- Månaden ---------- */
@@ -154,12 +154,11 @@
   function monthAgg(rows) {
     var map = {};
     rows.forEach(function (r) {
-      var m = r.date.slice(0, 7), a = map[m] = map[m] || { m: m, cost: 0, kwh: 0, solar: 0, house: 0, own: 0, sold: 0, profit: 0, gridToBattery: 0, vrm: false };
+      var m = r.date.slice(0, 7), a = map[m] = map[m] || { m: m, cost: 0, kwh: 0, solar: 0, island: 0, sold: 0, profit: 0, gridToBattery: 0, vrm: false };
       a.cost += r.cost || 0; a.kwh += r.kwh || 0; a.solar += r.solar || 0;
       a.sold += r.soldKwh || 0; a.profit += r.profit || 0; a.gridToBattery += r.gridToBattery || 0;
       if (r.solar != null) a.vrm = true;
-      var own = (r.solarToHouse || 0) + (r.batteryToHouse || 0);
-      a.own += own; a.house += own + (r.gridToHouse || 0);
+      a.island += (r.solarToHouse || 0) + (r.batteryToHouse || 0) + (r.gridToHouse || 0);
     });
     return Object.keys(map).sort().map(function (k) { return map[k]; });
   }
@@ -170,7 +169,7 @@
       cost: { v: function (a) { return a.cost; }, f: C.kr, axis: function (x) { return C.nf(0).format(x); } },
       kwh: { v: function (a) { return a.kwh; }, f: function (x) { return C.kwh(x, 0); }, axis: function (x) { return C.nf(0).format(x); } },
       solar: { v: function (a) { return a.solar; }, f: function (x) { return C.kwh(x, 0); }, axis: function (x) { return C.nf(0).format(x); }, cls: 'solar' },
-      self: { v: function (a) { return a.house ? a.own / a.house * 100 : 0; }, f: function (x) { return C.nf(0).format(x) + ' %'; }, axis: function (x) { return C.nf(0).format(x) + '%'; }, cls: 'solar' }
+      island: { v: function (a) { return a.island; }, f: function (x) { return C.kwh(x, 0); }, axis: function (x) { return C.nf(0).format(x); }, cls: 'battery' }
     }[metric];
     var thisYm = dayKey(new Date()).slice(0, 7);
     C.barChart('an-trend-chart', months.map(function (a, i) {
@@ -184,33 +183,40 @@
     }), { fmt: def.axis, title: 'Trend per månad' });
   }
 
-  /* ---------- Sol och batteri ---------- */
+  /* ---------- Ösystemet (Victron) ----------
+   * Victron är en fristående anläggning för frysar och djurstugan, helt skild från gårdens el via Tibber.
+   * Värdet räknas därför som vad ösystemets egen last hade kostat på gårdens el (Tibbers snittpris den dagen).
+   * Inget av det påverkar Tibbers förbrukning, och överskott av sol kan inte säljas.
+   */
   function renderSolar() {
     var rows = C.dailyRows(), today = new Date(), since;
     if (ui.solarRange === 'month') since = dayKey(today).slice(0, 7) + '-01';
     else since = dayKey(addDays(today, -Number(ui.solarRange)));
     rows = rows.filter(function (r) { return r.date >= since; });
     var vrmRows = rows.filter(function (r) { return r.solar != null; });
-    if (!vrmRows.length) { C.fill('an-solar-cards', [C.card('Sol och batteri', '–', 'Ingen data från VRM för perioden')]); return; }
+    if (!vrmRows.length) { C.fill('an-solar-cards', [C.card('Ösystemet', '–', 'Ingen data från VRM för perioden')]); return; }
 
     var periodPrice = sum(rows, 'kwh') ? sum(rows, 'cost') / sum(rows, 'kwh') : null;
-    var saving = 0;
+    var value = 0;
     vrmRows.forEach(function (r) {
       var price = r.kwh ? r.cost / r.kwh : periodPrice;
-      var own = (r.solarToHouse || 0) + Math.max(0, (r.batteryToHouse || 0) - (r.gridToBattery || 0));
-      if (price != null) saving += own * price;
+      if (price != null) value += islandOwn(r) * price;
     });
-    var solar = sum(vrmRows, 'solar'), toHouse = sum(vrmRows, 'solarToHouse'), toBatt = sum(vrmRows, 'solarToBattery');
-    var battHouse = sum(vrmRows, 'batteryToHouse'), gridHouse = sum(vrmRows, 'gridToHouse');
-    var house = toHouse + battHouse + gridHouse, profit = sum(rows, 'profit');
-    C.fill('an-solar-cards', [
-      C.card('Värde av sol och batteri', C.kr(saving + profit), 'Besparing ' + C.kr(saving) + ' + intäkt ' + C.kr(profit), 'good'),
-      C.card('Solproduktion', C.kwh(solar, 0), 'Till hus ' + C.kwh(toHouse, 0) + ', batteri ' + C.kwh(toBatt, 0) + ', nät ' + C.kwh(sum(vrmRows, 'solarToGrid'), 0)),
-      C.card('Självförsörjning', pct(house ? (toHouse + battHouse) / house : null), 'av husets el kom från sol/batteri'),
-      C.card('Egenanvändning av sol', pct(solar ? (toHouse + toBatt) / solar : null), 'av solelen användes hemma'),
-      C.card('Husets förbrukning', C.kwh(house, 0), 'varav från nätet ' + C.kwh(gridHouse, 0)),
-      C.card('Batteri laddat från nät', C.kwh(sum(vrmRows, 'gridToBattery'), 0), 'ur batteri till hus ' + C.kwh(battHouse, 0))
-    ]);
+    var solar = sum(vrmRows, 'solar'), toLoad = sum(vrmRows, 'solarToHouse'), toBatt = sum(vrmRows, 'solarToBattery');
+    var battLoad = sum(vrmRows, 'batteryToHouse'), extLoad = sum(vrmRows, 'gridToHouse'), extBatt = sum(vrmRows, 'gridToBattery');
+    var load = toLoad + battLoad + extLoad, nDays = vrmRows.length;
+    var cards = [
+      C.card('Värde av ösystemet', C.kr(value), 'vad lasten hade kostat på gårdens el (' + C.ore(periodPrice) + ' öre/kWh i snitt)', 'good'),
+      C.card('Frysar och djurstuga', C.kwh(load, 0), C.kwh(load / nDays, 1) + ' per dag i snitt'),
+      C.card('Solproduktion', C.kwh(solar, 0), 'Direkt till last ' + C.kwh(toLoad, 0) + ', till batteri ' + C.kwh(toBatt, 0)),
+      C.card('Täckt av sol och batteri', pct(load ? (toLoad + battLoad) / load : null), extLoad ? 'Resten, ' + C.kwh(extLoad, 0) + ', från extern källa' : 'av ösystemets förbrukning')
+    ];
+    if (extLoad + extBatt > 0.5) cards.push(C.card('Extern laddning', C.kwh(extLoad + extBatt, 0), 'in via AC-ingången (t.ex. elverk eller laddare)'));
+    C.fill('an-solar-cards', cards);
+  }
+  /** Ösystemets last som täcktes av sol eller batteri (batteriladdning utifrån räknas bort). */
+  function islandOwn(r) {
+    return (r.solarToHouse || 0) + Math.max(0, (r.batteryToHouse || 0) - (r.gridToBattery || 0));
   }
 
   /* ---------- Dygnsprofil och prisfångst ---------- */
