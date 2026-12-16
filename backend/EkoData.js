@@ -231,7 +231,8 @@ function ekoMigrera_(session) {
 }
 
 /* Jämför regelmotorn med fliken AI i varje persons ark. Rör inget. */
-function ekoKontroll_(session) {
+function ekoKontroll_(session, max) {
+  max = max || 15;
   if (session.user !== hubOwner_()) throw httpError_(403, 'Bara ägaren kan köra kontrollen.');
   var k = ekoKonfig_(), konfig = ekoLas_('konfig');
   if (!konfig) throw httpError_(409, 'Ekonomin är inte flyttad än.');
@@ -249,19 +250,39 @@ function ekoKontroll_(session) {
     Object.keys(forv).forEach(function (key) { antalArk += forv[key].length; });
     vara.forEach(function (r, idx) {
       var key = ekoOvKey_(r[0], r[1], r[5]), lista = forv[key];
-      if (!lista || !lista.length) { saknas++; if (bara.length < 5) bara.push({ var: 'bara i hubben', datum: r[0], beskrivning: r[1], belopp: r[5] }); return; }
+      if (!lista || !lista.length) { saknas++; if (bara.length < Math.max(5, max)) bara.push({ var: 'bara i hubben', datum: r[0], beskrivning: r[1], belopp: r[5] }); return; }
       var f = lista.shift(), u = utan[idx];
       if (f[0] !== r[4] || f[1] !== r[3] || f[2] !== r[2]) {
         if (u && f[0] === u[4] && f[1] === u[3] && f[2] === u[2]) { forklarade++; return; }
-        if (fel.length < 15) fel.push({ datum: r[0], beskrivning: r[1], belopp: r[5], ark: f, hubben: [r[4], r[3], r[2]] });
+        if (fel.length < max) fel.push({ datum: r[0], beskrivning: r[1], belopp: r[5], ark: f, hubben: [r[4], r[3], r[2]] });
         else fel.push(null);
       }
     });
     var over = 0;
     Object.keys(forv).forEach(function (key) {
       over += forv[key].length;
-      if (forv[key].length && bara.length < 10) bara.push({ var: 'bara i arket', nyckel: key });
+      if (forv[key].length && bara.length < Math.max(10, max * 2)) bara.push({ var: 'bara i arket', nyckel: key });
     });
     return { person: p.namn, raderArk: antalArk, raderHubben: vara.length, saknasIArket: saknas, saknasIHubben: over, olika: fel.length, forklarade: forklarade, exempel: fel.filter(Boolean), bara: bara };
   });
+}
+
+/* ---------- automatisk flytt och jämförelse (Niklas 2026-12-16: "kör tills du är klar") ----------
+ * Körs en gång per värde på EKO_AUTOKORNING_ från jobGithubUpdate, alltså några minuter efter att en ny
+ * version installerats. Resultatet skrivs till data/eko/kontroll-logg.json i ägarens Drive (aldrig till repot).
+ * Ändra värdet i en ny commit för att köra igen. Tomt värde = av. */
+var EKO_AUTOKORNING_ = '2026-12-16-1';
+var EKO_AUTOFLYTT_ = true; // flytten får köras om så länge inget importerats i hubben
+function ekoAutoKorning_() {
+  if (!EKO_AUTOKORNING_) return;
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('EKO_AUTOKORNING') === EKO_AUTOKORNING_ || !props.getProperty('EKO_KONFIG')) return;
+  props.setProperty('EKO_AUTOKORNING', EKO_AUTOKORNING_); // bara ett försök per värde, även vid fel
+  var agare = { user: hubOwner_() }, logg = { id: EKO_AUTOKORNING_, start: new Date().toISOString() };
+  if (EKO_AUTOFLYTT_) { try { logg.flytt = ekoMigrera_(agare).rapport; } catch (e) { logg.flyttFel = String(e && e.message || e); } }
+  try { logg.kontroll = ekoKontroll_(agare, 200); } catch (e) { logg.kontrollFel = String(e && e.message || e); }
+  logg.klar = new Date().toISOString();
+  ekoSkriv_('kontroll-logg', logg);
+  logJob_('ekonomi', logg.flyttFel || logg.kontrollFel ? 'FEL' : 'OK', 'Automatisk flytt och jämförelse ' + EKO_AUTOKORNING_ +
+    (logg.kontroll ? ': ' + logg.kontroll.map(function (p) { return p.person + ' ' + p.olika + ' olika, ' + p.saknasIArket + '/' + p.saknasIHubben + ' bara på ena sidan'; }).join(', ') : ''));
 }
