@@ -244,9 +244,15 @@
     var lista = s.personer.concat([s.gemensam]).filter(function (p) { return state.vem === 'alla' || p.id === state.vem || (state.vem === 'gem' && p === s.gemensam); });
     var kort = [], konton = [], mal = [], ar = [];
     lista.forEach(function (p) {
-      if (p.fel) { kort.push(card(p.namn, '–', p.fel)); return; }
-      kort.push(card(p.namn + ' totalt', kr(p.totalt)));
-      p.rutor.forEach(function (r) { kort.push(card(p.namn + ' · ' + r.l, r.v, r.s)); });
+      var grupp = el('div', 'eko-sp-grupp'), rad = el('div', 'cards eko-sp');
+      grupp.append(el('h3', null, p.namn), rad); kort.push(grupp);
+      if (p.fel) { rad.appendChild(card('Sparande', '–', p.fel)); return; }
+      if (!p.rutor.some(function (r) { return /totalt/i.test(r.l); })) rad.appendChild(card('Totalt', kr(p.totalt)));
+      p.rutor.forEach(function (r) {
+        var c = card(r.l, r.v, r.s), v = c.querySelector('.value');
+        if (!/^[−\-–+]?[\d\s\u00a0,.%]+(kr)?$/.test(String(r.v).trim())) v.classList.add('txt');
+        v.title = r.v; rad.appendChild(c);
+      });
       p.konton.forEach(function (k) { konton.push([p.namn, k.n, k.t, kr(k.v), k.andel, k.senast || k.per]); });
       p.mal.forEach(function (m) { mal.push([p.namn + ' · ' + m.l, m.v]); });
       p.ar.forEach(function (r) { ar.push([p.namn].concat(r)); });
