@@ -69,6 +69,8 @@
     localStorage.removeItem(TOKEN_KEY);
     Object.keys(localStorage).filter(function (k) { return k.indexOf(LS_PREFIX) === 0; })
       .forEach(function (k) { localStorage.removeItem(k); });
+    mem = null;
+    clearTimeout(nowTimer); nowTimer = null;
     showLogin(true, message);
   }
 
@@ -97,35 +99,65 @@
     });
   }
 
-  /* ---------- Lokal cache: en post per partition, bara ändrade skrivs ---------- */
+  /* ---------- Lokal cache: en post per partition, bara ändrade skrivs ----------
+   * localStorage läses och tolkas EN gång per sidladdning; därefter hålls partitionerna i minnet (mem)
+   * och hålls i takt med localStorage när sync skriver eller tar bort något.
+   */
+  var mem = null;
   function localParts() {
-    var parts = {};
+    if (mem) return mem;
+    mem = {};
     Object.keys(localStorage).forEach(function (k) {
       if (k.indexOf(LS_PREFIX) !== 0) return;
-      try { parts[k.slice(LS_PREFIX.length)] = JSON.parse(localStorage.getItem(k)); } catch (e) { /* trasig post */ }
+      try { mem[k.slice(LS_PREFIX.length)] = JSON.parse(localStorage.getItem(k)); } catch (e) { /* trasig post */ }
     });
-    return parts;
+    return mem;
   }
 
-  function sync() {
+  /** withNow: hämta även nu-läget i samma anrop (sparar ett anrop mot Apps Script vid start). */
+  function sync(withNow) {
     var parts = localParts(), have = {};
     Object.keys(parts).forEach(function (k) { have[k] = parts[k].version; });
     setStatus('Synkar…');
-    return api('sync', { have: have, hourlyDays: HOURLY_DAYS, dailyMonths: DAILY_MONTHS }).then(function (res) {
+    return api('sync', { have: have, hourlyDays: HOURLY_DAYS, dailyMonths: DAILY_MONTHS, withNow: !!withNow }).then(function (res) {
       var changed = Object.keys(res.changed);
-      changed.forEach(function (k) { localStorage.setItem(LS_PREFIX + k, JSON.stringify(res.changed[k])); });
+      changed.forEach(function (k) {
+        parts[k] = res.changed[k];
+        try { localStorage.setItem(LS_PREFIX + k, JSON.stringify(res.changed[k])); } catch (e) { console.warn(e); }
+      });
       // Släng partitioner som fallit ur fönstret
       Object.keys(parts).forEach(function (k) {
-        if (res.keys.indexOf(k) === -1) localStorage.removeItem(LS_PREFIX + k);
+        if (res.keys.indexOf(k) === -1) { delete parts[k]; localStorage.removeItem(LS_PREFIX + k); }
       });
       setStatus(changed.length ? changed.length + ' uppdaterade' : 'Aktuell');
+      if (res.now) gotNow(res.now);
+      else if (withNow) refreshNow(); // äldre backend utan withNow
       if (changed.length) renderAll();
     }).catch(function (e) { setStatus('Offline: visar sparad data'); console.warn(e); });
   }
 
+  /*
+   * Nu-läget uppdateras på servern var 5:e minut. Appen frågar därför strax efter att nästa
+   * uppdatering bör finnas (version + 5,5 min), i stället för varje minut.
+   */
+  var NOW_PERIOD = 330000, nowTimer = null;
+  function gotNow(now) {
+    state.now = now;
+    if (state.view === 'now') renderNow();
+    clearTimeout(nowTimer);
+    var age = Date.now() - (Date.parse(now && now.version) || Date.now());
+    nowTimer = setTimeout(pollNow, Math.max(60000, NOW_PERIOD - age));
+  }
+  function pollNow() {
+    if (document.hidden) { nowTimer = null; return; } // tas upp igen när fliken syns
+    refreshNow();
+  }
   function refreshNow() {
-    return api('now').then(function (now) { state.now = now; renderNow(); })
-      .catch(function (e) { console.warn(e); });
+    return api('now').then(gotNow).catch(function (e) {
+      console.warn(e);
+      clearTimeout(nowTimer);
+      nowTimer = setTimeout(pollNow, 120000);
+    });
   }
 
   function setStatus(text) {
@@ -135,14 +167,19 @@
   var started = false;
   function start() {
     showLogin(false);
-    if (started) { renderAll(); refreshNow(); sync(); return; }
+    if (started) { renderAll(); sync(true); return; }
     started = true;
     renderAll();
-    refreshNow();
-    sync();
-    setInterval(function () { if (!document.hidden) refreshNow(); }, 60000);
-    setInterval(function () { if (!document.hidden) sync(); }, 15 * 60000);
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) { refreshNow(); sync(); } });
+    sync(true);
+    var lastSync = Date.now();
+    setInterval(function () { if (!document.hidden) { lastSync = Date.now(); sync(); } }, 15 * 60000);
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) return;
+      var nowAge = Date.now() - (Date.parse(state.now && state.now.version) || 0);
+      if (Date.now() - lastSync > 5 * 60000) { lastSync = Date.now(); sync(nowAge > NOW_PERIOD); }
+      else if (nowAge > NOW_PERIOD) refreshNow();
+      else if (!nowTimer) gotNow(state.now);
+    });
   }
 
   /* ---------- Data-hjälp ---------- */
@@ -345,10 +382,13 @@
     table.replaceChildren.apply(table, [head].concat(body));
   }
 
+  /** Ritar bara fliken som syns. Övriga ritas när man byter till dem. */
   function renderAll() {
     if ($('app').hidden) return;
-    renderNow(); renderPrices(); renderHistory();
-    if (window.HubAnalys && state.view === 'analys') window.HubAnalys.render(core);
+    if (state.view === 'now') renderNow();
+    else if (state.view === 'prices') renderPrices();
+    else if (state.view === 'history') renderHistory();
+    else if (state.view === 'analys' && window.HubAnalys) window.HubAnalys.render(core);
   }
 
   /* Delade hjälpfunktioner för analysfliken (analys.js). Bara läsning av lokal data. */
