@@ -505,7 +505,13 @@ function splitKey_(key, archived) {
   return { dir: dir, name: name, cacheKey: 'json:' + dir + '/' + name };
 }
 
+/** Läser en partition som vanliga objekt (kolumnformatet avkodas). */
 function readPart_(key, archived) {
+  return decodePart_(readPartRaw_(key, archived));
+}
+
+/** Läser en partition precis som den är sparad (kolumnformat), för att skicka vidare till webbappen. */
+function readPartRaw_(key, archived) {
   var f = splitKey_(key, archived);
   var cache = CacheService.getScriptCache();
   var hit = cache.get(f.cacheKey);
@@ -519,7 +525,7 @@ function readPart_(key, archived) {
 
 function writePart_(key, obj, archived) {
   var f = splitKey_(key, archived);
-  var text = JSON.stringify(obj);
+  var text = JSON.stringify(encodePart_(obj));
   var cache = CacheService.getScriptCache();
   var file = partFile_(f);
   if (file) file.setContent(text);
@@ -540,9 +546,7 @@ function deletePart_(key, archived) {
  */
 function upsertPart_(key, incoming, rowKey, index) {
   var existing = readPart_(key) || { key: key, rows: [] };
-  var merged = mergeRows_(existing.rows, incoming, rowKey);
-  if (JSON.stringify(merged) === JSON.stringify(existing.rows)) return false;
-  return setPart_(key, { rows: merged }, index);
+  return setPart_(key, { rows: mergeRows_(existing.rows, incoming, rowKey) }, index);
 }
 
 /** Skriver en partition om innehållet skiljer sig och uppdaterar index (index skrivs av anroparen). */
@@ -550,7 +554,7 @@ function setPart_(key, content, index) {
   var existing = readPart_(key);
   if (existing) {
     var a = Object.assign({}, existing); delete a.version; delete a.key;
-    if (JSON.stringify(a) === JSON.stringify(content)) return false;
+    if (JSON.stringify(encodePart_(a)) === JSON.stringify(encodePart_(content))) return false;
   }
   var version = new Date().toISOString();
   writePart_(key, Object.assign({ key: key, version: version }, content));
@@ -593,6 +597,46 @@ function writeNow_(obj) {
   var text = JSON.stringify(obj);
   CacheService.getScriptCache().put('now', text, 21600);
   if (text.length < 8000) PropertiesService.getScriptProperties().setProperty('NOW_JSON', text);
+}
+
+/* ---------- Kolumnformat ----------
+ * Listor av objekt sparas som { "$c": [fältnamn], "$r": [[värden], ...] } så att fältnamnen
+ * står en gång per fil i stället för på varje rad (ca 40 % mindre filer och svar).
+ * Kolumnerna sorteras så att samma innehåll alltid ger samma text. Saknade fält blir null, kolumner som bara
+ * innehåller null tas bort och null-värden utelämnas vid avkodning. Filer i det gamla formatet läses som de är.
+ */
+function encodePart_(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  var out = {};
+  Object.keys(obj).forEach(function (k) {
+    var v = obj[k];
+    var rowsOfObjects = Array.isArray(v) && v.length && v.every(function (r) {
+      return r && typeof r === 'object' && !Array.isArray(r);
+    });
+    if (!rowsOfObjects) { out[k] = v; return; }
+    var seen = {};
+    v.forEach(function (r) { Object.keys(r).forEach(function (c) { if (r[c] !== null && r[c] !== undefined) seen[c] = true; }); });
+    var cols = Object.keys(seen).sort();
+    out[k] = { $c: cols, $r: v.map(function (r) {
+      return cols.map(function (c) { return r[c] === undefined ? null : r[c]; });
+    }) };
+  });
+  return out;
+}
+
+function decodePart_(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  var out = {};
+  Object.keys(obj).forEach(function (k) {
+    var v = obj[k];
+    if (!v || !Array.isArray(v.$c) || !Array.isArray(v.$r)) { out[k] = v; return; }
+    out[k] = v.$r.map(function (vals) {
+      var r = {};
+      v.$c.forEach(function (c, i) { if (vals[i] !== null && vals[i] !== undefined) r[c] = vals[i]; });
+      return r;
+    });
+  });
+  return out;
 }
 
 // ===== Tibber.js =====
@@ -855,14 +899,14 @@ function vrmHourlyRange_(hours) {
 
 /** Installerar triggers. Körs av installera(). */
 function setupTriggers_() {
-  var handlers = ['jobImport', 'jobRefreshNow', 'jobArchive', 'jobGithubUpdate', 'jobBackfillOnce'];
+  var handlers = ['jobImport', 'jobRefreshNow', 'jobArchive', 'jobGithubUpdate', 'jobTick', 'jobBackfillOnce'];
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (handlers.indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('jobImport').timeBased().everyHours(1).nearMinute(10).create();
-  ScriptApp.newTrigger('jobRefreshNow').timeBased().everyMinutes(5).create();
+  // En gemensam 5-minuterstrigger för nu-läge och GitHub-koll (halverar antalet körningar).
+  ScriptApp.newTrigger('jobTick').timeBased().everyMinutes(5).create();
   ScriptApp.newTrigger('jobArchive').timeBased().onMonthDay(1).atHour(3).create();
-  ScriptApp.newTrigger('jobGithubUpdate').timeBased().everyMinutes(5).create();
   return 'import varje timme, nu-läge och GitHub-koll var 5:e minut, arkivering den 1:a varje månad';
 }
 
@@ -897,6 +941,16 @@ function jobImport() {
 
 function jobRefreshNow() {
   try { refreshNow_(); } catch (err) { logJob_('nu', 'FEL', err.message); }
+}
+
+/**
+ * Var 5:e minut: nu-läget och sedan koll efter ny kod på GitHub, i samma körning.
+ * Installeras av installera(). jobRefreshNow och jobGithubUpdate finns kvar så att
+ * äldre installationer med två triggrar fortsätter fungera tills installera() körs igen.
+ */
+function jobTick() {
+  jobRefreshNow();
+  jobGithubUpdate();
 }
 
 function jobArchive() {
@@ -1124,7 +1178,8 @@ function apiSync_(params) {
   wanted.forEach(function (key) {
     var version = index.parts[key];
     if (!version || have[key] === version) return;
-    var part = readPart_(key);
+    // fmt 2: webbappen förstår kolumnformatet och får filen som den är (mindre svar)
+    var part = params.fmt === 2 ? readPartRaw_(key) : readPart_(key);
     if (part) changed[key] = part;
   });
   var res = { indexVersion: index.version || null, keys: wanted.filter(function (k) { return index.parts[k]; }), changed: changed };

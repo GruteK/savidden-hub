@@ -5,14 +5,14 @@
 
 /** Installerar triggers. Körs av installera(). */
 function setupTriggers_() {
-  var handlers = ['jobImport', 'jobRefreshNow', 'jobArchive', 'jobGithubUpdate', 'jobBackfillOnce'];
+  var handlers = ['jobImport', 'jobRefreshNow', 'jobArchive', 'jobGithubUpdate', 'jobTick', 'jobBackfillOnce'];
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (handlers.indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('jobImport').timeBased().everyHours(1).nearMinute(10).create();
-  ScriptApp.newTrigger('jobRefreshNow').timeBased().everyMinutes(5).create();
+  // En gemensam 5-minuterstrigger för nu-läge och GitHub-koll (halverar antalet körningar).
+  ScriptApp.newTrigger('jobTick').timeBased().everyMinutes(5).create();
   ScriptApp.newTrigger('jobArchive').timeBased().onMonthDay(1).atHour(3).create();
-  ScriptApp.newTrigger('jobGithubUpdate').timeBased().everyMinutes(5).create();
   return 'import varje timme, nu-läge och GitHub-koll var 5:e minut, arkivering den 1:a varje månad';
 }
 
@@ -47,6 +47,16 @@ function jobImport() {
 
 function jobRefreshNow() {
   try { refreshNow_(); } catch (err) { logJob_('nu', 'FEL', err.message); }
+}
+
+/**
+ * Var 5:e minut: nu-läget och sedan koll efter ny kod på GitHub, i samma körning.
+ * Installeras av installera(). jobRefreshNow och jobGithubUpdate finns kvar så att
+ * äldre installationer med två triggrar fortsätter fungera tills installera() körs igen.
+ */
+function jobTick() {
+  jobRefreshNow();
+  jobGithubUpdate();
 }
 
 function jobArchive() {
