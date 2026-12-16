@@ -44,14 +44,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ---------- Toppmenyn: svävande list, bollar till vänster, ut i högerkanten ---------- */
 .menyrad { position: sticky; top: 8px; z-index: 20; margin: 16px 0 0 14px; display: flex; gap: 10px; align-items: center; }
-.logga { all: unset; box-sizing: border-box; position: relative; flex: 0 0 50px; width: 50px; height: 50px; border-radius: 25px; display: grid; place-items: center; cursor: pointer; background: var(--meny); border: 1px solid var(--meny-kant); isolation: isolate; }
-.logga::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; background: conic-gradient(from var(--vinkel, 0deg), #ff5f6d, #ffc371, #39ff88, #5ab0ff, #b06bff, #ff5f6d);
-  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); opacity: .9; z-index: -1; animation: logga-varv 6s linear infinite; }
-.logga::after { content: ""; position: absolute; inset: 6px; border-radius: inherit; background: radial-gradient(circle at 50% 40%, rgba(255,195,113,.25), transparent 70%); filter: blur(6px); z-index: -1; }
-.logga span { font: 900 27px/1 Inter, sans-serif; letter-spacing: -1px; background: linear-gradient(135deg, #ffe29a 0%, #ffb347 35%, #ff5f6d 70%, #b06bff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 8px rgba(255,140,90,.45)); transform: skewX(-6deg); }
-.logga:hover span { filter: drop-shadow(0 0 12px rgba(255,160,90,.75)); }
-.logga.stor { width: 84px; height: 84px; border-radius: 42px; margin: 0 auto 18px; cursor: default; }
-.logga.stor span { font-size: 46px; }
+/* Loggan längst till vänster i listen, större än listen så att den hänger ut lite över och under (som Bonway i Fordonshantering) */
+.logga { all: unset; box-sizing: border-box; position: relative; z-index: 2; flex: 0 0 auto; align-self: center; margin: -14px 30px -14px -6px; cursor: pointer; display: flex; align-items: center; }
+.logga img { display: block; height: 46px; width: auto; filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)); transition: filter .2s; }
+.logga:hover img { filter: drop-shadow(0 0 10px rgba(255,255,255,.25)); }
+.logga:focus-visible { outline: 2px solid var(--gron); outline-offset: 4px; border-radius: 8px; }
+.login-logga { margin: 0 0 22px; text-align: center; } .login-logga img { height: 48px; width: auto; max-width: 100%; }
+@media (max-width: 1150px) { .logga { margin-right: 18px; } .logga img { height: 34px; } }
 @property --vinkel { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 @keyframes logga-varv { to { --vinkel: 360deg; } }
 
@@ -258,7 +257,7 @@ html[data-mode="tablet"] main { padding-bottom: 120px; }
 
 /* ---------- Surfplatta och mobil: menyn i botten med ikoner ---------- */
 html:is([data-mode="tablet"], [data-mode="mobile"]) .menyrad { position: fixed; top: auto; bottom: 0; left: 0; right: 0; margin: 0; padding: 8px 10px max(8px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0,0,0,.6) 40%); }
-html:is([data-mode="tablet"], [data-mode="mobile"]) .menyrad > .logga { display: none; }
+html:is([data-mode="tablet"], [data-mode="mobile"]) .meny .logga { display: none; }
 html:is([data-mode="tablet"], [data-mode="mobile"]) .meny { border-radius: 25px; border-right: 1px solid var(--meny-kant); height: 64px; padding: 0 8px; }
 html:is([data-mode="tablet"], [data-mode="mobile"]) .meny .sida:not(.hoger) { flex: 1; justify-content: space-around; }
 html:is([data-mode="tablet"], [data-mode="mobile"]) .meny .sida:not(.hoger) > * + *::before { content: none; }
@@ -286,3 +285,5 @@ html[data-mode="mobile"] .card .value { font-size: 1.35em; }
 .adm-rad input, #adm-keys input { font: inherit; padding: 8px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: rgba(0,0,0,.35); color: var(--text); min-width: 12em; }
 .adm-knappar { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
 .adm-knappar input { flex: 1; min-width: 10em; }
+.mobil-logga { display: none; }
+html[data-mode="mobile"] .mobil-logga { display: block; height: 24px; width: auto; margin: 2px 0 10px; }
