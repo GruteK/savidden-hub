@@ -41,22 +41,35 @@
     $('logout').hidden = on;
     $('login-error').hidden = !message;
     $('login-error').textContent = message || '';
-    if (on) setTimeout(function () { $('password').focus(); }, 50);
+    if (on) setTimeout(function () { ($('username').value ? $('password') : $('username')).focus(); }, 50);
   }
 
   $('login-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var btn = e.target.querySelector('button');
     btn.disabled = true;
-    post({ action: 'login', password: $('password').value, device: deviceName() }).then(function (res) {
+    var username = $('username').value.trim(), password = $('password').value;
+    post({ action: 'login', username: username, password: password, device: deviceName() }).then(function (res) {
       btn.disabled = false;
       if (!res.ok) { showLogin(true, res.error || 'Kunde inte logga in'); return; }
+      saveCredential(username, password);
       $('password').value = '';
       state.token = res.data.token;
       localStorage.setItem(TOKEN_KEY, state.token);
       start();
     }).catch(function () { btn.disabled = false; showLogin(true, 'Ingen kontakt med servern'); });
   });
+
+  // Be webbläsarens lösenordshanterare (Chrome m.fl.) att spara inloggningen. Formuläret skickas med
+  // fetch, så vi talar om uttryckligen att inloggningen lyckades.
+  function saveCredential(id, password) {
+    try {
+      if (window.PasswordCredential && navigator.credentials && navigator.credentials.store) {
+        navigator.credentials.store(new window.PasswordCredential({ id: id, password: password, name: id }))
+          .catch(function () {});
+      }
+    } catch (e) { /* stöds inte */ }
+  }
 
   function deviceName() {
     var ua = navigator.userAgent;

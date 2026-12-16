@@ -2,11 +2,13 @@
 
 **Hubben kan bara läsa. Den kan inte slå av, slå på eller ändra växelriktare, batteri eller något annat.**
 
-1. **Inloggning.** Ett lösenord (minst 10 tecken) ger en slumpad enhetsnyckel som gäller i 90 dagar.
-   Servern sparar bara saltade hashar av lösenord och nycklar. 5 fel på 15 minuter stänger inloggningen i 15 minuter.
+1. **Inloggning.** Användarnamn och lösenord (minst 10 tecken, en Script Property per användare) ger en slumpad
+   enhetsnyckel som gäller i 90 dagar.
+   Servern sparar bara saltade hashar av lösenord och nycklar. 5 fel på 15 minuter för ett användarnamn stänger det namnet
+   i 15 minuter, och 20 fel totalt stänger all inloggning i 15 minuter. Okänt namn och fel lösenord ger samma svar.
    Varje försök räknas under lås innan lösenordet kontrolleras, så parallella anrop ger inte fler gissningar.
    En spärr skrivs i fliken `logg` i Import-bladet.
-   Varje anrop utom inloggningen kräver en giltig nyckel. Nytt lösenord loggar ut alla enheter.
+   Varje anrop utom inloggningen kräver en giltig nyckel. Nytt lösenord loggar ut den användarens enheter.
 2. **Inga hemligheter i repot.** Tibber- och VRM-token, lösenordshashen och fil-id:n ligger i Script Properties.
    `web/config.js` innehåller bara backend-adressen.
 3. **Endast läsning i koden.**

@@ -14,7 +14,7 @@ Fem steg, ungefär 10 minuter. Klistra aldrig in token eller lösenord i chatt e
 
    | Nyckel | Värde |
    | --- | --- |
-   | `HUB_LOSENORD` | ditt lösenord till hubben, minst 10 tecken |
+   | `HUB_ANVANDARE_niklas` | ditt lösenord till hubben, minst 10 tecken (namnet efter `HUB_ANVANDARE_` blir användarnamnet) |
    | `TIBBER_TOKEN` | <https://developer.tibber.com/settings/access-token> |
    | `VRM_TOKEN` | VRM > Preferences > Integrations > Access tokens (helst från en läsbehörig användare) |
    | `VRM_INSTALLATION_ID` | siffrorna i VRM-adressen `vrm.victronenergy.com/installation/<ID>/...` |
@@ -33,7 +33,15 @@ Sedan finns hubben på <https://grutek.github.io/savidden-hub/>.
 | `FEED_KEY` | minst 32 slumpade tecken, slår på launcher-feeden |
 | `GITHUB_TOKEN` | läsnyckel om GitHub skulle börja begränsa skriptets anrop |
 
-Byta lösenord: lägg in `HUB_LOSENORD` igen. Det byts mot en hash vid nästa inloggning och alla enheter loggas ut.
+**Användare.** En Script Property per användare: `HUB_ANVANDARE_<namn>` = lösenordet (minst 10 tecken),
+t.ex. `HUB_ANVANDARE_sambo`. Användarnamnet är det som står efter `HUB_ANVANDARE_` (små bokstäver, siffror, `. _ -`).
+Lösenordet byts mot en hash (`HUB_HASH_<namn>`) vid nästa inloggning.
+
+- Byta lösenord: lägg in `HUB_ANVANDARE_<namn>` igen. Den användarens enheter loggas ut.
+- Ta bort en användare: radera `HUB_HASH_<namn>`. Användarens enheter slutar fungera inom 10 minuter.
+- Det gamla lösenordet (`HUB_LOSENORD`) flyttas automatiskt till användaren `niklas` (eller det namn som står i
+  `HUB_FORSTA_ANVANDARE`), och inloggade enheter fortsätter fungera.
+- Chrome och andra lösenordshanterare erbjuder sig att spara inloggningen efter första lyckade inloggningen.
 
 ## Felsökning
 

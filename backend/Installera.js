@@ -2,7 +2,8 @@
  * KÖR DENNA EN GÅNG: välj "installera" i listan överst i editorn och klicka Kör.
  *
  * Innan dess: lägg in fyra Script Properties (Projektinställningar > Script properties):
- *   HUB_LOSENORD         ditt lösenord till hubben, minst 10 tecken (byts direkt mot en hash)
+ *   HUB_ANVANDARE_niklas ditt lösenord till hubben, minst 10 tecken (byts direkt mot en hash).
+ *                        Fler användare: HUB_ANVANDARE_<namn>, t.ex. HUB_ANVANDARE_sambo.
  *   TIBBER_TOKEN         från developer.tibber.com
  *   VRM_TOKEN            från VRM > Preferences > Integrations > Access tokens
  *   VRM_INSTALLATION_ID  siffrorna i VRM-adressen
@@ -15,9 +16,11 @@ function installera() {
   var steg = function (text) { console.log('✓ ' + text); };
 
   // 1. Lösenord
-  passwordMigrate_();
-  if (!prop_('HUB_LOSENORD_HASH')) throw new Error('Lägg in HUB_LOSENORD (minst 10 tecken) i Script Properties och kör igen.');
-  steg('Lösenordet är sparat som hash');
+  usersMigrate_();
+  var users = Object.keys(props.getProperties()).filter(function (k) { return k.indexOf('HUB_HASH_') === 0; })
+    .map(function (k) { return k.slice('HUB_HASH_'.length); });
+  if (!users.length) throw new Error('Lägg in HUB_ANVANDARE_<namn> (lösenord, minst 10 tecken) i Script Properties och kör igen.');
+  steg('Användare: ' + users.join(', ') + ' (lösenorden är sparade som hash)');
 
   // 2. Mappen skriptet ligger i, och kalkylarken där
   var folder = DriveApp.getFileById(ScriptApp.getScriptId()).getParents().next();
