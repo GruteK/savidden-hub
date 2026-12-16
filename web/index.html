@@ -158,6 +158,18 @@
         <p class="muted small">Värde = ösystemets last som täckts av sol och batteri × gårdens snittpris hos Tibber samma dag, alltså vad det hade kostat att driva frysarna och djurstugan på gårdens el. Överskottssol kan inte säljas, så den räknas inte.</p>
       </div>
       <div class="panel">
+        <div class="panel-head">
+          <h2>Kostnad för frysar och djurstuga <span class="muted small">ösystemets förbrukning × elpriset samma kvart/timme</span></h2>
+          <div class="seg" id="an-island-range">
+            <button data-range="30" class="active">30 dagar</button>
+            <button data-range="365">12 månader</button>
+          </div>
+        </div>
+        <div class="cards" id="an-island-cards"></div>
+        <div id="an-island-chart" class="chart"></div>
+        <p class="muted small">Vad det kostar att hålla frysarna och djurstugan igång, räknat som om all el köpts till gårdens pris hos Tibber just den timmen (snitt av timmens kvartspriser när de finns sparade, annars Tibbers timpris). Gråa staplar är uppskattade med dagens snittpris, för dagar innan timdata fanns.</p>
+      </div>
+      <div class="panel">
         <h2>Dygnsprofil <span class="muted small">senaste 14 dagarna: köpt el per timme (stapel) och snittpris den timmen</span></h2>
         <div id="an-profile-chart" class="chart"></div>
         <div class="cards" id="an-profile-cards"></div>

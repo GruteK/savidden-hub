@@ -40,6 +40,7 @@ function jobImport() {
   withLock_('import', function () {
     var h = importHourly_(48);
     var d = importDaily_(3);
+    islandBackfillOnce_();
     importPrices_();
     return h + ' timmar, ' + d + ' dagar';
   });
@@ -131,9 +132,12 @@ function importHourly_(hours) {
   }));
   var index = readIndex_();
   var changed = 0;
+  var dates = [];
   groupBy_(rows, function (r) { return r.from.slice(0, 10); }).forEach(function (g) {
+    dates.push(g.key);
     if (upsertPart_('hourly/' + g.key, g.rows, 'from', index)) changed++;
   });
+  try { islandCostDays_(dates, index); } catch (err) { logJob_('import', 'VARNING', 'Ösystemets kostnad: ' + err.message); }
   saveIndex_(index);
   return changed;
 }
@@ -186,7 +190,59 @@ function importPricesLocked_() {
   var slim = function (x) { return { t: x.startsAt, p: num_(x.total), l: x.level || null }; };
   var index = readIndex_();
   setPart_('prices', { today: p.today.map(slim), tomorrow: p.tomorrow.map(slim) }, index);
+  // Kvartspriserna sparas per dag så att ösystemets kostnad kan räknas med rätt pris i efterhand.
+  groupBy_(p.today.concat(p.tomorrow).map(function (x) { return { t: x.startsAt, p: num_(x.total) }; }),
+    function (r) { return r.t.slice(0, 10); }).forEach(function (g) {
+    upsertPart_('qprices/' + g.key, g.rows, 't', index);
+  });
   saveIndex_(index);
+}
+
+/** Räknar ösystemets kostnad en gång för de senaste 31 dagarnas redan sparade timdata. */
+function islandBackfillOnce_() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('ISLAND_COST_BACKFILL')) return;
+  var dates = [];
+  for (var d = 1; d <= 31; d++) dates.push(Utilities.formatDate(new Date(Date.now() - d * 86400000), 'Europe/Stockholm', 'yyyy-MM-dd'));
+  var index = readIndex_();
+  islandCostDays_(dates, index);
+  saveIndex_(index);
+  props.setProperty('ISLAND_COST_BACKFILL', new Date().toISOString());
+}
+
+/**
+ * Vad det kostade att driva ösystemets last (frysar och djurstuga) per dag, om den el hade köpts
+ * via Tibber: förbrukningen per timme (VRM "house") × elpriset just den timmen.
+ * Pris: snittet av timmens sparade kvartspriser, annars Tibbers timpris för gården samma timme.
+ * Resultatet läggs i dagsraden som islandKwh, islandCost, islandHours (timmar med pris) och
+ * islandQuarterHours (timmar prissatta med kvartspriser).
+ */
+function islandCostDays_(dates, index) {
+  var rows = [];
+  dates.forEach(function (date) {
+    var hourly = readPart_('hourly/' + date);
+    if (!hourly || !hourly.rows) return;
+    var q = (readPart_('qprices/' + date) || { rows: [] }).rows;
+    var kwh = 0, cost = 0, priced = 0, quarter = 0, withLoad = 0;
+    hourly.rows.forEach(function (r) {
+      if (r.house === null || r.house === undefined) return;
+      withLoad++;
+      var start = Date.parse(r.from), end = start + 3600000;
+      var qp = q.filter(function (x) { var t = Date.parse(x.t); return t >= start && t < end && x.p !== null; });
+      var price = qp.length ? qp.reduce(function (a, x) { return a + x.p; }, 0) / qp.length : r.unitPrice;
+      kwh += r.house;
+      if (price === null || price === undefined) return;
+      cost += r.house * price; priced++;
+      if (qp.length) quarter++;
+    });
+    if (!withLoad) return;
+    rows.push({ date: date, islandKwh: num_(kwh), islandCost: num_(cost), islandHours: priced, islandQuarterHours: quarter });
+  });
+  var changed = 0;
+  groupBy_(rows, function (r) { return r.date.slice(0, 7); }).forEach(function (g) {
+    if (upsertPart_('daily/' + g.key, g.rows, 'date', index)) changed++;
+  });
+  return changed;
 }
 
 function refreshNow_() {
@@ -211,9 +267,9 @@ function archive_() {
   // Partitioner som helt ligger före cutoff flyttas till data/arkiv/ (dagar: före cutoff, månader: före cutoff-månaden)
   var index = readIndex_(), arkiv = readIndex_(true), parts = 0;
   Object.keys(index.parts).forEach(function (key) {
-    var m = /^(hourly|daily)\/(.+)$/.exec(key);
+    var m = /^(hourly|daily|qprices)\/(.+)$/.exec(key);
     if (!m) return;
-    var old = m[1] === 'hourly' ? m[2] < cutoff : m[2] < cutoff.slice(0, 7);
+    var old = m[1] !== 'daily' ? m[2] < cutoff : m[2] < cutoff.slice(0, 7);
     if (!old) return;
     var content = readPart_(key);
     if (content) writePart_(key, content, true);

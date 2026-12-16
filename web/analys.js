@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var ui = { trendMetric: 'cost', solarRange: 'month', bound: false };
+  var ui = { trendMetric: 'cost', solarRange: 'month', islandRange: '30', bound: false };
   var C; // hjälpfunktioner från app.js
 
   /* ---------- Datum och summor ---------- */
@@ -219,6 +219,100 @@
     return (r.solarToHouse || 0) + Math.max(0, (r.batteryToHouse || 0) - (r.gridToBattery || 0));
   }
 
+  /* ---------- Kostnad för frysar och djurstuga ----------
+   * Per dag: ösystemets last (VRM "house") × gårdens elpris samma timme.
+   *  1. islandCost från servern (räknad med sparade kvartspriser eller Tibbers timpris)
+   *  2. annars från lokala timrader (idag: dagens kvartspriser, annars Tibbers timpris)
+   *  3. annars uppskattning: dygnets last × gårdens snittpris den dagen
+   */
+  function islandLoad(r) {
+    if (r.house != null) return r.house;
+    if (r.solar == null && r.gridToHouse == null) return null;
+    return (r.solarToHouse || 0) + (r.batteryToHouse || 0) + (r.gridToHouse || 0);
+  }
+  function islandDays(sinceKey) {
+    var daily = {}, byDay = {}, hp = hourlyPrices(C.prices()), todayKey = dayKey(new Date());
+    C.dailyRows().forEach(function (r) { if (r.date >= sinceKey) daily[r.date] = r; });
+    C.hourlyRows().forEach(function (r) {
+      var k = dayKey(r.from);
+      if (k >= sinceKey) (byDay[k] = byDay[k] || []).push(r);
+    });
+    var keys = Object.keys(daily).concat(Object.keys(byDay)).filter(function (k, i, a) { return a.indexOf(k) === i; }).sort();
+    return keys.map(function (k) {
+      var d = daily[k] || {}, hrs = byDay[k] || [];
+      var own = (d.solarToHouse || 0) + (d.batteryToHouse || 0), load = islandLoad(d);
+      var out = { date: k, today: k === todayKey, ownShare: load ? own / load : null };
+      if (d.islandCost != null && d.islandHours >= 20 && k !== todayKey) {
+        out.kwh = d.islandKwh; out.cost = d.islandCost; out.how = d.islandQuarterHours >= 12 ? 'kvart' : 'timme';
+        return out;
+      }
+      var kwh = 0, cost = 0, n = 0;
+      hrs.forEach(function (r) {
+        if (r.house == null) return;
+        var h = new Date(r.from).getHours(), price = hp[k + '|' + h];
+        if (price == null) price = r.unitPrice;
+        if (price == null) return;
+        kwh += r.house; cost += r.house * price; n++;
+      });
+      if (n >= 20 || (k === todayKey && n)) { out.kwh = kwh; out.cost = cost; out.how = k === todayKey ? 'idag' : 'timme'; out.hours = n; return out; }
+      var price = d.kwh ? d.cost / d.kwh : null;
+      if (load != null && price != null) { out.kwh = load; out.cost = load * price; out.how = 'uppskattad'; return out; }
+      return null;
+    }).filter(Boolean);
+  }
+
+  function renderIsland() {
+    var range = Number(ui.islandRange), today = new Date();
+    var all = islandDays(dayKey(addDays(today, -Math.max(range, 62))));
+    var days = all.filter(function (d) { return d.date >= dayKey(addDays(today, -range)); });
+    var done = days.filter(function (d) { return !d.today; });
+    if (!days.length) {
+      C.fill('an-island-cards', [C.card('Kostnad per dag', '–', 'Ingen data från VRM ännu')]);
+      C.fill('an-island-chart', []);
+      return;
+    }
+    var perDay = done.length ? sum(done, 'cost') / done.length : null;
+    var kwhDay = done.length ? sum(done, 'kwh') / done.length : null;
+    var yest = all.filter(function (d) { return d.date === dayKey(addDays(today, -1)); })[0];
+    var tdy = all.filter(function (d) { return d.today; })[0];
+    var ym = dayKey(today).slice(0, 7), month = all.filter(function (d) { return d.date.slice(0, 7) === ym; });
+    var monthDone = month.filter(function (d) { return !d.today; });
+    var dim = daysInMonth(today.getFullYear(), today.getMonth());
+    var monthForecast = perDay == null ? null : sum(monthDone, 'cost') + (dim - monthDone.length) * perDay;
+    var est = days.filter(function (d) { return d.how === 'uppskattad'; }).length;
+    C.fill('an-island-cards', [
+      C.card('Igår', yest ? C.kr(yest.cost) : '–', yest ? C.kwh(yest.kwh) + ' · ' + C.ore(yest.kwh ? yest.cost / yest.kwh : null) + ' öre/kWh' + (yest.how === 'uppskattad' ? ' (uppskattat)' : '') : 'Ingen data'),
+      C.card('Idag hittills', tdy ? C.kr(tdy.cost) : '–', tdy ? C.kwh(tdy.kwh) + ' på ' + tdy.hours + ' timmar' : 'Väntar på timdata'),
+      C.card('Snitt per dag', C.kr(perDay), C.kwh(kwhDay) + ' per dag, ' + done.length + ' dagar' + (est ? ' (' + est + ' uppskattade)' : '')),
+      C.card(monthName(ym), monthForecast == null ? '–' : C.nf(0).format(monthForecast) + ' kr', 'prognos, hittills ' + C.kr(sum(monthDone, 'cost'))),
+      C.card('Per år i nuvarande takt', perDay == null ? '–' : C.nf(0).format(perDay * 365) + ' kr', 'snitt per dag × 365')
+    ]);
+
+    var items;
+    if (range <= 31) {
+      items = days.map(function (d, i) {
+        return {
+          v: d.cost, cls: d.today ? 'now' : d.how === 'uppskattad' ? 'forecast' : 'battery',
+          label: i % (document.documentElement.dataset.mode === 'mobile' ? 7 : 3) === 0 ? d.date.slice(8) + '/' + Number(d.date.slice(5, 7)) : '',
+          title: d.date + ': ' + C.kr(d.cost) + ', ' + C.kwh(d.kwh) + ' (' + ({ kvart: 'kvartspriser', timme: 'timpriser', idag: 'hittills idag', uppskattad: 'uppskattat med dagens snittpris' })[d.how] + ')' +
+            (d.ownShare != null ? ', sol/batteri täckte ' + pct(d.ownShare) : '')
+        };
+      });
+    } else {
+      var months = {};
+      days.forEach(function (d) { var m = d.date.slice(0, 7); var a = months[m] = months[m] || { cost: 0, kwh: 0, n: 0 }; a.cost += d.cost; a.kwh += d.kwh; a.n++; });
+      items = Object.keys(months).sort().map(function (m, i, arr) {
+        var a = months[m];
+        return {
+          v: a.cost / a.n, cls: m === ym ? 'now' : 'battery',
+          label: document.documentElement.dataset.mode === 'mobile' && (arr.length - 1 - i) % 3 ? '' : shortMonth(m),
+          title: monthName(m) + ': ' + C.kr(a.cost / a.n) + ' per dag i snitt, totalt ' + C.kr(a.cost) + ', ' + C.kwh(a.kwh, 0)
+        };
+      });
+    }
+    C.barChart('an-island-chart', items, { fmt: function (v) { return C.nf(range <= 31 ? 1 : 0).format(v); }, title: range <= 31 ? 'Kostnad per dag' : 'Snittkostnad per dag och månad' });
+  }
+
   /* ---------- Dygnsprofil och prisfångst ---------- */
   function renderProfile() {
     var hourly = C.hourlyRows().filter(function (r) { return r.kwh != null && dayKey(r.from) !== dayKey(new Date()); });
@@ -315,6 +409,7 @@
     ui.bound = true;
     seg('an-trend-metric', 'metric', 'trendMetric', renderTrend);
     seg('an-solar-range', 'range', 'solarRange', renderSolar);
+    seg('an-island-range', 'range', 'islandRange', renderIsland);
     $('an-calc-preset').addEventListener('change', function (e) {
       if (!e.target.value) { $('an-calc-kwh').focus(); return; }
       var p = e.target.value.split('|');
@@ -334,7 +429,7 @@
     render: function (core) {
       C = core;
       bind();
-      [renderDay, renderMonth, renderTrend, renderSolar, renderProfile, renderCalc].forEach(safe);
+      [renderDay, renderMonth, renderTrend, renderSolar, renderIsland, renderProfile, renderCalc].forEach(safe);
     },
     // Exponeras för test
     _usageProfile: usageProfile, _hourlyPrices: hourlyPrices

@@ -107,6 +107,7 @@ function logJob_(job, status, message) {
  * Data delas i små filer ("partitioner") så att varje uppdatering bara skriver det som ändrats:
  *   data/hourly/2026-12-16.json   timdata för en dag (24 rader)
  *   data/daily/2026-12.json       dagsdata för en månad (~31 rader)
+ *   data/qprices/2026-12-16.json  Tibbers kvartspriser för en dag (sparas för kostnadsberäkning i efterhand)
  *   data/prices.json, data/now.json
  *   data/index.json               { parts: { "hourly/2026-12-16": "<version>", ... } }
  *   data/arkiv/...                samma struktur för arkiverade partitioner
@@ -114,7 +115,7 @@ function logJob_(job, status, message) {
  * Klienten skickar vilka versioner den har och får bara tillbaka ändrade partitioner.
  */
 
-var PART_KEY_RE_ = /^(hourly\/\d{4}-\d{2}-\d{2}|daily\/\d{4}-\d{2}|prices|now)$/;
+var PART_KEY_RE_ = /^(hourly\/\d{4}-\d{2}-\d{2}|daily\/\d{4}-\d{2}|qprices\/\d{4}-\d{2}-\d{2}|prices|now)$/;
 
 /* Drive-id:n cachas så att en mapp eller fil inte behöver letas upp på namn varje gång. */
 var ID_TTL_ = 21600;
