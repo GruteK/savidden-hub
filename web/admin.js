@@ -81,7 +81,84 @@
       krows.push(tr);
     });
     C.fill('adm-keys', krows);
+    renderSettings(d.settings || []);
+    renderDesign();
     loadLog();
+  }
+
+  /* ---------- Synk, larm, mobiler, ekonomi (servern) ---------- */
+  function renderSettings(list) {
+    var nodes = [], group = null;
+    list.forEach(function (st) {
+      if (st.group !== group) { group = st.group; nodes.push(C.el('h3', 'adm-grupp', group)); }
+      var rad = C.el('div', 'adm-inst');
+      rad.appendChild(C.el('label', null, st.label));
+      var ctl = C.el('div', 'adm-knappar'), inp;
+      if (st.json) {
+        inp = C.el('textarea', 'adm-json');
+        inp.rows = 4; inp.spellcheck = false;
+        try { inp.value = st.value ? JSON.stringify(JSON.parse(st.value), null, 2) : ''; } catch (e) { inp.value = st.value || ''; }
+        inp.placeholder = '{ "gemensam": "...", "personer": [ ... ] }';
+      } else if (st.options) {
+        inp = C.el('select');
+        st.options.forEach(function (o) {
+          var op = C.el('option', null, o + ' ' + st.unit + (o === st.dflt ? ' (standard)' : ''));
+          op.value = String(o);
+          inp.appendChild(op);
+        });
+        inp.value = String(st.value || st.dflt);
+      } else {
+        inp = C.el('input');
+        inp.type = 'number'; inp.min = st.min; inp.max = st.max; inp.step = 1;
+        inp.value = st.value == null ? '' : st.value;
+        inp.placeholder = String(st.dflt);
+        inp.title = 'Standard: ' + st.dflt + ' ' + st.unit;
+      }
+      ctl.appendChild(inp);
+      if (!st.json && !st.options) ctl.appendChild(C.el('span', 'muted small', st.unit));
+      ctl.appendChild(knapp('Spara', null, function () {
+        var v = inp.value.trim();
+        run('adminSetSetting', { key: st.key, value: v === '' ? '' : (st.json ? v : Number(v)) }).then(function () {
+          if (!$('adm-fel').textContent) fel('');
+        });
+      }));
+      rad.appendChild(ctl);
+      nodes.push(rad);
+    });
+    C.fill('adm-settings', nodes);
+  }
+
+  /* ---------- Design (bara den här enheten) ---------- */
+  function renderDesign() {
+    var nodes = [];
+    var rad = C.el('div', 'adm-inst');
+    rad.appendChild(C.el('label', null, 'Visningsläge'));
+    var sel = C.el('select');
+    [['', 'Automatiskt'], ['desktop', 'Dator'], ['tablet', 'Surfplatta'], ['mobile', 'Mobil']].forEach(function (o) {
+      var op = C.el('option', null, o[1]); op.value = o[0]; sel.appendChild(op);
+    });
+    sel.value = localStorage.getItem('hub:mode') || '';
+    sel.addEventListener('change', function () {
+      if (sel.value) localStorage.setItem('hub:mode', sel.value); else localStorage.removeItem('hub:mode');
+      window.dispatchEvent(new Event('resize'));
+    });
+    var c1 = C.el('div', 'adm-knappar'); c1.appendChild(sel); rad.appendChild(c1);
+    nodes.push(rad);
+
+    var rad2 = C.el('div', 'adm-inst');
+    rad2.appendChild(C.el('label', null, 'Kortens placering och textstorlek på alla flikar'));
+    var c2 = C.el('div', 'adm-knappar');
+    var b = C.el('button', 'knapp', 'Återställ allt');
+    b.type = 'button';
+    b.addEventListener('click', function () {
+      if (!confirmText('Återställa kort och textstorlek på alla flikar på den här enheten?')) return;
+      document.querySelectorAll('main .view.rut').forEach(function (v) { if (window.HubKort) window.HubKort.aterstall(v.dataset.view); });
+      fel('');
+    });
+    c2.appendChild(b); rad2.appendChild(c2);
+    nodes.push(rad2);
+    nodes.push(C.el('p', 'muted small', 'Kortens storlek och ordning ändrar du med Layout uppe till höger på varje flik.'));
+    C.fill('adm-design-body', nodes);
   }
 
   // Ett eget bekräftelsefält i stället för window.confirm (blockerar inte sidan)

@@ -207,7 +207,17 @@
     renderAll();
     sync(true);
     var lastSync = Date.now();
-    setInterval(function () { if (!document.hidden) { lastSync = Date.now(); sync(); } }, 15 * 60000);
+    var syncTimer = setInterval(function () { if (!document.hidden) { lastSync = Date.now(); sync(); } }, 15 * 60000);
+    // Intervallen kan ändras under Inställningar
+    api('me').then(function (me) {
+      var st = me && me.settings;
+      if (!st) return;
+      if (st.nuMin) NOW_PERIOD = (st.nuMin * 60 + 30) * 1000;
+      if (st.webbSynkMin) {
+        clearInterval(syncTimer);
+        syncTimer = setInterval(function () { if (!document.hidden) { lastSync = Date.now(); sync(); } }, st.webbSynkMin * 60000);
+      }
+    }).catch(function () {});
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) return;
       var nowAge = Date.now() - (Date.parse(state.now && state.now.version) || 0);

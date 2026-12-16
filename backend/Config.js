@@ -24,3 +24,10 @@ function httpError_(status, message) {
   err.status = status;
   return err;
 }
+
+/** Ett numeriskt värde från Script Properties, inom min–max, annars standardvärdet. Ändras under Inställningar. */
+function settingNum_(key, dflt, min, max) {
+  var n = Number(PropertiesService.getScriptProperties().getProperty(key));
+  if (!isFinite(n) || n === 0) return dflt;
+  return Math.max(min, Math.min(max, n));
+}

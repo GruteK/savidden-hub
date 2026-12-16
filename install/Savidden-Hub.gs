@@ -29,6 +29,13 @@ function httpError_(status, message) {
   return err;
 }
 
+/** Ett numeriskt värde från Script Properties, inom min–max, annars standardvärdet. Ändras under Inställningar. */
+function settingNum_(key, dflt, min, max) {
+  var n = Number(PropertiesService.getScriptProperties().getProperty(key));
+  if (!isFinite(n) || n === 0) return dflt;
+  return Math.max(min, Math.min(max, n));
+}
+
 // ===== Http.js =====
 /**
  * Gemensam HTTP-hjälp för integrationerna (Tibber, VRM, ...). Loggar aldrig headers eller token.
@@ -911,16 +918,19 @@ function vrmHourlyRange_(hours) {
  */
 
 /** Installerar triggers. Körs av installera(). */
-function setupTriggers_() {
-  var handlers = ['jobImport', 'jobRefreshNow', 'jobArchive', 'jobGithubUpdate', 'jobTick', 'jobBackfillOnce'];
+/** Skapar schemat. Intervallen ändras under Inställningar (SYNK_IMPORT_TIM, SYNK_NU_MIN). */
+function setupTriggers_(keepBackfill) {
+  var handlers = ['jobImport', 'jobRefreshNow', 'jobArchive', 'jobGithubUpdate', 'jobTick'];
+  if (!keepBackfill) handlers.push('jobBackfillOnce');
+  var importH = settingNum_('SYNK_IMPORT_TIM', 1, 1, 12), nuMin = settingNum_('SYNK_NU_MIN', 5, 1, 30);
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (handlers.indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger('jobImport').timeBased().everyHours(1).nearMinute(10).create();
-  // En gemensam 5-minuterstrigger för nu-läge och GitHub-koll (halverar antalet körningar).
-  ScriptApp.newTrigger('jobTick').timeBased().everyMinutes(5).create();
+  ScriptApp.newTrigger('jobImport').timeBased().everyHours(importH).nearMinute(10).create();
+  // En gemensam trigger för nu-läge och GitHub-koll (halverar antalet körningar).
+  ScriptApp.newTrigger('jobTick').timeBased().everyMinutes(nuMin).create();
   ScriptApp.newTrigger('jobArchive').timeBased().onMonthDay(1).atHour(3).create();
-  return 'import varje timme, nu-läge och GitHub-koll var 5:e minut, arkivering den 1:a varje månad';
+  return 'import var ' + importH + ':e timme, nu-läge och GitHub-koll var ' + nuMin + ':e minut, arkivering den 1:a varje månad';
 }
 
 /** Hämtar historik bakåt i tiden. Startas automatiskt en gång av installera(). */
@@ -1395,15 +1405,16 @@ function lastJobRuns_() {
  * Bara läsning och aggregat. Läser endast sparade partitioner: hämtar aldrig från VRM eller Tibber i anropet.
  */
 
-var FEED_MAX_PER_HOUR_ = 60;
-var FEED_STALE_MS_ = 10 * 60000;
+// Ändras under Inställningar (FEED_MAX_PER_TIMME, FEED_GAMMAL_MIN).
+function feedMaxPerHour_() { return settingNum_('FEED_MAX_PER_TIMME', 60, 10, 600); }
+function feedStaleMs_() { return settingNum_('FEED_GAMMAL_MIN', 10, 2, 120) * 60000; }
 
 /** 60 anrop per timme och nyckel, räknat i CacheService per timfönster. */
 function feedRateLimit_() {
   var cache = CacheService.getScriptCache();
   var key = 'feed:rate:' + Math.floor(Date.now() / 3600000);
   var n = Number(cache.get(key) || 0) + 1;
-  if (n > FEED_MAX_PER_HOUR_) throw httpError_(429, 'För många anrop, vänta en stund');
+  if (n > feedMaxPerHour_()) throw httpError_(429, 'För många anrop, vänta en stund');
   cache.put(key, String(n), 3700);
 }
 
@@ -1435,7 +1446,7 @@ function feedBuildV1_(opts) {
   var out = {
     v: 1,
     asOf: asOf,
-    stale: !asOf || Date.now() - Date.parse(asOf) > FEED_STALE_MS_,
+    stale: !asOf || Date.now() - Date.parse(asOf) > feedStaleMs_(),
     price: pricesFresh ? feedPrice_(prices) : null,
     // Gården (Tibbers mätare). Victron ingår aldrig här.
     today: feedDay_(dayRow_(month, todayStr)),
@@ -2007,7 +2018,7 @@ function apiAdminOverview_(session) {
       set: !!v, hint: v ? (def.secret ? '…' + v.slice(-4) : v) : null
     };
   });
-  return { users: users, keys: keys, unlocked: true, me: session.user };
+  return { users: users, keys: keys, settings: adminSettingsList_(all), unlocked: true, me: session.user };
 }
 
 /** Lägg till användare eller byt lösenord. Användarens andra enheter loggas ut. */
@@ -2087,6 +2098,74 @@ function apiAdminLog_(session) {
   }).slice(-50).reverse().map(function (r) {
     return { at: r[0] instanceof Date ? r[0].toISOString() : String(r[0]), job: r[1], status: r[2], text: r[3] };
   });
+}
+
+/* ---------- Övriga inställningar (inga hemligheter, värdena visas) ---------- */
+
+var ADMIN_SETTINGS_ = Object.freeze({
+  SYNK_IMPORT_TIM: { group: 'Synk', label: 'Hämta historik från Tibber och VRM, var', unit: 'tim', options: [1, 2, 4, 6], dflt: 1, triggers: true },
+  SYNK_NU_MIN: { group: 'Synk', label: 'Uppdatera läget just nu (och kolla efter ny kod), var', unit: 'min', options: [5, 10, 15, 30], dflt: 5, triggers: true },
+  WEBB_SYNK_MIN: { group: 'Synk', label: 'Webbsidan hämtar ny historik, var', unit: 'min', options: [5, 15, 30, 60], dflt: 15 },
+  ARCHIVE_DAYS: { group: 'Synk', label: 'Flytta data till arkivet efter', unit: 'dagar', min: 90, max: 3650, dflt: 365 },
+  LARM_SOC_LAG: { group: 'Larm', label: 'Varning när batteriet är under', unit: '%', min: 5, max: 90, dflt: 30 },
+  LARM_SOC_KRITISK: { group: 'Larm', label: 'Kritiskt när batteriet är under', unit: '%', min: 1, max: 80, dflt: 15 },
+  LARM_OFFLINE_MIN: { group: 'Larm', label: 'Larma när VRM varit tyst i', unit: 'minuter', min: 10, max: 1440, dflt: 30 },
+  FEED_MAX_PER_TIMME: { group: 'Mobiler', label: 'Högst antal anrop från telefonerna per timme', unit: 'anrop', min: 10, max: 600, dflt: 60 },
+  FEED_GAMMAL_MIN: { group: 'Mobiler', label: 'Telefonerna visar "gammal data" efter', unit: 'minuter', min: 2, max: 120, dflt: 10 },
+  EKO_KONFIG: { group: 'Ekonomi', label: 'Ekonomins kalkylark (JSON med gemensam och personer)', json: true }
+});
+
+/** Inställningar som webbsidan behöver (alla inloggade). */
+function clientSettings_() {
+  return { nuMin: settingNum_('SYNK_NU_MIN', 5, 1, 30), webbSynkMin: settingNum_('WEBB_SYNK_MIN', 15, 5, 60) };
+}
+
+function adminSettingsList_(all) {
+  return Object.keys(ADMIN_SETTINGS_).map(function (k) {
+    var d = ADMIN_SETTINGS_[k], raw = all[k];
+    return {
+      key: k, group: d.group, label: d.label, unit: d.unit || null, options: d.options || null,
+      min: d.min == null ? null : d.min, max: d.max == null ? null : d.max, json: !!d.json,
+      dflt: d.dflt == null ? null : d.dflt,
+      value: d.json ? (raw || '') : (raw ? Number(raw) : null)
+    };
+  });
+}
+
+/** Sätt en inställning (tomt värde = standard). Ändrade intervall skapar om schemat direkt. */
+function apiAdminSetSetting_(session, params) {
+  requireAdminUnlocked_(session);
+  var key = String(params.key || '');
+  if (!Object.prototype.hasOwnProperty.call(ADMIN_SETTINGS_, key)) throw httpError_(400, 'Den inställningen finns inte');
+  var d = ADMIN_SETTINGS_[key], props = PropertiesService.getScriptProperties();
+  var v = params.value, text;
+  if (v === '' || v === null || v === undefined) {
+    props.deleteProperty(key);
+    text = key + ' = standard';
+  } else if (d.json) {
+    var obj;
+    try { obj = JSON.parse(String(v)); } catch (e) { throw httpError_(400, 'Inte giltig JSON'); }
+    if (key === 'EKO_KONFIG' && (!obj || !obj.gemensam || !Array.isArray(obj.personer) || !obj.personer.length)) {
+      throw httpError_(400, 'EKO_KONFIG behöver "gemensam" och minst en i "personer"');
+    }
+    var str = JSON.stringify(obj);
+    if (str.length > 8000) throw httpError_(400, 'För stort');
+    props.setProperty(key, str);
+    text = key;
+  } else {
+    var n = Number(v);
+    if (!isFinite(n) || Math.round(n) !== n) throw httpError_(400, d.label + ': ange ett heltal');
+    if (d.options && d.options.indexOf(n) === -1) throw httpError_(400, d.label + ': välj ' + d.options.join(', '));
+    if (d.min != null && (n < d.min || n > d.max)) throw httpError_(400, d.label + ': ' + d.min + '–' + d.max + ' ' + d.unit);
+    if (key === 'LARM_SOC_KRITISK' && n >= settingNum_('LARM_SOC_LAG', 30, 5, 90)) throw httpError_(400, 'Kritisk nivå måste vara lägre än varningsnivån');
+    if (key === 'LARM_SOC_LAG' && n <= settingNum_('LARM_SOC_KRITISK', 15, 1, 80)) throw httpError_(400, 'Varningsnivån måste vara högre än kritisk nivå');
+    props.setProperty(key, String(n));
+    text = key + ' = ' + n;
+  }
+  var note = '';
+  if (d.triggers) note = ' (schema: ' + setupTriggers_(true) + ')';
+  adminAudit_(session, 'ändrade ' + text + note);
+  return apiAdminOverview_(session);
 }
 
 // ===== Uppdatera.js =====
@@ -2980,7 +3059,9 @@ function ekoKontroll_(session) {
  */
 
 var OWNER_ACTIONS_ = Object.freeze({
-  me: function (params, session) { return { user: session.user, device: session.device, owner: session.user === hubOwner_() }; },
+  me: function (params, session) {
+    return { user: session.user, device: session.device, owner: session.user === hubOwner_(), settings: clientSettings_() };
+  },
   logout: function (params, session, req) { return logout_(req.token); },
   now: function () { return apiNow_(); },
   sync: function (params) { return apiSync_(params); },
@@ -3007,6 +3088,7 @@ var OWNER_ACTIONS_ = Object.freeze({
   adminDeleteUser: function (params, session) { return apiAdminDeleteUser_(session, params); },
   adminLogoutUser: function (params, session) { return apiAdminLogoutUser_(session, params); },
   adminSetKey: function (params, session) { return apiAdminSetKey_(session, params); },
+  adminSetSetting: function (params, session) { return apiAdminSetSetting_(session, params); },
   adminLog: function (params, session) { return apiAdminLog_(session); }
 });
 
