@@ -318,6 +318,52 @@ html[data-mode="mobile"] .mobil-logga { display: block; height: 24px; width: aut
   html[data-mode="desktop"] .menyrad, html:not([data-mode]) .menyrad { margin-left: 74px; }
 }
 
+/* ---------- Kortens innehåll efter storlek och val (Design 2026-12-16) ---------- */
+.kpi.med-graf { justify-content: flex-start; min-height: 0; }
+.kpi-graf { flex: 1; min-height: 36px; margin-top: 4px; }
+.kort[data-storlek="bred"] .kpi.med-graf { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 22px; align-content: center; }
+.kort[data-storlek="bred"] .kpi.med-graf > .kpi-graf { grid-column: 2; grid-row: 1 / 4; height: 100%; margin: 0; align-self: stretch; }
+.kort[data-storlek="bred"] .kpi.med-graf > :not(.kpi-graf) { grid-column: 1; }
+.chart[data-typ="nyckeltal"] { display: flex; }
+.chart[data-typ="nyckeltal"] .kpi { flex: 1; }
+.kort[data-visar="nyckeltal"] .legend, .kort[data-visar="nyckeltal"] .chips { display: none; }
+.kort[data-storlek="liten"] #today-vrm { display: none; }
+html:not([data-mode="mobile"]) .kort[data-storlek="bred"] .kort-inne:has(> #today-list), html:not([data-mode="mobile"]) .kort[data-storlek="stor"] .kort-inne:has(> #today-list) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; align-content: start; }
+.kort[data-storlek="liten"] #vrm-cards { grid-template-columns: 1fr; }
+
+/* Små kurvor */
+.spark { display: block; width: 100%; height: 100%; overflow: visible; }
+.spark .bar { fill: var(--grid); opacity: .85; }
+.spark .bar.lv-cheap { fill: var(--cheap); } .spark .bar.lv-normal { fill: var(--normal); } .spark .bar.lv-exp { fill: var(--exp); }
+.spark .bar.solar { fill: var(--solar); } .spark .bar.battery { fill: var(--battery); }
+.spark .bar.dim { fill: rgba(255,255,255,.12); }
+.spark .bar.cur { opacity: 1; filter: drop-shadow(0 0 4px rgba(255,255,255,.55)); }
+.spark .linje, .chart .linje { fill: none; stroke: var(--grid); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.spark .yta, .chart .yta { fill: var(--grid); opacity: .14; stroke: none; }
+.chart .punkt { fill: var(--grid); stroke: var(--meny); stroke-width: 1; }
+.chart .punkt.lv-cheap { fill: var(--cheap); } .chart .punkt.lv-normal { fill: var(--normal); } .chart .punkt.lv-exp { fill: var(--exp); }
+.chart .punkt.cur, .spark .punkt.nu { fill: #fff; stroke: none; }
+.chart .traff { fill: transparent; }
+
+/* ---------- Liv på sidan: diagram ritas in, tal räknar upp, det som är live pulserar ---------- */
+.anim .bar { transform-box: fill-box; transform-origin: 50% 100%; animation: bar-in .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--f, 0ms); }
+.anim .linje { stroke-dasharray: 1; animation: linje-in 1.1s cubic-bezier(.3,.7,.2,1) both; }
+.anim .yta, .anim .punkt { animation: tona-in .9s ease-out .35s both; }
+@keyframes bar-in { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes linje-in { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes tona-in { from { opacity: 0; } }
+.chart .bar.cur { animation: puls-bar 2.4s ease-in-out infinite; }
+.anim .bar.cur { animation: bar-in .6s cubic-bezier(.2,.8,.2,1) both, puls-bar 2.4s ease-in-out .8s infinite; animation-delay: var(--f, 0ms), .8s; }
+@keyframes puls-bar { 50% { filter: drop-shadow(0 0 7px rgba(255,255,255,.55)); } }
+.punkt.nu, .chart .punkt.cur { transform-box: fill-box; transform-origin: center; animation: puls-punkt 2s ease-in-out infinite; }
+@keyframes puls-punkt { 50% { transform: scale(1.5); opacity: .7; } }
+.meter > div { position: relative; overflow: hidden; transition: width .8s cubic-bezier(.2,.8,.2,1); }
+.meter > div::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); transform: translateX(-100%); animation: skimmer 3.2s ease-in-out infinite; }
+@keyframes skimmer { 60%, 100% { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .anim .bar, .anim .linje, .anim .yta, .anim .punkt, .chart .bar.cur, .punkt.nu, .chart .punkt.cur, .meter > div::after { animation: none !important; }
+  .anim .linje { stroke-dasharray: none; }
+}
 /* Insikter (analyskortet på varje sida) */
 .insikt { display: flex; flex-direction: column; gap: 10px; }
 .insikt-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
