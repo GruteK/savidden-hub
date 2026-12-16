@@ -8,6 +8,9 @@
  *   VRM_TOKEN            Victron VRM access token (helst från läsbehörig användare)
  *   VRM_INSTALLATION_ID  VRM installations-id (siffror)
  *   FEED_KEY             (valfri) minst 32 tecken, aktiverar launcher-feeden "summary"
+ *   LAUNCHER_ADMIN_URL   (valfri) GK Launchers admin-backend, för Bygg APK
+ *   LAUNCHER_BUILD_KEY   (valfri) samma som BUILD_KEY i launcherns skript (minst 32 tecken)
+ *   HUB_AGARE            (valfri) användaren som får bygga APK, annars första användaren
  */
 
 function prop_(key, required) {

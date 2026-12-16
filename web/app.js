@@ -201,6 +201,7 @@
     showLogin(false);
     if (started) { renderAll(); sync(true); return; }
     started = true;
+    checkOwner();
     renderAll();
     sync(true);
     var lastSync = Date.now();
@@ -547,6 +548,7 @@
     document.querySelectorAll('#tabs button').forEach(function (x) { x.classList.toggle('active', x === b); });
     document.querySelectorAll('main .view').forEach(function (v) { v.hidden = v.dataset.view !== state.view; });
     renderAll();
+    if (state.view === 'launcher') loadLauncher();
   });
   $('history-range').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-days]');
@@ -554,6 +556,48 @@
     state.historyDays = Number(b.dataset.days);
     document.querySelectorAll('#history-range button').forEach(function (x) { x.classList.toggle('active', x === b); });
     renderHistory();
+  });
+
+  /* ---------- GK Launcher: Bygg APK (bara ägaren; servern kontrollerar också) ---------- */
+  var launcherTimer = null;
+  function checkOwner() {
+    api('me').then(function (me) { $('tab-launcher').hidden = !(me && me.owner); }).catch(function () {});
+  }
+  function renderLauncher(b) {
+    clearTimeout(launcherTimer); launcherTimer = null;
+    var btn = $('launcher-build');
+    if (!b || !b.configured) {
+      btn.disabled = true;
+      fill('launcher-cards', []);
+      $('launcher-note').textContent = 'Inte inställt: lägg in LAUNCHER_ADMIN_URL och LAUNCHER_BUILD_KEY i hubbens Script Properties, och samma nyckel som BUILD_KEY i launcherns skript.';
+      fill('launcher-pending', []);
+      return;
+    }
+    var run = b.run, busy = run && run.status !== 'completed';
+    var runText = !run ? 'Inget bygge än' : busy ? 'Bygger… (#' + run.number + ')'
+      : run.conclusion === 'success' ? 'Klart (#' + run.number + ')' : 'Misslyckades (#' + run.number + ')';
+    fill('launcher-cards', [
+      card('Senaste bygget', runText, run && run.updated ? new Date(run.updated).toLocaleString('sv-SE') : null,
+        run && run.conclusion && run.conclusion !== 'success' ? 'bad' : null),
+      card('Väntar på bygge', b.ahead == null ? '–' : b.ahead + ' ändringar', b.devVersion ? 'version ' + b.devVersion : null),
+      card('Senaste APK', b.latestRelease && b.latestRelease.apk ? b.latestRelease.apk : '–',
+        b.synced ? (b.synced.already ? 'finns i Drive' : 'kopierad till Drive nu') : b.syncError ? 'Drive: ' + b.syncError : null)
+    ]);
+    btn.disabled = !!busy || !b.ahead;
+    $('launcher-note').textContent = busy ? 'Bygget tar några minuter. APK:n läggs i Drive-mappen när det är klart, sedan hittar telefonen den själv.'
+      : !b.ahead ? 'Inget nytt att bygga.' : '';
+    fill('launcher-pending', (b.pending || []).map(function (c) { return el('li', null, c.msg); }));
+    if (busy && state.view === 'launcher') launcherTimer = setTimeout(loadLauncher, 20000);
+  }
+  function loadLauncher() {
+    $('launcher-note').textContent = 'Hämtar status…';
+    api('launcherBuildStatus').then(renderLauncher).catch(function (e) { $('launcher-note').textContent = e.message; });
+  }
+  $('launcher-build').addEventListener('click', function () {
+    var btn = $('launcher-build');
+    btn.disabled = true;
+    $('launcher-note').textContent = 'Startar bygget…';
+    api('launcherBuild').then(renderLauncher).catch(function (e) { $('launcher-note').textContent = e.message; btn.disabled = false; });
   });
 
   /* ---------- Klocka och datum (syns mest i surfplatteläget) ---------- */

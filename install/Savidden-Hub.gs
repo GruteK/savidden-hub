@@ -12,6 +12,9 @@
  *   VRM_TOKEN            Victron VRM access token (helst från läsbehörig användare)
  *   VRM_INSTALLATION_ID  VRM installations-id (siffror)
  *   FEED_KEY             (valfri) minst 32 tecken, aktiverar launcher-feeden "summary"
+ *   LAUNCHER_ADMIN_URL   (valfri) GK Launchers admin-backend, för Bygg APK
+ *   LAUNCHER_BUILD_KEY   (valfri) samma som BUILD_KEY i launcherns skript (minst 32 tecken)
+ *   HUB_AGARE            (valfri) användaren som får bygga APK, annars första användaren
  */
 
 function prop_(key, required) {
@@ -1760,6 +1763,69 @@ function feedCards_(out) {
   return cards;
 }
 
+// ===== Launcher.js =====
+/**
+ * Bygg APK till GK Launcher från hubben. Bara ägaren (HUB_AGARE, annars HUB_FORSTA_ANVANDARE / "niklas").
+ *
+ * Hubben har ingen GitHub-token. Den anropar launcherns admin-backend (bygg-kroken), som flyttar fram
+ * main till dev på samma sätt som "Bygg APK" på admin-sidan och kopierar den färdiga APK:n till Drive-mappen
+ * där telefonen hämtar uppdateringar.
+ *
+ * Script Properties:
+ *   LAUNCHER_ADMIN_URL  launcherns Apps Script-adress (https://script.google.com/macros/s/…/exec)
+ *   LAUNCHER_BUILD_KEY  samma värde som BUILD_KEY i launcherns skript (minst 32 tecken)
+ */
+
+function hubOwner_() {
+  return normalizeUser_(prop_('HUB_AGARE')) || normalizeUser_(prop_('HUB_FORSTA_ANVANDARE')) || 'niklas';
+}
+
+function requireOwner_(session) {
+  if (!session || session.user !== hubOwner_()) throw httpError_(403, 'Bara ägaren kan göra det här');
+}
+
+function launcherHook_(op) {
+  var url = prop_('LAUNCHER_ADMIN_URL');
+  var key = prop_('LAUNCHER_BUILD_KEY');
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url) || key.length < 32) {
+    throw httpError_(400, 'Bygg APK är inte inställt (LAUNCHER_ADMIN_URL och LAUNCHER_BUILD_KEY)');
+  }
+  var res = UrlFetchApp.fetch(url + '?action=buildHook', {
+    method: 'post', contentType: 'text/plain;charset=utf-8',
+    payload: JSON.stringify({ key: key, op: op }), muteHttpExceptions: true, followRedirects: true
+  });
+  var body;
+  try { body = JSON.parse(res.getContentText()); } catch (e) { throw httpError_(502, 'Launcherns backend svarade inte med JSON (' + res.getResponseCode() + ')'); }
+  if (!body.ok) throw httpError_(502, body.error === 'bad key' ? 'Launcherns backend godtog inte nyckeln' : 'Launcherns backend: ' + body.error);
+  return launcherBuildView_(body.build);
+}
+
+/** Bara det webben visar. */
+function launcherBuildView_(b) {
+  b = b || {};
+  return {
+    configured: true,
+    run: b.run ? { number: b.run.number, status: b.run.status, conclusion: b.run.conclusion, updated: b.run.updated, url: b.run.url } : null,
+    ahead: b.ahead === undefined ? null : b.ahead,
+    pending: (b.pending || []).slice(0, 10),
+    devVersion: b.devVersion || null,
+    latestRelease: b.latestRelease || null,
+    synced: b.synced || null,
+    syncError: b.syncError || null
+  };
+}
+
+function apiLauncherBuildStatus_(session) {
+  requireOwner_(session);
+  if (!prop_('LAUNCHER_ADMIN_URL') || !prop_('LAUNCHER_BUILD_KEY')) return { configured: false };
+  return launcherHook_('status');
+}
+
+function apiLauncherBuild_(session) {
+  requireOwner_(session);
+  return launcherHook_('build');
+}
+
 // ===== Alerts.js =====
 /**
  * Larm för Victron-anläggningen (frysar, värme och kameror i djurstugan). Bara läsning:
@@ -2145,14 +2211,17 @@ function ensureDeployment_() {
  */
 
 var OWNER_ACTIONS_ = Object.freeze({
-  me: function (params, session) { return { user: session.user, device: session.device }; },
+  me: function (params, session) { return { user: session.user, device: session.device, owner: session.user === hubOwner_() }; },
   logout: function (params, session, req) { return logout_(req.token); },
   now: function () { return apiNow_(); },
   sync: function (params) { return apiSync_(params); },
   archive: function (params) { return apiArchive_(params); },
   archiveIndex: function () { return apiArchiveIndex_(); },
   vrmCodes: function () { return vrmCodes_(); },
-  status: function () { return apiStatus_(); }
+  status: function () { return apiStatus_(); },
+  // Bygg APK till GK Launcher (bara ägaren, se Launcher.js). Styr ingen enhet.
+  launcherBuildStatus: function (params, session) { return apiLauncherBuildStatus_(session); },
+  launcherBuild: function (params, session) { return apiLauncherBuild_(session); }
 });
 
 function doGet() {
