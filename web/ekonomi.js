@@ -290,9 +290,12 @@
         var ok = !p.olika && !p.saknasIArket && !p.saknasIHubben;
         nodes.push(el('h3', ok ? 'good' : 'bad', p.person + (ok ? ': allt stämmer' : ': skillnader')));
         nodes.push(el('div', 'small', p.raderArk + ' rader i arket, ' + p.raderHubben + ' i hubben. Olika kategorisering: ' + p.olika +
-          '. Bara i hubben: ' + p.saknasIArket + '. Bara i arket: ' + p.saknasIHubben + '.'));
+          '. Förklarade (regel som arket hoppar över): ' + (p.forklarade || 0) + '. Bara i hubben: ' + p.saknasIArket + '. Bara i arket: ' + p.saknasIHubben + '.'));
         p.exempel.forEach(function (x) {
           nodes.push(el('div', 'small dov', x.datum + ' ' + x.beskrivning + ' ' + kr(x.belopp, 2) + ': arket ' + x.ark.join(' / ') + ', hubben ' + x.hubben.join(' / ')));
+        });
+        (p.bara || []).forEach(function (x) {
+          nodes.push(el('div', 'small dov', x['var'] + ': ' + (x.nyckel || (x.datum + ' ' + x.beskrivning + ' ' + kr(x.belopp, 2)))));
         });
       });
       visaResultat(nodes);
