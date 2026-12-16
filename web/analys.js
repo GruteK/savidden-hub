@@ -139,7 +139,7 @@
     var diffPrev = prevSamePeriod.length ? costSoFar - sum(prevSamePeriod, 'cost') : null;
 
     C.fill('an-month-cards', [
-      C.card('Hittills', C.kr(costSoFar), C.kwh(sum(cur, 'kwh'), 0) + ' köpt t.o.m. ' + Number(lastDate.slice(8)) + '/' + (mo + 1)),
+      C.card('Hittills', C.kr(costSoFar), C.kwh(sum(cur, 'kwh'), 0) + ' köpt t.o.m. ' + Number(lastDate.slice(8)) + ' ' + ['januari','februari','mars','april','maj','juni','juli','augusti','september','oktober','november','december'][Number(lastDate.slice(5, 7)) - 1]),
       C.card('Prognos hela månaden', C.kr(forecast), remaining ? 'Resterande ' + remaining + ' dagar à ' + C.kr(perDay) + ' (snitt senaste 7 dagarna)' : 'Månaden är klar'),
       C.card('Mot förra månaden', diffPrev == null ? '–' : signed(diffPrev, C.kr),
         prev.length ? 'Samma datum. Hela ' + shortMonth(prevYm) + ': ' + C.kr(sum(prev, 'cost')) : 'Ingen data', diffPrev == null ? '' : diffPrev > 0 ? 'bad' : 'good'),
@@ -282,7 +282,7 @@
     var est = days.filter(function (d) { return d.how === 'uppskattad'; }).length;
     C.fill('an-island-cards', [
       C.card('Igår', yest ? C.kr(yest.cost) : '–', yest ? C.kwh(yest.kwh) + ' · ' + C.ore(yest.kwh ? yest.cost / yest.kwh : null) + ' öre/kWh' + (yest.how === 'uppskattad' ? ' (uppskattat)' : '') : 'Ingen data'),
-      C.card('Idag hittills', tdy ? C.kr(tdy.cost) : '–', tdy ? C.kwh(tdy.kwh) + ' på ' + tdy.hours + ' timmar' : 'Väntar på timdata'),
+      C.card('Idag hittills', tdy ? C.kr(tdy.cost) : '–', tdy ? C.kwh(tdy.kwh) + (tdy.hours ? ' på ' + tdy.hours + ' timmar' : '') : 'Väntar på timdata'),
       C.card('Snitt per dag', C.kr(perDay), C.kwh(kwhDay) + ' per dag, ' + done.length + ' dagar' + (est ? ' (' + est + ' uppskattade)' : '')),
       C.card(monthName(ym), monthForecast == null ? '–' : C.nf(0).format(monthForecast) + ' kr', 'prognos, hittills ' + C.kr(sum(monthDone, 'cost'))),
       C.card('Per år i nuvarande takt', perDay == null ? '–' : C.nf(0).format(perDay * 365) + ' kr', 'snitt per dag × 365')
@@ -293,7 +293,7 @@
       items = days.map(function (d, i) {
         return {
           v: d.cost, cls: d.today ? 'now' : d.how === 'uppskattad' ? 'forecast' : 'battery',
-          label: i % (document.documentElement.dataset.mode === 'mobile' ? 7 : 3) === 0 ? d.date.slice(8) + '/' + Number(d.date.slice(5, 7)) : '',
+          label: i % (document.documentElement.dataset.mode === 'mobile' ? 7 : 3) === 0 ? Number(d.date.slice(8)) + ' ' + ['januari','februari','mars','april','maj','juni','juli','augusti','september','oktober','november','december'][Number(d.date.slice(5, 7)) - 1].slice(0, 3) : '',
           title: d.date + ': ' + C.kr(d.cost) + ', ' + C.kwh(d.kwh) + ' (' + ({ kvart: 'kvartspriser', timme: 'timpriser', idag: 'hittills idag', uppskattad: 'uppskattat med dagens snittpris' })[d.how] + ')' +
             (d.ownShare != null ? ', sol/batteri täckte ' + pct(d.ownShare) : '')
         };
