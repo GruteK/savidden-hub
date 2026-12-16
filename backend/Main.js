@@ -15,7 +15,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   sync: function (params) { return apiSync_(params); },
   archive: function (params) { return apiArchive_(params); },
   archiveIndex: function () { return apiArchiveIndex_(); },
-  vrmCodes: function () { return vrmCodes_(); }
+  vrmCodes: function () { return vrmCodes_(); },
+  status: function () { return apiStatus_(); }
 });
 
 function doGet() {

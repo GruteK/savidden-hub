@@ -74,40 +74,85 @@ function vrmCodes_() {
 }
 
 /**
- * Energiflöden i kWh per dag. VRM-koder:
+ * Energiflöden i kWh. VRM-koder:
  *  Pc sol->hus, Pb sol->batteri, Pg sol->nät, Gc nät->hus, Gb nät->batteri, Bc batteri->hus, Bg batteri->nät
  */
+var VRM_FLOW_CODES_ = ['Pc', 'Pb', 'Pg', 'Gc', 'Gb', 'Bc', 'Bg'];
+
+/** Hämtar kWh-statistik och summerar per nyckel (dag eller timme i svensk tid). */
+function vrmKwhBuckets_(interval, start, end, keyFormat) {
+  var json = vrmGet_('/installations/' + vrmSite_() + '/stats', {
+    type: 'kwh', interval: interval, start: start, end: end
+  });
+  var rec = json.records || {};
+  var buckets = {};
+  VRM_FLOW_CODES_.forEach(function (code) {
+    if (!Array.isArray(rec[code])) return;
+    rec[code].forEach(function (pt) {
+      var key = Utilities.formatDate(new Date(pt[0]), 'Europe/Stockholm', keyFormat);
+      buckets[key] = buckets[key] || {};
+      buckets[key][code] = (buckets[key][code] || 0) + Number(pt[1] || 0);
+    });
+  });
+  return buckets;
+}
+
+function vrmFlowRow_(d) {
+  var g = function (k) { return d[k] || 0; };
+  return {
+    solar: g('Pc') + g('Pb') + g('Pg'),
+    solarToHouse: g('Pc'),
+    solarToBattery: g('Pb'),
+    solarToGrid: g('Pg'),
+    gridToHouse: g('Gc'),
+    gridToBattery: g('Gb'),
+    batteryToHouse: g('Bc'),
+    batteryToGrid: g('Bg'),
+    house: g('Pc') + g('Gc') + g('Bc')
+  };
+}
+
+/** Energiflöden i kWh per dag, de senaste `days` dagarna. */
 function vrmDailyRange_(days) {
   days = Math.max(1, Math.min(Number(days) || 30, 400));
   return cached_('vrm:daily:' + days, 1800, function () {
     var end = Math.floor(Date.now() / 1000);
-    var start = end - days * 86400;
-    var json = vrmGet_('/installations/' + vrmSite_() + '/stats', {
-      type: 'kwh', interval: 'days', start: start, end: end
-    });
-    var rec = json.records || {};
-    var byDay = {};
-    Object.keys(rec).forEach(function (code) {
-      if (!Array.isArray(rec[code])) return;
-      rec[code].forEach(function (pt) {
-        var day = Utilities.formatDate(new Date(pt[0]), 'Europe/Stockholm', 'yyyy-MM-dd');
-        byDay[day] = byDay[day] || {};
-        byDay[day][code] = (byDay[day][code] || 0) + Number(pt[1] || 0);
-      });
-    });
+    var byDay = vrmKwhBuckets_('days', end - days * 86400, end, 'yyyy-MM-dd');
     return Object.keys(byDay).sort().map(function (day) {
-      var d = byDay[day], g = function (k) { return d[k] || 0; };
-      return {
-        date: day,
-        solar: g('Pc') + g('Pb') + g('Pg'),
-        solarToHouse: g('Pc'),
-        solarToBattery: g('Pb'),
-        solarToGrid: g('Pg'),
-        gridToHouse: g('Gc'),
-        gridToBattery: g('Gb'),
-        batteryToHouse: g('Bc'),
-        batteryToGrid: g('Bg')
-      };
+      return Object.assign({ date: day }, vrmFlowRow_(byDay[day]));
+    });
+  });
+}
+
+/**
+ * Energiflöden i kWh per timme, de senaste `hours` timmarna, plus batteriets laddnivå (medel/min/max %).
+ * `from` har samma format som Tibbers (2026-12-16T13:00:00.000+01:00) så raderna kan slås ihop.
+ */
+function vrmHourlyRange_(hours) {
+  hours = Math.max(1, Math.min(Number(hours) || 48, 744));
+  return cached_('vrm:hourly:' + hours, 900, function () {
+    var end = Math.floor(Date.now() / 1000);
+    var start = end - hours * 3600;
+    var fmt = "yyyy-MM-dd'T'HH:00:00.000XXX";
+    var byHour = vrmKwhBuckets_('hours', start, end, fmt);
+    var soc = {};
+    try {
+      var json = vrmGet_('/installations/' + vrmSite_() + '/stats', {
+        type: 'custom', 'attributeCodes[]': 'bs', interval: 'hours', start: start, end: end
+      });
+      ((json.records || {}).bs || []).forEach(function (pt) {
+        var key = Utilities.formatDate(new Date(pt[0]), 'Europe/Stockholm', fmt);
+        soc[key] = { avg: num_(pt[1]), min: num_(pt[2]), max: num_(pt[3]) };
+      });
+    } catch (err) {
+      if (err.code === 'auth' || err.code === 'rate_limited') throw err;
+      /* annars: anläggningen rapporterar ingen SOC-statistik */
+    }
+    var keys = Object.keys(byHour).concat(Object.keys(soc)).filter(function (k, i, a) { return a.indexOf(k) === i; });
+    return keys.sort().map(function (from) {
+      var row = Object.assign({ from: from }, vrmFlowRow_(byHour[from] || {}));
+      if (soc[from]) { row.socAvg = soc[from].avg; row.socMin = soc[from].min; row.socMax = soc[from].max; }
+      return row;
     });
   });
 }
