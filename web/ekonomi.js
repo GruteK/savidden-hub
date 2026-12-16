@@ -750,6 +750,7 @@
     return api('ekoStart').then(function (s) {
       state.start = s;
       $('tab-flytt').hidden = !s.agare;
+      if (window.HubAvdelningar) HubAvdelningar.visaAgare(!!s.agare);
       if (!s.flyttad) {
         meddela(s.agare ? 'Ekonomin är inte flyttad till hubben än. Gå till fliken Flytt.' : 'Ekonomin är inte flyttad till hubben än.');
         if (s.agare) visaFlik('ey'); else renderAll();

@@ -418,3 +418,4 @@ html:not([data-mode="mobile"]) .kort[data-storlek="bred"] .kort-inne:has(> #toda
 .eko .cards.eko-sp .card .value { font-size: 1.3em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eko .cards.eko-sp .card .value.txt { font-size: 1.05em; padding-top: 3px; }
 .eko .cards.eko-sp .card .sub { font-size: .78em; }
+#today-list { align-content: start; align-self: start; }

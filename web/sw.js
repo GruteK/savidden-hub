@@ -1,6 +1,6 @@
 // Cachar bara appens egna filer. API-svar cachas aldrig här (de sparas per partition i appen).
-var CACHE = 'savidden-shell-v23';
-var SHELL = ['./', 'index.html', 'styles.css?v=23', 'app.js?v=23', 'diagram.js?v=23', 'kort.js?v=23', 'analys.js?v=23', 'insikt.js?v=23', 'admin.js?v=23', 'ekonomi.html', 'ekonomi.js?v=23', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2', 'config.js?v=23', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.svg', 'icons/icon-192.png'];
+var CACHE = 'savidden-shell-v24';
+var SHELL = ['./', 'index.html', 'styles.css?v=24', 'app.js?v=24', 'diagram.js?v=24', 'kort.js?v=24', 'analys.js?v=24', 'insikt.js?v=24', 'admin.js?v=24', 'ekonomi.html', 'avdelningar.js?v=24', 'ekonomi.js?v=24', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2', 'config.js?v=24', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));

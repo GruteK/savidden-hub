@@ -10,14 +10,15 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=23">
-  <script src="config.js?v=23"></script>
-  <script src="diagram.js?v=23" defer></script>
-  <script src="kort.js?v=23" defer></script>
-  <script src="analys.js?v=23" defer></script>
-  <script src="insikt.js?v=23" defer></script>
-  <script src="admin.js?v=23" defer></script>
-  <script src="app.js?v=23" defer></script>
+  <link rel="stylesheet" href="styles.css?v=24">
+  <script src="config.js?v=24"></script>
+  <script src="diagram.js?v=24" defer></script>
+  <script src="kort.js?v=24" defer></script>
+  <script src="analys.js?v=24" defer></script>
+  <script src="insikt.js?v=24" defer></script>
+  <script src="admin.js?v=24" defer></script>
+  <script src="avdelningar.js?v=24" defer></script>
+  <script src="app.js?v=24" defer></script>
 </head>
 <body>
   <header class="menyrad" id="side" hidden>
@@ -86,15 +87,15 @@
     </header>
 
     <section data-view="now" class="view rut">
-      <article class="kort" data-id="pris" data-w="1" data-h="1" data-ikon="blixt" data-layouter="Auto|Nyckeltal|Linje|Staplar"><h2>Elpris nu</h2><div class="kpi" id="kpi-pris"></div></article>
-      <article class="kort" data-id="kostnad" data-w="1" data-h="1" data-ikon="plånbok" data-layouter="Auto|Nyckeltal|Linje|Staplar"><h2>Kostnad idag <small>gården</small></h2><div class="kpi" id="kpi-kostnad"></div></article>
-      <article class="kort" data-id="frys" data-w="2" data-h="1" data-ikon="snö"><h2>Frysar &amp; djurstuga <small>Victron</small></h2><div class="nt-rad" id="vrm-cards"></div></article>
-      <article class="kort" data-id="prisdiagram" data-w="3" data-h="2" data-ikon="diagram" data-layouter="Auto|Staplar|Linje|Yta|Tabell|Nyckeltal"><h2>Elpris idag och imorgon <small>öre/kWh</small></h2>
+      <article class="kort" data-id="pris" data-w="1" data-w6="1" data-h="1" data-ikon="blixt" data-layouter="Auto|Nyckeltal|Linje|Staplar"><h2>Elpris nu</h2><div class="kpi" id="kpi-pris"></div></article>
+      <article class="kort" data-id="kostnad" data-w="1" data-w6="1" data-h="1" data-ikon="plånbok" data-layouter="Auto|Nyckeltal|Linje|Staplar"><h2>Kostnad idag <small>gården</small></h2><div class="kpi" id="kpi-kostnad"></div></article>
+      <article class="kort" data-id="frys" data-w="2" data-w6="4" data-h="1" data-ikon="snö"><h2>Frysar &amp; djurstuga <small>Victron</small></h2><div class="nt-rad" id="vrm-cards"></div></article>
+      <article class="kort" data-id="prisdiagram" data-w="3" data-w6="4" data-h="2" data-ikon="diagram" data-layouter="Auto|Staplar|Linje|Yta|Tabell|Nyckeltal"><h2>Elpris idag och imorgon <small>öre/kWh</small></h2>
         <div class="legend"><span class="lg-cheap">Billigt</span><span class="lg-normal">Normalt</span><span class="lg-exp">Dyrt</span></div>
         <div id="now-price-chart" class="chart fyll"></div>
         <div id="now-cheapest" class="chips"></div>
       </article>
-      <article class="kort" data-id="idag" data-w="1" data-h="2" data-ikon="kalender"><h2>Idag hittills</h2>
+      <article class="kort" data-id="idag" data-w="1" data-w6="2" data-h="2" data-ikon="kalender"><h2>Idag hittills</h2>
         <dl id="today-list" class="kv"></dl>
         <div id="today-vrm"></div>
       </article>
