@@ -84,18 +84,19 @@ function ekoEgnaKarta_(agare) {
   return map;
 }
 
-/* En persons transaktioner i den form fliken AI hade: [datum, beskrivning, belopp, saldo, konto]. */
+/* En persons transaktioner i den form fliken AI hade: [datum, beskrivning, belopp, saldo, konto].
+ * Beskrivningen får enkla mellanslag, som TRIM i arkets formler. */
 function ekoPersonKallor_(konfig, pid) {
   var out = [];
   konfig.konton.filter(function (k) { return k.agare === pid && (k.typ === 'bank' || k.typ === 'swed'); }).forEach(function (k) {
     (ekoLas_('tx-' + k.id, { rader: [] }).rader || []).forEach(function (r) {
       if (k.typ === 'bank') {
-        if (ekoIso_(r[0])) out.push([ekoIso_(r[0]), ekoTxt_(r[1]), ekoNum_(r[2]) || 0, ekoNum_(r[3]), k.namn]);
+        if (ekoIso_(r[0])) out.push([ekoIso_(r[0]), ekoTxt_(r[1]).replace(/\s+/g, ' '), ekoNum_(r[2]) || 0, ekoNum_(r[3]), k.namn]);
       } else {
         var dt = ekoIso_(r[1]);
         if (!dt) return;
         var b = ekoTxt_(r[5]), e = ekoTxt_(r[4]);
-        out.push([dt, (b + (e === '' || b.indexOf(e) >= 0 ? '' : ' ' + e)).trim(), ekoNum_(r[6]) || 0, ekoNum_(r[7]), k.namn]);
+        out.push([dt, (b + (e === '' || b.indexOf(e) >= 0 ? '' : ' ' + e)).replace(/\s+/g, ' ').trim(), ekoNum_(r[6]) || 0, ekoNum_(r[7]), k.namn]);
       }
     });
   });
@@ -271,8 +272,8 @@ function ekoKontroll_(session, max) {
  * Körs en gång per värde på EKO_AUTOKORNING_ från jobGithubUpdate, alltså några minuter efter att en ny
  * version installerats. Resultatet skrivs till data/eko/kontroll-logg.json i ägarens Drive (aldrig till repot).
  * Ändra värdet i en ny commit för att köra igen. Tomt värde = av. */
-var EKO_AUTOKORNING_ = '2026-12-16-1';
-var EKO_AUTOFLYTT_ = true; // flytten får köras om så länge inget importerats i hubben
+var EKO_AUTOKORNING_ = '2026-12-16-2';
+var EKO_AUTOFLYTT_ = false; // flytten får köras om så länge inget importerats i hubben
 function ekoAutoKorning_() {
   if (!EKO_AUTOKORNING_) return;
   var props = PropertiesService.getScriptProperties();
