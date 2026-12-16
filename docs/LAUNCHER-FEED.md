@@ -36,19 +36,17 @@ Fel hos Tibber eller VRM ger **aldrig** `ok:false`, bara `errors.tibber`/`errors
 
 ## Svar (`data`) för v=1
 
+Två skilda anläggningar som **aldrig blandas**:
+- **Gården**: mäts av Tibber (`today`, `yesterday`, `month`, `price`).
+- **Victron**: en liten fristående anläggning för frysar och djurstugan (`victron`). Den driver aldrig hela gården,
+  så dess sol, batteri och last räknas aldrig in i gårdens förbrukning eller kostnad.
+
 ```jsonc
 {
   "v": 1,
   "version": "a1b2c3d4e5f6",                // kort hash av innehållet
-  "asOf": "2026-12-16T18:40:00.000Z",       // när nu-läget hämtades
+  "asOf": "2026-12-16T18:40:00.000Z",       // när Victrons nu-läge hämtades
   "stale": false,                           // true om nu-läget är äldre än 10 min (VRM nere)
-  "now": {                                  // null om VRM inte svarar
-    "soc": 87,            // batteri %
-    "batteryW": -420,     // + laddar, − laddar ur
-    "pvW": 2310,
-    "loadW": 1450,
-    "gridW": -440         // + köper, − säljer
-  },
   "price": {
     "currency": "SEK", "unit": "kr/kWh", "stepMin": 15,
     "now":  { "t": "2026-12-16T19:30:00+01:00", "p": 1.234, "l": "EXPENSIVE" },
@@ -57,18 +55,25 @@ Fel hos Tibber eller VRM ger **aldrig** `ok:false`, bara `errors.tibber`/`errors
     "cheapest": { "1h": { "start": "…", "avgPrice": 0.41 }, "3h": { "start": "…", "avgPrice": 0.48 } },
     "dayAvg": 0.97, "dayMin": 0.38, "dayMax": 2.10
   },
-  "today": {             // kWh och kr, null där data saknas än. Energi räknas från VRM (nästan realtid),
-                         // kostnaden från Tibber, som ofta kommer först nästa dag: costKr kan vara null under dagen.
-    "solarKwh": 4.2, "usedKwh": 12.8, "gridKwh": 7.1, "soldKwh": 0.3,
-    "usedSource": "tibber",  // "tibber" = husets mätare, "victron" = bara Victrons AC-last (tidig siffra innan Tibber rapporterat)
-    "costKr": 9.85, "profitKr": 0.12,
-    "selfPct": 45,       // (sol+batteri till huset) / (Tibbers köpta kWh + sol+batteri), null utan Tibber-data
+  "today": {             // gården, bara Tibber. Tibber rapporterar ofta först nästa dag: null under dagen är normalt.
+    "usedKwh": 12.8, "costKr": 9.85, "soldKwh": 0.3, "profitKr": 0.12,
     "hours": [ { "h": "00", "kwh": 0.6, "kr": 0.55 } ]   // bara med include "hours"
   },
-  "yesterday": { "solarKwh": 6.0, "usedKwh": 14.1, "costKr": 12.4 },
-  "month": {             // bara med include "month"
-    "usedKwh": 310.2, "costKr": 285.5, "solarKwh": 72.0,
-    "days": [ { "d": "2026-12-01", "solar": 3.1, "used": 15.0, "kr": 13.2 } ]
+  "yesterday": { "usedKwh": 14.1, "costKr": 12.4 },
+  "month": {             // gården, bara med include "month"
+    "usedKwh": 310.2, "costKr": 285.5,
+    "days": [ { "d": "2026-12-01", "used": 15.0, "kr": 13.2 } ]
+  },
+  "victron": {
+    "name": "Frysar och djurstuga",
+    "now": { "soc": 87, "batteryW": -420, "pvW": 230, "loadW": 150, "gridW": 0 },   // null om VRM inte svarar
+    "today": {           // från VRM, uppdateras varje timme
+      "solarKwh": 1.2, "loadKwh": 3.7,
+      "fromSolarKwh": 0.9, "fromBatteryKwh": 2.1, "fromGridKwh": 0.7,
+      "selfPct": 81      // (sol + batteri) / last för Victron-anläggningen
+    },
+    "yesterday": { … samma fält … },
+    "month": { "solarKwh": 30.1, "loadKwh": 110.0, "days": [ { "d": "2026-12-01", "solar": 1.0, "load": 3.6 } ] }  // med include "month"
   },
   "errors": {            // null = OK. Annars { code, msg }, code: "auth" | "rate_limited" | "unavailable" | "no_data"
     "vrm": null,
@@ -76,6 +81,9 @@ Fel hos Tibber eller VRM ger **aldrig** `ok:false`, bara `errors.tibber`/`errors
   }
 }
 ```
+
+v1 reviderades 2026-12-16, innan någon klient använde den: `now` flyttades till `victron.now`, och sol och
+självförsörjning flyttades från `today` till `victron.today`.
 
 `cheapest` räknar bara fönster som börjar nu eller senare (ett påbörjat kvarts- eller timpris räknas inte).
 
