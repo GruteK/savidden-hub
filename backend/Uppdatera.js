@@ -4,7 +4,10 @@
  * I så fall hämtas filerna, syntaxkontrolleras, skrivs in i skriptet och samma webbapp-deployment
  * uppdateras till en ny version. Adressen ändras aldrig och du behöver inte publicera något.
  *
- * Bara kod från repots main-gren och mappen backend/ används. Inga nycklar till GitHub behövs
+ * Bara kod från repots main-gren och mappen backend/ används, och bara om VARJE commit sedan förra
+ * installationen har en signatur som GitHub har verifierat ("Verified"). Commits från Claude och
+ * sammanslagningar i GitHubs webbgränssnitt är signerade. En vanlig `git push` med ett stulet lösenord
+ * eller nyckel är det inte, och sådan kod hamnar aldrig i skriptet. Inga nycklar till GitHub behövs
  * (repot är publikt). Valfritt: GITHUB_TOKEN (läsbehörighet) om GitHub börjar begränsa anropen.
  */
 var GH_REPO_ = 'GruteK/savidden-hub';
@@ -32,6 +35,13 @@ function githubUpdate_(force) {
   if (!commit) return null; // 304: inget nytt
   var sha = commit.sha;
   if (!force && props.getProperty('GITHUB_SHA') === sha) return null;
+  var unsigned = unverifiedCommits_(
+    props.getProperty('GITHUB_INSTALLED_SHA') || props.getProperty('GITHUB_SHA'), commit);
+  if (unsigned.length) {
+    props.setProperty('GITHUB_SHA', sha); // larma en gång per ny commit
+    throw new Error('GitHub ' + sha.slice(0, 7) + ' installerades inte: commit utan verifierad signatur (' +
+      unsigned.slice(0, 5).join(', ') + '). Koden i skriptet är oförändrad.');
+  }
   var when = Date.parse(commit.commit && commit.commit.committer && commit.commit.committer.date) || 0;
   if (!force && Date.now() - when < GH_QUIET_MS_) return null; // nästa körning tar den
 
@@ -82,9 +92,31 @@ function githubUpdate_(force) {
     });
   }
   props.setProperty('GITHUB_SHA', sha);
+  props.setProperty('GITHUB_INSTALLED_SHA', sha);
   props.setProperty('GITHUB_BLOBS', JSON.stringify(blobs));
   var note = version.versionNumber > 180 ? ' VARNING: ' + version.versionNumber + ' av 200 versioner använda.' : '';
   return 'Uppdaterad till GitHub ' + sha.slice(0, 7) + ' (version ' + version.versionNumber + ').' + note;
+}
+
+/**
+ * Returnerar de commits (kort sha) som saknar verifierad signatur, från förra installerade commit
+ * fram till `head`. Utan tidigare installation kontrolleras bara `head`. Så kan inte en osignerad
+ * commit smyga med under en signerad commit som läggs ovanpå.
+ */
+function unverifiedCommits_(installedSha, head) {
+  var commits = [head];
+  if (installedSha && installedSha !== head.sha) {
+    var cmp = ghGet_('/repos/' + GH_REPO_ + '/compare/' + installedSha + '...' + head.sha + '?per_page=250');
+    if ((cmp.total_commits || 0) > (cmp.commits || []).length) {
+      return ['för många commits sedan ' + installedSha.slice(0, 7) + ' för att kontrollera'];
+    }
+    commits = (cmp.commits || []).concat([head]);
+  }
+  return commits.filter(function (c) {
+    return !(c.commit && c.commit.verification && c.commit.verification.verified === true);
+  }).map(function (c) {
+    return String(c.sha).slice(0, 7) + ' ' + ((c.commit && c.commit.verification && c.commit.verification.reason) || 'okänd');
+  });
 }
 
 /** GET mot GitHubs API. Med etagKey används villkorlig hämtning (304 räknas inte mot GitHubs gräns). */

@@ -3,7 +3,9 @@
  *  - Lösenordet sparas bara som saltad SHA-256 (HUB_LOSENORD_HASH). Ett lösenord i klartext i
  *    Script Property HUB_LOSENORD byts automatiskt mot hashen och raderas.
  *  - Lyckad inloggning ger en slumpad enhetsnyckel som gäller i 90 dagar. Servern sparar bara nyckelns hash.
- *  - Spärr: 5 fel på 15 minuter stänger inloggningen i 15 minuter.
+ *  - Spärr: 5 fel på 15 minuter stänger inloggningen i 15 minuter. Varje försök reserverar en plats i
+ *    räknaren INNAN lösenordet kontrolleras, så parallella anrop kan inte ge fler än 5 gissningar.
+ *    Spärrar skrivs i fliken logg i Import-bladet så att du ser om någon försöker.
  */
 var SESSION_DAYS_ = 90;
 var LOCK_MAX_FAILS_ = 5;
@@ -19,8 +21,10 @@ function passwordMigrate_() {
   var salt = Utilities.getUuid().replace(/-/g, '');
   props.setProperty('HUB_LOSENORD_HASH', salt + ':' + passwordHash_(salt, plain));
   props.deleteProperty('HUB_LOSENORD');
-  // Ett nytt lösenord loggar ut alla enheter
-  Object.keys(props.getProperties()).forEach(function (k) { if (k.indexOf('SESS_') === 0) props.deleteProperty(k); });
+  // Ett nytt lösenord loggar ut alla enheter, även de som ligger i cachen
+  var sessKeys = Object.keys(props.getProperties()).filter(function (k) { return k.indexOf('SESS_') === 0; });
+  sessKeys.forEach(function (k) { props.deleteProperty(k); });
+  if (sessKeys.length) CacheService.getScriptCache().removeAll(sessKeys);
 }
 
 function passwordHash_(salt, password) {
@@ -32,8 +36,7 @@ function passwordHash_(salt, password) {
 /** Inloggning: returnerar en enhetsnyckel. */
 function login_(password, device) {
   var cache = CacheService.getScriptCache();
-  var fails = Number(cache.get('login:fails') || 0);
-  if (fails >= LOCK_MAX_FAILS_) throw httpError_(429, 'För många felaktiga försök. Vänta 15 minuter.');
+  var attempt = reserveLoginAttempt_(cache);
   passwordMigrate_();
   var stored = prop_('HUB_LOSENORD_HASH');
   if (!stored) throw httpError_(500, 'Inget lösenord är satt. Lägg in HUB_LOSENORD i Script Properties.');
@@ -41,7 +44,9 @@ function login_(password, device) {
   var ok = typeof password === 'string' && password.length <= 200 &&
     constantTimeEquals_(passwordHash_(parts[0], password), parts[1]);
   if (!ok) {
-    cache.put('login:fails', String(fails + 1), LOCK_SECONDS_);
+    if (attempt >= LOCK_MAX_FAILS_) {
+      logJob_('inloggning', 'SPÄRR', LOCK_MAX_FAILS_ + ' felaktiga lösenord i rad. Inloggningen är stängd i 15 minuter.');
+    }
     Utilities.sleep(800);
     throw httpError_(401, 'Fel lösenord');
   }
@@ -54,6 +59,24 @@ function login_(password, device) {
   };
   PropertiesService.getScriptProperties().setProperty('SESS_' + sha256Hex_(token).slice(0, 40), JSON.stringify(session));
   return { token: token, expires: new Date(session.exp).toISOString() };
+}
+
+/**
+ * Reserverar ett försök: räknar upp felräknaren under lås innan lösenordet kontrolleras (nollställs vid lyckad inloggning).
+ * Utan låset kunde många samtidiga anrop läsa samma räknare och få fler gissningar än gränsen.
+ */
+function reserveLoginAttempt_(cache) {
+  var lock = LockService.getUserLock();
+  if (!lock.tryLock(5000)) throw httpError_(429, 'Servern är upptagen. Försök igen om en stund.');
+  var fails;
+  try {
+    fails = Number(cache.get('login:fails') || 0);
+    if (fails < LOCK_MAX_FAILS_) cache.put('login:fails', String(fails + 1), LOCK_SECONDS_);
+  } finally {
+    lock.releaseLock();
+  }
+  if (fails >= LOCK_MAX_FAILS_) throw httpError_(429, 'För många felaktiga försök. Vänta 15 minuter.');
+  return fails + 1;
 }
 
 /** Kontrollerar enhetsnyckeln. Kastar 401 om den saknas, är fel eller har gått ut. */

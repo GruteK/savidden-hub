@@ -4,6 +4,8 @@
 
 1. **Inloggning.** Ett lösenord (minst 10 tecken) ger en slumpad enhetsnyckel som gäller i 90 dagar.
    Servern sparar bara saltade hashar av lösenord och nycklar. 5 fel på 15 minuter stänger inloggningen i 15 minuter.
+   Varje försök räknas under lås innan lösenordet kontrolleras, så parallella anrop ger inte fler gissningar.
+   En spärr skrivs i fliken `logg` i Import-bladet.
    Varje anrop utom inloggningen kräver en giltig nyckel. Nytt lösenord loggar ut alla enheter.
 2. **Inga hemligheter i repot.** Tibber- och VRM-token, lösenordshashen och fil-id:n ligger i Script Properties.
    `web/config.js` innehåller bara backend-adressen.
@@ -19,8 +21,11 @@
 6. **Webbsidan** har en strikt Content-Security-Policy och sparar data lokalt bara efter inloggning.
    "Logga ut" rensar den lokala cachen och nyckeln.
 7. **Kodvägen.** Apps Script hämtar ny kod bara från `backend/` på `main` i GruteK/savidden-hub, kontrollerar
-   syntaxen och publicerar den som en ny version (`Uppdatera.js`). Den som kan pusha till `main` styr alltså koden,
-   så skrivrätten till repot ska bara ha ägaren.
+   syntaxen och publicerar den som en ny version (`Uppdatera.js`). Koden installeras bara om varje commit sedan
+   förra installationen är signerad och verifierad av GitHub ("Verified"). Commits från Claude och
+   sammanslagningar i GitHubs webbgränssnitt är det; en vanlig `git push` från en dator utan signering är det inte.
+   Den som kan pusha signerade commits till `main` styr ändå koden, så skrivrätten till repot ska bara ha ägaren
+   och GitHub-kontot ska ha tvåstegsverifiering.
 
 Framtida styrning (t.ex. lampor via Nedis/SmartThings) blir en separat modul med en uttrycklig lista över
 tillåtna enheter och kommandon. Victron-utrustning kan aldrig hamna på den listan.
