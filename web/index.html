@@ -10,12 +10,12 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=14">
-  <script src="config.js?v=14"></script>
-  <script src="kort.js?v=14" defer></script>
-  <script src="analys.js?v=14" defer></script>
-  <script src="admin.js?v=14" defer></script>
-  <script src="app.js?v=14" defer></script>
+  <link rel="stylesheet" href="styles.css?v=15">
+  <script src="config.js?v=15"></script>
+  <script src="kort.js?v=15" defer></script>
+  <script src="analys.js?v=15" defer></script>
+  <script src="admin.js?v=15" defer></script>
+  <script src="app.js?v=15" defer></script>
 </head>
 <body>
   <header class="menyrad" id="side" hidden>
@@ -142,11 +142,7 @@
     <section data-view="installningar" class="view rut" hidden>
       <article class="kort" data-id="adm-las" data-w="4" data-h="a" data-ikon="kugg">
         <h2>Inställningar <span class="muted small">bara du ser den här sidan</span></h2>
-        <form id="adm-unlock" class="adm-rad" autocomplete="off">
-          <input id="adm-unlock-pw" type="password" autocomplete="current-password" placeholder="Ditt lösenord" required minlength="10">
-          <button type="submit" class="knapp prim">Lås upp ändringar</button>
-        </form>
-        <p class="muted small" id="adm-status">Bekräfta ditt lösenord för att ändra något. Det gäller i 10 minuter på den här enheten.</p>
+        <p class="muted small" id="adm-status">Varje ändring loggas under Händelser.</p>
         <p class="error" id="adm-fel" hidden></p>
       </article>
       <article class="kort" data-id="adm-anv" data-w="2" data-h="a" data-ikon="lista">
