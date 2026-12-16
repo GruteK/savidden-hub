@@ -10,13 +10,14 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=18">
-  <script src="config.js?v=18"></script>
-  <script src="diagram.js?v=18" defer></script>
-  <script src="kort.js?v=18" defer></script>
-  <script src="analys.js?v=18" defer></script>
-  <script src="admin.js?v=18" defer></script>
-  <script src="app.js?v=18" defer></script>
+  <link rel="stylesheet" href="styles.css?v=19">
+  <script src="config.js?v=19"></script>
+  <script src="diagram.js?v=19" defer></script>
+  <script src="kort.js?v=19" defer></script>
+  <script src="analys.js?v=19" defer></script>
+  <script src="insikt.js?v=19" defer></script>
+  <script src="admin.js?v=19" defer></script>
+  <script src="app.js?v=19" defer></script>
 </head>
 <body>
   <header class="menyrad" id="side" hidden>
@@ -100,6 +101,7 @@
       <article class="kort" data-id="dag30" data-w="4" data-h="2" data-ikon="diagram" data-layouter="Auto|Staplar|Linje|Yta|Tabell|Nyckeltal"><h2>Kostnad per dag, 30 dagar <small id="month-total"></small></h2>
         <div id="now-30-chart" class="chart fyll"></div>
       </article>
+      <article class="kort" data-id="insikt" data-w="2" data-h="a" data-ikon="trend"><h2>Insikter <small>översikten</small></h2><div class="insikt"></div></article>
     </section>
 
     <section data-view="prices" class="view rut" hidden>
@@ -111,6 +113,7 @@
         <div class="legend"><span class="lg-cheap">Billigt</span><span class="lg-normal">Normalt</span><span class="lg-exp">Dyrt</span></div>
         <div id="prices-chart" class="chart fyll"></div>
       </article>
+      <article class="kort" data-id="insikt" data-w="2" data-h="a" data-ikon="trend"><h2>Insikter <small>elpriset</small></h2><div class="insikt"></div></article>
     </section>
 
     <section data-view="history" class="view rut" hidden>
@@ -125,6 +128,7 @@
         <div class="table-wrap"><table id="history-table"></table></div>
       </article>
       <article class="kort" data-id="hsald" data-w="1" data-h="1" data-ikon="plånbok" data-layouter="Auto|Nyckeltal|Linje|Staplar"><h2>Såld el</h2><div class="kpi" id="h-sald"></div></article>
+      <article class="kort" data-id="insikt" data-w="2" data-h="a" data-ikon="trend"><h2>Insikter <small>historiken</small></h2><div class="insikt"></div></article>
     </section>
     <section data-view="launcher" class="view rut" hidden>
       <article class="kort" data-id="gk0" data-w="4" data-h="a" data-ikon="telefon">
@@ -236,6 +240,7 @@
         </form>
         <div class="cards" id="an-calc-cards"></div>
       </article>
+      <article class="kort" data-id="insikt" data-w="2" data-h="a" data-ikon="trend"><h2>Insikter <small>analyserna</small></h2><div class="insikt"></div></article>
     </section>
   </main>
 </body>

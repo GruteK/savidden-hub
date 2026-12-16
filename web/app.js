@@ -569,6 +569,7 @@
       else if (state.view === 'prices') renderPrices();
       else if (state.view === 'history') renderHistory();
       else if (state.view === 'analys' && window.HubAnalys) window.HubAnalys.render(core);
+      if (window.HubInsikt) window.HubInsikt.render(state.view, core);
       if (window.HubKort) HubKort.layout(state.view);
       $('ts-nu').textContent = (window.HubKort ? HubKort.textSidaNu(state.view) : 100) + ' %';
     } finally { ritar = false; }
@@ -578,7 +579,8 @@
   var core = {
     localParts: localParts, prices: prices, dailyRows: dailyRows, hourlyRows: hourlyRows, currentSlot: currentSlot,
     el: el, card: card, fill: fill, barChart: barChart, api: function (a, p) { return api(a, p); },
-    nf: nf, ore: ore, kr: kr, kwh: kwh, hhmm: hhmm, dayName: dayName
+    nf: nf, ore: ore, kr: kr, kwh: kwh, hhmm: hhmm, dayName: dayName,
+    now: function () { return state.now; }
   };
 
   /* ---------- Navigering ---------- */
