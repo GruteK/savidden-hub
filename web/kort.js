@@ -204,6 +204,9 @@
       k.classList.toggle('ihop', p.min);
       k.classList.toggle('folj', p.h === 'a');
       k.classList.toggle('liten', p.w === 1 && p.h === 1);
+      // Storleksklass som innehållet anpassar sig efter: liten 1×1, bred 2+×1, hög 1×2+, stor 2+×2+ (följ innehållet räknas som hög)
+      var hojd = p.h === 'a' ? 2 : p.h;
+      k.dataset.storlek = p.w === 1 ? (hojd === 1 ? 'liten' : 'hog') : (hojd === 1 ? 'bred' : 'stor');
       if (p.h === 'a' && !p.min) {
         k.style.width = (colW * p.w + GAP * (p.w - 1)) + 'px';
         // Mät med höjd auto, annars växer kortet med sin egen gamla höjd
