@@ -20,11 +20,13 @@ var LOCK_MAX_FAILS_ = 5;
 var LOCK_MAX_FAILS_TOTAL_ = 20;
 var LOCK_SECONDS_ = 900;
 var HASH_ROUNDS_ = 2000;
-var USER_RE_ = /^[a-z0-9._-]{2,30}$/;
+// Namn får ha bokstäver (även å ä ö é ü), siffror, mellanslag och . _ - , t.ex. "Jessi Lööv".
+var USER_RE_ = /^[a-z0-9åäöéüæø._ -]{2,30}$/;
 var DUMMY_SALT_ = '00000000000000000000000000000000';
 
 function normalizeUser_(name) {
-  return typeof name === 'string' ? name.trim().toLowerCase() : '';
+  // Samma namn oavsett stora/små bokstäver, hur å/ä/ö kodats (NFC) och extra mellanslag.
+  return typeof name === 'string' ? name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase() : '';
 }
 
 /** Byter lösenord i klartext mot saltade hashar. Körs av installera() och vid inloggning. */
@@ -42,7 +44,11 @@ function usersMigrate_() {
   Object.keys(all).forEach(function (k) {
     if (k.indexOf('HUB_ANVANDARE_') !== 0) return;
     var user = normalizeUser_(k.slice('HUB_ANVANDARE_'.length));
-    if (!USER_RE_.test(user)) throw httpError_(500, k + ': namnet får bara ha a-z, 0-9, . _ - (2–30 tecken)');
+    if (!USER_RE_.test(user)) {
+      // Ett felstavat namn får inte stoppa inloggningen för alla andra: logga och hoppa över.
+      logJob_('inloggning', 'FEL', k + ': namnet får bara ha bokstäver, siffror, mellanslag och . _ - (2–30 tecken)');
+      return;
+    }
     setUserPassword_(props, user, all[k], k);
   });
 }
