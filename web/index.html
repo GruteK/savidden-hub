@@ -10,14 +10,14 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=19">
-  <script src="config.js?v=19"></script>
-  <script src="diagram.js?v=19" defer></script>
-  <script src="kort.js?v=19" defer></script>
-  <script src="analys.js?v=19" defer></script>
-  <script src="insikt.js?v=19" defer></script>
-  <script src="admin.js?v=19" defer></script>
-  <script src="app.js?v=19" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20">
+  <script src="config.js?v=20"></script>
+  <script src="diagram.js?v=20" defer></script>
+  <script src="kort.js?v=20" defer></script>
+  <script src="analys.js?v=20" defer></script>
+  <script src="insikt.js?v=20" defer></script>
+  <script src="admin.js?v=20" defer></script>
+  <script src="app.js?v=20" defer></script>
 </head>
 <body>
   <header class="menyrad" id="side" hidden>
@@ -124,8 +124,9 @@
       <article class="kort" data-id="hdiagram" data-w="4" data-h="2" data-ikon="diagram" data-layouter="Auto|Staplar|Linje|Yta|Tabell|Nyckeltal"><h2 id="history-chart-title">Kostnad per dag</h2>
         <div id="history-chart" class="chart fyll"></div>
       </article>
-      <article class="kort" data-id="htabell" data-w="4" data-h="a" data-ikon="tabell"><h2>Detaljer <small>per dag</small></h2>
-        <div class="table-wrap"><table id="history-table"></table></div>
+      <article class="kort" data-id="htabell" data-w="4" data-h="a" data-ikon="tabell" data-layouter="Tabell|Staplar|Linje|Yta"><h2>Detaljer <small>per dag</small></h2>
+        <div class="table-wrap" id="history-table-wrap"><table id="history-table"></table></div>
+        <div id="history-table-chart" class="chart" hidden></div>
       </article>
       <article class="kort" data-id="hsald" data-w="1" data-h="1" data-ikon="plånbok" data-layouter="Auto|Nyckeltal|Linje|Staplar"><h2>Såld el</h2><div class="kpi" id="h-sald"></div></article>
       <article class="kort" data-id="insikt" data-w="2" data-h="a" data-ikon="trend"><h2>Insikter <small>historiken</small></h2><div class="insikt"></div></article>
@@ -177,7 +178,7 @@
       <article class="kort" data-id="an0" data-w="4" data-h="a" data-ikon="klocka" data-layouter="Auto|Staplar|Linje|Yta|Tabell">
         <h2>Idag och imorgon <span class="muted small">kostnad för köpt el, prognos utifrån er vanliga förbrukning</span></h2>
         <div class="cards" id="an-day-cards"></div>
-        <div id="an-day-chart" class="chart"></div>
+        <div id="an-day-chart" class="chart fyll"></div>
         <p class="muted small" id="an-day-note"></p>
       </article>
       <article class="kort" data-id="an1" data-w="2" data-h="a" data-ikon="kalender">
@@ -194,7 +195,7 @@
             <button data-metric="island">Ösystemets last</button>
           </div>
         </div>
-        <div id="an-trend-chart" class="chart"></div>
+        <div id="an-trend-chart" class="chart fyll"></div>
       </article>
       <article class="kort" data-id="an3" data-w="4" data-h="a" data-ikon="batteri">
         <div class="panel-head">
@@ -217,12 +218,12 @@
           </div>
         </div>
         <div class="cards" id="an-island-cards"></div>
-        <div id="an-island-chart" class="chart"></div>
+        <div id="an-island-chart" class="chart fyll"></div>
         <p class="muted small">Vad det kostar att hålla frysarna och djurstugan igång, räknat som om all el köpts till gårdens pris hos Tibber just den timmen (snitt av timmens kvartspriser när de finns sparade, annars Tibbers timpris). Gråa staplar är uppskattade med dagens snittpris, för dagar innan timdata fanns.</p>
       </article>
       <article class="kort" data-id="an5" data-w="4" data-h="a" data-ikon="diagram" data-layouter="Auto|Staplar|Linje|Yta|Tabell">
         <h2>Dygnsprofil <span class="muted small">senaste 14 dagarna: köpt el per timme (stapel) och snittpris den timmen</span></h2>
-        <div id="an-profile-chart" class="chart"></div>
+        <div id="an-profile-chart" class="chart fyll"></div>
         <div class="cards" id="an-profile-cards"></div>
       </article>
       <article class="kort" data-id="an6" data-w="4" data-h="a" data-ikon="klocka">

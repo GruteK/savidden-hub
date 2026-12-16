@@ -312,10 +312,17 @@
     if (text != null) e.textContent = text;
     return e;
   }
+  // Senast visade tal per ruta, så att talet räknas upp bara när det ändras
+  var forraTal = {};
   function card(label, value, sub, valueClass) {
     var c = el('div', 'card');
     c.appendChild(el('div', 'label', label));
-    c.appendChild(el('div', 'value' + (valueClass ? ' ' + valueClass : ''), value));
+    var ve = el('div', 'value' + (valueClass ? ' ' + valueClass : ''), value);
+    c.appendChild(ve);
+    if (window.HubDiagram) {
+      var nytt = HubDiagram.tal(value);
+      if (nytt != null && nytt !== forraTal[label]) { HubDiagram.rakna(ve, forraTal[label]); forraTal[label] = nytt; }
+    }
     if (sub) c.appendChild(el('div', 'sub', sub));
     return c;
   }
@@ -545,6 +552,16 @@
       }), { fmt: function (x) { return nf(0).format(x); }, stor: kr, title: 'Kostnad per månad' });
     }
 
+    // Detaljkortet: tabell som standard, eller kostnad per dag som diagram (kugghjulet)
+    var detKort = $('history-table').closest('.kort'), detVal = detKort ? detKort.dataset.vald : '';
+    var somDiagram = detVal === 'staplar' || detVal === 'linje' || detVal === 'yta';
+    $('history-table-wrap').hidden = somDiagram;
+    $('history-table-chart').hidden = !somDiagram;
+    if (somDiagram) {
+      barChart('history-table-chart', rows.map(function (r, i) {
+        return { v: r.cost, cls: 'buy', label: i % (innerWidth < 600 ? 10 : 6) === 0 ? dagMan(r.date + 'T12:00') : '', title: dayName(r.date + 'T12:00') + ': ' + kr(r.cost) + ', ' + kwh(r.kwh) };
+      }), { fmt: function (x) { return nf(0).format(x); }, stor: kr, title: 'Kostnad per dag' });
+    }
     var table = $('history-table');
     var head = el('tr');
     ['Datum', 'Köpt', 'Kostnad', 'Snittpris', 'Sol', 'Sol till frysar/stuga', 'Batteri till frysar/stuga', 'Såld'].forEach(function (h) { head.appendChild(el('th', null, h)); });
