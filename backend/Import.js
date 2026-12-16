@@ -21,13 +21,18 @@ function jobBackfillOnce() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'jobBackfillOnce') ScriptApp.deleteTrigger(t);
   });
-  withLock_('backfill', function () {
+  var ran = withLock_('backfill', function () {
     importHourly_(744);
     importDaily_(Math.min(archiveDays_(), 365));
     importPrices_();
     refreshNow_();
     return 'Historik hämtad';
   });
+  if (!ran) {
+    // Ett annat jobb körde. Försök igen om 3 minuter i stället för att aldrig hämta historiken.
+    ScriptApp.newTrigger('jobBackfillOnce').timeBased().after(3 * 60 * 1000).create();
+    logJob_('backfill', 'OMFÖRSÖK', 'Nytt försök om 3 minuter');
+  }
 }
 
 function jobImport() {
@@ -62,10 +67,11 @@ var LOCK_HELD_ = false; // true medan den här körningen håller skriptlåset
 
 function withLock_(job, fn) {
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) { logJob_(job, 'HOPPAD', 'Annat jobb körs'); return; }
+  if (!lock.tryLock(30000)) { logJob_(job, 'HOPPAD', 'Annat jobb körs'); return false; }
   LOCK_HELD_ = true;
   try {
     logJob_(job, 'OK', fn());
+    return true;
   } catch (err) {
     logJob_(job, 'FEL', err.message);
     throw err;
