@@ -19,14 +19,17 @@ var GH_MAX_WAIT_MS_ = 12 * 60000; // men vänta aldrig längre än så när änd
 function jobGithubUpdate() {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) return;
+  var result = null;
   try {
-    var result = githubUpdate_(false);
+    result = githubUpdate_(false);
     if (result) logJob_('github', 'OK', result);
   } catch (err) {
     logJob_('github', 'FEL', err.message);
   } finally {
     lock.releaseLock();
   }
+  // Ekonomins automatiska kontroll körs med den kod som redan är installerad (se EkoData.js)
+  if (!result) { try { ekoAutoKorning_(); } catch (e) { logJob_('ekonomi', 'FEL', 'Automatisk kontroll: ' + e.message); } }
 }
 
 /** Returnerar en text om något uppdaterades, annars null. */
