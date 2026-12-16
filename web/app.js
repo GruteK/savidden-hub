@@ -593,6 +593,15 @@
     $('launcher-note').textContent = 'Hämtar status…';
     api('launcherBuildStatus').then(renderLauncher).catch(function (e) { $('launcher-note').textContent = e.message; });
   }
+  $('launcher-pair').addEventListener('click', function () {
+    var btn = $('launcher-pair');
+    btn.disabled = true;
+    $('launcher-note').textContent = 'Kopplar…';
+    api('launcherPair', { url: CFG.apiUrl }).then(function () {
+      $('launcher-note').textContent = 'Klart. Telefonerna ställer in Savidden Hub själva vid nästa synk med admin-sidan (eller tryck Synka nu i launcherns inställningar).';
+      btn.disabled = false;
+    }).catch(function (e) { $('launcher-note').textContent = e.message; btn.disabled = false; });
+  });
   $('launcher-build').addEventListener('click', function () {
     var btn = $('launcher-build');
     btn.disabled = true;
