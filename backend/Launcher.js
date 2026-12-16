@@ -18,7 +18,7 @@ function requireOwner_(session) {
   if (!session || session.user !== hubOwner_()) throw httpError_(403, 'Bara ägaren kan göra det här');
 }
 
-function launcherHook_(op) {
+function launcherHook_(op, extra) {
   var url = prop_('LAUNCHER_ADMIN_URL');
   var key = prop_('LAUNCHER_BUILD_KEY');
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url) || key.length < 32) {
@@ -26,12 +26,13 @@ function launcherHook_(op) {
   }
   var res = UrlFetchApp.fetch(url + '?action=buildHook', {
     method: 'post', contentType: 'text/plain;charset=utf-8',
-    payload: JSON.stringify({ key: key, op: op }), muteHttpExceptions: true, followRedirects: true
+    payload: JSON.stringify(Object.assign({ key: key, op: op }, extra || {})), muteHttpExceptions: true, followRedirects: true
   });
   var body;
   try { body = JSON.parse(res.getContentText()); } catch (e) { throw httpError_(502, 'Launcherns backend svarade inte med JSON (' + res.getResponseCode() + ')'); }
-  if (!body.ok) throw httpError_(502, body.error === 'bad key' ? 'Launcherns backend godtog inte nyckeln' : 'Launcherns backend: ' + body.error);
-  return launcherBuildView_(body.build);
+  if (!body.ok) throw httpError_(502, body.error === 'bad key' ? 'Launcherns backend godtog inte nyckeln'
+    : body.error === 'unknown op' ? 'Launcherns backend är för gammal: tryck Publicera backend på admin-sidan' : 'Launcherns backend: ' + body.error);
+  return op === 'pairHub' ? { paired: !!body.paired } : launcherBuildView_(body.build);
 }
 
 /** Bara det webben visar. */
@@ -53,6 +54,19 @@ function apiLauncherBuildStatus_(session) {
   requireOwner_(session);
   if (!prop_('LAUNCHER_ADMIN_URL') || !prop_('LAUNCHER_BUILD_KEY')) return { configured: false };
   return launcherHook_('status');
+}
+
+/**
+ * Kopplar telefonerna till hubben: skickar hubbens adress och FEED_KEY till launcherns admin-backend,
+ * som lägger dem i telefonernas config. Adressen kommer från webbsidan (den adress den själv använder).
+ */
+function apiLauncherPair_(session, params) {
+  requireOwner_(session);
+  var url = String((params && params.url) || '').trim();
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) throw httpError_(400, 'Ogiltig hubbadress');
+  var feedKey = prop_('FEED_KEY');
+  if (feedKey.length < 32) throw httpError_(400, 'FEED_KEY saknas eller är kortare än 32 tecken');
+  return launcherHook_('pairHub', { url: url, feedKey: feedKey });
 }
 
 function apiLauncherBuild_(session) {

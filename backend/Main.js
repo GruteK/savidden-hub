@@ -19,7 +19,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   status: function () { return apiStatus_(); },
   // Bygg APK till GK Launcher (bara ägaren, se Launcher.js). Styr ingen enhet.
   launcherBuildStatus: function (params, session) { return apiLauncherBuildStatus_(session); },
-  launcherBuild: function (params, session) { return apiLauncherBuild_(session); }
+  launcherBuild: function (params, session) { return apiLauncherBuild_(session); },
+  launcherPair: function (params, session) { return apiLauncherPair_(session, params); }
 });
 
 function doGet() {
