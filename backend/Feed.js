@@ -61,6 +61,7 @@ function feedBuildV1_(opts) {
       today: feedVictronDay_(dayRow_(month, todayStr)),
       yesterday: feedVictronDay_(dayRow_(yMonth, yStr))
     },
+    alerts: feedAlerts_(),
     errors: {
       vrm: nowPart && nowPart.vrmError ? feedError_(nowPart.vrmError, nowPart.vrmErrorCode)
         : (!nowPart ? { code: 'no_data', msg: 'Inget nu-läge sparat än' } : null),
@@ -173,6 +174,18 @@ function feedVictronDay_(r) {
     fromGridKwh: roundTo_(r.gridToHouse, 1),
     selfPct: load ? Math.round(own / load * 100) : null
   };
+}
+
+/** Larm (Alerts.js) i kontraktets form: { id, level: bad|warn|info, text, since }, viktigast först. */
+function feedAlerts_() {
+  var ids = { soc_low: 'victron.lowSoc', vrm_offline: 'victron.offline' };
+  var levels = { kritiskt: 'bad', varning: 'warn' };
+  var rank = { bad: 0, warn: 1, info: 2 };
+  try {
+    return activeAlerts_().map(function (a) {
+      return { id: ids[a.id] || String(a.id || ''), level: levels[a.level] || 'info', text: String(a.msg || '').slice(0, 200), since: a.since || null };
+    }).filter(function (a) { return a.text; }).sort(function (x, y) { return rank[x.level] - rank[y.level]; });
+  } catch (e) { return []; }
 }
 
 /** Felobjekt { code, msg }. Koden kommer från källan om den finns, annars gissas den ur meddelandet. */
