@@ -689,7 +689,15 @@
   setInterval(tick, 15000);
 
   /* ---------- Start ---------- */
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  if ('serviceWorker' in navigator) {
+    // När en ny version tar över laddas sidan om en gång, så att gammal och ny kod aldrig blandas
+    var hadeKontroll = !!navigator.serviceWorker.controller, omladdad = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadeKontroll || omladdad) return;
+      omladdad = true; location.reload();
+    });
+    navigator.serviceWorker.register('sw.js').then(function (r) { r.update(); }).catch(function () {});
+  }
   if (!CFG.apiUrl || CFG.apiUrl.indexOf('SÄTT') === 0) {
     showLogin(true, 'Hubben är inte konfigurerad ännu (config.js).');
   } else if (state.token) {
