@@ -32,7 +32,10 @@ function jobGithubUpdate() {
 /** Returnerar en text om något uppdaterades, annars null. */
 function githubUpdate_(force) {
   var props = PropertiesService.getScriptProperties();
-  var commit = ghGet_('/repos/' + GH_REPO_ + '/commits/' + GH_BRANCH_, 'GH_ETAG_COMMIT');
+  // Medan vi väntar på lugn hämtas commiten utan ETag: annars svarar GitHub 304 vid nästa körning
+  // och den sista ändringen installeras aldrig (förrän någon pushar igen).
+  var waiting = !!props.getProperty('GITHUB_WAITING_SINCE');
+  var commit = ghGet_('/repos/' + GH_REPO_ + '/commits/' + GH_BRANCH_, waiting ? null : 'GH_ETAG_COMMIT');
   if (!commit) return null; // 304: inget nytt
   var sha = commit.sha;
   if (!force && props.getProperty('GITHUB_SHA') === sha) return null;

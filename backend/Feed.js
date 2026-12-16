@@ -22,7 +22,7 @@ function feedSummary_(params) {
   if (Number(params.v) !== 1) return apiSummary_();
   var include = Array.isArray(params.include) ? params.include : [];
   var opts = {};
-  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
+  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
   var data = feedBuildV1_(opts);
   if (params.since && params.since === data.version) return { notModified: true, version: data.version };
   return data;
@@ -79,6 +79,14 @@ function feedBuildV1_(opts) {
   if (opts.tibber) out.tibber = feedTibberBlock_(todayStr);
   if (opts.history) out.history = feedHistoryBlock_();
   if (opts.cards) out.cards = feedCards_(out);
+  // Månadens budget (avdelningen Ekonomi). Av tills ägaren slår på FEED_EKONOMI, eftersom FEED_KEY då även ger
+  // ekonomisiffror. Bara summor och högst tre kategorinamn, aldrig enskilda köp.
+  if (opts.budget) {
+    out.budget = null;
+    if (prop_('FEED_EKONOMI') === '1') {
+      try { out.budget = feedBudget_(); } catch (e) { out.errors = Object.assign(out.errors || {}, { budget: { code: 'unavailable', message: 'Ekonomin svarar inte' } }); }
+    }
+  }
   if (opts.month) {
     var sum = function (f) {
       var vals = month.rows.map(f).filter(function (v) { return v !== null && v !== undefined; });
@@ -377,4 +385,13 @@ function feedCards_(out) {
         ['Från sol och batteri', v.today.selfPct === null ? '–' : v.today.selfPct + ' %']] });
   }
   return cards;
+}
+
+/* Budgetblocket räknas om högst en gång i kvarten (ekonomin ändras bara vid import). */
+function feedBudget_() {
+  var c = CacheService.getScriptCache(), hit = c.get('feed:budget');
+  if (hit) return JSON.parse(hit);
+  var b = ekoBudgetFeed_();
+  c.put('feed:budget', JSON.stringify(b), 900);
+  return b;
 }

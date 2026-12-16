@@ -1424,7 +1424,7 @@ function feedSummary_(params) {
   if (Number(params.v) !== 1) return apiSummary_();
   var include = Array.isArray(params.include) ? params.include : [];
   var opts = {};
-  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
+  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
   var data = feedBuildV1_(opts);
   if (params.since && params.since === data.version) return { notModified: true, version: data.version };
   return data;
@@ -1481,6 +1481,14 @@ function feedBuildV1_(opts) {
   if (opts.tibber) out.tibber = feedTibberBlock_(todayStr);
   if (opts.history) out.history = feedHistoryBlock_();
   if (opts.cards) out.cards = feedCards_(out);
+  // Månadens budget (avdelningen Ekonomi). Av tills ägaren slår på FEED_EKONOMI, eftersom FEED_KEY då även ger
+  // ekonomisiffror. Bara summor och högst tre kategorinamn, aldrig enskilda köp.
+  if (opts.budget) {
+    out.budget = null;
+    if (prop_('FEED_EKONOMI') === '1') {
+      try { out.budget = feedBudget_(); } catch (e) { out.errors = Object.assign(out.errors || {}, { budget: { code: 'unavailable', message: 'Ekonomin svarar inte' } }); }
+    }
+  }
   if (opts.month) {
     var sum = function (f) {
       var vals = month.rows.map(f).filter(function (v) { return v !== null && v !== undefined; });
@@ -1779,6 +1787,15 @@ function feedCards_(out) {
         ['Från sol och batteri', v.today.selfPct === null ? '–' : v.today.selfPct + ' %']] });
   }
   return cards;
+}
+
+/* Budgetblocket räknas om högst en gång i kvarten (ekonomin ändras bara vid import). */
+function feedBudget_() {
+  var c = CacheService.getScriptCache(), hit = c.get('feed:budget');
+  if (hit) return JSON.parse(hit);
+  var b = ekoBudgetFeed_();
+  c.put('feed:budget', JSON.stringify(b), 900);
+  return b;
 }
 
 // ===== Launcher.js =====
@@ -2112,6 +2129,7 @@ var ADMIN_SETTINGS_ = Object.freeze({
   LARM_OFFLINE_MIN: { group: 'Larm', label: 'Larma när VRM varit tyst i', unit: 'minuter', min: 10, max: 1440, dflt: 30 },
   FEED_MAX_PER_TIMME: { group: 'Mobiler', label: 'Högst antal anrop från telefonerna per timme', unit: 'anrop', min: 10, max: 600, dflt: 60 },
   FEED_GAMMAL_MIN: { group: 'Mobiler', label: 'Telefonerna visar "gammal data" efter', unit: 'minuter', min: 2, max: 120, dflt: 10 },
+  FEED_EKONOMI: { group: 'Ekonomi', label: 'Skicka månadens budget till telefonerna (0 = av, 1 = på)', options: [0, 1], dflt: 0 },
   EKO_KONFIG: { group: 'Ekonomi', label: 'Ekonomins kalkylark (JSON med gemensam och personer)', json: true }
 });
 
@@ -2203,7 +2221,10 @@ function jobGithubUpdate() {
 /** Returnerar en text om något uppdaterades, annars null. */
 function githubUpdate_(force) {
   var props = PropertiesService.getScriptProperties();
-  var commit = ghGet_('/repos/' + GH_REPO_ + '/commits/' + GH_BRANCH_, 'GH_ETAG_COMMIT');
+  // Medan vi väntar på lugn hämtas commiten utan ETag: annars svarar GitHub 304 vid nästa körning
+  // och den sista ändringen installeras aldrig (förrän någon pushar igen).
+  var waiting = !!props.getProperty('GITHUB_WAITING_SINCE');
+  var commit = ghGet_('/repos/' + GH_REPO_ + '/commits/' + GH_BRANCH_, waiting ? null : 'GH_ETAG_COMMIT');
   if (!commit) return null; // 304: inget nytt
   var sha = commit.sha;
   if (!force && props.getProperty('GITHUB_SHA') === sha) return null;
@@ -2804,6 +2825,89 @@ function ekoStart_(session) {
     personer: konfig.personer.map(function (p) { return { id: p.id, namn: p.namn }; }) };
 }
 
+/* ---------- Budget: månadens utfall mot budgeten i gemensamma inställningarna ----------
+ * Rörliga kategorier = budgetkategorier som inte är räkningskategorier (fasta). "Kvar" och "takt" gäller
+ * de rörliga plus månadens extra utgifter. Utfall = hushållets utgifter (båda + gemensamma kontona) utan
+ * interna överföringar och företagsrader.
+ */
+function ekoBudgetKonfig_(inst) {
+  var et = inst.etiketter || {}, out = { kat: {}, extra: {}, el: {}, fasta: {}, sparMal: null };
+  String(et['Budget per månad (kategori=belopp)'] || '').split('|').forEach(function (x) {
+    var i = x.lastIndexOf('='); if (i <= 0) return;
+    var n = ekoNum_(x.slice(i + 1)); if (n > 0) out.kat[ekoTxt_(x.slice(0, i))] = n;
+  });
+  String(et['Extra utgifter per månad (månad=namn=belopp)'] || '').split('|').forEach(function (x) {
+    var a = x.indexOf('='), z = x.lastIndexOf('=');
+    if (a > 0 && z > a) {
+      var m = ekoTxt_(x.slice(0, a)), v = ekoNum_(x.slice(z + 1));
+      if (/^\d{4}-\d{2}$/.test(m) && v > 0) (out.extra[m] = out.extra[m] || []).push({ n: ekoTxt_(x.slice(a + 1, z)), v: v });
+    }
+  });
+  String(et['Planerad elkostnad per månad (månad=belopp)'] || '').split('|').forEach(function (x) {
+    var a = x.indexOf('='); if (a < 1) return;
+    var m = ekoTxt_(x.slice(0, a)), v = ekoNum_(x.slice(a + 1));
+    if (/^\d{4}-\d{2}$/.test(m) && v > 0) out.el[m] = Math.round(v);
+  });
+  Object.keys(et).forEach(function (k) {
+    if (/^Räkningskategorier /.test(k)) String(et[k] || '').split('|').forEach(function (c) { c = ekoTxt_(c); if (c) out.fasta[c] = 1; });
+  });
+  var sm = ekoNum_(et['Månadssparmål (kr)']); if (sm > 0) out.sparMal = sm;
+  return out;
+}
+
+function ekoBudget_(params) {
+  var manad = /^\d{4}-\d{2}$/.test(String(params.manad || '')) ? params.manad : Utilities.formatDate(new Date(), 'Europe/Stockholm', 'yyyy-MM');
+  return ekoCached_('budget:' + manad + ':' + Utilities.formatDate(new Date(), 'Europe/Stockholm', 'dd'), params, function () {
+    var t = ekoTransaktioner_({}), B = ekoBudgetKonfig_(ekoInst_());
+    var y = +manad.slice(0, 4), m = +manad.slice(5, 7), dagar = new Date(y, m, 0).getDate();
+    var idag = Utilities.formatDate(new Date(), 'Europe/Stockholm', 'yyyy-MM-dd');
+    var gatt = idag.slice(0, 7) > manad ? dagar : idag.slice(0, 7) < manad ? 0 : +idag.slice(8, 10);
+    var utfall = {}, perDag = [], senast = '';
+    for (var d = 0; d < dagar; d++) perDag.push(0);
+    var rader = [];
+    t.personer.forEach(function (p) { rader = rader.concat(p.rader); });
+    rader = rader.concat(t.gemensam);
+    rader.forEach(function (r) {
+      if (r[0] > senast) senast = r[0];
+      if (r[0].slice(0, 7) !== manad || r[10] || r[4] !== 'Utgift') return;
+      utfall[r[3]] = (utfall[r[3]] || 0) - r[5];
+      if (!B.fasta[r[3]]) perDag[+r[0].slice(8, 10) - 1] += -r[5];
+    });
+    var kat = {}, rorlig = { budget: 0, utfall: 0 }, fast = { budget: 0, utfall: 0 };
+    Object.keys(B.kat).concat(Object.keys(utfall)).forEach(function (k) { kat[k] = 1; });
+    var lista = Object.keys(kat).map(function (k) {
+      var b = B.kat[k] || 0, u = Math.round((utfall[k] || 0) * 100) / 100, f = !!B.fasta[k];
+      var g = f ? fast : rorlig; g.budget += b; g.utfall += u;
+      return { k: k, budget: b, utfall: u, fast: f };
+    }).sort(function (a, b) { return (b.utfall - b.budget) - (a.utfall - a.budget); });
+    var extra = B.extra[manad] || [];
+    extra.forEach(function (x) { rorlig.budget += x.v; });
+    var takt = gatt ? rorlig.budget * gatt / dagar : 0, kvar = rorlig.budget - rorlig.utfall, dagarKvar = dagar - gatt;
+    var acc = 0;
+    return {
+      manad: manad, dagar: dagar, dagarGatt: gatt, senastData: senast,
+      rorlig: { budget: Math.round(rorlig.budget), utfall: Math.round(rorlig.utfall), kvar: Math.round(kvar), takt: Math.round(takt),
+        kvarPerDag: dagarKvar > 0 ? Math.round(kvar / dagarKvar) : null },
+      fasta: { budget: Math.round(fast.budget), utfall: Math.round(fast.utfall) },
+      extra: extra, elPlan: B.el[manad] || null, sparMal: B.sparMal,
+      kategorier: lista,
+      kurva: perDag.map(function (v) { acc += v; return Math.round(acc); }).slice(0, gatt || 0)
+    };
+  });
+}
+
+/* Litet block till launcher-feeden: bara summor och högst tre kategorinamn. */
+function ekoBudgetFeed_() {
+  var b = ekoBudget_({});
+  var over = b.kategorier.filter(function (k) { return !k.fast && k.budget > 0 && k.utfall > k.budget; }).slice(0, 3)
+    .map(function (k) { return { k: k.k, over: Math.round(k.utfall - k.budget) }; });
+  return {
+    manad: b.manad, dagar: b.dagar, dagarGatt: b.dagarGatt, senastData: b.senastData,
+    budget: b.rorlig.budget, utfall: b.rorlig.utfall, kvar: b.rorlig.kvar, takt: b.rorlig.takt, kvarPerDag: b.rorlig.kvarPerDag,
+    fasta: b.fasta, over: over, kurva: b.kurva
+  };
+}
+
 // ===== EkoData.js =====
 /**
  * Ekonomi: lagring i hubbens egna JSON-filer och regelmotorn som ersätter kalkylarkens formler.
@@ -3106,6 +3210,7 @@ var OWNER_ACTIONS_ = Object.freeze({
   ekoSparande: function (params) { return ekoSparande_(params); },
   ekoSkatt: function (params) { return ekoSkatt_(params); },
   ekoForetag: function () { return ekoForetag_(); },
+  ekoBudget: function (params) { return ekoBudget_(params); },
   ekoMigrera: function (params, session) { return ekoMigrera_(session); },
   ekoKontroll: function (params, session) { return ekoKontroll_(session); },
   // Inställningar: användare och nycklar (bara ägaren, se Admin.js)

@@ -142,6 +142,7 @@ var ADMIN_SETTINGS_ = Object.freeze({
   LARM_OFFLINE_MIN: { group: 'Larm', label: 'Larma när VRM varit tyst i', unit: 'minuter', min: 10, max: 1440, dflt: 30 },
   FEED_MAX_PER_TIMME: { group: 'Mobiler', label: 'Högst antal anrop från telefonerna per timme', unit: 'anrop', min: 10, max: 600, dflt: 60 },
   FEED_GAMMAL_MIN: { group: 'Mobiler', label: 'Telefonerna visar "gammal data" efter', unit: 'minuter', min: 2, max: 120, dflt: 10 },
+  FEED_EKONOMI: { group: 'Ekonomi', label: 'Skicka månadens budget till telefonerna (0 = av, 1 = på)', options: [0, 1], dflt: 0 },
   EKO_KONFIG: { group: 'Ekonomi', label: 'Ekonomins kalkylark (JSON med gemensam och personer)', json: true }
 });
 

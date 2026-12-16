@@ -66,33 +66,25 @@
   function manNamn(ym) { return MAN[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4); }
   function datum(iso) { if (!iso) return '–'; var d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' }); }
 
-  var SVGNS = 'http://www.w3.org/2000/svg';
-  function svgEl(tag, attrs, text) { var e = document.createElementNS(SVGNS, tag); Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); }); if (text != null) e.textContent = text; return e; }
-  function niceMax(v) { var p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p, s = [1, 1.2, 1.6, 2, 2.4, 3, 4, 5, 6, 8, 10]; for (var i = 0; i < s.length; i++) if (n <= s[i]) return s[i] * p; return 10 * p; }
-  function barChart(hostId, items, fmt, titel) {
-    var host = $(hostId), kort = host.closest('.kort');
-    if (!items.length) { host.replaceChildren(el('p', 'muted', 'Ingen data för perioden.')); return; }
-    if (kort && kort.dataset.vald === 'tabell') {
-      var w = el('div', 'table-wrap'), t = el('table'), h = el('tr'); h.appendChild(el('th', null, 'Period')); h.appendChild(el('th', 'num', titel));
-      t.appendChild(h);
-      items.forEach(function (it) { var r = el('tr'); r.appendChild(el('td', null, it.namn)); r.appendChild(el('td', 'num', fmt(it.v))); t.appendChild(r); });
-      w.appendChild(t); host.replaceChildren(w); return;
-    }
-    var W = Math.max(240, host.clientWidth || 1000), H = Math.max(110, host.clientHeight || 220), L = 64, R = 8, T = 10, B = 28;
-    var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, role: 'img', 'aria-label': titel });
-    var max = niceMax(Math.max.apply(null, items.map(function (i) { return i.v || 0; })) || 1), ph = H - T - B, bw = (W - L - R) / items.length;
-    for (var g = 0; g <= 4; g++) {
-      var y = T + ph - ph * g / 4;
-      svg.appendChild(svgEl('line', { x1: L, x2: W - R, y1: y, y2: y, class: 'grid' }));
-      svg.appendChild(svgEl('text', { x: L - 6, y: y + 4, 'text-anchor': 'end', class: 'axis' }, nf(0).format(max * g / 4)));
-    }
-    items.forEach(function (it, i) {
-      var hh = Math.max(0, (it.v || 0) / max * ph), x = L + i * bw;
-      var r = svgEl('rect', { x: x + bw * 0.12, y: T + ph - hh, width: Math.max(1, bw * 0.76), height: hh, class: 'bar ' + (it.cls || 'buy') });
-      r.appendChild(svgEl('title', {}, it.namn + ': ' + fmt(it.v))); svg.appendChild(r);
-      svg.appendChild(svgEl('text', { x: x + bw / 2, y: H - 8, 'text-anchor': 'middle', class: 'axis' }, it.kort));
-    });
-    host.replaceChildren(svg);
+  /* Diagram i kort: staplar, linje, yta, tabell eller nyckeltal efter kortets val och storlek (diagram.js). */
+  function barChart(hostId, items, fmt, titel, nyckel, typ) {
+    window.HubDiagram.rita($(hostId), items.map(function (it) {
+      return { v: it.v, label: it.kort, cls: it.cls || 'buy', title: it.namn + ': ' + fmt(it.v) };
+    }), { fmt: function (v) { return nf(0).format(v); }, stor: fmt, nyckel: nyckel || 'summa', title: titel, typ: typ || 'staplar' });
+  }
+  /* Nyckeltal som räknar upp när värdet ändras, med en liten kurva när kortet är större än 1×1. */
+  function kpiSerie(id, value, sub, cls, serie) {
+    var host = $(id), v = el('div', 'kpi-v' + (cls ? ' ' + cls : ''), value), nodes = [v];
+    if (sub) nodes.push(el('div', 'kpi-s', sub));
+    var kort = host.closest('.kort'), st = kort ? kort.dataset.storlek : '';
+    var g = serie && serie.length > 1 && st !== 'liten' ? el('div', 'kpi-graf') : null;
+    if (g) nodes.push(g);
+    host.classList.toggle('med-graf', !!g);
+    var forra = host.dataset.tal ? Number(host.dataset.tal) : null;
+    host.replaceChildren.apply(host, nodes);
+    var nytt = window.HubDiagram.tal(value);
+    if (nytt != null && nytt !== forra) { window.HubDiagram.rakna(v, forra); host.dataset.tal = nytt; }
+    if (g) window.HubDiagram.spark(g, serie, 'staplar');
   }
 
   /* ---------- Data ---------- */
@@ -124,11 +116,16 @@
     var rader = arsRader(), s = summa(rader);
     var fjol = String(+state.ar - 1), sf = summa(allaRader().filter(function (x) { return x.r[0].slice(0, 4) === fjol; }));
     function jmf(nu, da) { return da ? (nu >= da ? '+' : '−') + kr(Math.abs(nu - da)) + ' mot ' + fjol : null; }
-    kpi('eo-ink', kr(s.ink), jmf(s.ink, sf.ink));
-    kpi('eo-utg', kr(s.utg), jmf(s.utg, sf.utg));
-    kpi('eo-spar', kr(s.spar), jmf(s.spar, sf.spar));
+    function serie(typ, tecken) {
+      var M = {};
+      rader.forEach(function (x) { var r = x.r; if (r[10] || r[4] !== typ) return; var k = r[0].slice(0, 7); M[k] = (M[k] || 0) + tecken * r[5]; });
+      return Object.keys(M).sort().map(function (k) { return { v: Math.max(0, M[k]), title: manNamn(k) + ': ' + kr(M[k]) }; });
+    }
+    kpiSerie('eo-ink', kr(s.ink), jmf(s.ink, sf.ink), null, serie('Inkomst', 1));
+    kpiSerie('eo-utg', kr(s.utg), jmf(s.utg, sf.utg), null, serie('Utgift', -1));
+    kpiSerie('eo-spar', kr(s.spar), jmf(s.spar, sf.spar), null, serie('Sparande', -1));
     var netto = s.ink - s.utg - s.spar;
-    kpi('eo-netto', kr(netto), 'inkomster − utgifter − sparande', netto < 0 ? 'bad' : null);
+    kpiSerie('eo-netto', kr(netto), 'inkomster − utgifter − sparande', netto < 0 ? 'bad' : null);
     var M = {};
     rader.forEach(function (x) { var r = x.r; if (r[10] || r[4] !== 'Utgift') return; var k = r[0].slice(0, 7); M[k] = (M[k] || 0) - r[5]; });
     var items = [];
@@ -139,7 +136,7 @@
     }
     var snitt = items.length ? items.reduce(function (a, b) { return a + b.v; }, 0) / items.length : 0;
     $('eo-man-info').textContent = items.length ? 'snitt ' + kr(snitt) + ' per månad' : '';
-    barChart('eo-man-chart', items, function (v) { return kr(v); }, 'Utgifter');
+    barChart('eo-man-chart', items, function (v) { return kr(v); }, 'Utgifter', 'snitt');
     var K = {}, S = {};
     rader.forEach(function (x) {
       var r = x.r; if (r[10] || r[4] !== 'Utgift') return;
@@ -151,6 +148,35 @@
       .map(function (k) { return [k || '–', kr(K[k]), nf(0).format(K[k] / tot * 100) + ' %']; }), [1, 2]);
     tabell('eo-stalle', ['Inköpsställe', 'Antal', 'Belopp'], Object.keys(S).sort(function (a, b) { return S[b].v - S[a].v; }).slice(0, 15)
       .map(function (k) { return [k || '–', S[k].n, kr(S[k].v)]; }), [1, 2]);
+  }
+
+  /* ---------- Budget (alltid innevarande månad, hela hushållet) ---------- */
+  function renderBudget() {
+    var b = state.d.budget; if (!b || !$('eo-budget')) return;
+    var r = b.rorlig, andel = r.budget ? r.utfall / r.budget : 0, fore = r.takt - r.utfall;
+    kpiSerie('eo-budget', kr(r.kvar), (fore >= 0 ? kr(fore) + ' under takten' : kr(-fore) + ' över takten') +
+      (r.kvarPerDag != null ? ' · ' + kr(r.kvarPerDag) + ' per dag' : ''), r.kvar < 0 ? 'bad' : null,
+      b.kurva.map(function (v, i) { return { v: v, title: (i + 1) + ' ' + MAN[+b.manad.slice(5, 7) - 1] + ': ' + kr(v) }; }));
+    $('eo-budget-info').textContent = manNamn(b.manad) + ', dag ' + b.dagarGatt + ' av ' + b.dagar + (b.senastData ? ' · data t.o.m. ' + datum(b.senastData) : '');
+    var mat = $('eo-budget-matare');
+    if (mat) {
+      var fyll = el('div', 'eko-matare-fyll' + (andel > 1 ? ' over' : andel > b.dagarGatt / b.dagar ? ' varm' : ''));
+      var bredd = Math.min(100, andel * 100).toFixed(1) + '%', forra = mat.dataset.bredd;
+      fyll.style.width = forra || '0%';
+      if (forra !== bredd) requestAnimationFrame(function () { requestAnimationFrame(function () { fyll.style.width = bredd; }); });
+      else fyll.style.width = bredd;
+      mat.dataset.bredd = bredd;
+      var takt = el('div', 'eko-matare-takt'); takt.style.left = (b.dagarGatt / b.dagar * 100).toFixed(1) + '%'; takt.title = 'Takt idag';
+      mat.replaceChildren(fyll, takt);
+      $('eo-budget-text').textContent = kr(r.utfall) + ' av ' + kr(r.budget) + ' i rörliga utgifter. Fasta räkningar: ' + kr(b.fasta.utfall) + ' av ' + kr(b.fasta.budget) + '.' +
+        (b.extra.length ? ' Extra denna månad: ' + b.extra.map(function (x) { return x.n + ' ' + kr(x.v); }).join(', ') + '.' : '');
+    }
+    tabell('eo-budget-kat', ['Kategori', 'Budget', 'Utfall', 'Kvar'], b.kategorier.filter(function (k) { return k.budget || k.utfall; }).map(function (k) {
+      return [k.k + (k.fast ? ' (fast)' : ''), k.budget ? kr(k.budget) : '–', kr(k.utfall), k.budget ? kr(k.budget - k.utfall) : '–'];
+    }), [1, 2, 3]);
+    Array.prototype.forEach.call($('eo-budget-kat').querySelectorAll('tr'), function (tr) {
+      var c = tr.lastChild; if (c && /^[−-]/.test(c.textContent)) c.classList.add('bad');
+    });
   }
 
   /* ---------- Transaktioner ---------- */
@@ -303,9 +329,9 @@
   });
 
   /* ---------- Navigering och filter ---------- */
-  var TITLAR = { eo: 'Ekonomi', et: 'Transaktioner', ek: 'Konton', es: 'Sparande', ex: 'Skatt', ef: 'Företaget', ey: 'Flytt' };
+  var TITLAR = { eo: 'Ekonomi', et: 'Transaktioner', ek: 'Konton', es: 'Sparande och skatt', ef: 'Företaget', ey: 'Flytt' };
   function visaFlik(vy) {
-    var b = document.querySelector('#tabs button[data-view="' + vy + '"]'); if (!b) return;
+    var b = document.querySelector('button[data-view="' + vy + '"]'); if (!b) return;
     state.view = vy;
     $('page-title').textContent = TITLAR[vy];
     document.querySelectorAll('#tabs button[data-view]').forEach(function (x) { x.classList.toggle('active', x === b); x.classList.toggle('aktiv', x === b); });
@@ -313,6 +339,7 @@
     renderAll();
   }
   $('tabs').addEventListener('click', function (e) { var b = e.target.closest('button[data-view]'); if (b) visaFlik(b.dataset.view); });
+  $('tab-flytt').addEventListener('click', function () { visaFlik('ey'); });
 
   function filterKnappar(id, val, lista) {
     var h = $(id), rub = h.querySelector('.filter-rub');
@@ -337,11 +364,10 @@
     try {
       ritaFilter();
       var v = state.view;
-      if (v === 'eo' && state.d.trans) renderOversikt();
+      if (v === 'eo' && state.d.trans) { renderOversikt(); renderBudget(); }
       else if (v === 'et') renderTrans();
       else if (v === 'ek') renderKonton();
-      else if (v === 'es') renderSparande();
-      else if (v === 'ex') renderSkatt();
+      else if (v === 'es') { renderSparande(); renderSkatt(); }
       else if (v === 'ef') renderForetag();
       else if (v === 'ey') renderFlytt();
       relayout();
@@ -382,7 +408,8 @@
         api('ekoKonton', p).then(function (x) { state.d.konton = x; renderAll(); }),
         api('ekoSparande', p).then(function (x) { state.d.sparande = x; renderAll(); }),
         api('ekoSkatt', p).then(function (x) { state.d.skatt = x; renderAll(); }),
-        api('ekoForetag', p).then(function (x) { state.d.foretag = x; renderAll(); })
+        api('ekoForetag', p).then(function (x) { state.d.foretag = x; renderAll(); }),
+        api('ekoBudget', p).then(function (x) { state.d.budget = x; renderAll(); })
       ]).then(function () {
         $('sync-status').textContent = 'Hämtad ' + new Date().toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
       });
