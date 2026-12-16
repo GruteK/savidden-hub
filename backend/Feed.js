@@ -80,11 +80,11 @@ function feedBuildV1_(opts) {
   if (opts.history) out.history = feedHistoryBlock_();
   if (opts.cards) out.cards = feedCards_(out);
   if (opts.prognos) out.prognos = feedPrognos_(todayStr, month);
-  // Månadens budget (avdelningen Ekonomi). Av tills ägaren slår på FEED_EKONOMI, eftersom FEED_KEY då även ger
-  // ekonomisiffror. Bara summor och högst tre kategorinamn, aldrig enskilda köp.
+  // Månadens budget (avdelningen Ekonomi). På som standard sedan ekonomidatan bekräftats (2026-12-16); FEED_EKONOMI=0
+  // stänger av. FEED_KEY ger då även ekonomisiffror: bara summor och högst tre kategorinamn, aldrig enskilda köp.
   if (opts.budget) {
     out.budget = null;
-    if (prop_('FEED_EKONOMI') === '1') {
+    if ((prop_('FEED_EKONOMI') || '1') === '1') {
       try { out.budget = feedBudget_(); } catch (e) { out.errors = Object.assign(out.errors || {}, { budget: { code: 'unavailable', message: 'Ekonomin svarar inte' } }); }
     }
   }
