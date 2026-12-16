@@ -60,8 +60,9 @@ Fel hos Tibber eller VRM ger **aldrig** `ok:false`, bara `errors.tibber`/`errors
   "today": {             // kWh och kr, null där data saknas än. Energi räknas från VRM (nästan realtid),
                          // kostnaden från Tibber, som ofta kommer först nästa dag: costKr kan vara null under dagen.
     "solarKwh": 4.2, "usedKwh": 12.8, "gridKwh": 7.1, "soldKwh": 0.3,
+    "usedSource": "tibber",  // "tibber" = husets mätare, "victron" = bara Victrons AC-last (tidig siffra innan Tibber rapporterat)
     "costKr": 9.85, "profitKr": 0.12,
-    "selfPct": 45,       // andel av förbrukningen som täcktes av sol/batteri
+    "selfPct": 45,       // (sol+batteri till huset) / (Tibbers köpta kWh + sol+batteri), null utan Tibber-data
     "hours": [ { "h": "00", "kwh": 0.6, "kr": 0.55 } ]   // bara med include "hours"
   },
   "yesterday": { "solarKwh": 6.0, "usedKwh": 14.1, "costKr": 12.4 },
