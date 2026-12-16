@@ -3177,6 +3177,211 @@ function ekoKontroll_(session) {
   });
 }
 
+// ===== EkoImport.js =====
+/**
+ * Ekonomi: det som ändrar data, som i gamla appen.
+ *  - Import av kontoutdrag: raderna tolkas i webbläsaren (CSV/Excel) till samma kolumner som kontot har,
+ *    och hubben lägger bara till de som inte redan finns (samma nyckel och räkning som gamla appens import).
+ *    Nya rader kategoriseras direkt av reglerna och de egna ändringarna, eftersom kategoriseringen görs vid läsning.
+ *  - Egna ändringar för en transaktion (kategori, företag, egen beskrivning, anteckning), nyckel datum|beskrivning|belopp.
+ *  - Nya regler överst i listan ("gäller alla liknande köp"), och förhandsvisning av hur många rader ett mönster träffar.
+ * Alla inloggade hubbanvändare får göra detta (Niklas 2026-12-16: båda ser och hjälper till med allt).
+ */
+
+var EKO_IMPORT_MAX_ = 5000;
+
+/* Samma nyckel för rader från filen och rader som redan finns (gamla appens keyOf_). */
+function ekoRadNyckel_(typ, r) {
+  if (typ === 'bank') return [ekoIso_(r[0]), ekoTxt_(r[1]), ekoN2_(r[2]), ekoN2_(r[3])].join('|');
+  if (typ === 'swed') return [ekoIso_(r[1]), ekoTxt_(r[5]), ekoN2_(r[6]), ekoN2_(r[7])].join('|');
+  if (typ === 'ica') return [ekoIso_(r[0]), ekoTxt_(r[1]), ekoTxt_(r[2]), ekoN2_(r[3]), ekoN2_(r[4])].join('|');
+  return [ekoIso_(r[0]), ekoTxt_(r[1]), ekoTxt_(r[2]), ekoTxt_(r[3]), ekoN2_(r[4]), ekoN2_(r[6])].join('|');
+}
+var EKO_DATUMKOL_ = { bank: 0, swed: 1, avanza: 0, ica: 0 };
+var EKO_TALKOL_ = { bank: [2, 3], swed: [6, 7], ica: [3, 4], avanza: [4, 5, 6, 8, 9, 12] };
+
+function ekoKontoAv_(konfig, id) {
+  var k = konfig.konton.filter(function (x) { return x.id === id; })[0];
+  if (!k) throw httpError_(404, 'Okänt konto.');
+  return k;
+}
+
+/* Städar en rad från webbläsaren: rätt antal kolumner, datum som ÅÅÅÅ-MM-DD, tal som tal, text kapad. */
+function ekoStadaRad_(typ, r) {
+  var L = EKO_LAYOUT_[typ], tal = EKO_TALKOL_[typ], dk = EKO_DATUMKOL_[typ], out = [];
+  if (!Array.isArray(r)) return null;
+  for (var i = 0; i < L.kol; i++) {
+    var v = r[i];
+    if (tal.indexOf(i) >= 0) { var n = ekoNum_(v); out.push(n === null ? null : Math.round(n * 100) / 100); }
+    else if (i === dk || (typ === 'swed' && (i === 2 || i === 3))) out.push(ekoIso_(v) || null);
+    else { var t = ekoTxt_(v).slice(0, 300); out.push(t === '' ? null : t); }
+  }
+  var belopp = typ === 'bank' ? 2 : typ === 'swed' ? 6 : typ === 'ica' ? 3 : 6;
+  if (!out[dk] || out[belopp] === null) return null;
+  return out;
+}
+
+function ekoImport_(params) {
+  var konfig = ekoKonfigJson_(), k = ekoKontoAv_(konfig, ekoTxt_(params.konto));
+  var typ = k.typ, rader = Array.isArray(params.rader) ? params.rader : [];
+  if (!EKO_LAYOUT_[typ]) throw httpError_(400, 'Kontot går inte att importera till.');
+  if (params.typ && params.typ !== typ) throw httpError_(400, 'Filen är av typen ' + params.typ + ' men kontot ' + k.namn + ' är ' + typ + '.');
+  if (rader.length > EKO_IMPORT_MAX_) throw httpError_(413, 'För många rader i en fil (max ' + EKO_IMPORT_MAX_ + ').');
+  var rena = rader.map(function (r) { return ekoStadaRad_(typ, r); }).filter(Boolean);
+  var lock = LockService.getScriptLock();
+  if (params.skriv && !lock.tryLock(20000)) throw httpError_(429, 'En annan ändring pågår, försök igen.');
+  try {
+    var fil = ekoLas_('tx-' + k.id, { rader: [] }), finns = fil.rader || [], sedda = {}, nya = [], dubbletter = 0;
+    var dk = EKO_DATUMKOL_[typ], senast = '';
+    finns.forEach(function (r) {
+      var key = ekoRadNyckel_(typ, r); sedda[key] = (sedda[key] || 0) + 1;
+      var d = ekoIso_(r[dk]); if (d > senast) senast = d;
+    });
+    rena.forEach(function (r) {
+      var key = ekoRadNyckel_(typ, r);
+      if (sedda[key] > 0) { sedda[key]--; dubbletter++; } else nya.push(r);
+    });
+    var datum = nya.map(function (r) { return r[dk]; }).sort();
+    var svar = { konto: k.id, namn: k.namn, typ: typ, nya: nya.length, dubbletter: dubbletter, ogiltiga: rader.length - rena.length,
+      fran: datum[0] || '', till: datum[datum.length - 1] || '', senast: senast, exempel: nya.slice(0, 8) };
+    if (!params.skriv || !nya.length) return svar;
+    fil.rader = finns.concat(nya);
+    ekoSkriv_('tx-' + k.id, fil);
+    logJob_('ekonomi', 'OK', 'Import ' + k.namn + ': ' + nya.length + ' nya rader');
+    svar.tillagda = nya.length;
+    svar.senast = datum[datum.length - 1] > senast ? datum[datum.length - 1] : senast;
+    return svar;
+  } finally {
+    if (params.skriv) lock.releaseLock();
+  }
+}
+
+/* ---------- egna ändringar för en transaktion (gamla saveOverride) ----------
+ * tx = { datum, beskrivning, foretag, typ, belopp, kategori, egen, anteckning, nyttForetag, ta_bort }
+ * kategori = '' betyder ingen kategoriändring. Raden i egna-<agare>: [datum, företag, beskrivning, kategori, typ,
+ * belopp, egen beskrivning, anteckning, nytt företag]. Alla rader med samma nyckel ersätts av en. */
+function ekoAgare_(konfig, agare) {
+  agare = ekoTxt_(agare);
+  if (agare !== 'gem' && !konfig.personer.some(function (p) { return p.id === agare; })) throw httpError_(400, 'Okänd person.');
+  return agare;
+}
+function ekoSparaEgen_(params) {
+  var konfig = ekoKonfigJson_(), agare = ekoAgare_(konfig, params.agare), tx = params.tx || {};
+  var dt = ekoIso_(tx.datum), belopp = ekoNum_(tx.belopp);
+  if (!dt || belopp === null) throw httpError_(400, 'Ogiltig transaktion.');
+  var kat = ekoTxt_(tx.kategori).slice(0, 60), egen = ekoTxt_(tx.egen).slice(0, 200), not = ekoTxt_(tx.anteckning).slice(0, 500);
+  var nytt = ekoTxt_(tx.nyttForetag).slice(0, 80), beskr = ekoTxt_(tx.beskrivning);
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw httpError_(429, 'En annan ändring pågår, försök igen.');
+  try {
+    var fil = ekoLas_('egna-' + agare, { rader: [] }), key = ekoOvKey_(dt, beskr, belopp), forra = null;
+    fil.rader = (fil.rader || []).filter(function (v) {
+      if (ekoOvKey_(v[0], v[2], v[5]) !== key) return true;
+      if (!forra) forra = v;
+      return false;
+    });
+    var bort = !!tx.ta_bort || (!kat && !egen && !not && !nytt);
+    if (!bort) fil.rader.push([dt, forra ? ekoTxt_(forra[1]) : ekoTxt_(tx.foretag).slice(0, 80), beskr, kat, ekoTxt_(tx.typ).slice(0, 30), Math.round(belopp * 100) / 100, egen, not, nytt]);
+    ekoSkriv_('egna-' + agare, fil);
+    return { ok: true, borttagen: bort };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------- regler (gamla createRules / previewPlaceRule) ---------- */
+/* Texten blir ett bokstavligt mönster: | blir mellanslag, specialtecken skyddas. */
+function ekoRegelText_(s) {
+  return ekoTxt_(s).replace(/\|/g, ' ').replace(/\s+/g, ' ').trim().replace(/[.*+?^${}()[\]\\]/g, '\\$&');
+}
+function ekoBeskrivningar_(konfig, agare) {
+  if (agare === 'gem') {
+    var out = [];
+    konfig.konton.filter(function (k) { return k.agare === 'gem'; }).forEach(function (k) { ekoIcaRader_(k).forEach(function (r) { out.push(r[1]); }); });
+    return out;
+  }
+  return ekoPersonKallor_(konfig, agare).map(function (r) { return r[1]; });
+}
+function ekoRegelTraffar_(konfig, agare, rx) {
+  var n = 0, sedda = {}, ex = [];
+  ekoBeskrivningar_(konfig, agare).forEach(function (t) {
+    if (t && rx.test(t)) { n++; if (!sedda[t] && ex.length < 5) { sedda[t] = 1; ex.push(t); } }
+  });
+  return { antal: n, exempel: ex };
+}
+function ekoTestaRegel_(params) {
+  var konfig = ekoKonfigJson_(), agare = ekoAgare_(konfig, params.agare), m = ekoRegelText_(params.monster);
+  if (m.length < 3) throw httpError_(400, 'Texten är för kort (minst 3 tecken).');
+  var rx = agare === 'gem' ? new RegExp(m, 'i') : ekoMonster_(m);
+  return ekoRegelTraffar_(konfig, agare, rx);
+}
+/* Lägger regeln överst, så den går före mer allmänna regler. Samma mönster längre ned tas bort. */
+function ekoOverst_(lista, monster, varden) {
+  var l = monster.toLowerCase();
+  return [[monster].concat(varden)].concat((lista || []).filter(function (r) { return ekoTxt_(r[0]).toLowerCase() !== l; }));
+}
+function ekoSkapaRegel_(params) {
+  var konfig = ekoKonfigJson_(), agare = ekoAgare_(konfig, params.agare), m = ekoRegelText_(params.monster);
+  var stalle = ekoTxt_(params.stalle).slice(0, 60), kat = ekoTxt_(params.kategori).slice(0, 60), typ = ekoTxt_(params.typ);
+  if (m.length < 3) throw httpError_(400, 'Texten är för kort (minst 3 tecken).');
+  if (!stalle && !kat) throw httpError_(400, 'Inget att skapa en regel för.');
+  if (agare !== 'gem' && kat && typ !== 'Utgift' && typ !== 'Inkomst') throw httpError_(400, 'Kategoriregler kan bara skapas för utgifter och inkomster.');
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw httpError_(429, 'En annan ändring pågår, försök igen.');
+  try {
+    var r = ekoLas_('regler-' + agare, {});
+    if (agare === 'gem') r.regler = ekoOverst_(r.regler, m, [stalle, kat]);
+    else {
+      if (stalle) r.stallen = ekoOverst_(r.stallen, m, [stalle]);
+      if (kat && typ === 'Utgift') r.utgift = ekoOverst_(r.utgift, m, [kat]);
+      if (kat && typ === 'Inkomst') r.inkomst = ekoOverst_(r.inkomst, m, [kat]);
+    }
+    ekoSkriv_('regler-' + agare, r);
+  } finally {
+    lock.releaseLock();
+  }
+  var rx = agare === 'gem' ? new RegExp(m, 'i') : ekoMonster_(m);
+  return { ok: true, monster: m, stalle: stalle, kategori: kat, antal: ekoRegelTraffar_(konfig, agare, rx).antal };
+}
+
+/* ---------- reglerna som lista, för fliken Regler ---------- */
+function ekoRegler_() {
+  var konfig = ekoKonfigJson_(), out = { personer: [] };
+  konfig.personer.forEach(function (p) {
+    var r = ekoLas_('regler-' + p.id, {});
+    out.personer.push({ id: p.id, namn: p.namn, sparande: r.sparande || '', interna: r.interna || '', defInk: r.defInk || '', defUtg: r.defUtg || '',
+      defStalle: r.defStalle || '', inkomst: r.inkomst || [], utgift: r.utgift || [], stallen: r.stallen || [] });
+  });
+  out.gemensam = { id: 'gem', namn: 'Gemensamt', regler: (ekoLas_('regler-gem', { regler: [] }).regler) || [] };
+  return out;
+}
+/* Sparar en hel lista (efter redigering i fliken Regler). lista: inkomst|utgift|stallen|regler|standard. */
+function ekoSparaRegler_(params) {
+  var konfig = ekoKonfigJson_(), agare = ekoAgare_(konfig, params.agare), lista = ekoTxt_(params.lista);
+  var falt = agare === 'gem' ? { regler: 3 } : { inkomst: 2, utgift: 2, stallen: 2 };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw httpError_(429, 'En annan ändring pågår, försök igen.');
+  try {
+    var r = ekoLas_('regler-' + agare, {});
+    if (lista === 'standard' && agare !== 'gem') {
+      var s = params.varden || {};
+      ['sparande', 'interna', 'defInk', 'defUtg', 'defStalle'].forEach(function (f) { if (s[f] !== undefined) r[f] = ekoTxt_(s[f]).slice(0, 1000); });
+    } else if (falt[lista]) {
+      var rader = Array.isArray(params.rader) ? params.rader : [];
+      if (rader.length > 2000) throw httpError_(413, 'För många regler.');
+      r[lista] = rader.map(function (x) {
+        var o = []; for (var i = 0; i < falt[lista]; i++) o.push(ekoTxt_(x && x[i]).slice(0, i ? 80 : 400)); return o;
+      }).filter(function (x) { return x[0]; });
+      var fel = r[lista].filter(function (x) { try { new RegExp(x[0]); return false; } catch (e) { return true; } });
+      if (fel.length) throw httpError_(400, 'Ogiltigt mönster: ' + fel[0][0]);
+    } else throw httpError_(400, 'Okänd lista.');
+    ekoSkriv_('regler-' + agare, r);
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 // ===== Main.js =====
 /**
  * Savidden Hub backend. Ett JSON-API som läser data. Ägaren kan dessutom ändra användare och nycklar (Admin.js).
@@ -3211,6 +3416,12 @@ var OWNER_ACTIONS_ = Object.freeze({
   ekoSkatt: function (params) { return ekoSkatt_(params); },
   ekoForetag: function () { return ekoForetag_(); },
   ekoBudget: function (params) { return ekoBudget_(params); },
+  ekoImport: function (params) { return ekoImport_(params); },
+  ekoSparaEgen: function (params) { return ekoSparaEgen_(params); },
+  ekoTestaRegel: function (params) { return ekoTestaRegel_(params); },
+  ekoSkapaRegel: function (params) { return ekoSkapaRegel_(params); },
+  ekoRegler: function () { return ekoRegler_(); },
+  ekoSparaRegler: function (params) { return ekoSparaRegler_(params); },
   ekoMigrera: function (params, session) { return ekoMigrera_(session); },
   ekoKontroll: function (params, session) { return ekoKontroll_(session); },
   // Inställningar: användare och nycklar (bara ägaren, se Admin.js)
@@ -3231,7 +3442,8 @@ function doGet() {
 function doPost(e) {
   try {
     var body = (e && e.postData && e.postData.contents) || '';
-    if (body.length > 10000) throw httpError_(413, 'För stort anrop');
+    // Bara import av kontoutdrag och reglerlistan får skicka mer (en hel fil med rader)
+    if (body.length > 10000 && !(body.length <= 1500000 && /^\{"action":"eko(Import|SparaRegler)"/.test(body))) throw httpError_(413, 'För stort anrop');
     var req = body ? JSON.parse(body) : {};
     var action = String(req.action || '');
 
