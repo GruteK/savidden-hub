@@ -9,6 +9,10 @@
    Varje försök räknas under lås innan lösenordet kontrolleras, så parallella anrop ger inte fler gissningar.
    En spärr skrivs i fliken `logg` i Import-bladet.
    Varje anrop utom inloggningen kräver en giltig nyckel. Nytt lösenord loggar ut den användarens enheter.
+1b. **Inställningar på webbsidan** (`Admin.js`). Bara ägaren (`HUB_AGARE`, kan inte ändras från webben) kommer åt dem,
+   och servern kontrollerar det. Ändringar kräver att lösenordet bekräftats de senaste 10 minuterna, så en stulen
+   enhetsnyckel räcker inte. Bara nycklarna i en fast lista kan ändras, värden skickas aldrig tillbaka (bara sista
+   4 tecknen) och varje ändring loggas i fliken `logg`.
 2. **Inga hemligheter i repot.** Tibber- och VRM-token, lösenordshashen och fil-id:n ligger i Script Properties.
    `web/config.js` innehåller bara backend-adressen.
 3. **Endast läsning i koden.**
