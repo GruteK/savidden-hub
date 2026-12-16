@@ -10,11 +10,12 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=11">
-  <script src="config.js?v=11"></script>
-  <script src="kort.js?v=11" defer></script>
-  <script src="analys.js?v=11" defer></script>
-  <script src="app.js?v=11" defer></script>
+  <link rel="stylesheet" href="styles.css?v=12">
+  <script src="config.js?v=12"></script>
+  <script src="kort.js?v=12" defer></script>
+  <script src="analys.js?v=12" defer></script>
+  <script src="admin.js?v=12" defer></script>
+  <script src="app.js?v=12" defer></script>
 </head>
 <body>
   <header class="menyrad" id="side" hidden>
@@ -26,6 +27,7 @@
         <button type="button" class="mv" data-view="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span>Historik</span></button>
         <button type="button" class="mv" data-view="analys"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Analys</span></button>
         <button type="button" class="mv" data-view="launcher" id="tab-launcher" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg><span>Launcher</span></button>
+        <button type="button" class="mv" data-view="installningar" id="tab-installningar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Inställningar</span></button>
       </div>
       <div class="sida hoger">
         <div class="avdgrupp">
@@ -135,6 +137,35 @@
         <div class="cards" id="launcher-cards"></div>
         <p class="muted small" id="launcher-note"></p>
         <ul class="small" id="launcher-pending"></ul>
+      </article>
+    </section>
+    <section data-view="installningar" class="view rut" hidden>
+      <article class="kort" data-id="adm-las" data-w="4" data-h="a" data-ikon="kugg">
+        <h2>Inställningar <span class="muted small">bara du ser den här sidan</span></h2>
+        <form id="adm-unlock" class="adm-rad" autocomplete="off">
+          <input id="adm-unlock-pw" type="password" autocomplete="current-password" placeholder="Ditt lösenord" required minlength="10">
+          <button type="submit" class="knapp prim">Lås upp ändringar</button>
+        </form>
+        <p class="muted small" id="adm-status">Bekräfta ditt lösenord för att ändra något. Det gäller i 10 minuter på den här enheten.</p>
+        <p class="error" id="adm-fel" hidden></p>
+      </article>
+      <article class="kort" data-id="adm-anv" data-w="2" data-h="a" data-ikon="lista">
+        <h2>Användare</h2>
+        <div class="table-wrap"><table id="adm-users"></table></div>
+        <form id="adm-user-form" class="adm-rad" autocomplete="off">
+          <input id="adm-user-name" type="text" placeholder="Namn" autocomplete="off" required minlength="2" maxlength="30" autocapitalize="none">
+          <input id="adm-user-pw" type="password" placeholder="Nytt lösenord (minst 10 tecken)" autocomplete="new-password" required minlength="10">
+          <button type="submit" class="knapp">Lägg till / byt lösenord</button>
+        </form>
+        <p class="muted small">Byte av lösenord loggar ut den användarens andra enheter.</p>
+      </article>
+      <article class="kort" data-id="adm-nyck" data-w="2" data-h="a" data-ikon="kugg">
+        <h2>Nycklar <span class="muted small">kan bara skrivas, aldrig visas</span></h2>
+        <div class="table-wrap"><table id="adm-keys"></table></div>
+      </article>
+      <article class="kort" data-id="adm-logg" data-w="4" data-h="a" data-ikon="tabell">
+        <h2>Händelser <span class="muted small">ändringar och inloggningsspärrar</span></h2>
+        <div class="table-wrap"><table id="adm-log"></table></div>
       </article>
     </section>
     <section data-view="analys" class="view rut" hidden>

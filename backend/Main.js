@@ -1,5 +1,5 @@
 /**
- * Savidden Hub backend. Ett JSON-API som BARA läser data.
+ * Savidden Hub backend. Ett JSON-API som läser data. Ägaren kan dessutom ändra användare och nycklar (Admin.js).
  *
  * Säkerhetsprinciper:
  *  - Varje anrop utom "login" och "summary" kräver en giltig enhetsnyckel (se Auth.js).
@@ -20,7 +20,15 @@ var OWNER_ACTIONS_ = Object.freeze({
   // Bygg APK till GK Launcher (bara ägaren, se Launcher.js). Styr ingen enhet.
   launcherBuildStatus: function (params, session) { return apiLauncherBuildStatus_(session); },
   launcherBuild: function (params, session) { return apiLauncherBuild_(session); },
-  launcherPair: function (params, session) { return apiLauncherPair_(session, params); }
+  launcherPair: function (params, session) { return apiLauncherPair_(session, params); },
+  // Inställningar: användare och nycklar (bara ägaren, ändringar kräver bekräftat lösenord, se Admin.js)
+  adminOverview: function (params, session) { return apiAdminOverview_(session); },
+  adminUnlock: function (params, session) { return apiAdminUnlock_(session, params); },
+  adminSetUser: function (params, session) { return apiAdminSetUser_(session, params); },
+  adminDeleteUser: function (params, session) { return apiAdminDeleteUser_(session, params); },
+  adminLogoutUser: function (params, session) { return apiAdminLogoutUser_(session, params); },
+  adminSetKey: function (params, session) { return apiAdminSetKey_(session, params); },
+  adminLog: function (params, session) { return apiAdminLog_(session); }
 });
 
 function doGet() {
