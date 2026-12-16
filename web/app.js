@@ -368,20 +368,28 @@
   function renderNow() {
     var slots = prices(), cur = currentSlot(slots), v = state.now && state.now.vrm;
     var grid = v && v.gridPower;
-    var house = v && v.consumptionPower, bat = v && v.batteryPower;
+    var load = v && v.consumptionPower, bat = v && v.batteryPower;
     var tabletMode = document.documentElement.dataset.mode === 'tablet';
     var change = nextLevelChange(slots, cur);
     var todayRow = todayDaily();
     fill('now-cards', [
       sourceCard('src-price ' + (cur ? levelClass(cur.l) : ''), 'Elpris nu', cur ? ore(cur.p) + ' öre' : '–',
         cur ? (LEVEL[cur.l] || '') + (change ? ' · ' + change : '') : 'Väntar på data'),
+      sourceCard('src-cost', 'Kostnad idag', todayRow && todayRow.cost != null ? kr(todayRow.cost) : '–',
+        todayRow && todayRow.kwh != null ? kwh(todayRow.kwh) + ' köpt' : 'Köpt el från Tibber')
+    ]);
+    var vrmCards = [
       sourceCard('src-solar', 'Sol', v ? kw(v.pvPower) : '–', todayRow && todayRow.solar != null ? 'Idag ' + kwh(todayRow.solar) : 'Solceller'),
       sourceCard('src-battery', 'Batteri', v && v.batterySoc != null ? Math.round(v.batterySoc) + ' %' : '–',
         bat == null ? '' : Math.abs(bat) < 50 ? 'Vilar' : (bat >= 0 ? 'Laddar ' : 'Laddar ur ') + kw(Math.abs(bat)),
         v && v.batterySoc != null ? meter(v.batterySoc) : null),
-      sourceCard('src-grid', 'AC-ingång (ösystem)', grid == null ? '–' : kw(Math.abs(grid)), grid == null ? '' : grid >= 0 ? 'Tar in' : 'Matar ut'),
-      sourceCard('src-house', 'Frysar och stuga', v ? kw(house) : '–', tabletMode && todayRow && todayRow.cost != null ? 'Idag ' + kr(todayRow.cost) : 'Förbrukning nu')
-    ]);
+      sourceCard('src-load', 'Förbrukning', v ? kw(load) : '–', 'Just nu')
+    ];
+    // Bara om systemet faktiskt har nätanslutning (annars är värdet tomt)
+    if (grid != null && Math.abs(grid) >= 1) {
+      vrmCards.push(sourceCard('src-grid', 'AC-ingång', kw(Math.abs(grid)), grid >= 0 ? 'Tar in' : 'Matar ut'));
+    }
+    fill('vrm-cards', vrmCards);
     var best = window_(slots, 3, true), worst = window_(slots, 3, false);
     barChart('now-price-chart', priceItems(slots, null), { fmt: function (x) { return nf(0).format(x); }, title: 'Elpris öre per kWh' });
     var chips = [];
@@ -405,38 +413,47 @@
       var dt = el('dt', null, k), dd = el('dd', 'num' + (cls ? ' ' + cls : ''), v);
       rows.push(dt, dd);
     }
+    var box = $('today-vrm');
     if (!r) {
       list.replaceChildren(el('dt', 'muted', 'Ingen data för idag ännu.'));
-      $('today-mix').replaceChildren();
+      box.replaceChildren();
       return;
     }
     var avgPrice = r.kwh ? r.cost / r.kwh : null;
-    var own = (r.solarToHouse || 0) + (r.batteryToHouse || 0);
     row('Kostnad el', kr(r.cost), 'big');
     row('Köpt', kwh(r.kwh));
     row('Snittpris köpt', avgPrice == null ? '–' : ore(avgPrice) + ' öre');
-    row('Sol producerat', kwh(r.solar), 'c-solar');
-    row('Ösystemet sparade', avgPrice == null ? '–' : kr(own * avgPrice), 'c-battery');
     list.replaceChildren.apply(list, rows);
 
+    // Victron-systemet (frysar och djurstuga) redovisas för sig
     var g = r.gridToHouse || 0, so = r.solarToHouse || 0, b = r.batteryToHouse || 0, tot = g + so + b;
-    var mix = $('today-mix');
-    if (!tot) { mix.replaceChildren(); return; }
-    var bar = el('div', 'mix'), legend = el('div', 'mix-legend');
-    [['grid', 'Nät', g], ['solar', 'Sol', so], ['battery', 'Batteri', b]].forEach(function (x) {
-      var share = x[2] / tot * 100, seg = el('div', 'bg-' + x[0]);
-      seg.style.width = share + '%';
-      bar.appendChild(seg);
-      legend.appendChild(el('span', 'c-' + x[0], x[1] + ' ' + nf(0).format(share) + ' %'));
-    });
-    mix.replaceChildren(el('div', 'muted small', 'Ösystemet (frysar och djurstuga): var elen kom ifrån'), bar, legend);
+    if (r.solar == null && !tot) { box.replaceChildren(); return; }
+    var kv = el('dl', 'kv'), vr = [];
+    vr.push(el('dt', null, 'Sol producerat'), el('dd', 'num c-solar', kwh(r.solar)));
+    vr.push(el('dt', null, 'Förbrukat'), el('dd', 'num', kwh(tot)));
+    var own = so + Math.max(0, b - (r.gridToBattery || 0));
+    if (avgPrice != null && own) vr.push(el('dt', null, 'Sparade'), el('dd', 'num c-battery', kr(own * avgPrice)));
+    kv.replaceChildren.apply(kv, vr);
+    var parts = [el('div', 'muted small', 'Frysar & djurstuga'), kv];
+    if (tot) {
+      var bar = el('div', 'mix'), legend = el('div', 'mix-legend');
+      [['solar', 'Sol', so], ['battery', 'Batteri', b], ['grid', 'AC-ingång', g]].forEach(function (x) {
+        if (!x[2]) return;
+        var share = x[2] / tot * 100, seg = el('div', 'bg-' + x[0]);
+        seg.style.width = share + '%';
+        bar.appendChild(seg);
+        legend.appendChild(el('span', 'c-' + x[0], x[1] + ' ' + nf(0).format(share) + ' %'));
+      });
+      parts.push(el('div', 'muted small', 'Elen kom från'), bar, legend);
+    }
+    box.replaceChildren.apply(box, parts);
   }
 
   function renderLast30() {
     var since = new Date(Date.now() - 30 * 86400000).toLocaleDateString('sv-SE');
     var rows = dailyRows().filter(function (r) { return r.date > since; });
     var sum = function (k) { return rows.reduce(function (a, r) { return a + (r[k] || 0); }, 0); };
-    $('month-total').textContent = rows.length ? 'Totalt ' + kr(sum('cost')) + ' · ' + kwh(sum('kwh'), 0) + ' köpt · sol ' + kwh(sum('solar'), 0) : '';
+    $('month-total').textContent = rows.length ? 'Totalt ' + kr(sum('cost')) + ' · ' + kwh(sum('kwh'), 0) + ' köpt · sol frysar ' + kwh(sum('solar'), 0) : '';
     barChart('now-30-chart', rows.map(function (r, i) {
       return { v: r.cost, cls: 'buy', label: i % 5 === 0 ? r.date.slice(8) + '/' + Number(r.date.slice(5, 7)) : '', title: r.date + ': ' + kr(r.cost) + ', ' + kwh(r.kwh) + ', sol ' + kwh(r.solar) };
     }), { fmt: function (x) { return nf(0).format(x); }, title: 'Kostnad per dag' });

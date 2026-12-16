@@ -59,7 +59,16 @@
     </header>
 
     <section data-view="now" class="view">
-      <div class="cards now-cards" id="now-cards"></div>
+      <div class="now-top">
+        <div class="group group-farm">
+          <h2 class="group-title">Gården <span class="muted small">elpris och köpt el (Tibber)</span></h2>
+          <div class="cards now-cards" id="now-cards"></div>
+        </div>
+        <div class="group group-vrm">
+          <h2 class="group-title">Frysar &amp; djurstuga <span class="muted small">eget sol- och batterisystem (Victron)</span></h2>
+          <div class="cards now-cards" id="vrm-cards"></div>
+        </div>
+      </div>
       <div class="now-grid">
         <div class="panel price-panel">
           <div class="panel-head">
@@ -72,7 +81,7 @@
         <div class="panel today-panel">
           <h2>Idag hittills</h2>
           <dl id="today-list" class="kv"></dl>
-          <div id="today-mix"></div>
+          <div id="today-vrm"></div>
         </div>
       </div>
       <div class="panel month-panel">
