@@ -1,0 +1,189 @@
+/**
+ * Importjobb. Körs av tidsstyrda triggers (installeras med setupTriggers()).
+ * Allt här LÄSER från Tibber/VRM och SKRIVER bara till dina egna Sheets/JSON-filer i Drive.
+ */
+
+/** Installerar triggers. Kör en gång från editorn. */
+function setupTriggers() {
+  var handlers = ['jobImport', 'jobRefreshNow', 'jobArchive'];
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (handlers.indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('jobImport').timeBased().everyHours(1).nearMinute(10).create();
+  ScriptApp.newTrigger('jobRefreshNow').timeBased().everyMinutes(5).create();
+  ScriptApp.newTrigger('jobArchive').timeBased().onMonthDay(1).atHour(3).create();
+  console.log('Triggers installerade: import varje timme, nu-läge var 5:e minut, arkivering den 1:a varje månad.');
+}
+
+/** Hämtar historik bakåt i tiden. Kör en gång från editorn efter setup. */
+function backfill() {
+  withLock_('backfill', function () {
+    importHourly_(744);
+    importDaily_(Math.min(archiveDays_(), 365));
+    importPrices_();
+    refreshNow_();
+    return 'Historik hämtad';
+  });
+}
+
+function jobImport() {
+  withLock_('import', function () {
+    var h = importHourly_(48);
+    var d = importDaily_(3);
+    importPrices_();
+    return h + ' timmar, ' + d + ' dagar';
+  });
+}
+
+function jobRefreshNow() {
+  try { refreshNow_(); } catch (err) { logJob_('nu', 'FEL', err.message); }
+}
+
+function jobArchive() {
+  withLock_('arkiv', function () { return archive_(); });
+}
+
+function withLock_(job, fn) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) { logJob_(job, 'HOPPAD', 'Annat jobb körs'); return; }
+  try {
+    logJob_(job, 'OK', fn());
+  } catch (err) {
+    logJob_(job, 'FEL', err.message);
+    throw err;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------- Import ---------- */
+
+function importHourly_(hours) {
+  var energy = tibberEnergyFresh_('HOURLY', hours);
+  var prodByFrom = {};
+  energy.production.forEach(function (p) { prodByFrom[p.from] = p; });
+  var now = new Date();
+  var rows = energy.consumption.filter(function (c) { return c.consumption !== null; }).map(function (c) {
+    var p = prodByFrom[c.from] || {};
+    return {
+      from: c.from, kwh: num_(c.consumption), cost: num_(c.cost), unitPrice: num_(c.unitPrice),
+      soldKwh: num_(p.production), profit: num_(p.profit)
+    };
+  });
+  upsertSheet_('tibber_timme', rows.map(function (r) {
+    return [r.from, '', r.kwh, r.cost, r.unitPrice, r.soldKwh, r.profit, now];
+  }));
+  var index = readIndex_();
+  var changed = 0;
+  groupBy_(rows, function (r) { return r.from.slice(0, 10); }).forEach(function (g) {
+    if (upsertPart_('hourly/' + g.key, g.rows, 'from', index)) changed++;
+  });
+  saveIndex_(index);
+  return changed;
+}
+
+function importDaily_(days) {
+  var tib = tibberEnergyFresh_('DAILY', days);
+  var vrm = [];
+  try { vrm = vrmDailyRange_(days); } catch (err) { logJob_('import', 'VARNING', 'VRM: ' + err.message); }
+  var now = new Date();
+  upsertSheet_('vrm_dag', vrm.map(function (v) {
+    return [v.date, v.solar, v.solarToHouse, v.solarToBattery, v.solarToGrid, v.gridToHouse,
+      v.gridToBattery, v.batteryToHouse, v.batteryToGrid, now];
+  }));
+  var prodByDate = {};
+  tib.production.forEach(function (p) { prodByDate[p.from.slice(0, 10)] = p; });
+  var rows = tib.consumption.filter(function (c) { return c.consumption !== null; }).map(function (c) {
+    var p = prodByDate[c.from.slice(0, 10)] || {};
+    return {
+      date: c.from.slice(0, 10), kwh: num_(c.consumption), cost: num_(c.cost), unitPrice: num_(c.unitPrice),
+      soldKwh: num_(p.production), profit: num_(p.profit)
+    };
+  }).concat(vrm.map(function (v) {
+    return {
+      date: v.date, solar: num_(v.solar), solarToHouse: num_(v.solarToHouse), solarToBattery: num_(v.solarToBattery),
+      solarToGrid: num_(v.solarToGrid), gridToHouse: num_(v.gridToHouse), gridToBattery: num_(v.gridToBattery),
+      batteryToHouse: num_(v.batteryToHouse), batteryToGrid: num_(v.batteryToGrid)
+    };
+  }));
+  var index = readIndex_();
+  var changed = 0;
+  groupBy_(rows, function (r) { return r.date.slice(0, 7); }).forEach(function (g) {
+    if (upsertPart_('daily/' + g.key, g.rows, 'date', index)) changed++;
+  });
+  saveIndex_(index);
+  return changed;
+}
+
+function importPrices_() {
+  CacheService.getScriptCache().remove('tibber:prices');
+  var p = tibberPrices_();
+  var now = new Date();
+  upsertSheet_('tibber_priser', p.today.concat(p.tomorrow).map(function (x) {
+    return [x.startsAt, num_(x.total), num_(x.energy), num_(x.tax), x.level || '', now];
+  }));
+  var slim = function (x) { return { t: x.startsAt, p: num_(x.total), l: x.level || null }; };
+  var index = readIndex_();
+  setPart_('prices', { today: p.today.map(slim), tomorrow: p.tomorrow.map(slim) }, index);
+  saveIndex_(index);
+}
+
+function refreshNow_() {
+  var prices = readPart_('prices');
+  if (!prices || !prices.today.length || !isToday_(prices.today[0].t)) importPrices_();
+  var vrm = null, vrmError = null;
+  try { vrm = vrmNow_(); } catch (err) { vrmError = err.message; }
+  var obj = { key: 'now', version: new Date().toISOString(), vrm: vrm, vrmError: vrmError };
+  writePart_('now', obj);
+  return obj;
+}
+
+/* ---------- Arkivering ---------- */
+
+function archive_() {
+  var cutoff = Utilities.formatDate(new Date(Date.now() - archiveDays_() * 86400000), 'Europe/Stockholm', 'yyyy-MM-dd');
+  var moved = 0;
+  ['tibber_timme', 'tibber_priser', 'vrm_dag'].forEach(function (name) { moved += archiveSheetRows_(name, cutoff); });
+
+  // Partitioner som helt ligger före cutoff flyttas till data/arkiv/ (dagar: före cutoff, månader: före cutoff-månaden)
+  var index = readIndex_(), arkiv = readIndex_(true), parts = 0;
+  Object.keys(index.parts).forEach(function (key) {
+    var m = /^(hourly|daily)\/(.+)$/.exec(key);
+    if (!m) return;
+    var old = m[1] === 'hourly' ? m[2] < cutoff : m[2] < cutoff.slice(0, 7);
+    if (!old) return;
+    var content = readPart_(key);
+    if (content) writePart_(key, content, true);
+    arkiv.parts[key] = index.parts[key];
+    arkiv.dirty = true;
+    deletePart_(key);
+    delete index.parts[key];
+    index.dirty = true;
+    parts++;
+  });
+  saveIndex_(arkiv, true);
+  saveIndex_(index);
+  return moved + ' rader och ' + parts + ' filer arkiverade (äldre än ' + cutoff + ')';
+}
+
+/* ---------- Hjälp ---------- */
+
+function tibberEnergyFresh_(resolution, last) {
+  CacheService.getScriptCache().remove('tibber:energy:' + resolution + ':' + last);
+  return tibberEnergy_(resolution, last);
+}
+
+function groupBy_(rows, keyFn) {
+  var map = {};
+  rows.forEach(function (r) { var k = keyFn(r); (map[k] = map[k] || []).push(r); });
+  return Object.keys(map).map(function (k) { return { key: k, rows: map[k] }; });
+}
+
+function num_(v) {
+  return v === null || v === undefined || v === '' ? null : Math.round(Number(v) * 10000) / 10000;
+}
+
+function isToday_(iso) {
+  var today = Utilities.formatDate(new Date(), 'Europe/Stockholm', 'yyyy-MM-dd');
+  return String(iso).slice(0, 10) === today;
+}

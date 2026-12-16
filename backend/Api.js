@@ -1,0 +1,103 @@
+/**
+ * Läs-API för webbappen. Svaren byggs från de små JSON-partitionerna.
+ *
+ * sync: klienten skickar { have: { "<partition>": "<version>" }, hourlyDays, dailyMonths }
+ *       och får bara tillbaka de partitioner som är nya eller ändrade.
+ */
+
+var MAX_HOURLY_DAYS_ = 62;
+var MAX_DAILY_MONTHS_ = 24;
+
+function apiSync_(params) {
+  var have = params.have && typeof params.have === 'object' ? params.have : {};
+  var hourlyDays = clampInt_(params.hourlyDays, 1, MAX_HOURLY_DAYS_, 7);
+  var dailyMonths = clampInt_(params.dailyMonths, 1, MAX_DAILY_MONTHS_, 13);
+
+  var prices = readPart_('prices');
+  if (!prices || !prices.today.length || !isToday_(prices.today[0].t)) importPrices_();
+  var index = readIndex_();
+
+  var wanted = ['prices'];
+  var today = new Date();
+  for (var d = 0; d < hourlyDays; d++) {
+    wanted.push('hourly/' + Utilities.formatDate(new Date(today.getTime() - d * 86400000), 'Europe/Stockholm', 'yyyy-MM-dd'));
+  }
+  for (var m = 0; m < dailyMonths; m++) {
+    var dt = new Date(today.getFullYear(), today.getMonth() - m, 1);
+    wanted.push('daily/' + Utilities.formatDate(dt, 'Europe/Stockholm', 'yyyy-MM'));
+  }
+
+  var changed = {};
+  wanted.forEach(function (key) {
+    var version = index.parts[key];
+    if (!version || have[key] === version) return;
+    var part = readPart_(key);
+    if (part) changed[key] = part;
+  });
+  return { indexVersion: index.version || null, keys: wanted.filter(function (k) { return index.parts[k]; }), changed: changed };
+}
+
+/** Läget just nu (litet). Uppdateras av trigger var 5:e minut, eller direkt om det är äldre än 2 min. */
+function apiNow_() {
+  var now = readPart_('now');
+  if (!now || Date.now() - Date.parse(now.version) > 120000) now = refreshNow_();
+  var prices = readPart_('prices') || { today: [], tomorrow: [] };
+  return { version: now.version, vrm: now.vrm, vrmError: now.vrmError, price: currentPrice_(prices) };
+}
+
+/** Läser en arkiverad partition, t.ex. "daily/2024-03". */
+function apiArchive_(params) {
+  var key = String(params.key || '');
+  if (!/^(hourly|daily)\//.test(key)) throw httpError_(400, 'Ogiltig partition');
+  return readPart_(key, true) || { key: key, rows: [] };
+}
+
+/** Index över arkiverade partitioner (bara nycklar och versioner). */
+function apiArchiveIndex_() {
+  return readIndex_(true).parts;
+}
+
+/** Liten sammanfattning för launcher-widgets. Ingen historik, inga rådata. */
+function apiSummary_() {
+  var now = apiNow_();
+  var prices = readPart_('prices') || { today: [], tomorrow: [] };
+  var today = Utilities.formatDate(new Date(), 'Europe/Stockholm', 'yyyy-MM-dd');
+  var month = readPart_('daily/' + today.slice(0, 7)) || { rows: [] };
+  var day = month.rows.filter(function (r) { return r.date === today; })[0] || {};
+  return {
+    version: now.version,
+    priceNow: now.price ? now.price.p : null,
+    priceLevel: now.price ? now.price.l : null,
+    batterySoc: now.vrm ? now.vrm.batterySoc : null,
+    pvPower: now.vrm ? now.vrm.pvPower : null,
+    gridPower: now.vrm ? now.vrm.gridPower : null,
+    solarToday: day.solar === undefined ? null : day.solar,
+    cheapest3h: cheapestWindow_(prices.today.concat(prices.tomorrow), 3)
+  };
+}
+
+function currentPrice_(prices) {
+  var t = Date.now(), cur = null;
+  (prices.today || []).concat(prices.tomorrow || []).forEach(function (p) { if (Date.parse(p.t) <= t) cur = p; });
+  return cur;
+}
+
+/** Billigaste sammanhängande fönster om `hours` timmar bland kommande priser. */
+function cheapestWindow_(slots, hours) {
+  var future = slots.filter(function (p) { return Date.parse(p.t) + 3600000 > Date.now(); });
+  if (future.length < 2) return null;
+  var stepMin = (Date.parse(future[1].t) - Date.parse(future[0].t)) / 60000 || 60;
+  var n = Math.max(1, Math.round(hours * 60 / stepMin));
+  var best = null;
+  for (var i = 0; i + n <= future.length; i++) {
+    var sum = 0;
+    for (var j = i; j < i + n; j++) sum += Number(future[j].p);
+    if (!best || sum < best.sum) best = { sum: sum, start: future[i].t };
+  }
+  return best ? { start: best.start, hours: hours, avgPrice: Math.round(best.sum / n * 10000) / 10000 } : null;
+}
+
+function clampInt_(v, min, max, dflt) {
+  var n = parseInt(v, 10);
+  return isNaN(n) ? dflt : Math.max(min, Math.min(max, n));
+}

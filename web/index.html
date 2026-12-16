@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="sv" data-mode="desktop">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; img-src 'self' data: https://*.googleusercontent.com; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0f172a">
+  <title>Savidden Hub</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
+  <script src="app.js" defer></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">Savidden Hub</div>
+    <nav class="tabs" id="tabs">
+      <button data-view="now" class="active">Nu</button>
+      <button data-view="prices">Elpris</button>
+      <button data-view="history">Historik</button>
+    </nav>
+    <div class="top-right">
+      <span id="sync-status" class="muted"></span>
+      <button id="mode-toggle" class="ghost" title="Byt visningsläge">Läge</button>
+      <button id="logout" class="ghost" hidden>Logga ut</button>
+    </div>
+  </header>
+
+  <section id="login" class="login" hidden>
+    <h1>Savidden Hub</h1>
+    <p class="muted">Logga in med ditt Google-konto för att se elpris, sol och förbrukning.</p>
+    <div id="gsi-button"></div>
+    <p id="login-error" class="error" hidden></p>
+  </section>
+
+  <main id="app" hidden>
+    <section data-view="now" class="view">
+      <div class="cards" id="now-cards"></div>
+      <div class="panel">
+        <h2>Elpris idag och imorgon</h2>
+        <div id="now-price-chart" class="chart"></div>
+        <p id="now-cheapest" class="muted"></p>
+      </div>
+    </section>
+
+    <section data-view="prices" class="view" hidden>
+      <div class="panel">
+        <h2>Elpris per period <span class="muted small">öre/kWh inkl. skatt och moms</span></h2>
+        <div id="prices-chart" class="chart tall"></div>
+      </div>
+      <div class="panel">
+        <h2>Billigast och dyrast</h2>
+        <div id="prices-windows" class="cards"></div>
+      </div>
+    </section>
+
+    <section data-view="history" class="view" hidden>
+      <div class="toolbar">
+        <div class="seg" id="history-range">
+          <button data-days="7" class="active">7 dagar</button>
+          <button data-days="30">30 dagar</button>
+          <button data-days="365">12 månader</button>
+        </div>
+      </div>
+      <div class="cards" id="history-cards"></div>
+      <div class="panel">
+        <h2 id="history-chart-title">Kostnad per dag</h2>
+        <div id="history-chart" class="chart tall"></div>
+      </div>
+      <div class="panel">
+        <h2>Detaljer</h2>
+        <div class="table-wrap"><table id="history-table"></table></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

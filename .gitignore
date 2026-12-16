@@ -1,0 +1,7 @@
+# Aldrig i repot
+.clasprc.json
+.clasp.json
+.env
+*.local.json
+node_modules/
+.DS_Store
