@@ -30,6 +30,7 @@ var OWNER_ACTIONS_ = Object.freeze({
   ekoSparande: function (params) { return ekoSparande_(params); },
   ekoSkatt: function (params) { return ekoSkatt_(params); },
   ekoForetag: function () { return ekoForetag_(); },
+  ekoBudget: function (params) { return ekoBudget_(params); },
   ekoMigrera: function (params, session) { return ekoMigrera_(session); },
   ekoKontroll: function (params, session) { return ekoKontroll_(session); },
   // Inställningar: användare och nycklar (bara ägaren, se Admin.js)

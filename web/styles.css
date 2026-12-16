@@ -374,3 +374,8 @@ html:not([data-mode="mobile"]) .kort[data-storlek="bred"] .kort-inne:has(> #toda
 .ins-detalj { color: var(--dov); font-size: .9em; margin-top: 2px; }
 .ins-rub { font: 600 10.5px Inter, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ljus); margin-top: 4px; }
 .kort[data-storlek="liten"] .insikt-lista li, .kort.liten .insikt-lista li { font-size: .92em; }
+.eko-matare { position: relative; height: 14px; border-radius: 7px; background: rgba(255,255,255,.07); overflow: visible; margin-top: 6px; }
+.eko-matare-fyll { height: 100%; border-radius: 7px; background: var(--good); width: 0; transition: width 1s cubic-bezier(.2,.8,.2,1), background .4s; }
+.eko-matare-fyll.varm { background: var(--warn); } .eko-matare-fyll.over { background: var(--bad); }
+.eko-matare-takt { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #fff; opacity: .7; border-radius: 1px; }
+.eko td.bad { color: var(--bad); }

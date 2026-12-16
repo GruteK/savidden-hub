@@ -10,10 +10,11 @@
   <title>Ekonomi – Savidden Hub</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=16">
-  <script src="config.js?v=16"></script>
-  <script src="kort.js?v=16" defer></script>
-  <script src="ekonomi.js?v=17" defer></script>
+  <link rel="stylesheet" href="styles.css?v=21">
+  <script src="config.js?v=21"></script>
+  <script src="diagram.js?v=21" defer></script>
+  <script src="kort.js?v=21" defer></script>
+  <script src="ekonomi.js?v=21" defer></script>
 </head>
 <body class="eko">
   <header class="menyrad" id="side">
@@ -24,9 +25,7 @@
         <button type="button" class="mv" data-view="et"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg><span>Transaktioner</span></button>
         <button type="button" class="mv" data-view="ek"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/></svg><span>Konton</span></button>
         <button type="button" class="mv" data-view="es"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Sparande</span></button>
-        <button type="button" class="mv" data-view="ex"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg><span>Skatt</span></button>
         <button type="button" class="mv" data-view="ef"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11M9 20v-6h6v6"/></svg><span>Företaget</span></button>
-        <button type="button" class="mv" data-view="ey" id="tab-flytt" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h12M12 6l6 6-6 6M20 4v16"/></svg><span>Flytt</span></button>
       </div>
       <div class="sida hoger">
         <div class="avdgrupp">
@@ -38,6 +37,7 @@
         </div>
         <div class="dolda" id="dolda">
           <span id="sync-status" class="synk"></span>
+          <button type="button" class="ikb" data-view="ey" id="tab-flytt" title="Flytta ekonomin från kalkylarken" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h12M12 6l6 6-6 6M20 4v16"/></svg></button>
           <button type="button" class="ikb" id="uppdatera" title="Hämta om från servern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
         </div>
         <button type="button" class="ikb" id="mer" title="Fler val" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
@@ -63,12 +63,16 @@
     <p id="eko-meddelande" class="dov" hidden></p>
 
     <section data-view="eo" class="view rut">
+      <article class="kort" data-id="eo-budget" data-w="2" data-h="1" data-ikon="plånbok"><h2>Budget kvar <small id="eo-budget-info"></small></h2><div class="kpi" id="eo-budget"></div></article>
+      <article class="kort" data-id="eo-budget-stapel" data-w="2" data-h="1" data-ikon="diagram"><h2>Använt av månadens budget</h2>
+        <div class="eko-matare" id="eo-budget-matare" role="img" aria-label="Använt av budgeten"></div><p class="dov small" id="eo-budget-text"></p></article>
       <article class="kort" data-id="eo-ink" data-w="1" data-h="1" data-ikon="plånbok"><h2>Inkomster</h2><div class="kpi" id="eo-ink"></div></article>
       <article class="kort" data-id="eo-utg" data-w="1" data-h="1" data-ikon="plånbok"><h2>Utgifter</h2><div class="kpi" id="eo-utg"></div></article>
       <article class="kort" data-id="eo-spar" data-w="1" data-h="1" data-ikon="trend"><h2>Sparande</h2><div class="kpi" id="eo-spar"></div></article>
       <article class="kort" data-id="eo-netto" data-w="1" data-h="1" data-ikon="diagram"><h2>Kvar efter allt</h2><div class="kpi" id="eo-netto"></div></article>
-      <article class="kort" data-id="eo-man" data-w="4" data-h="2" data-ikon="diagram" data-layouter="Diagram|Tabell"><h2>Utgifter per månad <small id="eo-man-info"></small></h2><div id="eo-man-chart" class="chart fyll"></div></article>
+      <article class="kort" data-id="eo-man" data-w="4" data-h="2" data-ikon="diagram" data-layouter="Auto|Staplar|Linje|Yta|Tabell|Nyckeltal"><h2>Utgifter per månad <small id="eo-man-info"></small></h2><div id="eo-man-chart" class="chart fyll"></div></article>
       <article class="kort" data-id="eo-kat" data-w="2" data-h="a" data-ikon="lista"><h2>Största kategorierna</h2><div class="table-wrap"><table id="eo-kat"></table></div></article>
+      <article class="kort" data-id="eo-budget-kat" data-w="2" data-h="a" data-ikon="lista"><h2>Budget per kategori <small>denna månad, mest över först</small></h2><div class="table-wrap"><table id="eo-budget-kat"></table></div></article>
       <article class="kort" data-id="eo-stalle" data-w="2" data-h="a" data-ikon="lista"><h2>Största inköpsställena</h2><div class="table-wrap"><table id="eo-stalle"></table></div></article>
     </section>
 
@@ -101,12 +105,10 @@
       <article class="kort" data-id="es-rutor" data-w="4" data-h="a" data-ikon="trend"><h2>Sparande <small id="es-info"></small></h2><div class="cards" id="es-cards"></div></article>
       <article class="kort" data-id="es-konton" data-w="4" data-h="a" data-ikon="tabell"><h2>Konton</h2><div class="table-wrap"><table id="es-konton"></table></div></article>
       <article class="kort" data-id="es-mal" data-w="2" data-h="a" data-ikon="kalender"><h2>Sparmål</h2><dl class="kv" id="es-mal"></dl></article>
+<article class="kort" data-id="ex-konton" data-w="4" data-h="a" data-ikon="tabell"><h2>Deklarationsunderlag <small>Avanza, valt år</small></h2><div id="ex-innehall"></div></article>
       <article class="kort" data-id="es-ar" data-w="2" data-h="a" data-ikon="diagram"><h2>År för år</h2><div class="table-wrap"><table id="es-ar"></table></div></article>
     </section>
 
-    <section data-view="ex" class="view rut" hidden>
-      <article class="kort" data-id="ex-konton" data-w="4" data-h="a" data-ikon="tabell"><h2>Deklarationsunderlag <small>Avanza, valt år</small></h2><div id="ex-innehall"></div></article>
-    </section>
 
     <section data-view="ef" class="view rut" hidden>
       <article class="kort" data-id="ef-rutor" data-w="4" data-h="a" data-ikon="plånbok"><h2>Företaget <small>valt år</small></h2><div class="cards" id="ef-cards"></div></article>
