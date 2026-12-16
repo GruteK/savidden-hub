@@ -12,6 +12,8 @@ var SHEETS_ = {
   tibber_priser: ['start', 'totalt_kr', 'energi_kr', 'skatt_kr', 'nivå', 'importerad'],
   vrm_dag: ['datum', 'sol_kwh', 'sol_till_hus', 'sol_till_batteri', 'sol_till_nät', 'nät_till_hus',
     'nät_till_batteri', 'batteri_till_hus', 'batteri_till_nät', 'importerad'],
+  vrm_timme: ['från', 'sol_kwh', 'sol_till_hus', 'sol_till_batteri', 'sol_till_nät', 'nät_till_hus',
+    'nät_till_batteri', 'batteri_till_hus', 'batteri_till_nät', 'hus_kwh', 'soc_medel', 'soc_min', 'soc_max', 'importerad'],
   logg: ['tid', 'jobb', 'status', 'meddelande']
 };
 

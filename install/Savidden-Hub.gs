@@ -27,15 +27,115 @@ function httpError_(status, message) {
 }
 
 // ===== Http.js =====
-/** Gemensam HTTP-hjälp. Loggar aldrig headers eller token. */
+/**
+ * Gemensam HTTP-hjälp för integrationerna (Tibber, VRM, ...). Loggar aldrig headers eller token.
+ *
+ * - Omförsök med backoff vid 429, 5xx och nätverksfel (respekterar Retry-After, högst ~20 s totalt).
+ * - Fel får en stabil kod per källa: auth | rate_limited | unavailable | bad_response | no_data.
+ * - Varje källas senaste lyckade anrop och senaste fel sparas (sourceHealth_) för status-vyn.
+ */
+
+var HTTP_MAX_ATTEMPTS_ = 3;
+var HTTP_MAX_WAIT_MS_ = 20000;
+
 function fetchJson_(url, options, sourceName) {
   var opts = Object.assign({ muteHttpExceptions: true }, options || {});
-  var res = UrlFetchApp.fetch(url, opts);
-  var code = res.getResponseCode();
-  if (code < 200 || code >= 300) {
-    throw httpError_(502, sourceName + ' svarade ' + code);
+  var graphql = !!opts.graphql;
+  delete opts.graphql;
+  var started = Date.now();
+  var lastErr = null;
+  for (var attempt = 1; attempt <= HTTP_MAX_ATTEMPTS_; attempt++) {
+    var res = null;
+    try {
+      res = UrlFetchApp.fetch(url, opts);
+    } catch (netErr) {
+      lastErr = sourceError_(sourceName, 'unavailable', 'nätverksfel');
+    }
+    if (res) {
+      var code = res.getResponseCode();
+      if (code >= 200 && code < 300) {
+        var json;
+        try {
+          json = JSON.parse(res.getContentText());
+        } catch (parseErr) {
+          throw markFailure_(sourceError_(sourceName, 'bad_response', 'svarade inte med JSON'));
+        }
+        markSuccess_(sourceName);
+        return json;
+      }
+      if (code === 400 && graphql) {
+        // GraphQL-servrar svarar ibland 400 med { errors: [...] }; låt anroparen tolka felen.
+        try { return JSON.parse(res.getContentText()); } catch (e) { /* faller igenom */ }
+      }
+      if (code === 401 || code === 403) {
+        throw markFailure_(sourceError_(sourceName, 'auth', 'nekade åtkomst (' + code + '), kontrollera token'));
+      }
+      if (code !== 429 && code < 500) {
+        throw markFailure_(sourceError_(sourceName, 'bad_response', 'svarade ' + code));
+      }
+      lastErr = sourceError_(sourceName, code === 429 ? 'rate_limited' : 'unavailable', 'svarade ' + code);
+    }
+    if (attempt === HTTP_MAX_ATTEMPTS_) break;
+    var wait = retryDelayMs_(res, attempt);
+    if (Date.now() - started + wait > HTTP_MAX_WAIT_MS_) break;
+    Utilities.sleep(wait);
   }
-  return JSON.parse(res.getContentText());
+  throw markFailure_(lastErr);
+}
+
+/** Retry-After (sekunder) om den finns och är rimlig, annars 1 s, 2 s, 4 s ... plus slumpad jitter. */
+function retryDelayMs_(res, attempt) {
+  var headers = res ? res.getHeaders() : {};
+  var ra = Number(headers['Retry-After'] || headers['retry-after']);
+  var base = !isNaN(ra) && ra > 0 ? Math.min(ra, 15) * 1000 : 1000 * Math.pow(2, attempt - 1);
+  return base + Math.floor(Math.random() * 250);
+}
+
+function sourceError_(source, code, message) {
+  var err = httpError_(502, source + ': ' + message);
+  err.source = source;
+  err.code = code;
+  return err;
+}
+
+/** Fel som klienten kan visa: { code, msg }. Aldrig stackar eller token. */
+function errorInfo_(err) {
+  if (!err) return null;
+  return { code: err.code || 'unavailable', msg: String(err.message || err).slice(0, 200) };
+}
+
+/* ---------- Källornas hälsa ----------
+ * Sparas i Script Properties som HEALTH_<källa>. För att hålla nere antalet skrivningar
+ * skrivs ett lyckat anrop bara om status ändrats eller om senaste notering är äldre än 10 min.
+ */
+
+function markSuccess_(source) {
+  if (!source) return;
+  try {
+    var h = sourceHealth_(source);
+    var now = Date.now();
+    if (h.ok && h.lastOk && now - Date.parse(h.lastOk) < 600000) return;
+    h.ok = true;
+    h.lastOk = new Date(now).toISOString();
+    PropertiesService.getScriptProperties().setProperty('HEALTH_' + source, JSON.stringify(h));
+  } catch (e) { /* hälsa får aldrig stoppa ett anrop */ }
+}
+
+function markFailure_(err) {
+  if (err && err.source) {
+    try {
+      var h = sourceHealth_(err.source);
+      h.ok = false;
+      h.lastError = { at: new Date().toISOString(), code: err.code, msg: String(err.message).slice(0, 200) };
+      PropertiesService.getScriptProperties().setProperty('HEALTH_' + err.source, JSON.stringify(h));
+    } catch (e) { /* ignorera */ }
+  }
+  return err;
+}
+
+function sourceHealth_(source) {
+  var raw = PropertiesService.getScriptProperties().getProperty('HEALTH_' + source);
+  try { return raw ? JSON.parse(raw) : {}; } catch (e) { return {}; }
 }
 
 function cached_(key, ttlSec, fn) {
@@ -176,6 +276,8 @@ var SHEETS_ = {
   tibber_priser: ['start', 'totalt_kr', 'energi_kr', 'skatt_kr', 'nivå', 'importerad'],
   vrm_dag: ['datum', 'sol_kwh', 'sol_till_hus', 'sol_till_batteri', 'sol_till_nät', 'nät_till_hus',
     'nät_till_batteri', 'batteri_till_hus', 'batteri_till_nät', 'importerad'],
+  vrm_timme: ['från', 'sol_kwh', 'sol_till_hus', 'sol_till_batteri', 'sol_till_nät', 'nät_till_hus',
+    'nät_till_batteri', 'batteri_till_hus', 'batteri_till_nät', 'hus_kwh', 'soc_medel', 'soc_min', 'soc_max', 'importerad'],
   logg: ['tid', 'jobb', 'status', 'meddelande']
 };
 
@@ -414,18 +516,25 @@ function writeNow_(obj) {
  */
 var TIBBER_URL_ = 'https://api.tibber.com/v1-beta/gql';
 
-function tibberQuery_(query, variables) {
+/** quiet: förväntade GraphQL-fel (t.ex. ingen försäljning) räknas inte som att Tibber är nere. */
+function tibberQuery_(query, variables, quiet) {
   if (/\bmutation\b/i.test(query) || /^\s*subscription\b/i.test(query)) {
     throw httpError_(500, 'Endast läsande Tibber-queries är tillåtna');
   }
   var json = fetchJson_(TIBBER_URL_, {
     method: 'post',
     contentType: 'application/json',
+    graphql: true,
     headers: { Authorization: 'Bearer ' + prop_('TIBBER_TOKEN', true) },
     payload: JSON.stringify({ query: query, variables: variables || {} })
   }, 'Tibber');
   if (json.errors && json.errors.length) {
-    throw httpError_(502, 'Tibber: ' + json.errors.map(function (e) { return e.message; }).join('; '));
+    var msg = json.errors.map(function (e) { return e.message; }).join('; ');
+    var codes = json.errors.map(function (e) { return (e.extensions && e.extensions.code) || ''; }).join(' ');
+    var kind = /UNAUTH|FORBIDDEN/i.test(codes) || /token|unauthori[sz]ed/i.test(msg) ? 'auth'
+      : /RATE|THROTTL/i.test(codes) || /too many/i.test(msg) ? 'rate_limited' : 'bad_response';
+    var err = sourceError_('Tibber', kind, msg.slice(0, 200));
+    throw quiet && kind === 'bad_response' ? err : markFailure_(err);
   }
   return json.data;
 }
@@ -453,8 +562,9 @@ function tibberPrices_() {
     };
     var data;
     try {
-      data = tibberQuery_(q('priceInfo(resolution: QUARTER_HOURLY)'), { id: tibberHomeId_() });
+      data = tibberQuery_(q('priceInfo(resolution: QUARTER_HOURLY)'), { id: tibberHomeId_() }, true);
     } catch (err) {
+      if (err.code !== 'bad_response') throw err; // bara om kvartspriser inte stöds
       data = tibberQuery_(q('priceInfo'), { id: tibberHomeId_() });
     }
     var sub = data.viewer.home.currentSubscription;
@@ -481,9 +591,12 @@ function tibberEnergy_(resolution, last) {
       prod = tibberQuery_(
         'query($id: ID!, $last: Int!) { viewer { home(id: $id) { production(resolution: ' + resolution +
         ', last: $last, filterEmptyNodes: true) { nodes { from to production profit } } } } }',
-        { id: id, last: last }
+        { id: id, last: last }, true
       ).viewer.home.production || prod;
-    } catch (err) { /* Ingen försäljning via Tibber */ }
+    } catch (err) {
+      if (err.code === 'auth' || err.code === 'rate_limited' || err.code === 'unavailable') throw err;
+      /* annars: ingen försäljning via Tibber */
+    }
     return { consumption: (cons && cons.nodes) || [], production: prod.nodes || [] };
   });
 }
@@ -565,40 +678,85 @@ function vrmCodes_() {
 }
 
 /**
- * Energiflöden i kWh per dag. VRM-koder:
+ * Energiflöden i kWh. VRM-koder:
  *  Pc sol->hus, Pb sol->batteri, Pg sol->nät, Gc nät->hus, Gb nät->batteri, Bc batteri->hus, Bg batteri->nät
  */
+var VRM_FLOW_CODES_ = ['Pc', 'Pb', 'Pg', 'Gc', 'Gb', 'Bc', 'Bg'];
+
+/** Hämtar kWh-statistik och summerar per nyckel (dag eller timme i svensk tid). */
+function vrmKwhBuckets_(interval, start, end, keyFormat) {
+  var json = vrmGet_('/installations/' + vrmSite_() + '/stats', {
+    type: 'kwh', interval: interval, start: start, end: end
+  });
+  var rec = json.records || {};
+  var buckets = {};
+  VRM_FLOW_CODES_.forEach(function (code) {
+    if (!Array.isArray(rec[code])) return;
+    rec[code].forEach(function (pt) {
+      var key = Utilities.formatDate(new Date(pt[0]), 'Europe/Stockholm', keyFormat);
+      buckets[key] = buckets[key] || {};
+      buckets[key][code] = (buckets[key][code] || 0) + Number(pt[1] || 0);
+    });
+  });
+  return buckets;
+}
+
+function vrmFlowRow_(d) {
+  var g = function (k) { return d[k] || 0; };
+  return {
+    solar: g('Pc') + g('Pb') + g('Pg'),
+    solarToHouse: g('Pc'),
+    solarToBattery: g('Pb'),
+    solarToGrid: g('Pg'),
+    gridToHouse: g('Gc'),
+    gridToBattery: g('Gb'),
+    batteryToHouse: g('Bc'),
+    batteryToGrid: g('Bg'),
+    house: g('Pc') + g('Gc') + g('Bc')
+  };
+}
+
+/** Energiflöden i kWh per dag, de senaste `days` dagarna. */
 function vrmDailyRange_(days) {
   days = Math.max(1, Math.min(Number(days) || 30, 400));
   return cached_('vrm:daily:' + days, 1800, function () {
     var end = Math.floor(Date.now() / 1000);
-    var start = end - days * 86400;
-    var json = vrmGet_('/installations/' + vrmSite_() + '/stats', {
-      type: 'kwh', interval: 'days', start: start, end: end
-    });
-    var rec = json.records || {};
-    var byDay = {};
-    Object.keys(rec).forEach(function (code) {
-      if (!Array.isArray(rec[code])) return;
-      rec[code].forEach(function (pt) {
-        var day = Utilities.formatDate(new Date(pt[0]), 'Europe/Stockholm', 'yyyy-MM-dd');
-        byDay[day] = byDay[day] || {};
-        byDay[day][code] = (byDay[day][code] || 0) + Number(pt[1] || 0);
-      });
-    });
+    var byDay = vrmKwhBuckets_('days', end - days * 86400, end, 'yyyy-MM-dd');
     return Object.keys(byDay).sort().map(function (day) {
-      var d = byDay[day], g = function (k) { return d[k] || 0; };
-      return {
-        date: day,
-        solar: g('Pc') + g('Pb') + g('Pg'),
-        solarToHouse: g('Pc'),
-        solarToBattery: g('Pb'),
-        solarToGrid: g('Pg'),
-        gridToHouse: g('Gc'),
-        gridToBattery: g('Gb'),
-        batteryToHouse: g('Bc'),
-        batteryToGrid: g('Bg')
-      };
+      return Object.assign({ date: day }, vrmFlowRow_(byDay[day]));
+    });
+  });
+}
+
+/**
+ * Energiflöden i kWh per timme, de senaste `hours` timmarna, plus batteriets laddnivå (medel/min/max %).
+ * `from` har samma format som Tibbers (2026-12-16T13:00:00.000+01:00) så raderna kan slås ihop.
+ */
+function vrmHourlyRange_(hours) {
+  hours = Math.max(1, Math.min(Number(hours) || 48, 744));
+  return cached_('vrm:hourly:' + hours, 900, function () {
+    var end = Math.floor(Date.now() / 1000);
+    var start = end - hours * 3600;
+    var fmt = "yyyy-MM-dd'T'HH:00:00.000XXX";
+    var byHour = vrmKwhBuckets_('hours', start, end, fmt);
+    var soc = {};
+    try {
+      var json = vrmGet_('/installations/' + vrmSite_() + '/stats', {
+        type: 'custom', 'attributeCodes[]': 'bs', interval: 'hours', start: start, end: end
+      });
+      ((json.records || {}).bs || []).forEach(function (pt) {
+        var key = Utilities.formatDate(new Date(pt[0]), 'Europe/Stockholm', fmt);
+        soc[key] = { avg: num_(pt[1]), min: num_(pt[2]), max: num_(pt[3]) };
+      });
+    } catch (err) {
+      if (err.code === 'auth' || err.code === 'rate_limited') throw err;
+      /* annars: anläggningen rapporterar ingen SOC-statistik */
+    }
+    var keys = Object.keys(byHour).concat(Object.keys(soc)).filter(function (k, i, a) { return a.indexOf(k) === i; });
+    return keys.sort().map(function (from) {
+      var row = Object.assign({ from: from }, vrmFlowRow_(byHour[from] || {}));
+      if (soc[from]) { row.socAvg = soc[from].avg; row.socMin = soc[from].min; row.socMax = soc[from].max; }
+      return row;
     });
   });
 }
@@ -701,6 +859,24 @@ function importHourly_(hours) {
   upsertSheet_('tibber_timme', rows.map(function (r) {
     return [r.from, '', r.kwh, r.cost, r.unitPrice, r.soldKwh, r.profit, now];
   }));
+
+  // VRM per timme (sol, batteri, nät, laddnivå). Slås ihop med Tibbers rader på `from`.
+  var vrm = [];
+  try { vrm = vrmHourlyRange_(hours); } catch (err) { logJob_('import', 'VARNING', 'VRM timme: ' + err.message); }
+  upsertSheet_('vrm_timme', vrm.map(function (v) {
+    return [v.from, v.solar, v.solarToHouse, v.solarToBattery, v.solarToGrid, v.gridToHouse, v.gridToBattery,
+      v.batteryToHouse, v.batteryToGrid, v.house, v.socAvg === undefined ? '' : v.socAvg,
+      v.socMin === undefined ? '' : v.socMin, v.socMax === undefined ? '' : v.socMax, now];
+  }));
+  rows = rows.concat(vrm.map(function (v) {
+    var r = {
+      from: v.from, solar: num_(v.solar), solarToHouse: num_(v.solarToHouse), solarToBattery: num_(v.solarToBattery),
+      solarToGrid: num_(v.solarToGrid), gridToHouse: num_(v.gridToHouse), gridToBattery: num_(v.gridToBattery),
+      batteryToHouse: num_(v.batteryToHouse), batteryToGrid: num_(v.batteryToGrid), house: num_(v.house)
+    };
+    if (v.socAvg !== undefined) { r.socAvg = v.socAvg; r.socMin = v.socMin; r.socMax = v.socMax; }
+    return r;
+  }));
   var index = readIndex_();
   var changed = 0;
   groupBy_(rows, function (r) { return r.from.slice(0, 10); }).forEach(function (g) {
@@ -765,8 +941,9 @@ function refreshNow_() {
   var prices = readPart_('prices');
   if (!prices || !prices.today.length || !isToday_(prices.today[0].t)) importPrices_();
   var vrm = null, vrmError = null;
-  try { vrm = vrmNow_(); } catch (err) { vrmError = err.message; }
-  var obj = { key: 'now', version: new Date().toISOString(), vrm: vrm, vrmError: vrmError };
+  var vrmErrorCode = null;
+  try { vrm = vrmNow_(); } catch (err) { vrmError = err.message; vrmErrorCode = err.code || 'unavailable'; }
+  var obj = { key: 'now', version: new Date().toISOString(), vrm: vrm, vrmError: vrmError, vrmErrorCode: vrmErrorCode };
   writeNow_(obj);
   return obj;
 }
@@ -776,7 +953,7 @@ function refreshNow_() {
 function archive_() {
   var cutoff = Utilities.formatDate(new Date(Date.now() - archiveDays_() * 86400000), 'Europe/Stockholm', 'yyyy-MM-dd');
   var moved = 0;
-  ['tibber_timme', 'tibber_priser', 'vrm_dag'].forEach(function (name) { moved += archiveSheetRows_(name, cutoff); });
+  ['tibber_timme', 'tibber_priser', 'vrm_dag', 'vrm_timme'].forEach(function (name) { moved += archiveSheetRows_(name, cutoff); });
 
   // Partitioner som helt ligger före cutoff flyttas till data/arkiv/ (dagar: före cutoff, månader: före cutoff-månaden)
   var index = readIndex_(), arkiv = readIndex_(true), parts = 0;
@@ -911,9 +1088,11 @@ function currentPrice_(prices) {
 
 /** Billigaste sammanhängande fönster om `hours` timmar bland kommande priser. */
 function cheapestWindow_(slots, hours) {
-  var future = slots.filter(function (p) { return Date.parse(p.t) + 3600000 > Date.now(); });
+  if (slots.length < 2) return null;
+  var stepMin = (Date.parse(slots[1].t) - Date.parse(slots[0].t)) / 60000 || 60;
+  // Ta med pågående steg (startat för mindre än ett steg sedan), inte ett som redan är slut.
+  var future = slots.filter(function (p) { return Date.parse(p.t) + stepMin * 60000 > Date.now(); });
   if (future.length < 2) return null;
-  var stepMin = (Date.parse(future[1].t) - Date.parse(future[0].t)) / 60000 || 60;
   var n = Math.max(1, Math.round(hours * 60 / stepMin));
   var best = null;
   for (var i = 0; i + n <= future.length; i++) {
@@ -927,6 +1106,67 @@ function cheapestWindow_(slots, hours) {
 function clampInt_(v, min, max, dflt) {
   var n = parseInt(v, 10);
   return isNaN(n) ? dflt : Math.max(min, Math.min(max, n));
+}
+
+// ===== Status.js =====
+/**
+ * Statusvy för ägaren: hur mår integrationerna och jobben? Bara läsning, inga hemligheter.
+ * Används av åtgärden "status" (kräver inloggning).
+ */
+
+var STATUS_SOURCES_ = ['Tibber', 'VRM'];
+
+function apiStatus_() {
+  var props = PropertiesService.getScriptProperties();
+  var sources = {};
+  STATUS_SOURCES_.forEach(function (s) {
+    var h = sourceHealth_(s);
+    sources[s] = {
+      configured: s === 'Tibber' ? !!props.getProperty('TIBBER_TOKEN')
+        : !!(props.getProperty('VRM_TOKEN') && props.getProperty('VRM_INSTALLATION_ID')),
+      ok: h.ok === undefined ? null : h.ok,
+      lastOk: h.lastOk || null,
+      lastError: h.lastError || null
+    };
+  });
+
+  var index = readIndex_();
+  var prices = readPart_('prices') || { today: [], tomorrow: [] };
+  return {
+    checkedAt: new Date().toISOString(),
+    sources: sources,
+    jobs: lastJobRuns_(),
+    data: {
+      indexVersion: index.version || null,
+      partitions: Object.keys(index.parts || {}).length,
+      pricesToday: (prices.today || []).length,
+      pricesTomorrow: (prices.tomorrow || []).length
+    },
+    triggers: ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); }),
+    codeVersion: (props.getProperty('GITHUB_SHA') || '').slice(0, 7) || null
+  };
+}
+
+/** Senaste körning per jobb, och senaste fel, ur loggbladet (högst 200 rader bakåt). */
+function lastJobRuns_() {
+  var out = {};
+  try {
+    var sh = sheet_('import', 'logg');
+    var last = sh.getLastRow();
+    if (last < 2) return out;
+    var n = Math.min(200, last - 1);
+    var rows = sh.getRange(last - n + 1, 1, n, 4).getValues();
+    for (var i = rows.length - 1; i >= 0; i--) {
+      var r = rows[i], job = String(r[1]);
+      var at = r[0] instanceof Date ? r[0].toISOString() : String(r[0]);
+      var j = out[job] = out[job] || {};
+      if (!j.last) j.last = { at: at, status: String(r[2]), msg: String(r[3]).slice(0, 200) };
+      if (!j.lastError && r[2] === 'FEL') j.lastError = { at: at, msg: String(r[3]).slice(0, 200) };
+    }
+  } catch (err) {
+    out._fel = err.message;
+  }
+  return out;
 }
 
 // ===== Uppdatera.js =====
@@ -1176,7 +1416,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   sync: function (params) { return apiSync_(params); },
   archive: function (params) { return apiArchive_(params); },
   archiveIndex: function () { return apiArchiveIndex_(); },
-  vrmCodes: function () { return vrmCodes_(); }
+  vrmCodes: function () { return vrmCodes_(); },
+  status: function () { return apiStatus_(); }
 });
 
 function doGet() {
