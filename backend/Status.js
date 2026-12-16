@@ -24,6 +24,7 @@ function apiStatus_() {
   return {
     checkedAt: new Date().toISOString(),
     sources: sources,
+    alerts: activeAlerts_(),
     jobs: lastJobRuns_(),
     data: {
       indexVersion: index.version || null,

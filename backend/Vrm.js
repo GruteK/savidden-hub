@@ -34,7 +34,7 @@ function vrmDiagnostics_() {
       return {
         code: r.code, description: r.description, device: r.Device,
         service: r.dbusServiceType, path: r.dbusPath,
-        raw: r.rawValue, value: r.formattedValue
+        raw: r.rawValue, value: r.formattedValue, ts: Number(r.timestamp) || null
       };
     });
   });
@@ -51,6 +51,7 @@ function vrmNow_() {
     var vals = paths.map(sys).filter(function (v) { return v !== null; });
     return vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) : null;
   };
+  var latestTs = recs.reduce(function (m, r) { return r.ts && r.ts > m ? r.ts : m; }, 0);
   var phases = ['L1', 'L2', 'L3'];
   var acPv = sum(phases.map(function (l) { return '/Ac/PvOnGrid/' + l + '/Power'; })
     .concat(phases.map(function (l) { return '/Ac/PvOnOutput/' + l + '/Power'; })));
@@ -62,6 +63,7 @@ function vrmNow_() {
     pvPower: pv,
     gridPower: sum(phases.map(function (l) { return '/Ac/Grid/' + l + '/Power'; })),
     consumptionPower: sum(phases.map(function (l) { return '/Ac/Consumption/' + l + '/Power'; })),
+    dataAt: latestTs ? new Date(latestTs * 1000).toISOString() : null, // när anläggningen senast rapporterade
     updatedAt: new Date().toISOString()
   };
 }

@@ -197,6 +197,7 @@ function refreshNow_() {
   try { vrm = vrmNow_(); feedStoreDiag_(); } catch (err) { vrmError = err.message; vrmErrorCode = err.code || 'unavailable'; }
   var obj = { key: 'now', version: new Date().toISOString(), vrm: vrm, vrmError: vrmError, vrmErrorCode: vrmErrorCode };
   writeNow_(obj);
+  try { checkAlerts_(obj); } catch (err) { console.error('Larmkontroll: ' + err.message); }
   return obj;
 }
 
