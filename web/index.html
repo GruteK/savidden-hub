@@ -10,12 +10,12 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=15">
-  <script src="config.js?v=15"></script>
-  <script src="kort.js?v=15" defer></script>
-  <script src="analys.js?v=15" defer></script>
-  <script src="admin.js?v=15" defer></script>
-  <script src="app.js?v=15" defer></script>
+  <link rel="stylesheet" href="styles.css?v=16">
+  <script src="config.js?v=16"></script>
+  <script src="kort.js?v=16" defer></script>
+  <script src="analys.js?v=16" defer></script>
+  <script src="admin.js?v=16" defer></script>
+  <script src="app.js?v=16" defer></script>
 </head>
 <body>
   <header class="menyrad" id="side" hidden>
@@ -140,13 +140,9 @@
       </article>
     </section>
     <section data-view="installningar" class="view rut" hidden>
-      <article class="kort" data-id="adm-las" data-w="4" data-h="a" data-ikon="kugg">
-        <h2>Inställningar <span class="muted small">bara du ser den här sidan</span></h2>
-        <p class="muted small" id="adm-status">Varje ändring loggas under Händelser.</p>
-        <p class="error" id="adm-fel" hidden></p>
-      </article>
       <article class="kort" data-id="adm-anv" data-w="2" data-h="a" data-ikon="lista">
-        <h2>Användare</h2>
+        <h2>Användare <span class="muted small">bara du ser Inställningar, varje ändring loggas</span></h2>
+        <p class="error adm-fel" id="adm-fel" role="alert" hidden></p>
         <div class="table-wrap"><table id="adm-users"></table></div>
         <form id="adm-user-form" class="adm-rad" autocomplete="off">
           <input id="adm-user-name" type="text" placeholder="Namn" autocomplete="off" required minlength="2" maxlength="30" autocapitalize="none">
@@ -158,6 +154,14 @@
       <article class="kort" data-id="adm-nyck" data-w="2" data-h="a" data-ikon="kugg">
         <h2>Nycklar <span class="muted small">kan bara skrivas, aldrig visas</span></h2>
         <div class="table-wrap"><table id="adm-keys"></table></div>
+      </article>
+      <article class="kort" data-id="adm-inst" data-w="2" data-h="a" data-ikon="klocka">
+        <h2>Synk, larm och mobiler <span class="muted small">gäller hela hubben</span></h2>
+        <div id="adm-settings"></div>
+      </article>
+      <article class="kort" data-id="adm-design" data-w="2" data-h="a" data-ikon="kugg">
+        <h2>Design <span class="muted small">gäller den här enheten</span></h2>
+        <div id="adm-design-body"></div>
       </article>
       <article class="kort" data-id="adm-logg" data-w="4" data-h="a" data-ikon="tabell">
         <h2>Händelser <span class="muted small">ändringar och inloggningsspärrar</span></h2>

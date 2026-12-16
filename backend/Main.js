@@ -9,7 +9,9 @@
  */
 
 var OWNER_ACTIONS_ = Object.freeze({
-  me: function (params, session) { return { user: session.user, device: session.device, owner: session.user === hubOwner_() }; },
+  me: function (params, session) {
+    return { user: session.user, device: session.device, owner: session.user === hubOwner_(), settings: clientSettings_() };
+  },
   logout: function (params, session, req) { return logout_(req.token); },
   now: function () { return apiNow_(); },
   sync: function (params) { return apiSync_(params); },
@@ -36,6 +38,7 @@ var OWNER_ACTIONS_ = Object.freeze({
   adminDeleteUser: function (params, session) { return apiAdminDeleteUser_(session, params); },
   adminLogoutUser: function (params, session) { return apiAdminLogoutUser_(session, params); },
   adminSetKey: function (params, session) { return apiAdminSetKey_(session, params); },
+  adminSetSetting: function (params, session) { return apiAdminSetSetting_(session, params); },
   adminLog: function (params, session) { return apiAdminLog_(session); }
 });
 

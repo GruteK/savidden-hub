@@ -297,3 +297,13 @@ html[data-mode="mobile"] .card .value { font-size: 1.35em; }
 html[data-mode="mobile"] body.eko #tabs .mv span { display: none; }
 .mobil-logga { display: none; }
 html[data-mode="mobile"] .mobil-logga { display: block; height: 24px; width: auto; margin: 2px 0 10px; }
+
+.adm-grupp { margin: 16px 0 6px; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--dov); }
+.adm-grupp:first-child { margin-top: 0; }
+.adm-inst { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid var(--kant); }
+.adm-inst label { flex: 1 1 14em; }
+.adm-inst select, .adm-inst textarea, .adm-inst input { font: inherit; padding: 7px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: rgba(0,0,0,.35); color: var(--text); }
+.adm-inst input[type=number] { width: 6.5em; min-width: 0; flex: none; }
+.adm-json { width: 100%; min-height: 6em; font-family: ui-monospace, Menlo, monospace !important; font-size: 12px !important; }
+.adm-inst .adm-knappar:has(.adm-json) { flex: 1 1 100%; }
+.adm-fel { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50; max-width: min(90vw, 640px); padding: 10px 16px; border-radius: 12px; background: var(--yta2); border: 1px solid rgba(224,145,138,.5); box-shadow: var(--skugga); }

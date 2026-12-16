@@ -3,15 +3,16 @@
  * Bara läsning och aggregat. Läser endast sparade partitioner: hämtar aldrig från VRM eller Tibber i anropet.
  */
 
-var FEED_MAX_PER_HOUR_ = 60;
-var FEED_STALE_MS_ = 10 * 60000;
+// Ändras under Inställningar (FEED_MAX_PER_TIMME, FEED_GAMMAL_MIN).
+function feedMaxPerHour_() { return settingNum_('FEED_MAX_PER_TIMME', 60, 10, 600); }
+function feedStaleMs_() { return settingNum_('FEED_GAMMAL_MIN', 10, 2, 120) * 60000; }
 
 /** 60 anrop per timme och nyckel, räknat i CacheService per timfönster. */
 function feedRateLimit_() {
   var cache = CacheService.getScriptCache();
   var key = 'feed:rate:' + Math.floor(Date.now() / 3600000);
   var n = Number(cache.get(key) || 0) + 1;
-  if (n > FEED_MAX_PER_HOUR_) throw httpError_(429, 'För många anrop, vänta en stund');
+  if (n > feedMaxPerHour_()) throw httpError_(429, 'För många anrop, vänta en stund');
   cache.put(key, String(n), 3700);
 }
 
@@ -43,7 +44,7 @@ function feedBuildV1_(opts) {
   var out = {
     v: 1,
     asOf: asOf,
-    stale: !asOf || Date.now() - Date.parse(asOf) > FEED_STALE_MS_,
+    stale: !asOf || Date.now() - Date.parse(asOf) > feedStaleMs_(),
     price: pricesFresh ? feedPrice_(prices) : null,
     // Gården (Tibbers mätare). Victron ingår aldrig här.
     today: feedDay_(dayRow_(month, todayStr)),

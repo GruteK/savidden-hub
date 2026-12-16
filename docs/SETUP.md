@@ -38,7 +38,8 @@ Sedan finns hubben på <https://grutek.github.io/savidden-hub/>.
 
 **Inställningar på webbsidan.** Ägaren (du) ser fliken *Inställningar*. Där lägger du till och tar bort användare,
 byter lösenord, loggar ut enheter och klistrar in nycklar (Tibber, VRM, FEED_KEY, GITHUB_TOKEN, launcher-nycklarna)
-utan att öppna Apps Script. Nycklar visas aldrig
+utan att öppna Apps Script. Där finns också synkintervall, larmgränser, inställningar för telefonerna, EKO_KONFIG
+och designval för den egna enheten. Nycklar visas aldrig
 (bara sista 4 tecknen) och varje ändring loggas.
 
 **Användare.** En Script Property per användare: `HUB_ANVANDARE_<namn>` = lösenordet (minst 10 tecken),

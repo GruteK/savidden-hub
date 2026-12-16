@@ -4,16 +4,19 @@
  */
 
 /** Installerar triggers. Körs av installera(). */
-function setupTriggers_() {
-  var handlers = ['jobImport', 'jobRefreshNow', 'jobArchive', 'jobGithubUpdate', 'jobTick', 'jobBackfillOnce'];
+/** Skapar schemat. Intervallen ändras under Inställningar (SYNK_IMPORT_TIM, SYNK_NU_MIN). */
+function setupTriggers_(keepBackfill) {
+  var handlers = ['jobImport', 'jobRefreshNow', 'jobArchive', 'jobGithubUpdate', 'jobTick'];
+  if (!keepBackfill) handlers.push('jobBackfillOnce');
+  var importH = settingNum_('SYNK_IMPORT_TIM', 1, 1, 12), nuMin = settingNum_('SYNK_NU_MIN', 5, 1, 30);
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (handlers.indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger('jobImport').timeBased().everyHours(1).nearMinute(10).create();
-  // En gemensam 5-minuterstrigger för nu-läge och GitHub-koll (halverar antalet körningar).
-  ScriptApp.newTrigger('jobTick').timeBased().everyMinutes(5).create();
+  ScriptApp.newTrigger('jobImport').timeBased().everyHours(importH).nearMinute(10).create();
+  // En gemensam trigger för nu-läge och GitHub-koll (halverar antalet körningar).
+  ScriptApp.newTrigger('jobTick').timeBased().everyMinutes(nuMin).create();
   ScriptApp.newTrigger('jobArchive').timeBased().onMonthDay(1).atHour(3).create();
-  return 'import varje timme, nu-läge och GitHub-koll var 5:e minut, arkivering den 1:a varje månad';
+  return 'import var ' + importH + ':e timme, nu-läge och GitHub-koll var ' + nuMin + ':e minut, arkivering den 1:a varje månad';
 }
 
 /** Hämtar historik bakåt i tiden. Startas automatiskt en gång av installera(). */

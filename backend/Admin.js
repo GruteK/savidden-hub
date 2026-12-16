@@ -48,7 +48,7 @@ function apiAdminOverview_(session) {
       set: !!v, hint: v ? (def.secret ? '…' + v.slice(-4) : v) : null
     };
   });
-  return { users: users, keys: keys, unlocked: true, me: session.user };
+  return { users: users, keys: keys, settings: adminSettingsList_(all), unlocked: true, me: session.user };
 }
 
 /** Lägg till användare eller byt lösenord. Användarens andra enheter loggas ut. */
@@ -128,4 +128,72 @@ function apiAdminLog_(session) {
   }).slice(-50).reverse().map(function (r) {
     return { at: r[0] instanceof Date ? r[0].toISOString() : String(r[0]), job: r[1], status: r[2], text: r[3] };
   });
+}
+
+/* ---------- Övriga inställningar (inga hemligheter, värdena visas) ---------- */
+
+var ADMIN_SETTINGS_ = Object.freeze({
+  SYNK_IMPORT_TIM: { group: 'Synk', label: 'Hämta historik från Tibber och VRM, var', unit: 'tim', options: [1, 2, 4, 6], dflt: 1, triggers: true },
+  SYNK_NU_MIN: { group: 'Synk', label: 'Uppdatera läget just nu (och kolla efter ny kod), var', unit: 'min', options: [5, 10, 15, 30], dflt: 5, triggers: true },
+  WEBB_SYNK_MIN: { group: 'Synk', label: 'Webbsidan hämtar ny historik, var', unit: 'min', options: [5, 15, 30, 60], dflt: 15 },
+  ARCHIVE_DAYS: { group: 'Synk', label: 'Flytta data till arkivet efter', unit: 'dagar', min: 90, max: 3650, dflt: 365 },
+  LARM_SOC_LAG: { group: 'Larm', label: 'Varning när batteriet är under', unit: '%', min: 5, max: 90, dflt: 30 },
+  LARM_SOC_KRITISK: { group: 'Larm', label: 'Kritiskt när batteriet är under', unit: '%', min: 1, max: 80, dflt: 15 },
+  LARM_OFFLINE_MIN: { group: 'Larm', label: 'Larma när VRM varit tyst i', unit: 'minuter', min: 10, max: 1440, dflt: 30 },
+  FEED_MAX_PER_TIMME: { group: 'Mobiler', label: 'Högst antal anrop från telefonerna per timme', unit: 'anrop', min: 10, max: 600, dflt: 60 },
+  FEED_GAMMAL_MIN: { group: 'Mobiler', label: 'Telefonerna visar "gammal data" efter', unit: 'minuter', min: 2, max: 120, dflt: 10 },
+  EKO_KONFIG: { group: 'Ekonomi', label: 'Ekonomins kalkylark (JSON med gemensam och personer)', json: true }
+});
+
+/** Inställningar som webbsidan behöver (alla inloggade). */
+function clientSettings_() {
+  return { nuMin: settingNum_('SYNK_NU_MIN', 5, 1, 30), webbSynkMin: settingNum_('WEBB_SYNK_MIN', 15, 5, 60) };
+}
+
+function adminSettingsList_(all) {
+  return Object.keys(ADMIN_SETTINGS_).map(function (k) {
+    var d = ADMIN_SETTINGS_[k], raw = all[k];
+    return {
+      key: k, group: d.group, label: d.label, unit: d.unit || null, options: d.options || null,
+      min: d.min == null ? null : d.min, max: d.max == null ? null : d.max, json: !!d.json,
+      dflt: d.dflt == null ? null : d.dflt,
+      value: d.json ? (raw || '') : (raw ? Number(raw) : null)
+    };
+  });
+}
+
+/** Sätt en inställning (tomt värde = standard). Ändrade intervall skapar om schemat direkt. */
+function apiAdminSetSetting_(session, params) {
+  requireAdminUnlocked_(session);
+  var key = String(params.key || '');
+  if (!Object.prototype.hasOwnProperty.call(ADMIN_SETTINGS_, key)) throw httpError_(400, 'Den inställningen finns inte');
+  var d = ADMIN_SETTINGS_[key], props = PropertiesService.getScriptProperties();
+  var v = params.value, text;
+  if (v === '' || v === null || v === undefined) {
+    props.deleteProperty(key);
+    text = key + ' = standard';
+  } else if (d.json) {
+    var obj;
+    try { obj = JSON.parse(String(v)); } catch (e) { throw httpError_(400, 'Inte giltig JSON'); }
+    if (key === 'EKO_KONFIG' && (!obj || !obj.gemensam || !Array.isArray(obj.personer) || !obj.personer.length)) {
+      throw httpError_(400, 'EKO_KONFIG behöver "gemensam" och minst en i "personer"');
+    }
+    var str = JSON.stringify(obj);
+    if (str.length > 8000) throw httpError_(400, 'För stort');
+    props.setProperty(key, str);
+    text = key;
+  } else {
+    var n = Number(v);
+    if (!isFinite(n) || Math.round(n) !== n) throw httpError_(400, d.label + ': ange ett heltal');
+    if (d.options && d.options.indexOf(n) === -1) throw httpError_(400, d.label + ': välj ' + d.options.join(', '));
+    if (d.min != null && (n < d.min || n > d.max)) throw httpError_(400, d.label + ': ' + d.min + '–' + d.max + ' ' + d.unit);
+    if (key === 'LARM_SOC_KRITISK' && n >= settingNum_('LARM_SOC_LAG', 30, 5, 90)) throw httpError_(400, 'Kritisk nivå måste vara lägre än varningsnivån');
+    if (key === 'LARM_SOC_LAG' && n <= settingNum_('LARM_SOC_KRITISK', 15, 1, 80)) throw httpError_(400, 'Varningsnivån måste vara högre än kritisk nivå');
+    props.setProperty(key, String(n));
+    text = key + ' = ' + n;
+  }
+  var note = '';
+  if (d.triggers) note = ' (schema: ' + setupTriggers_(true) + ')';
+  adminAudit_(session, 'ändrade ' + text + note);
+  return apiAdminOverview_(session);
 }
