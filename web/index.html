@@ -33,9 +33,11 @@
 
   <section id="login" class="login" hidden>
     <h1>Savidden Hub</h1>
-    <form id="login-form" autocomplete="on">
-      <input type="text" name="username" value="savidden" autocomplete="username" hidden>
-      <input id="password" type="password" autocomplete="current-password" placeholder="Lösenord" required minlength="10">
+    <form id="login-form" method="post" action="#" autocomplete="on">
+      <label for="username" class="small muted">Användarnamn</label>
+      <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required minlength="2" maxlength="30">
+      <label for="password" class="small muted">Lösenord</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required minlength="10">
       <button type="submit" class="active">Logga in</button>
     </form>
     <p class="muted small">Enheten förblir inloggad i 90 dagar.</p>

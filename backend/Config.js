@@ -2,7 +2,7 @@
  * Konfiguration. Alla hemligheter läses från Script Properties, aldrig från koden.
  *
  * Nycklar (Projektinställningar > Script properties):
- *   HUB_LOSENORD         ditt lösenord (byts automatiskt mot HUB_LOSENORD_HASH)
+ *   HUB_ANVANDARE_<namn> lösenord för användaren <namn> (byts automatiskt mot HUB_HASH_<namn>), se Auth.js
  *   TIBBER_TOKEN         Tibber personal access token
  *   TIBBER_HOME_ID       (valfri) Tibber home id, annars används första hemmet
  *   VRM_TOKEN            Victron VRM access token (helst från läsbehörig användare)

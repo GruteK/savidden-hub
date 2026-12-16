@@ -9,7 +9,7 @@
  */
 
 var OWNER_ACTIONS_ = Object.freeze({
-  me: function (params, session) { return { device: session.device }; },
+  me: function (params, session) { return { user: session.user, device: session.device }; },
   logout: function (params, session, req) { return logout_(req.token); },
   now: function () { return apiNow_(); },
   sync: function (params) { return apiSync_(params); },
@@ -32,7 +32,7 @@ function doPost(e) {
     var action = String(req.action || '');
 
     if (action === 'login') {
-      return json_({ ok: true, data: login_(req.password, req.device) });
+      return json_({ ok: true, data: login_(req.username, req.password, req.device) });
     }
     if (action === 'summary') {
       requireFeedKey_(req.feedKey);
