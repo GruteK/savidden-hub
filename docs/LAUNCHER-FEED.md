@@ -140,3 +140,19 @@ skrivas om har blocken **samma form som Tibbers och VRM:s egna svar**:
 Surfplattan bäddar in hubbens surfplatteläge (GitHub Pages) i en WebView. Google-inloggning fungerar inte i WebView,
 så den loggar in med hubbens lösenord/enhetsnyckel. Lampstyrning blir en **separat** åtgärd med allowlist av lampor,
 aldrig via `summary`, och det kommer aldrig att finnas någon åtgärd som styr växelriktaren.
+
+### include "prognos" (2026-12-16)
+
+Månadsprognos för gårdens el (bara Tibber, aldrig Victron). `null`-fält när data saknas.
+
+```json
+"prognos": {
+  "manad": "2026-12", "dagar": 31, "dagarGatt": 16, "helaDagar": 15,
+  "hittillsKr": 1850, "hittillsKwh": 1120,
+  "prognosKr": 3900, "prognosKwh": 2350, "snittKrDag": 128.4,
+  "dagKr": [120.5, 131.2],
+  "ifjol": { "kr": 4200, "kwh": 2500, "hittillsKr": 2010, "hittillsKwh": 1200, "dagKr": [140.1] }
+}
+```
+
+Prognosen = hela dagar hittills + snittet för de senaste (upp till 7) hela dagarna × återstående dagar. `ifjol` är samma månad året innan (från arkivet), `null` om färre än 20 dagar finns sparade. `hittillsKr` i `ifjol` räknas till och med samma datum, för en rättvis jämförelse.
