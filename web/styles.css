@@ -410,4 +410,12 @@ html:not([data-mode="mobile"]) .kort[data-storlek="bred"] .kort-inne:has(> #toda
 .eko-regel-std { display: grid; gap: 10px; max-width: 720px; }
 .eko-regel-std label { display: flex; flex-direction: column; gap: 5px; color: var(--dov); font-size: 12px; }
 #er-innehall > .calc, #er-innehall > .knapp { margin-top: 10px; }
+/* Sparande: en rad per person, jämna rutor, mindre text */
+.eko #es-cards.cards { display: flex; flex-direction: column; gap: 16px; }
+.eko-sp-grupp h3 { margin: 0 0 6px; }
+.eko .cards.eko-sp { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 0; }
+.eko .cards.eko-sp .card .label { font-size: 9.5px; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eko .cards.eko-sp .card .value { font-size: 1.3em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eko .cards.eko-sp .card .value.txt { font-size: 1.05em; padding-top: 3px; }
+.eko .cards.eko-sp .card .sub { font-size: .78em; }
 #today-list { align-content: start; align-self: start; }
