@@ -19,6 +19,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   archiveIndex: function () { return apiArchiveIndex_(); },
   vrmCodes: function () { return vrmCodes_(); },
   status: function () { return apiStatus_(); },
+  // Översikten (Niklas 2026-12-17): Ronnys dag och månadens budget i ett anrop. Bara läsning; Ronnys data bara för ägaren.
+  oversikt: function (params, session) { return apiOversikt_(session); },
   // Bygg APK till GK Launcher (bara ägaren, se Launcher.js). Styr ingen enhet.
   launcherBuildStatus: function (params, session) { return apiLauncherBuildStatus_(session); },
   launcherBuild: function (params, session) { return apiLauncherBuild_(session); },

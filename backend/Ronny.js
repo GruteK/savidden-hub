@@ -83,3 +83,45 @@ function feedRonny_() {
     };
   });
 }
+
+/**
+ * Vad familjen har gjort för Ronny senaste veckan (Niklas 2026-12-17, Översiktens insiktskort).
+ * Läser BARA flikarna Innehall, Meddelanden, Besok och Anvandare i Ronnyhubs ark; ingenting skrivs dit.
+ * Meddelandenas text och ljud skickas aldrig vidare, bara vem och när.
+ */
+function ronnyFamilj_() {
+  return cached_('oversikt:ronnyFamilj', 300, function () {
+    var id = ronnyArkId_();
+    if (!id) return null;
+    var ss = SpreadsheetApp.openById(id), nu = Date.now(), vecka = nu - 7 * 864e5, tz = 'Europe/Stockholm';
+    function flik(namn, kol) {
+      var sh = ss.getSheetByName(namn);
+      if (!sh || sh.getLastRow() < 2) return [];
+      var n = sh.getLastRow() - 1, start = Math.max(0, n - 1500);
+      return sh.getRange(2 + start, 1, n - start, kol).getValues();
+    }
+    var namn = {};
+    flik('Anvandare', 2).forEach(function (r) { if (r[0]) namn[String(r[0])] = String(r[1] || r[0]); });
+    var vem = function (x) { return namn[String(x)] || 'Någon'; };
+    var TYP = { quiz: 'ett quiz', bildspel: 'ett bildspel', minne: 'ett minnesspel', veckans: 'veckans fråga' };
+    // Innehall: id, typ, titel, ikon, skapare, status, dold, fast, prio, skapad, andrad
+    var skapat = flik('Innehall', 11).filter(function (r) {
+      return r[0] && String(r[4]) !== 'ronny' && Math.max(Number(r[9]) || 0, Number(r[10]) || 0) >= vecka && r[6] !== true;
+    }).map(function (r) {
+      var ny = (Number(r[9]) || 0) >= vecka;
+      return { vem: vem(r[4]), vad: TYP[String(r[1])] || String(r[1]), titel: String(r[2] || '').slice(0, 80), t: Math.max(Number(r[9]) || 0, Number(r[10]) || 0), ny: ny, live: String(r[5]) === 'live' };
+    }).sort(function (a, b) { return b.t - a.t; });
+    // Meddelanden: id, vem, text, skapad (texten läses inte)
+    var medd = flik('Meddelanden', 4).filter(function (r) { return r[0] && Number(r[3]) >= vecka && String(r[1]) !== 'ronny'; })
+      .map(function (r) { return { vem: vem(r[1]), t: Number(r[3]) }; }).sort(function (a, b) { return b.t - a.t; });
+    // Besok: id, vem, vilka, datum, tid, text, skapad. Kommande besök de närmaste två veckorna.
+    var idag = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), sen = Utilities.formatDate(new Date(nu + 14 * 864e5), tz, 'yyyy-MM-dd');
+    var besok = flik('Besok', 5).filter(function (r) {
+      var d = String(r[3]).replace(/^'/, '');
+      return r[0] && d >= idag && d <= sen;
+    }).map(function (r) {
+      return { vem: vem(r[1]), vilka: String(r[2] || '').slice(0, 60), datum: String(r[3]).replace(/^'/, ''), tid: String(r[4] || '').replace(/^'/, '') };
+    }).sort(function (a, b) { return a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : 0; });
+    return { skapat: skapat.slice(0, 12), meddelanden: medd.slice(0, 20), besok: besok.slice(0, 6) };
+  });
+}
