@@ -22,7 +22,7 @@
 [hidden] { display: none !important; }
 html { background: radial-gradient(ellipse 55% 38% at 18% 6%, rgba(255,255,255,.038), transparent 72%), radial-gradient(ellipse 48% 32% at 84% 30%, rgba(255,255,255,.022), transparent 70%), radial-gradient(ellipse 60% 30% at 40% 78%, rgba(255,255,255,.012), transparent 70%), linear-gradient(170deg, #232323 0%, #1b1b1b 30%, #141414 64%, #0a0a0a 100%) fixed; }
 html, body, button, input, select, textarea, table { font-family: Inter, system-ui, Arial, sans-serif; }
-body { margin: 0; min-height: 100vh; color: var(--text); font: 14px/1.45 Inter, system-ui, Arial, sans-serif; background: transparent; }
+body { margin: 0; min-height: 100vh; color: var(--text); font: 13px/1.45 Inter, system-ui, Arial, sans-serif; background: transparent; }
 ::selection { background: rgba(255,255,255,.18); }
 svg { flex: 0 0 auto; }
 .dov, .muted { color: var(--dov); } .small { font-size: .82em; font-weight: 400; } .error { color: var(--roda); }
@@ -462,3 +462,46 @@ html.svep-oppen .svep-panel { transform: translateY(0); }
 .svep-fot .knapp svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .svep-synk { flex: 1 0 100%; color: var(--dov); font-size: 12.5px; }
 @media (prefers-reduced-motion: reduce) { .svep-panel, .svep-bak { transition: none; } }
+
+/* ---------- Animerad logga (logga.js, Niklas 2026-12-17) ---------- */
+.logga-svg { display: block; width: auto; overflow: visible; }
+.logga .logga-svg { height: 46px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)); }
+.login-logga .logga-svg { height: 52px; max-width: 100%; margin: 0 auto; }
+html[data-mode="mobile"] .logga-svg.mobil-logga { display: block; height: 26px; margin: 2px 0 10px; }
+.logga-svg.mobil-logga { display: none; }
+@media (max-width: 1150px) { .logga .logga-svg { height: 34px; } }
+.logga-svg .lb { fill: #fff; stroke: #fff; stroke-width: 1.4; stroke-dasharray: 1; stroke-dashoffset: 0; stroke-opacity: 0; paint-order: stroke; transform-box: fill-box; transform-origin: 50% 100%; }
+.logga-svg .lb.hub { stroke: #F5B83D; }
+.logga-svg .lblixt { fill: #F5B83D; stroke: #ffe29a; stroke-width: .8; transform-box: fill-box; transform-origin: 50% 50%; filter: drop-shadow(0 0 4px rgba(245,184,61,.7)); }
+@media (prefers-reduced-motion: no-preference) {
+  /* Bokstäverna skrivs fram en i taget, sedan fylls de i */
+  .logga-svg .lb { animation: lb-skriv 1.1s cubic-bezier(.4,.1,.2,1) both, lb-fyll .5s ease-out both; }
+  .logga-svg .lb:nth-child(1) { animation-delay: 0s, .55s; } .logga-svg .lb:nth-child(2) { animation-delay: .08s, .63s; }
+  .logga-svg .lb:nth-child(3) { animation-delay: .16s, .71s; } .logga-svg .lb:nth-child(4) { animation-delay: .24s, .79s; }
+  .logga-svg .lb:nth-child(5) { animation-delay: .32s, .87s; } .logga-svg .lb:nth-child(6) { animation-delay: .40s, .95s; }
+  .logga-svg .lb:nth-child(7) { animation-delay: .48s, 1.03s; } .logga-svg .lb:nth-child(8) { animation-delay: .56s, 1.11s; }
+  .logga-svg .lb:nth-child(9) { animation-delay: .70s, 1.25s; } .logga-svg .lb:nth-child(10) { animation-delay: .78s, 1.33s; }
+  .logga-svg .lb:nth-child(11) { animation-delay: .86s, 1.41s; }
+  @keyframes lb-skriv { from { stroke-dashoffset: 1; stroke-opacity: 1; } 70% { stroke-opacity: 1; } to { stroke-dashoffset: 0; stroke-opacity: 0; } }
+  @keyframes lb-fyll { from { fill-opacity: 0; } to { fill-opacity: 1; } }
+  /* Blixten slår ner när texten är klar och blinkar sedan till då och då */
+  .logga-svg .lblixt { animation: lblixt-in .5s cubic-bezier(.3,1.6,.5,1) 1.5s both, lblixt-blink 6s ease-in-out 2.4s infinite; }
+  @keyframes lblixt-in { from { opacity: 0; transform: translateY(-40%) scale(.4); } to { opacity: 1; transform: none; } }
+  @keyframes lblixt-blink { 0%, 86%, 100% { opacity: 1; filter: drop-shadow(0 0 4px rgba(245,184,61,.7)); } 88% { opacity: .35; } 90% { opacity: 1; filter: drop-shadow(0 0 12px rgba(255,226,154,1)); } 92% { opacity: .5; } 94% { opacity: 1; } }
+  /* Våg genom bokstäverna när man pekar på loggan */
+  .logga:hover .logga-svg .lb { animation: lb-vag .6s ease-in-out both; }
+  .logga:hover .logga-svg .lb:nth-child(2) { animation-delay: .04s; } .logga:hover .logga-svg .lb:nth-child(3) { animation-delay: .08s; }
+  .logga:hover .logga-svg .lb:nth-child(4) { animation-delay: .12s; } .logga:hover .logga-svg .lb:nth-child(5) { animation-delay: .16s; }
+  .logga:hover .logga-svg .lb:nth-child(6) { animation-delay: .20s; } .logga:hover .logga-svg .lb:nth-child(7) { animation-delay: .24s; }
+  .logga:hover .logga-svg .lb:nth-child(8) { animation-delay: .28s; } .logga:hover .logga-svg .lb:nth-child(9) { animation-delay: .36s; }
+  .logga:hover .logga-svg .lb:nth-child(10) { animation-delay: .40s; } .logga:hover .logga-svg .lb:nth-child(11) { animation-delay: .44s; }
+  .logga:hover .logga-svg .lblixt { animation: lblixt-blink 1.2s ease-in-out infinite; }
+  @keyframes lb-vag { 50% { transform: translateY(-9%) rotate(-3deg); } }
+}
+
+/* ---------- Översiktens insiktskort (oversikt.js) ---------- */
+.ovs { display: flex; flex-direction: column; gap: 12px; }
+.ovs-kpi { flex: none; }
+.ovs-graf { height: 44px; flex: none; }
+/* Svepmenyn finns bara på mobilen (all: unset och display: flex ovan får inte visa den på datorn) */
+html:not([data-mode="mobile"]) :is(.svep-handtag, .svep-bak, .svep-panel) { display: none !important; }

@@ -10,16 +10,18 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=25">
-  <script src="config.js?v=25"></script>
-  <script src="diagram.js?v=25" defer></script>
-  <script src="kort.js?v=25" defer></script>
-  <script src="analys.js?v=25" defer></script>
-  <script src="insikt.js?v=25" defer></script>
-  <script src="admin.js?v=25" defer></script>
-  <script src="svepmeny.js?v=25" defer></script>
-  <script src="avdelningar.js?v=25" defer></script>
-  <script src="app.js?v=25" defer></script>
+  <link rel="stylesheet" href="styles.css?v=26">
+  <script src="logga.js?v=26" defer></script>
+  <script src="config.js?v=26"></script>
+  <script src="diagram.js?v=26" defer></script>
+  <script src="kort.js?v=26" defer></script>
+  <script src="analys.js?v=26" defer></script>
+  <script src="oversikt.js?v=26" defer></script>
+  <script src="insikt.js?v=26" defer></script>
+  <script src="admin.js?v=26" defer></script>
+  <script src="svepmeny.js?v=26" defer></script>
+  <script src="avdelningar.js?v=26" defer></script>
+  <script src="app.js?v=26" defer></script>
 </head>
 <body>
   <header class="menyrad" id="side" hidden>
@@ -87,10 +89,13 @@
       </div>
     </header>
 
-    <section data-view="now" class="view rut">
+    <section data-view="now" class="view rut" data-lv="2">
+      <article class="kort" data-id="ronny" data-w="2" data-w6="2" data-h="a" data-ikon="hus"><h2>Ronnys dag <small>plattan</small></h2><div class="ovs"></div></article>
+      <article class="kort" data-id="familj" data-w="2" data-w6="2" data-h="a" data-ikon="lista"><h2>Familjen för Ronny <small>senaste veckan</small></h2><div class="ovs"></div></article>
+      <article class="kort" data-id="budget" data-w="2" data-w6="2" data-h="a" data-ikon="plånbok"><h2>Budgeten <small>Ekonomi</small></h2><div class="ovs"></div></article>
       <article class="kort" data-id="pris" data-w="1" data-w6="1" data-h="1" data-ikon="blixt" data-layouter="Auto|Nyckeltal|Linje|Staplar"><h2>Elpris nu</h2><div class="kpi" id="kpi-pris"></div></article>
       <article class="kort" data-id="kostnad" data-w="1" data-w6="1" data-h="1" data-ikon="plånbok" data-layouter="Auto|Nyckeltal|Linje|Staplar"><h2>Kostnad idag <small>gården</small></h2><div class="kpi" id="kpi-kostnad"></div></article>
-      <article class="kort" data-id="frys" data-w="2" data-w6="4" data-h="1" data-ikon="snö"><h2>Frysar &amp; djurstuga <small>Victron</small></h2><div class="nt-rad" id="vrm-cards"></div></article>
+      <article class="kort" data-id="frys" data-w="2" data-w6="2" data-h="a" data-ikon="snö"><h2>Frysar &amp; djurstuga <small>Victron</small></h2><div class="nt-rad" id="vrm-cards"></div></article>
       <article class="kort" data-id="prisdiagram" data-w="3" data-w6="4" data-h="2" data-ikon="diagram" data-layouter="Auto|Staplar|Linje|Yta|Tabell|Nyckeltal"><h2>Elpris idag och imorgon <small>öre/kWh</small></h2>
         <div class="legend"><span class="lg-cheap">Billigt</span><span class="lg-normal">Normalt</span><span class="lg-exp">Dyrt</span></div>
         <div id="now-price-chart" class="chart fyll"></div>
@@ -100,10 +105,10 @@
         <dl id="today-list" class="kv"></dl>
         <div id="today-vrm"></div>
       </article>
-      <article class="kort" data-id="dag30" data-w="4" data-h="2" data-ikon="diagram" data-layouter="Auto|Staplar|Linje|Yta|Tabell|Nyckeltal"><h2>Kostnad per dag, 30 dagar <small id="month-total"></small></h2>
+      <article class="kort" data-id="dag30" data-w="4" data-h="1" data-ikon="diagram" data-layouter="Auto|Staplar|Linje|Yta|Tabell|Nyckeltal"><h2>Kostnad per dag, 30 dagar <small id="month-total"></small></h2>
         <div id="now-30-chart" class="chart fyll"></div>
       </article>
-      <article class="kort" data-id="insikt" data-w="2" data-h="a" data-ikon="trend"><h2>Insikter <small>översikten</small></h2><div class="insikt"></div></article>
+      <article class="kort" data-id="insikt" data-w="2" data-h="a" data-ikon="trend"><h2>Insikter <small>elen</small></h2><div class="insikt"></div></article>
     </section>
 
     <section data-view="prices" class="view rut" hidden>
