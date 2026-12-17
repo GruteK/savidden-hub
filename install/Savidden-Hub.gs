@@ -3450,6 +3450,50 @@ function ekoSparaRegler_(params) {
   }
 }
 
+/* ---------- budgeten och planen (gamla appens flik Budget, saveSettings) ----------
+ * Allt ligger i installningar.json under samma etiketter som i Gemensam Ekonomi > Inställningar. */
+var EKO_ET_BUDGET_ = 'Budget per månad (kategori=belopp)', EKO_ET_SPAR_ = 'Månadssparmål (kr)',
+  EKO_ET_EXTRA_ = 'Extra utgifter per månad (månad=namn=belopp)', EKO_ET_EL_ = 'Planerad elkostnad per månad (månad=belopp)';
+function ekoBudgetInst_() {
+  var B = ekoBudgetKonfig_(ekoInst_());
+  return { kat: B.kat, extra: B.extra, el: B.el, sparMal: B.sparMal || 0, fasta: Object.keys(B.fasta) };
+}
+function ekoRensaNamn_(s) { return ekoTxt_(s).replace(/[|=\r\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); }
+function ekoSparaBudget_(params) {
+  var manad = ekoTxt_(params.manad);
+  if (!/^\d{4}-\d{2}$/.test(manad)) throw httpError_(400, 'Ogiltig månad.');
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw httpError_(429, 'En annan ändring pågår, försök igen.');
+  try {
+    var inst = ekoInst_(), et = inst.etiketter = inst.etiketter || {}, B = ekoBudgetKonfig_(inst);
+    if (params.kat && typeof params.kat === 'object') {
+      var delar = [];
+      Object.keys(params.kat).slice(0, 200).forEach(function (k) {
+        var n = Math.round(ekoNum_(params.kat[k])), nm = ekoRensaNamn_(k);
+        if (nm && n > 0 && n < 1e8) delar.push(nm + '=' + n);
+      });
+      et[EKO_ET_BUDGET_] = delar.join('|');
+    }
+    if (params.sparMal !== undefined) { var s = Math.round(ekoNum_(params.sparMal) || 0); et[EKO_ET_SPAR_] = s > 0 && s < 1e8 ? String(s) : ''; }
+    if (Array.isArray(params.extra)) {
+      B.extra[manad] = params.extra.slice(0, 50).map(function (x) { return { n: ekoRensaNamn_(x && x.n) || 'Extra', v: Math.round(ekoNum_(x && x.v) || 0) }; })
+        .filter(function (x) { return x.v > 0 && x.v < 1e8; });
+      var xs = [];
+      Object.keys(B.extra).sort().slice(-60).forEach(function (m) { B.extra[m].forEach(function (x) { xs.push(m + '=' + x.n + '=' + Math.round(x.v)); }); });
+      et[EKO_ET_EXTRA_] = xs.join('|');
+    }
+    if (params.el !== undefined) {
+      var e = Math.round(ekoNum_(params.el) || 0);
+      if (e > 0 && e < 1e8) B.el[manad] = e; else delete B.el[manad];
+      et[EKO_ET_EL_] = Object.keys(B.el).sort().slice(-36).map(function (m) { return m + '=' + B.el[m]; }).join('|');
+    }
+    ekoSkriv_('installningar', inst);
+  } finally {
+    lock.releaseLock();
+  }
+  return ekoBudgetInst_();
+}
+
 // ===== Ronny.js =====
 /**
  * Ronnys användning av plattan (Niklas 2026-12-17), för GK Launchers widget "Ronnys platta" (feed include "ronny").
@@ -3577,6 +3621,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   ekoSkapaRegel: function (params) { return ekoSkapaRegel_(params); },
   ekoRegler: function () { return ekoRegler_(); },
   ekoSparaRegler: function (params) { return ekoSparaRegler_(params); },
+  ekoBudgetInst: function () { return ekoBudgetInst_(); },
+  ekoSparaBudget: function (params) { return ekoSparaBudget_(params); },
   ekoMigrera: function (params, session) { return ekoMigrera_(session); },
   ekoKontroll: function (params, session) { return ekoKontroll_(session); },
   // Inställningar: användare och nycklar (bara ägaren, se Admin.js)
@@ -3598,7 +3644,7 @@ function doPost(e) {
   try {
     var body = (e && e.postData && e.postData.contents) || '';
     // Bara import av kontoutdrag och reglerlistan får skicka mer (en hel fil med rader)
-    if (body.length > 10000 && !(body.length <= 1500000 && /^\{"action":"eko(Import|SparaRegler)"/.test(body))) throw httpError_(413, 'För stort anrop');
+    if (body.length > 10000 && !(body.length <= 1500000 && /^\{"action":"eko(Import|SparaRegler|SparaBudget)"/.test(body))) throw httpError_(413, 'För stort anrop');
     var req = body ? JSON.parse(body) : {};
     var action = String(req.action || '');
 

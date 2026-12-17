@@ -462,3 +462,17 @@ html.svep-oppen .svep-panel { transform: translateY(0); }
 .svep-fot .knapp svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .svep-synk { flex: 1 0 100%; color: var(--dov); font-size: 12.5px; }
 @media (prefers-reduced-motion: reduce) { .svep-panel, .svep-bak { transition: none; } }
+/* Ekonomi: Budget och plan */
+.eb-plan { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+.eb-plan label, #eb-verktyg label { display: flex; flex-direction: column; gap: 5px; color: var(--dov); font-size: 12px; }
+#eb-verktyg .calc label { flex-direction: row; align-items: center; }
+#eb-verktyg .calc .sp { flex: 1; }
+#eb-kpi { margin-top: 12px; }
+.eb-plan input, .eb-extra-rad input, .eb-kat input.eb-lim { background: rgba(0,0,0,.25); color: var(--text); border: 1px solid var(--meny-kant); border-radius: 10px; padding: 7px 10px; font: 500 13px Inter, sans-serif; box-sizing: border-box; }
+.eb-plan input { width: 100%; }
+.eb-extra-rad { display: grid; grid-template-columns: 1fr 120px auto; gap: 6px; margin-bottom: 6px; }
+.eb-kat input.eb-lim { width: 110px; text-align: right; }
+.eb-bar-td { min-width: 140px; width: 22%; }
+.eb-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.07); overflow: hidden; }
+.eb-bar i { display: block; height: 100%; width: 0; background: var(--good); border-radius: 4px; transition: width .6s cubic-bezier(.2,.8,.2,1); }
+.eb-bar i.nara { background: var(--gul); } .eb-bar i.over { background: var(--bad); }
