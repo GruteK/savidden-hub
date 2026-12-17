@@ -588,10 +588,15 @@ html[data-tema="ljus"] :is(.svep-handtag, .svep-panel, .kp, .rull) { box-shadow:
 .tema-knapp-prov { width: 12px; height: 12px; background: linear-gradient(135deg, #2a2a2a, #0f0f0f); }
 html[data-tema="ljus"] .tema-knapp-prov { background: linear-gradient(135deg, #ffffff, #d5d9de); }
 html[data-tema="dyn"] .tema-knapp-prov { background: conic-gradient(var(--dA), var(--dB), var(--dC), var(--dA)); }
-@media (max-width: 1400px) { .tema-knapp-namn { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+/* Tema-knappen visar bara färgprovet; namnet finns för skärmläsare */
+@media (min-width: 0) { .tema-knapp-namn { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 /* Tätare meny på smalare skärmar så att flikar, avdelning och tema får plats (Ekonomi har många flikar) */
 @media (max-width: 1400px) { .meny .sida > * + *::before { margin: 0 12px; } .meny .sida.hoger { padding-left: 12px; } .meny .sida.hoger::before { margin-right: 12px; } .meny .sida.hoger > * + *::before { margin: 0 9px; } }
 @media (max-width: 1250px) { .meny .sida > * + *::before { margin: 0 8px; } .meny { padding: 0 16px; } }
 @media (max-width: 1300px) { .meny .mv { letter-spacing: 1px; } }
 @media (max-width: 1200px) { .meny .mv { font-size: 10.5px; letter-spacing: .8px; } .meny .mv svg:not(.pil) { display: none; } }
 @media (max-width: 1250px) { .meny .sida.hoger { padding-left: 14px; } .meny .sida.hoger::before { margin-right: 8px; } }
+/* Ekonomi har sex flikar: komprimera tidigare */
+@media (max-width: 1520px) { body.eko .meny .mv { letter-spacing: .9px; } body.eko .meny .sida > * + *::before { margin: 0 10px; } }
+@media (max-width: 1380px) { body.eko .meny .mv { font-size: 10.5px; letter-spacing: .5px; } body.eko .meny .sida > * + *::before { margin: 0 7px; } body.eko .logga { margin-right: 14px; } }
+@media (max-width: 1250px) { body.eko .meny .mv { font-size: 10px; letter-spacing: .3px; } body.eko .meny .sida > * + *::before { margin: 0 5px; } }
