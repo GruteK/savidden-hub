@@ -22,7 +22,7 @@ function feedSummary_(params) {
   if (Number(params.v) !== 1) return apiSummary_();
   var include = Array.isArray(params.include) ? params.include : [];
   var opts = {};
-  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
+  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
   var data = feedBuildV1_(opts);
   if (params.since && params.since === data.version) return { notModified: true, version: data.version };
   return data;
@@ -80,6 +80,10 @@ function feedBuildV1_(opts) {
   if (opts.history) out.history = feedHistoryBlock_();
   if (opts.cards) out.cards = feedCards_(out);
   if (opts.prognos) out.prognos = feedPrognos_(todayStr, month);
+  // Ronnys användning av plattan (Ronny.js), läses ur Ronnyhubs arkiv utan att något skrivs dit.
+  if (opts.ronny) {
+    try { out.ronny = feedRonny_(); } catch (e) { out.ronny = null; out.errors = Object.assign(out.errors || {}, { ronny: { code: 'unavailable', message: 'Ronnyhubs data svarar inte' } }); }
+  }
   // Månadens budget (avdelningen Ekonomi). På som standard sedan ekonomidatan bekräftats (2026-12-16); FEED_EKONOMI=0
   // stänger av. FEED_KEY ger då även ekonomisiffror: bara summor och högst tre kategorinamn, aldrig enskilda köp.
   if (opts.budget) {
