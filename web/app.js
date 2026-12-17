@@ -589,6 +589,7 @@
       else if (state.view === 'prices') renderPrices();
       else if (state.view === 'history') renderHistory();
       else if (state.view === 'analys' && window.HubAnalys) window.HubAnalys.render(core);
+      if (state.view === 'now' && window.HubOversikt) window.HubOversikt.render(core);
       if (window.HubInsikt) window.HubInsikt.render(state.view, core);
       if (window.HubKort) HubKort.layout(state.view);
       $('ts-nu').textContent = (window.HubKort ? HubKort.textSidaNu(state.view) : 100) + ' %';

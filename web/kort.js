@@ -11,6 +11,8 @@
   'use strict';
 
   var GAP = 16, HDR = 54;
+  // Standard textstorlek (Niklas 2026-12-17: mindre som standard, går att ändra per kort och flik)
+  var TS = 90;
   var IK = {
     blixt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
     sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -51,11 +53,14 @@
   }
 
   /* ---------- Sparat läge ---------- */
-  function nyckel(vy, kol) { return 'hub:kort2:' + vy + ':' + kol; }
+  // data-lv på sektionen: höjs när en fliks standardlayout görs om, så att gamla sparade platser inte gäller längre
+  function lv(vy) { var v = vyer[vy]; return v && v.rot.dataset.lv ? ':' + v.rot.dataset.lv : ''; }
+  function nyckel(vy, kol) { return 'hub:kort2:' + vy + lv(vy) + ':' + kol; }
   function las(vy, kol) {
     try {
       var s = localStorage.getItem(nyckel(vy, kol));
       if (s) return JSON.parse(s) || {};
+      if (lv(vy)) return {};
       // Flytta en sparad layout från det gamla rutnätet (hela rader) till halva rader
       var gammal = JSON.parse(localStorage.getItem('hub:kort:' + vy + ':' + kol) || 'null');
       if (!gammal) return {};
@@ -216,7 +221,7 @@
       var kr = k.querySelector('.kort-rub');
       if (gg.rub) { if (kr.textContent !== gg.rub) kr.textContent = gg.rub; k.dataset.egen = '1'; }
       else if (k.dataset.egen) { kr.textContent = k.dataset.rubrik || ''; delete k.dataset.egen; }
-      k.style.setProperty('--ts', (gg.ts || 100) / 100);
+      k.style.setProperty('--ts', (gg.ts || TS) / 100);
       k.dataset.vald = gg.lay || '';
       k.classList.toggle('ihop', p.min);
       k.classList.toggle('folj', p.h === 'a');
@@ -420,9 +425,9 @@
       var ts = document.createElement('div');
       ts.className = 'kp-val';
       ts.innerHTML = '<button type="button">A−</button><span></span><button type="button">A+</button>';
-      ts.querySelector('span').textContent = (gg.ts || 100) + ' %';
-      ts.children[0].addEventListener('click', function () { gg.ts = Math.max(70, (gg.ts || 100) - 10); verkst(); rita(); });
-      ts.children[2].addEventListener('click', function () { gg.ts = Math.min(160, (gg.ts || 100) + 10); verkst(); rita(); });
+      ts.querySelector('span').textContent = (gg.ts || TS) + ' %';
+      ts.children[0].addEventListener('click', function () { gg.ts = Math.max(70, (gg.ts || TS) - 10); verkst(); rita(); });
+      ts.children[2].addEventListener('click', function () { gg.ts = Math.min(160, (gg.ts || TS) + 10); verkst(); rita(); });
       var bort = document.createElement('button');
       bort.type = 'button';
       bort.className = 'knapp fara';
@@ -500,7 +505,7 @@
 
   /** Textstorlek för hela fliken: sätter alla kort på fliken och nollar kortens egna. */
   function textSida(vy, steg) {
-    var g = gemensamt(vy), v = vyer[vy], nu = (g._sida || 100) + steg * 10;
+    var g = gemensamt(vy), v = vyer[vy], nu = (g._sida || TS) + steg * 10;
     nu = Math.max(70, Math.min(160, nu));
     g._sida = nu;
     v.ordning.forEach(function (id) { g[id] = g[id] || {}; g[id].ts = nu; });
@@ -508,7 +513,7 @@
     layout(vy); onAndrad(vy);
     return nu;
   }
-  function textSidaNu(vy) { return gemensamt(vy)._sida || 100; }
+  function textSidaNu(vy) { return gemensamt(vy)._sida || TS; }
   function layoutVal(vy, id) { return (gemensamt(vy)[id] || {}).lay || ''; }
 
   window.HubKort = {
