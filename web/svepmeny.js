@@ -94,6 +94,7 @@
       k.addEventListener('click', function () { stang(); b.click(); });
       fot.appendChild(k);
     });
+    if (window.HubTema) delar.push(window.HubTema.svepDel());
     if (fot.children.length) delar.push(fot);
     inne.replaceChildren.apply(inne, delar);
   }

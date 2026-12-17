@@ -1,0 +1,158 @@
+/* Teman för alla avdelningar (Niklas 2026-12-17): Mörk (som förut), Ljus och Dynamisk, där bakgrunden
+ * pendlar mjukt mellan färger man väljer själv. Väljs i menyn bredvid Avdelning (och i svepmenyn på mobilen).
+ * Laddas i <head> utan defer så att rätt tema sitter innan sidan ritas (ingen blinkning).
+ * Sparas i localStorage: hub:tema = mork|ljus|dyn, hub:tema:farger = ["#rrggbb", ...]. */
+(function () {
+  'use strict';
+  var NYCKEL = 'hub:tema', FNYCKEL = 'hub:tema:farger';
+  var TEMAN = [
+    { id: 'mork', namn: 'Mörk' },
+    { id: 'ljus', namn: 'Ljus' },
+    { id: 'dyn', namn: 'Dynamisk' }
+  ];
+  var STD = ['#3CC8B4', '#6AA6FF', '#B06AFF', '#F5B83D'];
+  var BYTE_MS = 9000;
+  var rot = document.documentElement;
+  var lugn = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+
+  function las(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function spara(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* privat läge */ } }
+  function hex(v) { return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v); }
+
+  function tema() { var t = las(NYCKEL); return TEMAN.some(function (x) { return x.id === t; }) ? t : 'mork'; }
+  function farger() {
+    var f; try { f = JSON.parse(las(FNYCKEL) || 'null'); } catch (e) { f = null; }
+    f = Array.isArray(f) ? f.filter(hex).slice(0, 4) : [];
+    return f.length >= 2 ? f : STD.slice();
+  }
+
+  /* ---------- Dynamisk: byt färgpar med jämna mellanrum, CSS gör övergången (@property --dA/--dB/--dC) ---------- */
+  var tick = null, steg = 0;
+  function satsFarger() {
+    var f = farger(), n = f.length;
+    rot.style.setProperty('--dA', f[steg % n]);
+    rot.style.setProperty('--dB', f[(steg + 1) % n]);
+    rot.style.setProperty('--dC', f[(steg + 2) % n]);
+  }
+  function startaDyn() {
+    stoppaDyn();
+    steg = 0; satsFarger();
+    if (lugn.matches) return; // reducerad rörelse: färgerna står still
+    tick = setInterval(function () { if (document.hidden) return; steg++; satsFarger(); }, BYTE_MS);
+  }
+  function stoppaDyn() {
+    if (tick) clearInterval(tick); tick = null;
+    ['--dA', '--dB', '--dC'].forEach(function (p) { rot.style.removeProperty(p); });
+  }
+
+  function anvand(t) {
+    rot.setAttribute('data-tema', t);
+    var m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', t === 'ljus' ? '#f2f3f5' : '#0f0f0f');
+    if (t === 'dyn') startaDyn(); else stoppaDyn();
+    markera(t);
+  }
+  function markera(t) {
+    document.querySelectorAll('[data-tema-val]').forEach(function (b) {
+      var p = b.getAttribute('data-tema-val') === t;
+      b.classList.toggle('aktiv', p); b.setAttribute('aria-checked', String(p));
+    });
+    document.querySelectorAll('.tema-farger').forEach(function (e) { e.hidden = t !== 'dyn'; });
+    document.querySelectorAll('.tema-knapp-namn').forEach(function (e) {
+      e.textContent = TEMAN.filter(function (x) { return x.id === t; })[0].namn;
+    });
+  }
+  function valj(t) { spara(NYCKEL, t); anvand(t); }
+
+  anvand(tema());
+
+  /* ---------- Väljaren (samma byggsten i toppmenyn och i svepmenyn) ---------- */
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  function valjare(radKlass) {
+    var box = el('div', 'tema-val');
+    box.setAttribute('role', 'radiogroup'); box.setAttribute('aria-label', 'Tema');
+    TEMAN.forEach(function (x) {
+      var b = el('button', radKlass + ' tema-' + x.id);
+      b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('data-tema-val', x.id);
+      b.appendChild(el('span', 'tema-prov'));
+      b.appendChild(el('span', 'tema-namn', x.namn));
+      b.addEventListener('click', function (e) { e.stopPropagation(); valj(x.id); });
+      box.appendChild(b);
+    });
+    // Färgerna för Dynamisk: fyra rutor man klickar på för att välja färg
+    var fb = el('div', 'tema-farger');
+    fb.appendChild(el('span', 'tema-farger-rub', 'Färger'));
+    var rad = el('div', 'tema-farger-rad');
+    farger().concat(STD).slice(0, 4).forEach(function (f, i) {
+      var lab = el('label', 'tema-farg');
+      var inp = el('input'); inp.type = 'color'; inp.value = f.toLowerCase();
+      inp.setAttribute('aria-label', 'Färg ' + (i + 1));
+      inp.addEventListener('click', function (e) { e.stopPropagation(); });
+      inp.addEventListener('input', function () {
+        var alla = Array.prototype.map.call(rad.querySelectorAll('input'), function (x) { return x.value; });
+        spara(FNYCKEL, JSON.stringify(alla));
+        document.querySelectorAll('.tema-farger-rad').forEach(function (r) {
+          if (r !== rad) r.querySelectorAll('input').forEach(function (x, j) { x.value = alla[j]; });
+        });
+        if (tema() === 'dyn') satsFarger();
+      });
+      lab.appendChild(inp);
+      rad.appendChild(lab);
+    });
+    var aterst = el('button', 'tema-aterst', 'Standard');
+    aterst.type = 'button';
+    aterst.addEventListener('click', function (e) {
+      e.stopPropagation();
+      spara(FNYCKEL, JSON.stringify(STD));
+      document.querySelectorAll('.tema-farger-rad').forEach(function (r) { r.querySelectorAll('input').forEach(function (x, j) { x.value = STD[j].toLowerCase(); }); });
+      if (tema() === 'dyn') satsFarger();
+    });
+    rad.appendChild(aterst);
+    fb.appendChild(rad);
+    box.appendChild(fb);
+    return box;
+  }
+
+  function toppmeny() {
+    var avd = document.querySelector('.menyrad .avdgrupp');
+    if (!avd || document.querySelector('.temagrupp')) return;
+    var g = el('div', 'avdgrupp temagrupp');
+    var knapp = el('button', 'mv avd tema-knapp');
+    knapp.type = 'button'; knapp.setAttribute('aria-haspopup', 'true'); knapp.setAttribute('aria-expanded', 'false');
+    knapp.title = 'Byt tema';
+    knapp.appendChild(el('span', 'tema-prov tema-knapp-prov'));
+    knapp.appendChild(el('span', 'tema-knapp-namn'));
+    var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
+    s.setAttribute('class', 'pil'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', 'm6 9 6 6 6-6');
+    s.appendChild(p); knapp.appendChild(s);
+    var rull = el('div', 'rull tema-rull');
+    rull.appendChild(valjare('rv'));
+    rull.addEventListener('click', function (e) { e.stopPropagation(); });
+    g.append(knapp, rull);
+    avd.after(g);
+    function satt(ut) { g.classList.toggle('oppen', ut); knapp.setAttribute('aria-expanded', String(ut)); }
+    knapp.addEventListener('click', function (e) { e.stopPropagation(); satt(!g.classList.contains('oppen')); });
+    document.addEventListener('click', function (e) { if (!g.contains(e.target)) satt(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') satt(false); });
+    markera(tema());
+  }
+
+  if (lugn.addEventListener) lugn.addEventListener('change', function () { if (tema() === 'dyn') startaDyn(); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', toppmeny); else toppmeny();
+  // Andra flikar/fönster byter med
+  window.addEventListener('storage', function (e) { if (e.key === NYCKEL || e.key === FNYCKEL) anvand(tema()); });
+
+  window.HubTema = {
+    tema: tema,
+    valj: valj,
+    /* Svepmenyn: rubrik + väljare */
+    svepDel: function () {
+      var d = el('div', 'svep-tema');
+      d.appendChild(el('div', 'svep-rub', 'Tema'));
+      d.appendChild(valjare('svep-tema-knapp'));
+      setTimeout(function () { markera(tema()); }, 0);
+      return d;
+    }
+  };
+})();
