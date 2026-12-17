@@ -1,6 +1,6 @@
 // Cachar bara appens egna filer. API-svar cachas aldrig här (de sparas per partition i appen).
-var CACHE = 'savidden-shell-v26';
-var SHELL = ['./', 'index.html', 'styles.css?v=26', 'app.js?v=26', 'diagram.js?v=26', 'kort.js?v=26', 'analys.js?v=26', 'oversikt.js?v=26', 'insikt.js?v=26', 'logga.js?v=26', 'icons/logo-anim.svg?v=1', 'admin.js?v=26', 'ekonomi.html', 'svepmeny.js?v=26', 'avdelningar.js?v=26', 'ekonomi.js?v=26', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2', 'config.js?v=26', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.svg', 'icons/icon-192.png'];
+var CACHE = 'savidden-shell-v27';
+var SHELL = ['./', 'index.html', 'styles.css?v=27', 'app.js?v=27', 'diagram.js?v=27', 'kort.js?v=27', 'analys.js?v=27', 'oversikt.js?v=27', 'insikt.js?v=27', 'logga.js?v=27', 'icons/logo-anim.svg?v=1', 'admin.js?v=27', 'ekonomi.html', 'svepmeny.js?v=27', 'avdelningar.js?v=27', 'ekonomi.js?v=27', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2', 'config.js?v=27', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));

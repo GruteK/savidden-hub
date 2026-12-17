@@ -683,8 +683,138 @@
     if (g === 'ny') { var f = $('er-innehall').querySelector('table.eko-regler input'); if (f) f.focus(); }
   });
 
+  /* ---------- Budget och plan (gamla appens flik Budget) ---------- */
+  var bud = { inst: null, manad: null, andrad: false, laddar: false };
+  function ymAdd(ym, n) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + ('0' + (m + 1)).slice(-2); }
+  function parseKr(t) { var x = String(t || '').replace(/kr/gi, '').replace(/[\s\u00a0]/g, '').replace(/[\u2212\u2013]/g, '-').replace(',', '.'); return /^-?\d+(\.\d+)?$/.test(x) ? parseFloat(x) : null; }
+  function hushallRader() { var t = state.d.trans, out = []; if (!t) return out; t.personer.forEach(function (p) { out = out.concat(p.rader); }); return out.concat(t.gemensam); }
+  function budgetData(manad) {
+    var rader = hushallRader(), senast = rader.reduce(function (a, r) { return r[0] > a ? r[0] : a; }, ''), nu = senast.slice(0, 7) || new Date().toISOString().slice(0, 7);
+    var ankare = manad > nu ? nu : manad, forra = [ymAdd(ankare, -1), ymAdd(ankare, -2), ymAdd(ankare, -3)];
+    var spent = {}, snitt = {}, ink = {};
+    rader.forEach(function (r) {
+      if (r[10]) return;
+      var m = r[0].slice(0, 7);
+      if (r[4] === 'Inkomst' && forra.indexOf(m) >= 0) ink[m] = (ink[m] || 0) + r[5];
+      if (r[4] !== 'Utgift') return;
+      if (m === manad) spent[r[3]] = (spent[r[3]] || 0) - r[5];
+      if (forra.indexOf(m) >= 0) snitt[r[3]] = (snitt[r[3]] || 0) - r[5] / 3;
+    });
+    var im = Object.keys(ink);
+    return { spent: spent, snitt: snitt, ink: im.length ? im.reduce(function (a, m) { return a + ink[m]; }, 0) / im.length : 0, inkN: im.length, nu: nu };
+  }
+  function laddaBudget() {
+    if (bud.laddar) return; bud.laddar = true;
+    api('ekoBudgetInst').then(function (b) { bud.laddar = false; bud.inst = b; bud.andrad = false; renderBudgetPlan(); relayout(); })
+      .catch(function (e) { bud.laddar = false; fill('eb-kpi', [el('p', 'error', e.message)]); });
+  }
+  function extraRad(n, v) {
+    var r = el('div', 'eb-extra-rad'), ni = el('input', 'eb-ex-n'), vi = el('input', 'eb-ex-v'), x = el('button', 'knapp fara', '✕');
+    ni.maxLength = 60; ni.placeholder = 't.ex. Julklappar'; ni.value = n || ''; vi.inputMode = 'decimal'; vi.placeholder = 'belopp'; vi.value = v ? nf(0).format(v) : '';
+    x.type = 'button'; x.title = 'Ta bort'; x.dataset.g = 'bort-extra'; r.append(ni, vi, x); return r;
+  }
+  function renderBudgetPlan() {
+    if (!state.d.trans) return;
+    if (!bud.inst) { fill('eb-kpi', [el('p', 'dov', 'Hämtar budgeten…')]); laddaBudget(); return; }
+    var d0 = budgetData('0000-00'), nu = d0.nu;
+    if (!bud.manad) bud.manad = nu;
+    var sel = $('eb-manad'), man = [];
+    for (var i = -11; i <= 3; i++) man.push(ymAdd(nu, i));
+    sel.replaceChildren.apply(sel, man.reverse().map(function (m) { var o = el('option', null, manNamn(m) + (m > nu ? ' (planering)' : '')); o.value = m; return o; }));
+    sel.value = bud.manad;
+    var B = bud.inst, D = budgetData(bud.manad);
+    $('eb-spar').value = B.sparMal ? nf(0).format(B.sparMal) : '';
+    $('eb-el').value = B.el[bud.manad] ? nf(0).format(B.el[bud.manad]) : '';
+    $('eb-plan-info').textContent = manNamn(bud.manad);
+    fill('eb-extra', (B.extra[bud.manad] || []).map(function (x) { return extraRad(x.n, x.v); }));
+    var kats = {};
+    Object.keys(B.kat).concat(Object.keys(D.spent), Object.keys(D.snitt)).forEach(function (k) { if (k && k !== 'Intern överföring') kats[k] = 1; });
+    var fasta = {}; B.fasta.forEach(function (k) { fasta[k] = 1; });
+    var lista = Object.keys(kats).map(function (k) { return { k: k, lim: B.kat[k] || 0, spent: D.spent[k] || 0, snitt: D.snitt[k] || 0 }; })
+      .sort(function (a, b) { var pa = a.lim ? a.spent / a.lim : -1, pb = b.lim ? b.spent / b.lim : -1; return (pb - pa) || (b.spent - a.spent); });
+    var hr = el('tr');
+    ['Kategori', 'Förbrukat', '', 'Av budget', 'Budget (kr)', 'Kvar', 'Snitt 3 mån'].forEach(function (h, i) { hr.appendChild(el('th', i === 1 || i >= 3 ? 'num' : null, h)); });
+    var rows = [hr];
+    lista.forEach(function (x) {
+      var tr = el('tr'), inp = el('input', 'eb-lim');
+      inp.inputMode = 'decimal'; inp.placeholder = 'ingen'; inp.value = x.lim ? nf(0).format(x.lim) : ''; inp.dataset.k = x.k;
+      inp.dataset.spent = x.spent; inp.dataset.snitt = x.snitt; inp.setAttribute('aria-label', 'Budget ' + x.k);
+      var namn = el('td', null, x.k); if (fasta[x.k]) namn.appendChild(el('span', 'dov small', ' fast'));
+      var bar = el('td', 'eb-bar-td'), stapel = el('div', 'eb-bar'); stapel.appendChild(el('i')); bar.appendChild(stapel);
+      var tdIn = el('td', 'num'); tdIn.appendChild(inp);
+      tr.append(namn, el('td', 'num', kr(x.spent)), bar, el('td', 'num eb-pct'), tdIn, el('td', 'num eb-kvar'), el('td', 'num', x.snitt ? kr(x.snitt) : '–'));
+      rows.push(tr);
+    });
+    $('eb-kat').replaceChildren.apply($('eb-kat'), rows);
+    $('eb-tabell-info').textContent = manNamn(bud.manad) + (bud.manad > nu ? ', planering' : '') + ', mest använt först';
+    bud.D = D; uppdateraBudget();
+    $('eb-spara').disabled = !bud.andrad;
+  }
+  function uppdateraBudget() {
+    var D = bud.D; if (!D) return;
+    var lim = 0, n = 0, spAll = 0;
+    $('eb-kat').querySelectorAll('input.eb-lim').forEach(function (inp) {
+      var tr = inp.closest('tr'), v = parseKr(inp.value), l = v > 0 ? v : 0, s = +inp.dataset.spent, p = l ? s / l * 100 : 0;
+      if (l) { lim += l; n++; }
+      var i = tr.querySelector('.eb-bar i'); i.style.width = Math.min(100, p) + '%'; i.className = p > 100 ? 'over' : p >= 80 ? 'nara' : '';
+      tr.querySelector('.eb-pct').textContent = l ? Math.round(p) + ' %' : '–';
+      var k = tr.querySelector('.eb-kvar'); k.textContent = l ? kr(l - s) : '–'; k.className = 'num eb-kvar' + (l && l - s < 0 ? ' bad' : '');
+    });
+    Object.keys(D.spent).forEach(function (k) { if (k !== 'Intern överföring') spAll += D.spent[k]; });
+    var ex = 0, exn = 0;
+    $('eb-extra').querySelectorAll('.eb-ex-v').forEach(function (i) { var v = parseKr(i.value); if (v > 0) { ex += v; exn++; } });
+    var elb = parseKr($('eb-el').value) || 0, sv = parseKr($('eb-spar').value) || 0, rest = D.ink - sv - lim - ex - elb, kvar = D.ink - sv - spAll;
+    fill('eb-kpi', [
+      card('Snittinkomst per månad', kr(D.ink), D.inkN ? 'snitt över ' + D.inkN + ' månader' : 'inga inkomster hittades', 'good'),
+      card('Budgeterat', kr(lim + elb), (n ? n + ' kategorier med gräns' : 'ingen gräns satt') + (elb ? ' + el ' + kr(elb) : '')),
+      card('Extra utgifter', kr(ex), exn ? exn + (exn === 1 ? ' post' : ' poster') : 'inga extra utgifter'),
+      card('Kvar att fördela', kr(rest), rest < 0 ? 'planen är större än inkomsten' : 'efter sparmål, budget och extra', rest < 0 ? 'bad' : 'good'),
+      card(bud.manad > D.nu ? 'Förbrukat hittills' : 'Förbrukat i ' + manNamn(bud.manad).split(' ')[0], kr(spAll), (kvar < 0 ? 'över ' : 'kvar ') + kr(Math.abs(kvar)) + ' mot inkomst minus sparmål', kvar < 0 ? 'bad' : null)
+    ]);
+  }
+  function budgetAndrad() { bud.andrad = true; $('eb-spara').disabled = false; $('eb-status').textContent = ''; uppdateraBudget(); }
+  $('eb-manad').addEventListener('change', function () {
+    if (bud.andrad && !confirm('Du har osparade ändringar. Byta månad ändå?')) { this.value = bud.manad; return; }
+    bud.manad = this.value; bud.andrad = false; renderBudgetPlan(); relayout();
+  });
+  ['eb-kat', 'eb-extra', 'eb-spar', 'eb-el'].forEach(function (id) { $(id).addEventListener('input', budgetAndrad); });
+  $('eb-extra-ny').addEventListener('click', function () { var r = extraRad(); $('eb-extra').appendChild(r); r.firstChild.focus(); relayout(); });
+  $('eb-extra').addEventListener('click', function (e) { var b = e.target.closest('[data-g="bort-extra"]'); if (b) { b.parentNode.remove(); budgetAndrad(); relayout(); } });
+  $('eb-forslag').addEventListener('click', function () {
+    $('eb-kat').querySelectorAll('input.eb-lim').forEach(function (i) { var a = +i.dataset.snitt; if (!i.value.trim() && a > 0) i.value = nf(0).format(Math.ceil(a / 100) * 100); });
+    budgetAndrad();
+  });
+  function skalaAlla(dir) {
+    var f = 1 + dir * (+$('eb-pct').value) / 100;
+    $('eb-kat').querySelectorAll('input.eb-lim').forEach(function (i) {
+      var v = parseKr(i.value); if (!(v > 0)) return;
+      var r = Math.max(10, Math.round(v * f / 10) * 10); if (r === v) r = Math.max(10, v + dir * 10);
+      i.value = nf(0).format(r);
+    });
+    budgetAndrad();
+  }
+  $('eb-sank').addEventListener('click', function () { skalaAlla(-1); });
+  $('eb-hoj').addEventListener('click', function () { skalaAlla(1); });
+  $('eb-spara').addEventListener('click', function () {
+    var kat = {}, fel = '';
+    $('eb-kat').querySelectorAll('input.eb-lim').forEach(function (i) { var t = i.value.trim(); if (!t) return; var v = parseKr(t); if (v === null || v < 0) fel = i.dataset.k; else if (v > 0) kat[i.dataset.k] = Math.round(v); });
+    // kategorier med budget som inte syns denna månad behålls
+    Object.keys(bud.inst.kat).forEach(function (k) { if (!$('eb-kat').querySelector('input.eb-lim[data-k="' + CSS.escape(k) + '"]')) kat[k] = bud.inst.kat[k]; });
+    var sv = $('eb-spar').value.trim(), elv = $('eb-el').value.trim();
+    if (!fel && sv && !(parseKr(sv) >= 0)) fel = 'Månadssparmål';
+    if (!fel && elv && !(parseKr(elv) >= 0)) fel = 'Planerad elkostnad';
+    if (fel) { $('eb-status').textContent = 'Ogiltigt belopp för ' + fel + '.'; $('eb-status').className = 'small error'; return; }
+    var extra = [];
+    $('eb-extra').querySelectorAll('.eb-extra-rad').forEach(function (r) { var v = parseKr(r.querySelector('.eb-ex-v').value); if (v > 0) extra.push({ n: r.querySelector('.eb-ex-n').value.trim() || 'Extra', v: Math.round(v) }); });
+    var b = $('eb-spara'); b.disabled = true; $('eb-status').textContent = 'Sparar…'; $('eb-status').className = 'small dov';
+    api('ekoSparaBudget', { manad: bud.manad, kat: kat, sparMal: parseKr(sv) || 0, el: parseKr(elv) || 0, extra: extra }).then(function (ny) {
+      bud.inst = ny; bud.andrad = false; $('eb-status').textContent = 'Sparat ✓'; $('eb-status').className = 'small good';
+      api('ekoBudget', { force: true }).then(function (x) { state.d.budget = x; }).catch(function () {});
+    }).catch(function (e) { b.disabled = false; $('eb-status').textContent = e.message; $('eb-status').className = 'small error'; });
+  });
+
   /* ---------- Navigering och filter ---------- */
-  var TITLAR = { eo: 'Ekonomi', et: 'Transaktioner', ek: 'Konton', es: 'Sparande och skatt', ef: 'Företaget', ey: 'Flytt' };
+  var TITLAR = { eo: 'Ekonomi', eb: 'Budget', et: 'Transaktioner', ek: 'Konton', es: 'Sparande och skatt', ef: 'Företaget', ey: 'Flytt' };
   function visaFlik(vy) {
     var b = document.querySelector('button[data-view="' + vy + '"]'); if (!b) return;
     state.view = vy;
@@ -721,6 +851,7 @@
       var v = state.view;
       if (v === 'eo' && state.d.trans) { renderOversikt(); renderBudget(); }
       else if (v === 'et') { renderTrans(); renderRegler(); }
+      else if (v === 'eb') { if (!bud.andrad) renderBudgetPlan(); }
       else if (v === 'ek') { renderKonton(); renderImportSenast(); }
       else if (v === 'es') { renderSparande(); renderSkatt(); }
       else if (v === 'ef') renderForetag();
