@@ -1424,7 +1424,7 @@ function feedSummary_(params) {
   if (Number(params.v) !== 1) return apiSummary_();
   var include = Array.isArray(params.include) ? params.include : [];
   var opts = {};
-  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
+  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
   var data = feedBuildV1_(opts);
   if (params.since && params.since === data.version) return { notModified: true, version: data.version };
   return data;
@@ -1482,6 +1482,10 @@ function feedBuildV1_(opts) {
   if (opts.history) out.history = feedHistoryBlock_();
   if (opts.cards) out.cards = feedCards_(out);
   if (opts.prognos) out.prognos = feedPrognos_(todayStr, month);
+  // Ronnys användning av plattan (Ronny.js), läses ur Ronnyhubs arkiv utan att något skrivs dit.
+  if (opts.ronny) {
+    try { out.ronny = feedRonny_(); } catch (e) { out.ronny = null; out.errors = Object.assign(out.errors || {}, { ronny: { code: 'unavailable', message: 'Ronnyhubs data svarar inte' } }); }
+  }
   // Månadens budget (avdelningen Ekonomi). På som standard sedan ekonomidatan bekräftats (2026-12-16); FEED_EKONOMI=0
   // stänger av. FEED_KEY ger då även ekonomisiffror: bara summor och högst tre kategorinamn, aldrig enskilda köp.
   if (opts.budget) {
@@ -3444,6 +3448,93 @@ function ekoSparaRegler_(params) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// ===== Ronny.js =====
+/**
+ * Ronnys användning av plattan (Niklas 2026-12-17), för GK Launchers widget "Ronnys platta" (feed include "ronny").
+ *
+ * Läser BARA fliken "Analys" i Ronnyhubs kalkylark "Ronnys Hub – data" (samma Google-konto). Ronnyhub ändras aldrig:
+ * arket öppnas bara för läsning och ingenting skrivs dit. Arkets id letas upp via namnet första gången och sparas i
+ * Script Property RONNY_ARK (kan också sättas för hand). Svaret cachas fem minuter.
+ *
+ * Analysrader: id, tid (ms), typ (tid|oppna|tryck|reakt|klar), sida, detalj, sek. Se Ronnyhubs Analys.gs.
+ */
+
+var RONNY_NAMN_ = { meddLista: 'Meddelanden', Aviseringar: 'Aviseringar', 'Idag-rutan': 'Idag', Spelmenyn: 'Spel', Quizlistan: 'Quiz' };
+
+function ronnyArkId_() {
+  var id = prop_('RONNY_ARK');
+  if (id) return id;
+  var it = DriveApp.getFilesByName('Ronnys Hub – data');
+  while (it.hasNext()) {
+    var f = it.next();
+    if (f.getMimeType() === MimeType.GOOGLE_SHEETS && !f.isTrashed()) { id = f.getId(); break; }
+  }
+  if (!id) return '';
+  PropertiesService.getScriptProperties().setProperty('RONNY_ARK', id);
+  return id;
+}
+
+function ronnyNamn_(sida) { return RONNY_NAMN_[sida] || sida || 'Annat'; }
+
+/** Sammanställning med fokus på senaste dygnet, plus en vecka bakåt per dag. */
+function feedRonny_() {
+  return cached_('feed:ronny', 300, function () {
+    var id = ronnyArkId_();
+    if (!id) return null;
+    var sh = SpreadsheetApp.openById(id).getSheetByName('Analys');
+    if (!sh || sh.getLastRow() < 2) return { tom: true };
+    // Bara de senaste raderna behövs (raderna läggs till i tidsordning, ungefär).
+    var n = sh.getLastRow() - 1, start = Math.max(0, n - 4000);
+    var rader = sh.getRange(2 + start, 2, n - start, 5).getValues();   // tid, typ, sida, detalj, sek
+    var nu = Date.now(), dygn = nu - 864e5, tz = 'Europe/Stockholm';
+    var timmar = []; for (var i = 0; i < 24; i++) timmar.push(0);
+    var dagar = {}, dagKey = function (t) { return Utilities.formatDate(new Date(t), tz, 'yyyy-MM-dd'); };
+    for (var d = 6; d >= 0; d--) dagar[dagKey(nu - d * 864e5)] = 0;
+    var saker = {}, reakt = [], klar = [], sek = 0, ggr = 0, senast = 0, oppnat = 0;
+    rader.forEach(function (r) {
+      var t = Number(r[0]), typ = String(r[1]), sida = ronnyNamn_(String(r[2] || '')), det = String(r[3] || ''), s = Number(r[4]) || 0;
+      if (!t || t > nu + 6e4) return;
+      if (typ === 'tid') { var dk = dagKey(t); if (dk in dagar) dagar[dk] += s; }
+      if (t < dygn) return;
+      if (t > senast) senast = t;
+      if (typ === 'tid') {
+        sek += s;
+        // Fördela tiden bakåt från händelsen (den loggas när Ronny lämnar delen), timme för timme.
+        var slut = t, kvar = s;
+        while (kvar > 0 && slut > dygn) {
+          var h = Math.floor((slut - dygn) / 36e5), timStart = dygn + h * 36e5;
+          var del = Math.min(kvar, Math.max(1, (slut - timStart) / 1000));
+          if (h >= 0 && h < 24) timmar[h] += del;
+          kvar -= del; slut = timStart - 1;
+        }
+        var x = saker[sida] || (saker[sida] = { namn: sida, sek: 0, ggr: 0, detalj: {} });
+        x.sek += s;
+        if (det) x.detalj[det] = (x.detalj[det] || 0) + s;
+      } else {
+        ggr++;
+        if (typ === 'oppna') { oppnat++; var y = saker[sida] || (saker[sida] = { namn: sida, sek: 0, ggr: 0, detalj: {} }); y.ggr++; }
+        if (typ === 'reakt' && !/^Öppnade /.test(det)) reakt.push({ t: t, text: det.replace(/^👍 /, 'Gillade ') , sida: sida });
+        if (typ === 'klar') klar.push({ t: t, text: sida + (det ? ': ' + det : '') });
+      }
+    });
+    var lista = Object.keys(saker).map(function (k) {
+      var x = saker[k], top = Object.keys(x.detalj).sort(function (a, b) { return x.detalj[b] - x.detalj[a]; })[0] || '';
+      return { namn: x.namn, sek: Math.round(x.sek), ggr: x.ggr, mest: top };
+    }).filter(function (x) { return x.sek > 0 || x.ggr > 0; })
+      .sort(function (a, b) { return (b.sek - a.sek) || (b.ggr - a.ggr); }).slice(0, 8);
+    reakt.sort(function (a, b) { return b.t - a.t; });
+    klar.sort(function (a, b) { return b.t - a.t; });
+    return {
+      sek: Math.round(sek), handelser: ggr, oppnat: oppnat, senast: senast || null,
+      timmar: timmar.map(function (v) { return Math.round(v); }),          // 24 timmar, äldst först, sista = timmen som pågår
+      saker: lista,
+      reakt: reakt.slice(0, 5).map(function (r) { return { t: r.t, text: r.text }; }),
+      klar: klar.slice(0, 5),
+      vecka: Object.keys(dagar).map(function (k) { return { d: k, sek: Math.round(dagar[k]) }; })
+    };
+  });
 }
 
 // ===== Main.js =====

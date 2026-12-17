@@ -156,3 +156,19 @@ Månadsprognos för gårdens el (bara Tibber, aldrig Victron). `null`-fält när
 ```
 
 Prognosen = hela dagar hittills + snittet för de senaste (upp till 7) hela dagarna × återstående dagar. `ifjol` är samma månad året innan (från arkivet), `null` om färre än 20 dagar finns sparade. `hittillsKr` i `ifjol` räknas till och med samma datum, för en rättvis jämförelse.
+
+## include "ronny" (2026-12-17)
+
+Ronnys användning av plattan, ur fliken Analys i Ronnyhubs ark (bara läsning, Ronnyhub ändras aldrig). Cachas 5 min.
+
+```json
+"ronny": {
+  "sek": 1820, "handelser": 34, "oppnat": 9, "senast": 1796731210323,
+  "timmar": [0, 0, ..., 312],                // senaste 24 timmarna, äldst först, sekunder
+  "saker": [{ "namn": "Meddelanden", "sek": 540, "ggr": 6, "mest": "" }],
+  "reakt": [{ "t": 1796542387839, "text": "Tack till Jessi" }],
+  "klar":  [{ "t": 1796542437879, "text": "Quiz: Resa" }],
+  "vecka": [{ "d": "2026-12-11", "sek": 900 }]
+}
+```
+`null` om arket inte hittas. `{ "tom": true }` om analysen är tom.
