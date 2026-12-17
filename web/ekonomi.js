@@ -13,9 +13,9 @@
 
   /* ---------- Visningsläge (samma som hubben) ---------- */
   function pickMode() {
-    var forced = localStorage.getItem('hub:mode');
+    var forced = localStorage.getItem('hub:mode'), w = window.innerWidth;
+    if (forced === 'desktop' && w < 700) forced = 'mobile'; // datorläget får inte låsa en telefon
     if (forced === 'desktop' || forced === 'tablet' || forced === 'mobile') return forced;
-    var w = window.innerWidth;
     return w < 700 ? 'mobile' : w < 1200 && matchMedia('(pointer: coarse)').matches ? 'tablet' : 'desktop';
   }
   document.documentElement.dataset.mode = pickMode();

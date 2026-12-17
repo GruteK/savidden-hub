@@ -11,14 +11,17 @@
   /* ---------- Visningsläge: dator, surfplatta, mobil ---------- */
   function pickMode() {
     var forced = new URLSearchParams(location.search).get('mode') || localStorage.getItem('hub:mode');
-    if (forced === 'desktop' || forced === 'tablet' || forced === 'mobile') return forced;
     var w = window.innerWidth;
+    // Datorläget får inte låsa en telefon (sidan blev bredare än skärmen), då gäller mobil
+    if (forced === 'desktop' && w < 700) forced = 'mobile';
+    if (forced === 'desktop' || forced === 'tablet' || forced === 'mobile') return forced;
     return w < 700 ? 'mobile' : w < 1200 && matchMedia('(pointer: coarse)').matches ? 'tablet' : 'desktop';
   }
   function applyMode() { document.documentElement.dataset.mode = pickMode(); }
   $('mode-toggle').addEventListener('click', function () {
     var order = ['desktop', 'tablet', 'mobile'];
     var next = order[(order.indexOf(document.documentElement.dataset.mode) + 1) % 3];
+    if (next === 'desktop' && window.innerWidth < 700) next = 'tablet';
     localStorage.setItem('hub:mode', next);
     applyMode(); renderAll();
   });
