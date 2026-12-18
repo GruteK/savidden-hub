@@ -1,6 +1,6 @@
 /* Smarta hem (Niklas 2026-12-18): kort på översikten och fliken Smarta hem, byggt på Nedis/Smart Life (backend Nedis.js).
- * Fliken: "Dagens förbrukning", "Månadens förbrukning" och ett nyckeltalskort per enhet (på/av, watt nu, kWh idag
- * och månad). Ett klick på enhetskortet slår på/av, och kortet animeras när läget byts.
+ * Fliken: kortet "Enheter" med en liten ruta per enhet (på/av-reglage, dimmer, watt nu med mätare, kWh idag och
+ * månad, filter per typ), plus "Dagens förbrukning" och "Månadens förbrukning". Rutan animeras när läget byts.
  * Styrning: BARA enheter som ägaren kryssat i under "Styrning" (backend NEDIS_TILLATNA -> controllable).
  * Stickproppar och brytare får bara slås av/på, och AV kräver ett andra klick (backend kräver confirm), eftersom
  * de kan sitta på frysarna eller djurvärmen. Backend kontrollerar allt igen; knapparna här är bara bekvämlighet.
@@ -125,71 +125,103 @@
     node.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); klick(d); } });
   }
 
-  /* ---------- Ett nyckeltalskort per enhet ---------- */
-  function enhetsKort(d) {
-    var id = 'e-' + d.id, k = document.querySelector('[data-view="smart"] > .kort[data-id="' + id + '"]');
-    if (!k && window.HubKort) {
-      k = el('article', 'kort');
-      k.dataset.id = id; k.dataset.w = '1'; k.dataset.w6 = '2'; k.dataset.h = '1.5'; k.dataset.halv = '1'; /* halv bredd även på mobilen */ k.dataset.ikon = IKON[typ(d)];
-      k.appendChild(el('h2', null, d.name));
-      k.appendChild(el('div', 'smh'));
-      k = HubKort.lagg('smart', k);
-    }
-    return k && k.querySelector('.smh');
+  /* ---------- Kortet "Enheter": alla enheter som små rutor (Niklas 2026-12-18: kompakt, reglage) ---------- */
+  var filter = 'alla', forraW = {};
+  var FILTER = [['alla', 'Alla'], ['lampa', 'Lampor'], ['uttag', 'Stickproppar'], ['sensor', 'Sensorer']];
+  function vaxel(d) {
+    var p = !!pa(d), ber = !!bekrafta[d.id];
+    var b = el('button', 'smh-vaxel' + (p ? ' pa' : '') + (ber ? ' bekrafta' : ''));
+    b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(p));
+    b.setAttribute('aria-label', (p ? 'Stäng av ' : 'Slå på ') + d.name);
+    b.title = ber ? 'Klicka igen för att stänga av' : (p ? 'Stäng av' : 'Slå på');
+    b.disabled = !!vantar[d.id];
+    b.appendChild(el('span', 'smh-vaxel-knopp'));
+    b.addEventListener('click', function (e) { e.stopPropagation(); klick(d); });
+    return b;
   }
-  function ritaEnhet(h, d) {
-    var t = typ(d), p = pa(d), e = wNu(d), l = ljus(d), ber = !!bekrafta[d.id], st = storlek(h);
+  function slider(d, l) {
+    var sl = el('input', 'smh-reglage'); sl.type = 'range'; sl.min = 1; sl.max = 100; sl.value = procent(l);
+    sl.setAttribute('aria-label', 'Ljusstyrka ' + d.name);
+    function fyll() { sl.style.setProperty('--p', sl.value + '%'); }
+    fyll();
+    sl.addEventListener('input', function () { fyll(); var v = sl.closest('.smh-ruta').querySelector('.smh-ruta-tal'); if (v) v.firstChild.textContent = sl.value; });
+    sl.addEventListener('change', function () { dimma(d, Number(sl.value)); });
+    return sl;
+  }
+  function ruta(d, maxW) {
+    var t = typ(d), p = pa(d), e = wNu(d), l = ljus(d), ber = !!bekrafta[d.id];
     var nu = !!(p && d.online), byte = d.id in forra && forra[d.id] !== nu;
     forra[d.id] = nu;
-    var box = el('div', 'smh-enhet typ-' + t + (nu ? ' pa' : '') + (d.online ? '' : ' offline') + (vantar[d.id] ? ' vantar' : '') +
+    var r = el('div', 'smh-ruta typ-' + t + (nu ? ' pa' : '') + (d.online ? '' : ' offline') + (vantar[d.id] ? ' vantar' : '') +
       (ber ? ' bekrafta' : '') + (byte ? (nu ? ' tands' : ' slacks') : ''));
-    // Överst: läge och vad ett klick gör
-    var topp = el('div', 'smh-topp');
-    var lage = el('span', 'smh-status');
-    lage.appendChild(el('span', 'smh-prick'));
-    lage.appendChild(document.createTextNode(!d.online ? 'Offline' : p == null ? (t === 'sensor' ? 'Online' : '–') : p ? 'På' : 'Av'));
-    topp.appendChild(lage);
-    if (d.online && paKod(d)) {
-      topp.appendChild(el('span', 'smh-hint' + (ber ? ' varning' : ''),
-        !d.controllable ? 'Låst' : ber ? 'Klicka igen för att stänga av' : vantar[d.id] ? 'Skickar…' : 'Klicka för ' + (p ? 'av' : 'på')));
-    }
-    box.appendChild(topp);
-    // Mitten: stor ikon och stort tal
-    var mitt = el('div', 'smh-mitt');
-    var stor = ikon(IKON[t]); stor.className = 'smh-storik';
-    mitt.appendChild(stor);
-    var v = el('div', 'smh-varden');
-    var stortText, enhet = '', under = [];
-    if (e != null) { stortText = tal(e, e < 10 ? 1 : 0); enhet = 'W nu'; }
-    else if (t === 'lampa') { if (!d.online) stortText = '–'; else if (p && l) { stortText = String(procent(l)); enhet = '% ljus'; } else stortText = p ? 'Tänd' : 'Släckt'; }
-    else if (t === 'sensor') { var s = sensorDelar(d); stortText = s.shift() || '–'; under = s; }
+    // Rad 1: ikon, namn och läge, reglage
+    var topp = el('div', 'smh-ruta-topp');
+    topp.appendChild(ikon(IKON[t]));
+    var n = el('div', 'smh-ruta-namn');
+    n.appendChild(el('span', 'smh-namn', d.name));
+    var lage = !d.online ? 'Offline' : ber ? 'Klicka igen för att stänga av' : p == null ? (t === 'sensor' ? 'Online' : '') : p ? 'På' : 'Av';
+    n.appendChild(el('span', 'smh-under' + (ber ? ' varning' : ''), lage + (d.online && paKod(d) && !d.controllable ? ' · låst' : '')));
+    topp.appendChild(n);
+    if (d.controllable && d.online && paKod(d)) topp.appendChild(vaxel(d));
+    r.appendChild(topp);
+    // Rad 2: stort tal
+    var stortText, enhet = '', extra = [];
+    if (e != null) { stortText = tal(e, e < 10 ? 1 : 0); enhet = 'W'; }
+    else if (t === 'lampa') { if (!d.online) stortText = '–'; else if (p && l) { stortText = String(procent(l)); enhet = '%'; } else stortText = p ? 'Tänd' : 'Släckt'; }
+    else if (t === 'sensor') { var s = sensorDelar(d); stortText = s.shift() || '–'; extra = s; }
     else stortText = !d.online ? '–' : p ? 'På' : 'Av';
-    var tv = el('div', 'smh-stort', stortText);
+    var tv = el('div', 'smh-ruta-tal', stortText);
     if (enhet) tv.appendChild(el('small', null, ' ' + enhet));
-    v.appendChild(tv);
-    if (under.length) v.appendChild(el('div', 'smh-under', under.join(' · ')));
-    mitt.appendChild(v);
-    box.appendChild(mitt);
-    var forraTal = h.dataset.tal ? Number(h.dataset.tal) : null, nyttTal = window.HubDiagram ? HubDiagram.tal(stortText) : null;
-    // Nederst: förbrukning idag och i månaden
-    if (typeof d.todayKwh === 'number' || typeof d.monthKwh === 'number') {
-      var en = el('div', 'smh-kwh');
-      [['Idag', d.todayKwh], ['Månad', d.monthKwh]].forEach(function (x) {
-        if (typeof x[1] !== 'number') return;
-        var c = el('div'); c.appendChild(el('span', 'smh-kwh-rub', x[0])); c.appendChild(el('b', null, kwh(x[1]))); en.appendChild(c);
-      });
-      box.appendChild(en);
-    } else if (t === 'lampa' && d.controllable && d.online && l && st !== 'liten') {
-      var sl = el('input', 'smh-slider'); sl.type = 'range'; sl.min = 1; sl.max = 100; sl.value = procent(l);
-      sl.setAttribute('aria-label', 'Ljusstyrka ' + d.name);
-      sl.addEventListener('change', function () { dimma(d, Number(sl.value)); });
-      box.appendChild(sl);
+    r.appendChild(tv);
+    if (window.HubDiagram && e != null && forraW[d.id] != null && forraW[d.id] !== e) HubDiagram.rakna(tv, forraW[d.id]);
+    if (e != null) forraW[d.id] = e;
+    // Rad 3: dimmer, effektmätare eller sensorvärden
+    if (t === 'lampa' && l && d.controllable && d.online) r.appendChild(slider(d, l));
+    else if (e != null) {
+      var m = el('div', 'smh-matare'), f = el('div', 'smh-matare-fyll');
+      f.style.width = (maxW ? Math.max(e > 0 ? 3 : 0, e / maxW * 100) : 0) + '%';
+      m.appendChild(f); r.appendChild(m);
     }
-    klickbar(box, d);
-    var kortEl = h.closest('.kort');
-    if (kortEl) kortEl.classList.toggle('smh-pa', nu);
-    h.replaceChildren(box);
-    if (window.HubDiagram && nyttTal != null && nyttTal !== forraTal) { HubDiagram.rakna(tv, forraTal); h.dataset.tal = nyttTal; }
+    if (typeof d.todayKwh === 'number' || typeof d.monthKwh === 'number') {
+      var k = [];
+      if (typeof d.todayKwh === 'number') k.push('idag ' + kwh(d.todayKwh));
+      if (typeof d.monthKwh === 'number') k.push('mån ' + kwh(d.monthKwh));
+      r.appendChild(el('div', 'smh-ruta-kwh', k.join(' · ')));
+    } else if (extra.length) r.appendChild(el('div', 'smh-ruta-kwh', extra.join(' · ')));
+    return r;
+  }
+  function ritaEnheter(h) {
+    if (!h) return;
+    // Rita inte om medan ett reglage dras
+    var aktiv = document.activeElement;
+    if (aktiv && aktiv.classList && aktiv.classList.contains('smh-reglage') && h.contains(aktiv)) return;
+    h.replaceChildren();
+    if (!data) { h.appendChild(el('p', 'muted', fel || 'Hämtar enheterna…')); return; }
+    var lista = enheter();
+    var huv = el('div', 'smh-enh-huv');
+    var sum = el('div', 'smh-info');
+    var styrs = lista.filter(function (d) { return d.controllable; }).length;
+    [[lista.filter(function (d) { return d.online && pa(d); }).length, 'på'], [lista.filter(function (d) { return !d.online; }).length, 'offline'], [styrs, 'styrbara']].forEach(function (x) {
+      var c = el('div', 'smh-info-del'); c.appendChild(el('b', null, String(x[0]))); c.appendChild(el('span', null, x[1])); sum.appendChild(c);
+    });
+    huv.appendChild(sum);
+    var seg = el('div', 'seg smh-filter');
+    FILTER.forEach(function (f) {
+      var antal = f[0] === 'alla' ? lista.length : lista.filter(function (d) { return typ(d) === f[0]; }).length;
+      if (!antal && f[0] !== 'alla') return;
+      var b = el('button', f[0] === filter ? 'active' : null, f[1] + ' ' + antal); b.type = 'button';
+      b.addEventListener('click', function () { filter = f[0]; ritaEnheter(h); if (window.HubKort) HubKort.layout('smart'); });
+      seg.appendChild(b);
+    });
+    huv.appendChild(seg);
+    h.appendChild(huv);
+    var visa = lista.filter(function (d) { return filter === 'alla' || typ(d) === filter || (filter === 'sensor' && typ(d) === 'ovrigt'); });
+    var maxW = Math.max.apply(null, [1].concat(lista.map(function (d) { return wNu(d) || 0; })));
+    var g = el('div', 'smh-rutor');
+    visa.forEach(function (d) { g.appendChild(ruta(d, maxW)); });
+    h.appendChild(g);
+    h.appendChild(el('p', 'muted small', (styrs ? 'Använd reglagen för att slå på och av. ' : 'Välj under Styrning vilka enheter som får slås på och av härifrån. ') + 'Uppdaterat ' + klock(data.t) + '.'));
+    feltext(h);
   }
 
   /* ---------- Dagens och månadens förbrukning ---------- */
@@ -237,27 +269,9 @@
   }
 
   function ritaFlik() {
-    var lista = enheter();
-    var info = kort('smart', 'info');
-    if (info) {
-      info.replaceChildren();
-      if (!data) info.appendChild(el('p', 'muted', fel || 'Hämtar enheterna…'));
-      else {
-        var styrs = lista.filter(function (d) { return d.controllable; }).length;
-        var off = lista.filter(function (d) { return !d.online; }).length;
-        var pa_ = lista.filter(function (d) { return d.online && pa(d); }).length;
-        var rad = el('div', 'smh-info');
-        [[String(lista.length), 'enheter'], [String(pa_), 'är på'], [String(off), 'offline'], [String(styrs), 'kan styras']].forEach(function (x) {
-          var c = el('div', 'smh-info-del'); c.appendChild(el('b', null, x[0])); c.appendChild(el('span', null, x[1])); rad.appendChild(c);
-        });
-        info.appendChild(rad);
-        info.appendChild(el('p', 'muted small', (styrs ? 'Klicka på ett enhetskort för att slå på eller av. ' : 'Välj under Styrning vilka enheter som får slås på och av härifrån. ') + 'Uppdaterat ' + klock(data.t) + '.'));
-      }
-      feltext(info);
-    }
+    ritaEnheter(kort('smart', 'enheter'));
     ritaForbrukning(kort('smart', 'dag'), 'todayKwh', 'Räknas från effekten var femte minut sedan midnatt.');
     ritaForbrukning(kort('smart', 'manad'), 'monthKwh', 'Avslutade dagar ur arket nedis_dag plus idag.');
-    lista.forEach(function (d) { var h = enhetsKort(d); if (h) ritaEnhet(h, d); });
   }
   function feltext(h) {
     if (!fel) return;
