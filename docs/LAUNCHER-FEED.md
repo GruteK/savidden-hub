@@ -196,3 +196,7 @@ Bara läsning. `styr` är sant bara för enheter som ägaren kryssat i under Sty
 `{ action: "styr", feedKey, params: { id, commands: [{ code, value }], confirm? } }` styr EN ikryssad enhet.
 Bara `switch_led`, `switch`, `switch_1..4`, `bright_value`, `bright_value_v2`. En stickpropp stängs bara av med
 `confirm: true`. Högst 60 kommandon per 10 min. Script Property `FEED_STYR=0` stänger av vägen helt.
+
+`{ action: "kamera", feedKey, params: { id, type: "hls"|"rtsp" } }` ger `{ url, type, name }`, en tillfällig adress till
+livebilden. Bara kameror som är ikryssade under Bild i hubben (`NEDIS_KAMEROR`, i feeden `typ: "kamera", bild: true`).
+Högst 40 per 10 min. `FEED_KAMERA=0` stänger av.
