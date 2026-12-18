@@ -3,7 +3,7 @@
  * Används av åtgärden "status" (kräver inloggning).
  */
 
-var STATUS_SOURCES_ = ['Tibber', 'VRM'];
+var STATUS_SOURCES_ = ['Tibber', 'VRM', 'Nedis'];
 
 function apiStatus_() {
   var props = PropertiesService.getScriptProperties();
@@ -12,6 +12,7 @@ function apiStatus_() {
     var h = sourceHealth_(s);
     sources[s] = {
       configured: s === 'Tibber' ? !!props.getProperty('TIBBER_TOKEN')
+        : s === 'Nedis' ? !!props.getProperty('NEDIS_AUTH')
         : !!(props.getProperty('VRM_TOKEN') && props.getProperty('VRM_INSTALLATION_ID')),
       ok: h.ok === undefined ? null : h.ok,
       lastOk: h.lastOk || null,

@@ -17,7 +17,9 @@ var ADMIN_KEYS_ = Object.freeze({
   FEED_KEY: { label: 'Nyckel för launcher-feeden', secret: true, re: /^\S{32,200}$/, generate: true },
   GITHUB_TOKEN: { label: 'GitHub-token (bara läsrätt)', secret: true, re: /^(github_pat_|ghp_)[\w]{20,300}$/ },
   LAUNCHER_ADMIN_URL: { label: 'GK Launchers admin-backend', re: /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/ },
-  LAUNCHER_BUILD_KEY: { label: 'Byggnyckel till GK Launcher', secret: true, re: /^\S{32,200}$/ }
+  LAUNCHER_BUILD_KEY: { label: 'Byggnyckel till GK Launcher', secret: true, re: /^\S{32,200}$/ },
+  NEDIS_USER_CODE: { label: 'Smart Life användarkod (för Nedis-inloggning)', re: /^[A-Za-z0-9]{4,40}$/ },
+  NEDIS_TILLATNA: { label: 'Nedis-enheter som får styras (id, kommaseparerade)', re: /^[A-Za-z0-9]{6,40}(,[A-Za-z0-9]{6,40}){0,49}$/ }
 });
 
 function requireAdminUnlocked_(session) {
