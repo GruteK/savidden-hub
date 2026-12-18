@@ -57,6 +57,7 @@ var OWNER_ACTIONS_ = Object.freeze({
   nedisDevices: function (params, session) { requireOwner_(session); return nedisDevices_(); },
   nedisSet: function (params, session) { requireOwner_(session); return nedisSet_(params); },
   nedisTillatna: function (params, session) { requireOwner_(session); return nedisTillatna_(); },
+  nedisSattDolda: function (params, session) { requireOwner_(session); return nedisSattDolda_(params, session); },
   nedisSattTillatna: function (params, session) { requireOwner_(session); return nedisSattTillatna_(params, session); },
   nedisLoginStart: function (params, session) { requireOwner_(session); return nedisLoginStart_(params.userCode); },
   nedisLoginCheck: function (params, session) { requireOwner_(session); return nedisLoginCheck_(); }
