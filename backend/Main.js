@@ -5,6 +5,7 @@
  *  - Varje anrop utom "login" och "summary" kräver en giltig enhetsnyckel (se Auth.js).
  *  - "summary" kräver FEED_KEY och returnerar bara en liten sammanfattning.
  *  - "jobb" kräver FEED_KEY och skriver bara rader i arket "Att göra – jobb" (Jobb.js).
+ *  - "kamera" kräver FEED_KEY och ger bara en tillfällig videoadress för ikryssade kameror. FEED_KAMERA=0 stänger av.
  *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
  *  - Endast åtgärderna i OWNER_ACTIONS_ finns. Inget styr Victron eller Tibber.
  *  - Interna funktioner slutar på "_" så att de inte kan köras som publika funktioner.
@@ -94,6 +95,11 @@ function doPost(e) {
       return json_({ ok: true, data: feedJobb_(req.params) });
     }
 
+    if (action === 'kamera') {
+      // Launcherns kamerawidget: tillfällig videoadress för en ikryssad kamera (Nedis.js, feedKamera_).
+      requireFeedKey_(req.feedKey);
+      return json_({ ok: true, data: feedKamera_(req.params) });
+    }
     if (action === 'styr') {
       // Launcherns Styrning-widget (Niklas 2026-12-18): samma regler som nedisSet, bara ikryssade enheter.
       requireFeedKey_(req.feedKey);

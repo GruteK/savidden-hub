@@ -2824,7 +2824,8 @@ function feedNedis_() {
     if (lampa && s.bright_value_v2 !== undefined) dim = { code: 'bright_value_v2', min: 10, max: 1000, value: Number(s.bright_value_v2) };
     else if (lampa && s.bright_value !== undefined) dim = { code: 'bright_value', min: 25, max: 255, value: Number(s.bright_value) };
     var e = {
-      id: d.id, name: d.name, typ: lampa ? 'lampa' : (NEDIS_UTTAG_CATEGORIES_.indexOf(d.category) !== -1 ? 'uttag' : 'annat'),
+      id: d.id, name: d.name, typ: d.camera ? 'kamera' : lampa ? 'lampa' : (NEDIS_UTTAG_CATEGORIES_.indexOf(d.category) !== -1 ? 'uttag' : 'annat'),
+      bild: !!d.cameraAllowed,
       online: d.online, styr: !!d.controllable && !!onKod, onKod: onKod, on: onKod ? s[onKod] : null, dim: d.controllable ? dim : null
     };
     if (d.powerW !== undefined && d.powerW !== null) {
@@ -2951,6 +2952,23 @@ function nedisKameraTest(namn) {
       console.log(type.toUpperCase() + ': fel ' + e.message);
     }
   });
+}
+
+/**
+ * Livebild till launcherns kamerawidget (Niklas 2026-12-18, FEED_KEY). Samma kontroll som hubbens Visa bild:
+ * bara kameror som ägaren kryssat i (NEDIS_KAMEROR). FEED_KAMERA=0 stänger av vägen. Adressen loggas aldrig.
+ */
+function feedKamera_(params) {
+  if ((prop_('FEED_KAMERA') || '1') !== '1') throw httpError_(403, 'Kameror i launchern är avstängda (FEED_KAMERA)');
+  var cache = CacheService.getScriptCache();
+  var key = 'feed:kamera:' + Math.floor(Date.now() / 600000);
+  var n = Number(cache.get(key) || 0) + 1;
+  if (n > 40) throw httpError_(429, 'För många kameraanrop, vänta en stund');
+  cache.put(key, String(n), 700);
+  params = params && typeof params === 'object' ? params : {};
+  var type = String(params.type || 'hls');
+  if (['hls', 'rtsp'].indexOf(type) === -1) throw httpError_(400, 'Ogiltig videotyp');
+  return nedisKameraStream_({ id: params.id, type: type }, { user: 'launchern' });
 }
 
 // ===== Qrcode.js =====
@@ -6745,6 +6763,7 @@ function feedJobb_(params) {
  *  - Varje anrop utom "login" och "summary" kräver en giltig enhetsnyckel (se Auth.js).
  *  - "summary" kräver FEED_KEY och returnerar bara en liten sammanfattning.
  *  - "jobb" kräver FEED_KEY och skriver bara rader i arket "Att göra – jobb" (Jobb.js).
+ *  - "kamera" kräver FEED_KEY och ger bara en tillfällig videoadress för ikryssade kameror. FEED_KAMERA=0 stänger av.
  *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
  *  - Endast åtgärderna i OWNER_ACTIONS_ finns. Inget styr Victron eller Tibber.
  *  - Interna funktioner slutar på "_" så att de inte kan köras som publika funktioner.
@@ -6834,6 +6853,11 @@ function doPost(e) {
       return json_({ ok: true, data: feedJobb_(req.params) });
     }
 
+    if (action === 'kamera') {
+      // Launcherns kamerawidget: tillfällig videoadress för en ikryssad kamera (Nedis.js, feedKamera_).
+      requireFeedKey_(req.feedKey);
+      return json_({ ok: true, data: feedKamera_(req.params) });
+    }
     if (action === 'styr') {
       // Launcherns Styrning-widget (Niklas 2026-12-18): samma regler som nedisSet, bara ikryssade enheter.
       requireFeedKey_(req.feedKey);

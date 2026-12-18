@@ -460,7 +460,8 @@ function feedNedis_() {
     if (lampa && s.bright_value_v2 !== undefined) dim = { code: 'bright_value_v2', min: 10, max: 1000, value: Number(s.bright_value_v2) };
     else if (lampa && s.bright_value !== undefined) dim = { code: 'bright_value', min: 25, max: 255, value: Number(s.bright_value) };
     var e = {
-      id: d.id, name: d.name, typ: lampa ? 'lampa' : (NEDIS_UTTAG_CATEGORIES_.indexOf(d.category) !== -1 ? 'uttag' : 'annat'),
+      id: d.id, name: d.name, typ: d.camera ? 'kamera' : lampa ? 'lampa' : (NEDIS_UTTAG_CATEGORIES_.indexOf(d.category) !== -1 ? 'uttag' : 'annat'),
+      bild: !!d.cameraAllowed,
       online: d.online, styr: !!d.controllable && !!onKod, onKod: onKod, on: onKod ? s[onKod] : null, dim: d.controllable ? dim : null
     };
     if (d.powerW !== undefined && d.powerW !== null) {
@@ -587,4 +588,21 @@ function nedisKameraTest(namn) {
       console.log(type.toUpperCase() + ': fel ' + e.message);
     }
   });
+}
+
+/**
+ * Livebild till launcherns kamerawidget (Niklas 2026-12-18, FEED_KEY). Samma kontroll som hubbens Visa bild:
+ * bara kameror som ägaren kryssat i (NEDIS_KAMEROR). FEED_KAMERA=0 stänger av vägen. Adressen loggas aldrig.
+ */
+function feedKamera_(params) {
+  if ((prop_('FEED_KAMERA') || '1') !== '1') throw httpError_(403, 'Kameror i launchern är avstängda (FEED_KAMERA)');
+  var cache = CacheService.getScriptCache();
+  var key = 'feed:kamera:' + Math.floor(Date.now() / 600000);
+  var n = Number(cache.get(key) || 0) + 1;
+  if (n > 40) throw httpError_(429, 'För många kameraanrop, vänta en stund');
+  cache.put(key, String(n), 700);
+  params = params && typeof params === 'object' ? params : {};
+  var type = String(params.type || 'hls');
+  if (['hls', 'rtsp'].indexOf(type) === -1) throw httpError_(400, 'Ogiltig videotyp');
+  return nedisKameraStream_({ id: params.id, type: type }, { user: 'launchern' });
 }

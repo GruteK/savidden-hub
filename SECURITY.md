@@ -44,6 +44,7 @@
    - Varje kommando loggas i fliken `logg`. Token finns bara i `NEDIS_AUTH`, och den skickas bara till Tuyas egna
      https-adresser.
    - Launcherns widget Styrning (action `styr`, FEED_KEY) går genom samma kontroller: bara ikryssade enheter, bara av/på och ljusstyrka, stickpropp av bara med bekräftelse, högst 60 kommandon per 10 min. `FEED_STYR=0` stänger av den vägen.
+   - Launcherns kamerawidget (action `kamera`, FEED_KEY) får bara en tillfällig videoadress för kameror som ägaren kryssat i (`NEDIS_KAMEROR`), högst 40 per 10 min. `FEED_KAMERA=0` stänger av.
    - Victron och Tibber nås aldrig härifrån.
 
 Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRNING-SAKERHET.md) och är inte byggd än.
