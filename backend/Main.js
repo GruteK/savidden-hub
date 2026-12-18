@@ -60,7 +60,9 @@ var OWNER_ACTIONS_ = Object.freeze({
   nedisSattDolda: function (params, session) { requireOwner_(session); return nedisSattDolda_(params, session); },
   nedisSattTillatna: function (params, session) { requireOwner_(session); return nedisSattTillatna_(params, session); },
   nedisLoginStart: function (params, session) { requireOwner_(session); return nedisLoginStart_(params.userCode); },
-  nedisLoginCheck: function (params, session) { requireOwner_(session); return nedisLoginCheck_(); }
+  nedisLoginCheck: function (params, session) { requireOwner_(session); return nedisLoginCheck_(); },
+  nedisKameraStream: function (params, session) { requireOwner_(session); return nedisKameraStream_(params, session); },
+  nedisSattKameror: function (params, session) { requireOwner_(session); return nedisSattKameror_(params, session); }
 });
 
 function doGet() {
