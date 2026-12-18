@@ -34,6 +34,7 @@
     sensor: '<path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/>',
     kamera: '<path d="M15 10l5-3v10l-5-3z"/><rect x="2" y="6" width="13" height="12" rx="2"/>',
     varme: '<path d="M5 20V8a2 2 0 0 1 4 0v12M10 20V8a2 2 0 0 1 4 0v12M15 20V8a2 2 0 0 1 4 0v12M3 20h18M7 4c0-1 1-1 1-2M12 4c0-1 1-1 1-2M17 4c0-1 1-1 1-2"/>',
+    spela: '<path d="M7 4v16l13-8z"/>',
     pil: '<path d="m6 9 6 6 6-6"/>'
   };
   function svg(namn) {

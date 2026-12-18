@@ -31,7 +31,7 @@
     if (brand(d)) return 'brand';
     if (LAMPOR.indexOf(d.category) !== -1) return 'lampa';
     if (UTTAG.indexOf(d.category) !== -1) return 'uttag';
-    if (KAMEROR.indexOf(d.category) !== -1 || /cam\b|cam |kamera/i.test(d.name)) return 'kamera';
+    if (d.camera || KAMEROR.indexOf(d.category) !== -1 || /cam\b|cam |kamera/i.test(d.name)) return 'kamera';
     if (VARME.indexOf(d.category) !== -1 || /element|värm|radiator|termostat/i.test(d.name)) return 'varme';
     var s = d.status || {};
     if ('va_temperature' in s || 'temp_current' in s || 'va_humidity' in s || 'humidity_value' in s ||
@@ -207,6 +207,12 @@
       f.style.width = (maxW ? Math.max(e > 0 ? 3 : 0, e / maxW * 100) : 0) + '%';
       m.appendChild(f); r.appendChild(m);
     }
+    if (t === 'kamera' && d.online && d.cameraAllowed) {
+      var kb = el('button', 'smh-kamera-knapp'); kb.type = 'button';
+      kb.appendChild(ikon('spela')); kb.appendChild(el('span', null, 'Visa bild'));
+      kb.addEventListener('click', function (ev) { ev.stopPropagation(); visaKamera(d); });
+      r.appendChild(kb);
+    } else if (t === 'kamera' && d.online) r.appendChild(el('div', 'smh-ruta-kwh', 'Kryssa i Bild under Inställningar'));
     if (typeof d.todayKwh === 'number' || typeof d.monthKwh === 'number') {
       var k = [];
       if (typeof d.todayKwh === 'number') k.push('idag ' + kwh(d.todayKwh));
@@ -215,6 +221,89 @@
     } else if (extra.length) r.appendChild(el('div', 'smh-ruta-kwh', extra.join(' · ')));
     return r;
   }
+  /* ---------- Kamerabild (integrationstråden PR #65: nedisKameraStream ger en tillfällig HLS-adress) ----------
+     Adressen hämtas på nytt varje gång och sparas aldrig (inte i localStorage, inte i loggar). */
+  var hlsLaddar = null;
+  function laddaHls() {
+    if (window.Hls) return Promise.resolve(window.Hls);
+    if (!hlsLaddar) hlsLaddar = new Promise(function (ok, nej) {
+      var sc = document.createElement('script');
+      sc.src = 'vendor/hls.light.min.js?v=1';
+      sc.onload = function () { ok(window.Hls); };
+      sc.onerror = function () { hlsLaddar = null; nej(new Error('Videospelaren kunde inte laddas')); };
+      document.head.appendChild(sc);
+    });
+    return hlsLaddar;
+  }
+  function visaKamera(d) {
+    var bg = el('div', 'kp-bg'), ruta = el('div', 'kp smh-kam');
+    ruta.setAttribute('role', 'dialog'); ruta.setAttribute('aria-label', d.name);
+    var huv = el('div', 'kp-huv'); huv.appendChild(el('b', null, d.name));
+    var x = el('button', 'kp-stang', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Stäng'); huv.appendChild(x);
+    ruta.appendChild(huv);
+    var ram = el('div', 'smh-kam-ram');
+    var video = el('video', 'smh-kam-video');
+    video.muted = true; video.autoplay = true; video.playsInline = true; video.controls = true;
+    video.setAttribute('playsinline', '');
+    var info = el('div', 'smh-kam-info', 'Ansluter till kameran…');
+    ram.append(video, info);
+    ruta.appendChild(ram);
+    ruta.appendChild(el('p', 'muted small', 'Livebild via Smart Life. Ljudet är avstängt från början.'));
+    bg.appendChild(ruta);
+    document.body.appendChild(bg);
+    var hls = null, stangd = false;
+    function felVisa(text, orsak) {
+      if (stangd) return;
+      info.textContent = text; info.hidden = false; ram.classList.add('fel');
+      if (orsak) console.error('Kamera ' + d.name + ':', orsak);
+    }
+    function cspFel(e) {
+      // Visar vilken värd som saknas i CSP (utan själva adressen, den är hemlig)
+      try { console.error('Kamera ' + d.name + ': CSP blockerade ' + e.violatedDirective + ' för ' + new URL(e.blockedURI).host); } catch (x2) { console.error('Kamera: CSP blockerade', e.violatedDirective); }
+      felVisa('Kameran kan inte spelas upp i webbläsaren');
+    }
+    document.addEventListener('securitypolicyviolation', cspFel);
+    function stang() {
+      stangd = true;
+      if (hls) { try { hls.destroy(); } catch (x3) { /* redan stängd */ } hls = null; }
+      video.pause(); video.removeAttribute('src'); video.load();
+      document.removeEventListener('securitypolicyviolation', cspFel);
+      document.removeEventListener('keydown', esc);
+      bg.remove();
+    }
+    function esc(e) { if (e.key === 'Escape') stang(); }
+    x.addEventListener('click', stang);
+    bg.addEventListener('click', function (e) { if (e.target === bg) stang(); });
+    document.addEventListener('keydown', esc);
+    video.addEventListener('playing', function () { info.hidden = true; ram.classList.remove('fel'); });
+    Promise.all([C.api('nedisKameraStream', { id: d.id, type: 'hls' }), laddaHls().catch(function () { return null; })]).then(function (svar) {
+      if (stangd) return;
+      var url = svar[0] && svar[0].url, Hls = svar[1];
+      if (!url) return felVisa('Kameran gav ingen bild', 'tomt svar');
+      info.textContent = 'Startar bilden…';
+      if (Hls && Hls.isSupported()) {
+        hls = new Hls({ enableWorker: false, lowLatencyMode: true, backBufferLength: 10 });
+        hls.on(Hls.Events.ERROR, function (ev, fd) {
+          if (!fd || !fd.fatal) return;
+          var natfel = fd.type === Hls.ErrorTypes.NETWORK_ERROR;
+          felVisa(natfel ? 'Kameran kan inte spelas upp i webbläsaren' : 'Bilden kunde inte visas',
+            fd.type + ' / ' + fd.details + (fd.response && fd.response.code != null ? ' (HTTP ' + fd.response.code + ')' : ''));
+          try { hls.destroy(); } catch (x4) { /* stängd */ } hls = null;
+        });
+        hls.loadSource(url);
+        hls.attachMedia(video);
+      } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = url; // Safari spelar HLS själv
+        video.addEventListener('error', function () { felVisa('Kameran kan inte spelas upp i webbläsaren', 'mediafel ' + (video.error && video.error.code)); });
+      } else felVisa('Webbläsaren kan inte spela upp kamerabild', 'varken MSE eller HLS');
+      var p = video.play(); if (p && p.catch) p.catch(function () { /* autoplay nekad: kontrollerna finns */ });
+      url = null;
+    }, function (e) {
+      var m = e && e.message || '';
+      felVisa(/ikryssad|403/.test(m) ? 'Kameran är inte ikryssad under Inställningar' : /offline|409/.test(m) ? d.name + ' är offline' : 'Kunde inte ansluta: ' + (m || 'okänt fel'), m);
+    });
+  }
+
   /* ---------- Flytta rutorna i egen ordning (Niklas 2026-12-18) ----------
      Mus: dra direkt. Pekskärm: håll fingret still en stund, sedan går rutan att dra.
      Rutan flyttas bara inom sin kategori. Ordningen sparas i webbläsaren (hub:smart:ordning). */
@@ -454,15 +543,15 @@
   /* ---------- Inställningar: vilka enheter som får styras ---------- */
   function installningar() {
     if (!data) return;
-    var valda = {}, dolda = {};
-    data.enheter.forEach(function (d) { if (d.controllable) valda[d.id] = true; if (d.hidden) dolda[d.id] = true; });
-    var foreV = JSON.stringify(Object.keys(valda).sort()), foreD = JSON.stringify(Object.keys(dolda).sort());
+    var valda = {}, dolda = {}, kameror = {};
+    data.enheter.forEach(function (d) { if (d.controllable) valda[d.id] = true; if (d.hidden) dolda[d.id] = true; if (d.cameraAllowed) kameror[d.id] = true; });
+    var foreV = JSON.stringify(Object.keys(valda).sort()), foreD = JSON.stringify(Object.keys(dolda).sort()), foreK = JSON.stringify(Object.keys(kameror).sort());
     var bg = el('div', 'kp-bg'), ruta = el('div', 'kp smh-kp');
     ruta.setAttribute('role', 'dialog'); ruta.setAttribute('aria-label', 'Inställningar för smarta hem');
     var huv = el('div', 'kp-huv'); huv.appendChild(el('b', null, 'Inställningar för smarta hem'));
     var x = el('button', 'kp-stang', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Stäng'); huv.appendChild(x);
     ruta.appendChild(huv);
-    ruta.appendChild(el('p', 'muted small', 'Visa: om enheten syns på fliken och översikten. Styr: om den kan slås på och av med ett klick. Stickproppar och brytare kan sitta på frysarna eller djurvärmen: de kan bara slås av och på, och att stänga av kräver alltid två klick.'));
+    ruta.appendChild(el('p', 'muted small', 'Visa: om enheten syns på fliken och översikten. Styr: om den kan slås på och av med ett klick. Bild: om kamerans livebild får visas. Stickproppar och brytare kan sitta på frysarna eller djurvärmen: de kan bara slås av och på, och att stänga av kräver alltid två klick.'));
     var namn = GRUPPNAMN;
     var alla = data.enheter.slice().sort(function (a, b) { return (ORDNING[typ(a)] - ORDNING[typ(b)]) || a.name.localeCompare(b.name, 'sv'); });
     var sok = el('input', 'kp-rub smh-kp-sok'); sok.type = 'search'; sok.placeholder = 'Sök enhet…';
@@ -474,7 +563,7 @@
       var rub = el('div', 'smh-kp-rub smh-kp-kol');
       rub.appendChild(el('span', null, namn[t]));
       rub.appendChild(el('span', 'smh-kp-kolrub', 'Visa'));
-      rub.appendChild(el('span', 'smh-kp-kolrub', 'Styr'));
+      rub.appendChild(el('span', 'smh-kp-kolrub', t === 'kamera' ? 'Bild' : 'Styr'));
       ruta.appendChild(rub);
       var l = el('div', 'smh-kp-lista');
       grupp.forEach(function (d) {
@@ -495,6 +584,10 @@
           var cs = el('input'); cs.type = 'checkbox'; cs.checked = !!valda[d.id]; cs.setAttribute('aria-label', 'Styr ' + d.name);
           cs.addEventListener('change', function () { if (cs.checked) valda[d.id] = true; else delete valda[d.id]; });
           rad.appendChild(cs);
+        } else if (t === 'kamera' && d.camera) {
+          var ck = el('input'); ck.type = 'checkbox'; ck.checked = !!kameror[d.id]; ck.setAttribute('aria-label', 'Visa bild från ' + d.name);
+          ck.addEventListener('change', function () { if (ck.checked) kameror[d.id] = true; else delete kameror[d.id]; });
+          rad.appendChild(ck);
         } else rad.appendChild(el('span', 'smh-kp-tom', '–'));
         l.appendChild(rad);
         rader.push({ rad: rad, namn: d.name.toLowerCase() });
@@ -521,8 +614,10 @@
       var v = Object.keys(valda), dd = Object.keys(dolda), jobb = [];
       if (JSON.stringify(v.slice().sort()) !== foreV) jobb.push(C.api('nedisSattTillatna', { ids: v }));
       if (JSON.stringify(dd.slice().sort()) !== foreD) jobb.push(C.api('nedisSattDolda', { ids: dd }));
+      var kk = Object.keys(kameror);
+      if (JSON.stringify(kk.slice().sort()) !== foreK) jobb.push(C.api('nedisSattKameror', { ids: kk }));
       Promise.all(jobb).then(function () {
-        data.enheter.forEach(function (d) { d.controllable = !!valda[d.id]; d.hidden = !!dolda[d.id]; });
+        data.enheter.forEach(function (d) { d.controllable = !!valda[d.id]; d.hidden = !!dolda[d.id]; if (d.camera) d.cameraAllowed = !!kameror[d.id]; });
         try { localStorage.setItem(NYCKEL, JSON.stringify(data)); } catch (e) { /* fullt */ }
         stang(); hamtaSnart(); rita();
       }, function (e) { spara.disabled = false; status.textContent = 'Kunde inte spara: ' + (e && e.message || 'okänt fel'); });
