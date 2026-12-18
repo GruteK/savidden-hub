@@ -11,6 +11,11 @@
   var NYCKEL = 'hub:smart';
   var LAMPOR = ['dj', 'dd', 'xdd', 'fwd', 'dc', 'tyndj', 'tgq', 'tgkg', 'gyd', 'sxd'];
   var UTTAG = ['cz', 'pc', 'kg', 'tdq', 'dlq', 'zndb'];
+  var KAMEROR = ['sp', 'sp_wnq', 'dghsxj', 'ipc'];
+  var VARME = ['qn', 'wk', 'wkf', 'rs', 'kt', 'dbl', 'wkcz', 'qt'];
+  var ORDN_NYCKEL = 'hub:smart:ordning';
+  var ordlista = [];
+  try { ordlista = JSON.parse(localStorage.getItem(ORDN_NYCKEL) || '[]') || []; } catch (e) { ordlista = []; }
   var C, data = null, hamtar = false, senast = 0, tvinga = false, fel = null, vantar = {}, bekrafta = {}, forra = {};
   try { data = JSON.parse(localStorage.getItem(NYCKEL) || 'null'); } catch (e) { data = null; }
 
@@ -26,14 +31,18 @@
     if (brand(d)) return 'brand';
     if (LAMPOR.indexOf(d.category) !== -1) return 'lampa';
     if (UTTAG.indexOf(d.category) !== -1) return 'uttag';
+    if (KAMEROR.indexOf(d.category) !== -1 || /cam\b|cam |kamera/i.test(d.name)) return 'kamera';
+    if (VARME.indexOf(d.category) !== -1 || /element|värm|radiator|termostat/i.test(d.name)) return 'varme';
     var s = d.status || {};
     if ('va_temperature' in s || 'temp_current' in s || 'va_humidity' in s || 'humidity_value' in s ||
         'doorcontact_state' in s || 'pir' in s || 'smoke_sensor_status' in s || 'watersensor_state' in s) return 'sensor';
     if (paKod(d)) return 'uttag';
     return 'ovrigt';
   }
-  var IKON = { lampa: 'lampa', uttag: 'uttag', sensor: 'sensor', ovrigt: 'blixt', brand: 'brand' };
-  var ORDNING = { lampa: 0, uttag: 1, sensor: 2, ovrigt: 3, brand: 4 };
+  var IKON = { lampa: 'lampa', uttag: 'uttag', varme: 'varme', kamera: 'kamera', sensor: 'sensor', ovrigt: 'blixt', brand: 'brand' };
+  var ORDNING = { lampa: 0, uttag: 1, varme: 2, kamera: 3, sensor: 4, ovrigt: 5, brand: 6 };
+  var GRUPPNAMN = { lampa: 'Belysning', uttag: 'Stickproppar & brytare', varme: 'Värme', kamera: 'Kameror', sensor: 'Sensorer', ovrigt: 'Övrigt', brand: 'Brandvarnare' };
+  function plats(d) { var i = ordlista.indexOf(d.id); return i === -1 ? 1e6 : i; }
   /* Brandvarnare (Tuya ywbj) samlas i ett eget kort och visas inte som rutor (Niklas 2026-12-18) */
   function brand(d) { var s = d.status || {}; return d.category === 'ywbj' || 'smoke_sensor_status' in s || 'smoke_sensor_state' in s; }
   function brandLarm(d) { var s = d.status || {}; return s.smoke_sensor_status === 'alarm' || s.smoke_sensor_state === '1' || s.smoke_sensor_state === 'alarm'; }
@@ -78,7 +87,7 @@
   }
   function enheter() {
     return (data && data.enheter || []).filter(function (d) { return !d.hidden; }).sort(function (a, b) {
-      return (ORDNING[typ(a)] - ORDNING[typ(b)]) || a.name.localeCompare(b.name, 'sv');
+      return (ORDNING[typ(a)] - ORDNING[typ(b)]) || (plats(a) - plats(b)) || a.name.localeCompare(b.name, 'sv');
     });
   }
 
@@ -141,7 +150,7 @@
 
   /* ---------- Kortet "Enheter": alla enheter som små rutor (Niklas 2026-12-18: kompakt, reglage) ---------- */
   var filter = 'alla', forraW = {};
-  var FILTER = [['alla', 'Alla'], ['lampa', 'Lampor'], ['uttag', 'Stickproppar'], ['sensor', 'Sensorer']];
+  var FILTER = [['alla', 'Alla'], ['lampa', 'Belysning'], ['uttag', 'Stickproppar'], ['varme', 'Värme'], ['kamera', 'Kameror'], ['sensor', 'Sensorer'], ['ovrigt', 'Övrigt']];
   function vaxel(d) {
     var p = !!pa(d), ber = !!bekrafta[d.id];
     var b = el('button', 'smh-vaxel' + (p ? ' pa' : '') + (ber ? ' bekrafta' : ''));
@@ -168,6 +177,7 @@
     forra[d.id] = nu;
     var r = el('div', 'smh-ruta typ-' + t + (nu ? ' pa' : '') + (d.online ? '' : ' offline') + (vantar[d.id] ? ' vantar' : '') +
       (ber ? ' bekrafta' : '') + (byte ? (nu ? ' tands' : ' slacks') : ''));
+    r.dataset.id = d.id; r.dataset.grupp = t;
     // Rad 1: ikon, namn och läge, reglage
     var topp = el('div', 'smh-ruta-topp');
     topp.appendChild(ikon(IKON[t]));
@@ -182,7 +192,8 @@
     var stortText, enhet = '', extra = [];
     if (e != null) { stortText = tal(e, e < 10 ? 1 : 0); enhet = 'W'; }
     else if (t === 'lampa') { if (!d.online) stortText = '–'; else if (p && l) { stortText = String(procent(l)); enhet = '%'; } else stortText = p ? 'Tänd' : 'Släckt'; }
-    else if (t === 'sensor') { var s = sensorDelar(d); stortText = s.shift() || '–'; extra = s; }
+    else if ((t === 'sensor' || t === 'varme') && sensorDelar(d).length) { var s = sensorDelar(d); stortText = s.shift() || '–'; extra = s; }
+    else if (t === 'kamera' && p == null) stortText = d.online ? 'Online' : '–';
     else stortText = !d.online ? '–' : p ? 'På' : 'Av';
     var tv = el('div', 'smh-ruta-tal', stortText);
     if (enhet) tv.appendChild(el('small', null, ' ' + enhet));
@@ -204,11 +215,95 @@
     } else if (extra.length) r.appendChild(el('div', 'smh-ruta-kwh', extra.join(' · ')));
     return r;
   }
+  /* ---------- Flytta rutorna i egen ordning (Niklas 2026-12-18) ----------
+     Mus: dra direkt. Pekskärm: håll fingret still en stund, sedan går rutan att dra.
+     Rutan flyttas bara inom sin kategori. Ordningen sparas i webbläsaren (hub:smart:ordning). */
+  var drag = null, slapptes = 0, slappRuta = null;
+  function sorterbar(g, h) {
+    g.addEventListener('pointerdown', function (e) {
+      if (e.button > 0 || drag) return;
+      var r = e.target.closest('.smh-ruta');
+      if (!r || e.target.closest('input, button, .smh-vaxel')) return;
+      var rekt = r.getBoundingClientRect();
+      var d = { r: r, g: g, h: h, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: e.clientX - rekt.left, dy: e.clientY - rekt.top, aktiv: false, touch: e.pointerType !== 'mouse' };
+      drag = d;
+      if (d.touch) d.hall = setTimeout(function () { if (drag === d) borja(d); }, 380);
+      document.addEventListener('pointermove', flytta);
+      document.addEventListener('pointerup', slapp);
+      document.addEventListener('pointercancel', slapp);
+    });
+    g.addEventListener('touchmove', function (e) { if (drag && drag.aktiv) e.preventDefault(); }, { passive: false });
+    g.addEventListener('contextmenu', function (e) { if (drag) e.preventDefault(); });
+    // Ett släpp ska inte räknas som ett klick (som annars slår på/av enheten)
+    g.addEventListener('click', function (e) { if (Date.now() - slapptes < 350 && slappRuta && slappRuta.contains(e.target)) { e.stopPropagation(); e.preventDefault(); } }, true);
+  }
+  function borja(d) {
+    d.aktiv = true;
+    d.g.classList.add('sorterar', 'sorterad');
+    d.r.classList.add('drar');
+    if (navigator.vibrate && d.touch) try { navigator.vibrate(15); } catch (e) { /* ingen vibration */ }
+  }
+  function flytta(e) {
+    var d = drag;
+    if (!d || e.pointerId !== d.id) return;
+    if (!d.aktiv) {
+      var flytt = Math.abs(e.clientX - d.x0) + Math.abs(e.clientY - d.y0);
+      if (d.touch) { if (flytt > 10) avsluta(); return; }
+      if (flytt < 6) return;
+      borja(d);
+    }
+    e.preventDefault();
+    var under = document.elementFromPoint(e.clientX, e.clientY);
+    var mal = under && under.closest('.smh-ruta');
+    if (mal && mal !== d.r && mal.parentNode === d.g && mal.dataset.grupp === d.r.dataset.grupp) {
+      var syskon = Array.prototype.slice.call(d.g.querySelectorAll('.smh-ruta:not(.drar)'));
+      var fore = syskon.map(function (x) { return x.getBoundingClientRect(); });
+      var barn = Array.prototype.slice.call(d.g.children);
+      d.g.insertBefore(d.r, barn.indexOf(mal) > barn.indexOf(d.r) ? mal.nextSibling : mal);
+      // Mjuk glidning för rutorna som fick flytta på sig
+      syskon.forEach(function (x, i) {
+        var ny = x.getBoundingClientRect(), ddx = fore[i].left - ny.left, ddy = fore[i].top - ny.top;
+        if (!ddx && !ddy) return;
+        x.style.transition = 'none';
+        x.style.transform = 'translate(' + ddx + 'px,' + ddy + 'px)';
+        requestAnimationFrame(function () { x.style.transition = ''; x.style.transform = ''; });
+      });
+    }
+    d.r.style.transform = '';
+    var rekt = d.r.getBoundingClientRect();
+    d.r.style.transform = 'translate(' + (e.clientX - d.dx - rekt.left) + 'px,' + (e.clientY - d.dy - rekt.top) + 'px) scale(1.04)';
+  }
+  function avsluta() {
+    var d = drag;
+    if (!d) return;
+    clearTimeout(d.hall);
+    document.removeEventListener('pointermove', flytta);
+    document.removeEventListener('pointerup', slapp);
+    document.removeEventListener('pointercancel', slapp);
+    drag = null;
+    return d;
+  }
+  function slapp(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var d = avsluta();
+    if (!d.aktiv) return;
+    slapptes = Date.now(); slappRuta = d.r;
+    d.r.classList.remove('drar');
+    d.r.style.transform = '';
+    d.g.classList.remove('sorterar');
+    // Spara: rutorna i den nya ordningen först, sedan övriga kända enheter i sin gamla ordning
+    var ids = Array.prototype.map.call(d.g.querySelectorAll('.smh-ruta'), function (x) { return x.dataset.id; });
+    ordlista = ids.concat(ordlista.filter(function (id) { return ids.indexOf(id) === -1; })).slice(0, 300);
+    try { localStorage.setItem(ORDN_NYCKEL, JSON.stringify(ordlista)); } catch (x) { /* fullt minne */ }
+    if (d.ritaSen) rita();
+  }
+
   function ritaEnheter(h) {
     if (!h) return;
     // Rita inte om medan ett reglage dras
     var aktiv = document.activeElement;
     if (aktiv && aktiv.classList && aktiv.classList.contains('smh-reglage') && h.contains(aktiv)) return;
+    if (drag && h.contains(drag.r)) { drag.ritaSen = true; return; }
     h.replaceChildren();
     if (!data) { h.appendChild(el('p', 'muted', fel || 'Hämtar enheterna…')); return; }
     var lista = enheter().filter(function (d) { return typ(d) !== 'brand'; });
@@ -229,12 +324,28 @@
     });
     huv.appendChild(seg);
     h.appendChild(huv);
-    var visa = lista.filter(function (d) { return filter === 'alla' || typ(d) === filter || (filter === 'sensor' && typ(d) === 'ovrigt'); });
+    if (filter !== 'alla' && !lista.some(function (d) { return typ(d) === filter; })) filter = 'alla';
+    var visa = lista.filter(function (d) { return filter === 'alla' || typ(d) === filter; });
     var maxW = Math.max.apply(null, [1].concat(lista.map(function (d) { return wNu(d) || 0; })));
-    var g = el('div', 'smh-rutor');
-    visa.forEach(function (d) { g.appendChild(ruta(d, maxW)); });
+    var g = el('div', 'smh-rutor'), forraT = null;
+    // Kategorier efter typ (Niklas 2026-12-18); rubrik bara när flera kategorier visas
+    var flera = visa.some(function (d) { return typ(d) !== typ(visa[0]); });
+    visa.forEach(function (d) {
+      var t = typ(d);
+      if (flera && t !== forraT) {
+        var rub = el('div', 'smh-grupp-rub');
+        rub.appendChild(ikon(IKON[t]));
+        rub.appendChild(el('span', null, GRUPPNAMN[t]));
+        rub.appendChild(el('small', null, String(visa.filter(function (x) { return typ(x) === t; }).length)));
+        g.appendChild(rub);
+      }
+      forraT = t;
+      g.appendChild(ruta(d, maxW));
+    });
+    sorterbar(g, h);
     h.appendChild(g);
-    h.appendChild(el('p', 'muted small', (styrs ? 'Använd reglagen för att slå på och av. ' : 'Välj under Inställningar vilka enheter som syns och vilka som får slås på och av. ') + 'Uppdaterat ' + klock(data.t) + '.'));
+    h.appendChild(el('p', 'muted small', (styrs ? 'Använd reglagen för att slå på och av. ' : 'Välj under Inställningar vilka enheter som syns och vilka som får slås på och av. ') +
+      'Dra en ruta för att flytta den inom sin kategori (håll in fingret på mobil). Uppdaterat ' + klock(data.t) + '.'));
     feltext(h);
   }
 
@@ -352,12 +463,12 @@
     var x = el('button', 'kp-stang', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Stäng'); huv.appendChild(x);
     ruta.appendChild(huv);
     ruta.appendChild(el('p', 'muted small', 'Visa: om enheten syns på fliken och översikten. Styr: om den kan slås på och av med ett klick. Stickproppar och brytare kan sitta på frysarna eller djurvärmen: de kan bara slås av och på, och att stänga av kräver alltid två klick.'));
-    var namn = { lampa: 'Lampor', uttag: 'Stickproppar & brytare', brand: 'Brandvarnare', sensor: 'Sensorer', ovrigt: 'Övrigt' };
+    var namn = GRUPPNAMN;
     var alla = data.enheter.slice().sort(function (a, b) { return (ORDNING[typ(a)] - ORDNING[typ(b)]) || a.name.localeCompare(b.name, 'sv'); });
     var sok = el('input', 'kp-rub smh-kp-sok'); sok.type = 'search'; sok.placeholder = 'Sök enhet…';
     ruta.appendChild(sok);
     var rader = [];
-    ['lampa', 'uttag', 'brand', 'sensor', 'ovrigt'].forEach(function (t) {
+    ['lampa', 'uttag', 'varme', 'kamera', 'brand', 'sensor', 'ovrigt'].forEach(function (t) {
       var grupp = alla.filter(function (d) { return typ(d) === t; });
       if (!grupp.length) return;
       var rub = el('div', 'smh-kp-rub smh-kp-kol');
