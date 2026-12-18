@@ -2376,6 +2376,7 @@ function aesGcmDecrypt_(key, nonce, cipherAndTag) {
 var NEDIS_CLIENT_ID_ = 'HA_3y9q4ak7g4ephrvke';
 var NEDIS_SCHEMA_ = 'haauthorize';
 var NEDIS_LOGIN_HOST_ = 'https://apigw.iotbing.com';
+var NEDIS_ENDPOINT_RE_ = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.(tuyaeu|tuyaus|tuyacn|tuyain|iotbing|wgine)\.com$/;
 var NEDIS_KODER_ = {
   switch_led: 'bool', switch: 'bool', switch_1: 'bool', switch_2: 'bool', switch_3: 'bool', switch_4: 'bool',
   bright_value: 'int', bright_value_v2: 'int', temp_value: 'int', temp_value_v2: 'int'
@@ -2411,6 +2412,8 @@ function nedisLoginCheck_() {
   if (!json.success) return { done: false, msg: json.msg || null };
   var r = json.result || {};
   if (!r.access_token || !r.endpoint) throw sourceError_('Nedis', 'bad_response', 'inloggningen saknar token');
+  // Token skickas till endpoint vid varje anrop: bara Tuyas egna https-adresser godtas.
+  if (!NEDIS_ENDPOINT_RE_.test(r.endpoint)) throw sourceError_('Nedis', 'bad_response', 'oväntad serveradress: ' + r.endpoint);
   props.setProperty('NEDIS_AUTH', JSON.stringify({
     t: json.t, uid: r.uid, expire_time: r.expire_time, access_token: r.access_token,
     refresh_token: r.refresh_token, endpoint: r.endpoint, terminal_id: r.terminal_id, user_code: pending.userCode
@@ -2512,7 +2515,9 @@ function nedisAllowed_() {
 function nedisAuth_() {
   var raw = PropertiesService.getScriptProperties().getProperty('NEDIS_AUTH');
   if (!raw) throw sourceError_('Nedis', 'auth', 'inte inloggad, kör nedisLoggaIn()');
-  return JSON.parse(raw);
+  var auth = JSON.parse(raw);
+  if (!NEDIS_ENDPOINT_RE_.test(auth.endpoint)) throw sourceError_('Nedis', 'auth', 'oväntad serveradress, logga in igen');
+  return auth;
 }
 
 function nedisRequest_(method, path, params, body, noRefresh) {
