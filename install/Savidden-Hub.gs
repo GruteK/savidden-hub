@@ -2447,6 +2447,16 @@ function nedisLoggaIn() {
   }
 }
 
+/** Kör från skripteditorn: listar alla enheter med id, så du kan välja vilka som ska in i NEDIS_TILLATNA. */
+function nedisLista() {
+  CacheService.getScriptCache().remove('nedis:devices');
+  nedisDevices_().forEach(function (d) {
+    var lampa = NEDIS_LAMP_CATEGORIES_.indexOf(d.category) !== -1;
+    console.log((d.online ? '' : '[offline] ') + d.name + ' | ' + d.id + ' | ' + d.category +
+      (lampa ? ' (lampa)' : ' (kan inte styras)') + (d.controllable ? ' | TILLÅTEN' : '') + ' | ' + d.home);
+  });
+}
+
 /** Loggar ut och glömmer token. */
 function nedisLoggaUt() {
   PropertiesService.getScriptProperties().deleteProperty('NEDIS_AUTH');
