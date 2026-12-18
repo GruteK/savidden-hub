@@ -126,7 +126,8 @@ function nedisDevices_() {
           id: d.id, name: d.name, category: d.category, product: d.product_name || null,
           online: !!d.online, home: home.name, status: status, controllable: allowed.indexOf(d.id) !== -1 && nedisKanStyras_(d),
           canAllow: nedisKanStyras_(d),
-          hidden: dolda.indexOf(d.id) !== -1
+          hidden: dolda.indexOf(d.id) !== -1,
+          camera: d.category === 'sp', cameraAllowed: d.category === 'sp' && nedisKamerorLista_().indexOf(d.id) !== -1
         };
         if (status.cur_power !== undefined) {
           var sc = {};
@@ -522,4 +523,68 @@ function feedStyr_(params) {
   var res = nedisSet_({ id: params.id, commands: cmds, confirm: params.confirm === true });
   logJob_('nedis', 'LAUNCHER', 'styr ' + params.id);
   return res;
+}
+
+
+/* ---------- Kameror (Tuya-kategori sp). Bara visning, owner-only. ----------
+ * Hubben ber Tuya om en tillfällig adress till direktsändningen (samma anrop som Home Assistants
+ * kameravy, /v1.0/m/ipc/{id}/stream/actions/allocate). Videon går direkt från Tuya till webbläsaren.
+ * Bara kameror i NEDIS_KAMEROR (som ägaren kryssat i). Adressen loggas aldrig.
+ */
+
+function nedisKamerorLista_() {
+  return prop_('NEDIS_KAMEROR').split(',').map(function (s) { return s.trim(); }).filter(String);
+}
+
+/** params: { id, type: 'hls' (standard) | 'rtsp' | 'flv' | 'rtmp' }. Returnerar { url, type, name }. */
+function nedisKameraStream_(params, session) {
+  var id = String(params.id || '');
+  var type = String(params.type || 'hls');
+  if (!/^[A-Za-z0-9]{6,40}$/.test(id)) throw httpError_(400, 'Ogiltigt enhets-id');
+  if (['hls', 'rtsp', 'flv', 'rtmp'].indexOf(type) === -1) throw httpError_(400, 'Ogiltig videotyp');
+  if (nedisKamerorLista_().indexOf(id) === -1) throw httpError_(403, 'Kameran är inte ikryssad (NEDIS_KAMEROR)');
+  var dev = nedisDevices_().filter(function (d) { return d.id === id; })[0];
+  if (!dev || dev.category !== 'sp') throw httpError_(404, 'Kameran finns inte');
+  if (!dev.online) throw httpError_(409, dev.name + ' är offline');
+  var r = nedisCall_('POST', '/v1.0/m/ipc/' + id + '/stream/actions/allocate', null, { type: type }) || {};
+  if (!r.url) throw sourceError_('Nedis', 'bad_response', 'fick ingen videoadress för ' + dev.name);
+  logJob_('nedis', 'KAMERA', (session ? session.user : 'editor') + ' öppnade ' + dev.name + ' (' + type + ')');
+  return { url: r.url, type: type, name: dev.name };
+}
+
+/** Ägaren väljer vilka kameror som får visas. params: { ids: [...] } */
+function nedisSattKameror_(params, session) {
+  var ids = Array.isArray(params.ids) ? params.ids.map(String) : null;
+  if (!ids || ids.length > 20) throw httpError_(400, 'Ange en lista med högst 20 kamera-id');
+  var finns = {};
+  nedisDevices_().forEach(function (d) { finns[d.id] = d; });
+  ids = ids.filter(function (id, i) { return ids.indexOf(id) === i; });
+  ids.forEach(function (id) {
+    if (!/^[A-Za-z0-9]{6,40}$/.test(id) || !finns[id]) throw httpError_(404, 'Kameran finns inte: ' + id);
+    if (finns[id].category !== 'sp') throw httpError_(400, finns[id].name + ' är ingen kamera');
+  });
+  PropertiesService.getScriptProperties().setProperty('NEDIS_KAMEROR', ids.join(','));
+  CacheService.getScriptCache().remove('nedis:devices');
+  logJob_('nedis', 'KAMEROR', session.user + ': ' + (ids.map(function (id) { return finns[id].name; }).join(', ') || 'inga'));
+  return { ids: ids };
+}
+
+/**
+ * Test från skripteditorn: nedisKameraTest('Cookiecam') skriver en tillfällig HLS-adress i loggen
+ * (öppna i VLC: Media > Öppna nätverksström). Kräver inte NEDIS_KAMEROR, eftersom editorn bara är din.
+ */
+function nedisKameraTest(namn) {
+  namn = String(namn || 'Cookiecam').toLowerCase();
+  var cams = nedisDevices_().filter(function (d) { return d.category === 'sp'; });
+  cams.forEach(function (c) { console.log('Kamera: ' + c.name + ' | ' + c.id + (c.online ? '' : ' [offline]')); });
+  var cam = cams.filter(function (c) { return c.name.toLowerCase().indexOf(namn) !== -1; })[0];
+  if (!cam) { console.log('Hittade ingen kamera som heter ' + namn); return; }
+  ['hls', 'rtsp'].forEach(function (type) {
+    try {
+      var r = nedisCall_('POST', '/v1.0/m/ipc/' + cam.id + '/stream/actions/allocate', null, { type: type }) || {};
+      console.log(type.toUpperCase() + ' för ' + cam.name + ': ' + (r.url || 'ingen adress') + (r.url ? '  (gäller bara en kort stund)' : ''));
+    } catch (e) {
+      console.log(type.toUpperCase() + ': fel ' + e.message);
+    }
+  });
 }
