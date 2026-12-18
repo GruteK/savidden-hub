@@ -108,6 +108,21 @@
     }).observe(rot, { childList: true, subtree: true, characterData: true });
   }
 
+  /* Lägg till ett kort efter start (t.ex. ett per enhet i Smarta hem). Finns id redan returneras det kortet. */
+  function lagg(vy, k) {
+    var v = vyer[vy];
+    if (!v) return null;
+    var id = k.dataset.id;
+    if (v.kort[id]) return v.kort[id];
+    v.rot.appendChild(k);
+    v.ordning.push(id);
+    var w4 = Number(k.dataset.w) || 1;
+    v.def[id] = { w: w4, w6: Number(k.dataset.w6) || (w4 === 1 ? 1 : Math.round(w4 * 1.5)), h: k.dataset.h === 'a' ? 'a' : (Number(k.dataset.h) || 1) * 2 };
+    bygg(v, k);
+    v.kort[id] = k;
+    return k;
+  }
+
   function bygg(v, k) {
     var h2 = k.querySelector('h2');
     var hv = document.createElement('div');
@@ -157,7 +172,7 @@
       var c = s[id] || {}, d = v.def[id];
       if ((g[id] || {}).bort) return;
       var dw = kol >= 6 ? d.w6 : d.w, dh = d.h;
-      if (kol <= 2 && !(d.w === 1 && d.h === 2)) {
+      if (kol <= 2 && !(d.w === 1 && (d.h === 2 || v.kort[id].dataset.halv))) {
         // Smal skärm: större kort tar hela bredden, kort utan diagram följer innehållet
         dw = kol;
         if (!v.kort[id].querySelector('.fyll')) dh = 'a';
@@ -520,7 +535,7 @@
   function layoutVal(vy, id) { return (gemensamt(vy)[id] || {}).lay || ''; }
 
   window.HubKort = {
-    init: init, layout: layout, aterstall: aterstall, laggTill: laggTill, textSida: textSida, textSidaNu: textSidaNu,
+    init: init, lagg: lagg, layout: layout, aterstall: aterstall, laggTill: laggTill, textSida: textSida, textSidaNu: textSidaNu,
     layoutVal: layoutVal, ikon: svg,
     onAndrad: function (fn) { onAndrad = fn; },
     reduceraRorelse: function () { return reducera.matches; }
