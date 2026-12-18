@@ -590,6 +590,7 @@
       else if (state.view === 'history') renderHistory();
       else if (state.view === 'analys' && window.HubAnalys) window.HubAnalys.render(core);
       if (state.view === 'now' && window.HubOversikt) window.HubOversikt.render(core);
+      if (window.HubSmart) window.HubSmart.render(core, state.view, agareNu);
       if (window.HubInsikt) window.HubInsikt.render(state.view, core);
       if (window.HubKort) HubKort.layout(state.view);
       $('ts-nu').textContent = (window.HubKort ? HubKort.textSidaNu(state.view) : 100) + ' %';
@@ -656,13 +657,15 @@
   });
 
   /* ---------- GK Launcher: Bygg APK (bara ägaren; servern kontrollerar också) ---------- */
-  var launcherTimer = null;
+  var launcherTimer = null, agareNu = false;
   function checkOwner() {
     api('me').then(function (me) {
-      var agare = !!(me && me.owner);
+      var agare = !!(me && me.owner), byte = agare !== agareNu;
+      agareNu = agare;
       $('tab-launcher').hidden = !agare;
       $('tab-installningar').hidden = !agare;
       document.querySelectorAll('.owner-only').forEach(function (x) { x.hidden = !agare; });
+      if (byte) renderAll();
     }).catch(function () {});
   }
   function renderLauncher(b) {
