@@ -616,6 +616,8 @@
     });
     document.querySelectorAll('main .view').forEach(function (v) { v.hidden = v.dataset.view !== state.view; });
     $('history-range').hidden = vy !== 'history';
+    // Fliken sparas i adressen (#smart osv.) så att F5 stannar kvar på samma sida (Niklas 2026-12-18)
+    try { history.replaceState(null, '', vy === 'now' ? location.pathname + location.search : '#' + vy); } catch (e) { /* file:// m.m. */ }
     renderAll();
     if (state.view === 'launcher') loadLauncher();
     if (state.view === 'installningar' && window.HubAdmin) window.HubAdmin.load(core);
@@ -625,6 +627,14 @@
     if (b) visaFlik(b.dataset.view);
   });
   $('logga').addEventListener('click', function () { visaFlik('now'); });
+  (function () {
+    var start = decodeURIComponent(location.hash.slice(1));
+    if (start && start !== 'now' && /^[a-z]+$/.test(start)) visaFlik(start);
+  })();
+  window.addEventListener('hashchange', function () {
+    var vy = location.hash.slice(1) || 'now';
+    if (vy !== state.view && /^[a-z]+$/.test(vy)) visaFlik(vy);
+  });
 
   /* ---------- Menyn: ⋯ fäller ut de dolda ikonerna, Avdelning byter sida (riktlinjerna §4e) ---------- */
   $('mer').addEventListener('click', function () {
@@ -665,6 +675,8 @@
       $('tab-launcher').hidden = !agare;
       $('tab-installningar').hidden = !agare;
       document.querySelectorAll('.owner-only').forEach(function (x) { x.hidden = !agare; });
+      var flik = document.querySelector('#tabs button[data-view="' + state.view + '"]');
+      if (!agare && flik && flik.hidden) visaFlik('now');
       if (byte) renderAll();
     }).catch(function () {});
   }

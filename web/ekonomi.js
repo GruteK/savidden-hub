@@ -821,10 +821,16 @@
     $('page-title').textContent = TITLAR[vy];
     document.querySelectorAll('#tabs button[data-view]').forEach(function (x) { x.classList.toggle('active', x === b); x.classList.toggle('aktiv', x === b); });
     document.querySelectorAll('main .view').forEach(function (v) { v.hidden = v.dataset.view !== vy; });
+    // Fliken sparas i adressen så att F5 stannar kvar på samma sida (Niklas 2026-12-18)
+    try { history.replaceState(null, '', vy === 'eo' ? location.pathname + location.search : '#' + vy); } catch (e) { /* file:// m.m. */ }
     renderAll();
   }
   $('tabs').addEventListener('click', function (e) { var b = e.target.closest('button[data-view]'); if (b) visaFlik(b.dataset.view); });
   $('tab-flytt').addEventListener('click', function () { visaFlik('ey'); });
+  (function () {
+    var start = location.hash.slice(1);
+    if (TITLAR[start] && start !== 'eo' && start !== 'ey') visaFlik(start);
+  })();
 
   function filterKnappar(id, val, lista) {
     var h = $(id), rub = h.querySelector('.filter-rub');
