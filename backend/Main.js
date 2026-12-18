@@ -51,7 +51,12 @@ var OWNER_ACTIONS_ = Object.freeze({
   adminLogoutUser: function (params, session) { return apiAdminLogoutUser_(session, params); },
   adminSetKey: function (params, session) { return apiAdminSetKey_(session, params); },
   adminSetSetting: function (params, session) { return apiAdminSetSetting_(session, params); },
-  adminLog: function (params, session) { return apiAdminLog_(session); }
+  adminLog: function (params, session) { return apiAdminLog_(session); },
+  // Nedis/Smart Life (Nedis.js). Bara ägaren. Styrning bara av enheter i NEDIS_TILLATNA.
+  nedisDevices: function (params, session) { requireOwner_(session); return nedisDevices_(); },
+  nedisSet: function (params, session) { requireOwner_(session); return nedisSet_(params); },
+  nedisLoginStart: function (params, session) { requireOwner_(session); return nedisLoginStart_(params.userCode); },
+  nedisLoginCheck: function (params, session) { requireOwner_(session); return nedisLoginCheck_(); }
 });
 
 function doGet() {
