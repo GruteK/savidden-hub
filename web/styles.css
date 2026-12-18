@@ -600,3 +600,40 @@ html[data-tema="dyn"] .tema-knapp-prov { background: conic-gradient(var(--dA), v
 @media (max-width: 1520px) { body.eko .meny .mv { letter-spacing: .9px; } body.eko .meny .sida > * + *::before { margin: 0 10px; } }
 @media (max-width: 1380px) { body.eko .meny .mv { font-size: 10.5px; letter-spacing: .5px; } body.eko .meny .sida > * + *::before { margin: 0 7px; } body.eko .logga { margin-right: 14px; } }
 @media (max-width: 1250px) { body.eko .meny .mv { font-size: 10px; letter-spacing: .3px; } body.eko .meny .sida > * + *::before { margin: 0 5px; } }
+
+/* ---------- Smarta hem (smart.js, Niklas 2026-12-18) ---------- */
+.smh { display: flex; flex-direction: column; gap: 12px; }
+.smh-sum { margin: 0; color: var(--dov); }
+.smh-lampor { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.smh-lampor.kompakt { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.smh-dimmer { display: flex; flex-direction: column; gap: 0; border-radius: 14px; background: var(--yta); border: 1px solid var(--meny-kant); overflow: hidden; }
+.smh-dimmer .smh-lampa { border: 0; border-radius: 0; background: transparent; }
+.smh-lampa { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 14px; border-radius: 14px; background: var(--yta); border: 1px solid var(--meny-kant); color: var(--text); transition: background .25s, border-color .25s, box-shadow .25s; }
+.smh-lampa.styrbar { cursor: pointer; }
+.smh-lampa.styrbar:hover { border-color: rgb(var(--ink) / .22); }
+.smh-lampa:focus-visible { outline: 2px solid var(--gron); outline-offset: 2px; }
+.smh-lampa.pa { background: color-mix(in oklab, var(--solar) 14%, var(--yta)); border-color: color-mix(in oklab, var(--solar) 45%, transparent); box-shadow: 0 0 22px color-mix(in oklab, var(--solar) 18%, transparent); }
+.smh-dimmer:has(.pa) { background: color-mix(in oklab, var(--solar) 14%, var(--yta)); border-color: color-mix(in oklab, var(--solar) 45%, transparent); }
+.smh-lampa.offline, .smh-rad.offline { opacity: .5; }
+.smh-lampa.vantar { opacity: .7; cursor: progress; }
+.smh-ik { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgb(var(--ink) / .06); color: var(--dov); transition: color .25s, background .25s; }
+.smh-ik svg { width: 19px; height: 19px; }
+.pa .smh-ik { color: #1a1406; background: var(--solar); }
+.smh-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.smh-namn { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.smh-under { font-size: .86em; color: var(--dov); }
+.smh-slider { margin: 0 14px 12px; accent-color: var(--solar); }
+.smh-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.smh-rad { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--meny-kant); }
+.smh-rad:first-child { border-top: 0; }
+.smh-varde { flex: none; color: var(--dov); font-variant-numeric: tabular-nums; text-align: right; }
+.smh-rad.pa .smh-varde { color: var(--text); }
+.smh-las { margin: 0; font-size: .86em; color: var(--dov); padding: 8px 10px; border-radius: 10px; background: rgb(var(--ink) / .04); }
+.smh-fel { margin: 0; color: var(--roda); font-size: .9em; }
+@media (prefers-reduced-motion: reduce) { .smh-lampa, .smh-ik { transition: none; } }
+/* Ägarens adminflikar (Launcher, Inställningar) blir ikoner på datorn så att Smarta hem får plats */
+html:not([data-mode="tablet"]):not([data-mode="mobile"]) :is(#tab-launcher, #tab-installningar) svg { display: block !important; }
+html:not([data-mode="tablet"]):not([data-mode="mobile"]) :is(#tab-launcher, #tab-installningar) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 1520px) { body:has(#tab-smart:not([hidden])) .meny .mv { letter-spacing: .9px; } body:has(#tab-smart:not([hidden])) .meny .sida > * + *::before { margin: 0 10px; } }
+@media (max-width: 1380px) { body:has(#tab-smart:not([hidden])) .meny .mv { font-size: 10.5px; letter-spacing: .5px; } body:has(#tab-smart:not([hidden])) .meny .sida > * + *::before { margin: 0 7px; } }
+@media (max-width: 1250px) { body:has(#tab-smart:not([hidden])) .meny .mv { font-size: 10px; letter-spacing: .3px; } body:has(#tab-smart:not([hidden])) .meny .sida > * + *::before { margin: 0 5px; } }
