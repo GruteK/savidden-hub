@@ -22,7 +22,7 @@ function feedSummary_(params) {
   if (Number(params.v) !== 1) return apiSummary_();
   var include = Array.isArray(params.include) ? params.include : [];
   var opts = {};
-  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
+  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny', 'nedis'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
   var data = feedBuildV1_(opts);
   if (params.since && params.since === data.version) return { notModified: true, version: data.version };
   return data;
@@ -91,6 +91,10 @@ function feedBuildV1_(opts) {
     if ((prop_('FEED_EKONOMI') || '1') === '1') {
       try { out.budget = feedBudget_(); } catch (e) { out.errors = Object.assign(out.errors || {}, { budget: { code: 'unavailable', message: 'Ekonomin svarar inte' } }); }
     }
+  }
+  // Smart Life-enheter och deras förbrukning (Nedis.js). Bara läsning; styrning går via action "styr".
+  if (opts.nedis) {
+    try { out.nedis = feedNedis_(); } catch (e) { out.nedis = null; out.errors = Object.assign(out.errors || {}, { nedis: { code: 'unavailable', message: 'Smart Life svarar inte' } }); }
   }
   if (opts.month) {
     var sum = function (f) {

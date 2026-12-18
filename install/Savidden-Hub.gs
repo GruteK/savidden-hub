@@ -1438,7 +1438,7 @@ function feedSummary_(params) {
   if (Number(params.v) !== 1) return apiSummary_();
   var include = Array.isArray(params.include) ? params.include : [];
   var opts = {};
-  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
+  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny', 'nedis'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
   var data = feedBuildV1_(opts);
   if (params.since && params.since === data.version) return { notModified: true, version: data.version };
   return data;
@@ -1507,6 +1507,10 @@ function feedBuildV1_(opts) {
     if ((prop_('FEED_EKONOMI') || '1') === '1') {
       try { out.budget = feedBudget_(); } catch (e) { out.errors = Object.assign(out.errors || {}, { budget: { code: 'unavailable', message: 'Ekonomin svarar inte' } }); }
     }
+  }
+  // Smart Life-enheter och deras förbrukning (Nedis.js). Bara läsning; styrning går via action "styr".
+  if (opts.nedis) {
+    try { out.nedis = feedNedis_(); } catch (e) { out.nedis = null; out.errors = Object.assign(out.errors || {}, { nedis: { code: 'unavailable', message: 'Smart Life svarar inte' } }); }
   }
   if (opts.month) {
     var sum = function (f) {
@@ -2770,6 +2774,100 @@ function utf8Bytes_(s) { return Utilities.newBlob(String(s)).getBytes().map(func
 function signedByte_(b) { return b > 127 ? b - 256 : b; }
 function hex_(bytes) {
   return bytes.map(function (b) { var v = (b & 0xff).toString(16); return v.length === 1 ? '0' + v : v; }).join('');
+}
+
+/* ---------- GK Launcher (feed include "nedis" och action "styr", Niklas 2026-12-18) ---------- */
+
+/**
+ * Enheterna och förbrukningen för launcherns widgetar Styrning och Förbrukning. Bara läsning.
+ * total = alla stickproppar med energimätning; days = per dag (senaste 400 dagarna) ur arket nedis_dag + idag.
+ */
+function feedNedis_() {
+  if (!PropertiesService.getScriptProperties().getProperty('NEDIS_AUTH')) return null;
+  var tz = 'Europe/Stockholm';
+  var idag = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  var devs = nedisDevices_();
+  var hist = cached_('nedis:feedhist:' + idag, 3600, function () { return nedisDagHistorik_(); });
+  var st = nedisEnergyState_();
+  var idagWh = st.date === idag ? st.wh || {} : {};
+  var ar = idag.slice(0, 4), man = idag.slice(0, 7);
+  var perEnhetAr = {};
+  Object.keys(hist.perEnhet).forEach(function (id) {
+    perEnhetAr[id] = Object.keys(hist.perEnhet[id]).filter(function (d) { return d.slice(0, 4) === ar && d < idag; })
+      .reduce(function (a, d) { return a + hist.perEnhet[id][d]; }, 0);
+  });
+  var r2 = function (v) { return Math.round(v * 100) / 100; };
+  var ut = devs.map(function (d) {
+    var s = d.status || {};
+    var onKod = ['switch_led', 'switch', 'switch_1'].filter(function (k) { return typeof s[k] === 'boolean'; })[0] || null;
+    var lampa = NEDIS_LAMP_CATEGORIES_.indexOf(d.category) !== -1;
+    var dim = null;
+    if (lampa && s.bright_value_v2 !== undefined) dim = { code: 'bright_value_v2', min: 10, max: 1000, value: Number(s.bright_value_v2) };
+    else if (lampa && s.bright_value !== undefined) dim = { code: 'bright_value', min: 25, max: 255, value: Number(s.bright_value) };
+    var e = {
+      id: d.id, name: d.name, typ: lampa ? 'lampa' : (NEDIS_UTTAG_CATEGORIES_.indexOf(d.category) !== -1 ? 'uttag' : 'annat'),
+      online: d.online, styr: !!d.controllable && !!onKod, onKod: onKod, on: onKod ? s[onKod] : null, dim: d.controllable ? dim : null
+    };
+    if (d.powerW !== undefined && d.powerW !== null) {
+      e.w = d.powerW;
+      e.idagKwh = d.todayKwh;
+      e.manadKwh = d.monthKwh;
+      e.arKwh = r2((perEnhetAr[d.id] || 0) + (idagWh[d.id] || 0) / 1000);
+    }
+    return e;
+  });
+  var matare = ut.filter(function (e) { return e.w !== undefined; });
+  var summa = function (f) { return r2(matare.reduce(function (a, e) { return a + (Number(f(e)) || 0); }, 0)); };
+  var idagTot = Object.keys(idagWh).reduce(function (a, k) { return a + idagWh[k]; }, 0) / 1000;
+  var dagar = Object.keys(hist.perDag).sort().filter(function (d) { return d < idag; }).slice(-400)
+    .map(function (d) { return { d: d, kwh: r2(hist.perDag[d]) }; });
+  if (matare.length) dagar.push({ d: idag, kwh: r2(idagTot) });
+  return {
+    enheter: ut,
+    total: { w: Math.round(summa(function (e) { return e.w; })), idagKwh: r2(idagTot), manadKwh: summa(function (e) { return e.manadKwh; }), arKwh: summa(function (e) { return e.arKwh; }) },
+    dagar: dagar,
+    sedan: dagar.length ? dagar[0].d : null,
+    manad: man
+  };
+}
+
+/** Arket nedis_dag: kWh per dag (alla enheter) och per enhet och dag. */
+function nedisDagHistorik_() {
+  var perDag = {}, perEnhet = {};
+  try {
+    var sh = sheet_('import', 'nedis_dag'), last = sh.getLastRow();
+    if (last > 1) sh.getRange(2, 1, last - 1, 5).getValues().forEach(function (r) {
+      var dag = r[1] instanceof Date ? Utilities.formatDate(r[1], 'Europe/Stockholm', 'yyyy-MM-dd') : String(r[1]).replace(/^'/, '');
+      var kwh = Number(r[4]) || 0, id = String(r[2] || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dag) || !id) return;
+      perDag[dag] = (perDag[dag] || 0) + kwh;
+      if (!perEnhet[id]) perEnhet[id] = {};
+      perEnhet[id][dag] = (perEnhet[id][dag] || 0) + kwh;
+    });
+  } catch (e) { /* arket finns inte än */ }
+  return { perDag: perDag, perEnhet: perEnhet };
+}
+
+/**
+ * Styrning från launcherns widget (FEED_KEY). Samma regler som nedisSet_: bara enheter ägaren kryssat i,
+ * bara av/på och ljusstyrka, och en stickpropp stängs bara av med confirm. FEED_STYR=0 stänger av vägen.
+ */
+function feedStyr_(params) {
+  if ((prop_('FEED_STYR') || '1') !== '1') throw httpError_(403, 'Styrning från launchern är avstängd (FEED_STYR)');
+  var cache = CacheService.getScriptCache();
+  var key = 'feed:styr:' + Math.floor(Date.now() / 600000);
+  var n = Number(cache.get(key) || 0) + 1;
+  if (n > 60) throw httpError_(429, 'För många styrkommandon, vänta en stund');
+  cache.put(key, String(n), 700);
+  params = params && typeof params === 'object' ? params : {};
+  var cmds = Array.isArray(params.commands) ? params.commands : [];
+  // Bara av/på och ljusstyrka från launchern (ingen färgtemperatur)
+  cmds.forEach(function (c) {
+    if (!c || !/^(switch_led|switch(_[1-4])?|bright_value(_v2)?)$/.test(String(c.code))) throw httpError_(400, 'Kommandot är inte tillåtet från launchern');
+  });
+  var res = nedisSet_({ id: params.id, commands: cmds, confirm: params.confirm === true });
+  logJob_('nedis', 'LAUNCHER', 'styr ' + params.id);
+  return res;
 }
 
 // ===== Qrcode.js =====
@@ -6564,7 +6662,8 @@ function feedJobb_(params) {
  *  - Varje anrop utom "login" och "summary" kräver en giltig enhetsnyckel (se Auth.js).
  *  - "summary" kräver FEED_KEY och returnerar bara en liten sammanfattning.
  *  - "jobb" kräver FEED_KEY och skriver bara rader i arket "Att göra – jobb" (Jobb.js).
- *  - Endast åtgärderna i OWNER_ACTIONS_ finns. Det finns ingen åtgärd som styr någon enhet.
+ *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
+ *  - Endast åtgärderna i OWNER_ACTIONS_ finns. Inget styr Victron eller Tibber.
  *  - Interna funktioner slutar på "_" så att de inte kan köras som publika funktioner.
  */
 
@@ -6646,6 +6745,12 @@ function doPost(e) {
       requireFeedKey_(req.feedKey);
       feedRateLimit_();
       return json_({ ok: true, data: feedJobb_(req.params) });
+    }
+
+    if (action === 'styr') {
+      // Launcherns Styrning-widget (Niklas 2026-12-18): samma regler som nedisSet, bara ikryssade enheter.
+      requireFeedKey_(req.feedKey);
+      return json_({ ok: true, data: feedStyr_(req.params) });
     }
 
     var session = verifySession_(req.token);
