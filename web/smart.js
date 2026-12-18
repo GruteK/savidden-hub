@@ -22,6 +22,7 @@
 
   /* ---------- Tolka Tuya-status ---------- */
   function typ(d) {
+    if (brand(d)) return 'brand';
     if (LAMPOR.indexOf(d.category) !== -1) return 'lampa';
     if (UTTAG.indexOf(d.category) !== -1) return 'uttag';
     var s = d.status || {};
@@ -30,8 +31,20 @@
     if (paKod(d)) return 'uttag';
     return 'ovrigt';
   }
-  var IKON = { lampa: 'lampa', uttag: 'uttag', sensor: 'sensor', ovrigt: 'blixt' };
-  var ORDNING = { lampa: 0, uttag: 1, sensor: 2, ovrigt: 3 };
+  var IKON = { lampa: 'lampa', uttag: 'uttag', sensor: 'sensor', ovrigt: 'blixt', brand: 'brand' };
+  var ORDNING = { lampa: 0, uttag: 1, sensor: 2, ovrigt: 3, brand: 4 };
+  /* Brandvarnare (Tuya ywbj) samlas i ett eget kort och visas inte som rutor (Niklas 2026-12-18) */
+  function brand(d) { var s = d.status || {}; return d.category === 'ywbj' || 'smoke_sensor_status' in s || 'smoke_sensor_state' in s; }
+  function brandLarm(d) { var s = d.status || {}; return s.smoke_sensor_status === 'alarm' || s.smoke_sensor_state === '1' || s.smoke_sensor_state === 'alarm'; }
+  function brandBatteri(d) {
+    var s = d.status || {};
+    if (typeof s.battery_percentage === 'number') return { pct: s.battery_percentage, lag: s.battery_percentage <= 20, text: s.battery_percentage + ' %' };
+    if (typeof s.battery_state === 'string') {
+      var m = { low: [15, 'Lågt'], middle: [55, 'Halvt'], high: [95, 'Fullt'] }[s.battery_state];
+      if (m) return { pct: m[0], lag: s.battery_state === 'low', text: m[1] };
+    }
+    return null;
+  }
   function paKod(d) {
     var s = d.status || {}, k = ['switch_led', 'switch', 'switch_1'];
     for (var i = 0; i < k.length; i++) if (typeof s[k[i]] === 'boolean') return k[i];
@@ -197,7 +210,7 @@
     if (aktiv && aktiv.classList && aktiv.classList.contains('smh-reglage') && h.contains(aktiv)) return;
     h.replaceChildren();
     if (!data) { h.appendChild(el('p', 'muted', fel || 'Hämtar enheterna…')); return; }
-    var lista = enheter();
+    var lista = enheter().filter(function (d) { return typ(d) !== 'brand'; });
     var huv = el('div', 'smh-enh-huv');
     var sum = el('div', 'smh-info');
     var styrs = lista.filter(function (d) { return d.controllable; }).length;
@@ -268,8 +281,55 @@
     h.appendChild(el('p', 'muted small', rub));
   }
 
+  /* ---------- Kortet Brandvarnare ---------- */
+  function ritaBrand(h) {
+    if (!h) return;
+    h.replaceChildren();
+    if (!data) { h.appendChild(el('p', 'muted', fel || 'Hämtar…')); return; }
+    var b = enheter().filter(function (d) { return typ(d) === 'brand'; });
+    if (!b.length) { h.appendChild(el('p', 'muted', 'Inga brandvarnare hittades i Smart Life.')); return; }
+    var larm = b.filter(function (d) { return d.online && brandLarm(d); });
+    var off = b.filter(function (d) { return !d.online; });
+    var lagt = b.filter(function (d) { var x = brandBatteri(d); return x && x.lag; });
+    var topp = el('div', 'smh-brand-topp' + (larm.length ? ' larm' : off.length || lagt.length ? ' varning' : ' ok'));
+    topp.appendChild(ikon('brand'));
+    var t = el('div');
+    t.appendChild(el('div', 'smh-brand-status', larm.length ? 'LARM: ' + larm.map(function (d) { return d.name; }).join(', ') :
+      off.length || lagt.length ? 'Behöver tittas på' : 'Alla OK'));
+    var delar = [b.length + ' brandvarnare'];
+    if (off.length) delar.push(off.length + ' offline');
+    if (lagt.length) delar.push(lagt.length + ' med lågt batteri');
+    if (!off.length && !lagt.length && !larm.length) delar.push('ingen rök, batterierna räcker');
+    t.appendChild(el('div', 'smh-under', delar.join(' · ')));
+    topp.appendChild(t);
+    h.appendChild(topp);
+    if (storlek(h) === 'liten') return;
+    var g = el('div', 'smh-brand-lista');
+    // Det som kräver åtgärd först
+    b.sort(function (x, y) {
+      var v = function (d) { return brandLarm(d) && d.online ? 0 : !d.online ? 1 : (brandBatteri(d) || {}).lag ? 2 : 3; };
+      return v(x) - v(y) || x.name.localeCompare(y.name, 'sv');
+    }).forEach(function (d) {
+      var bat = brandBatteri(d), l = d.online && brandLarm(d);
+      var r = el('div', 'smh-brand' + (l ? ' larm' : !d.online ? ' offline' : bat && bat.lag ? ' varning' : ''));
+      r.appendChild(el('span', 'smh-prick'));
+      var n = el('div', 'smh-brand-namn');
+      n.appendChild(el('span', 'smh-namn', d.name));
+      n.appendChild(el('span', 'smh-under', l ? 'RÖK' : !d.online ? 'Offline' : bat && bat.lag ? 'Byt batteri' : 'OK'));
+      r.appendChild(n);
+      if (bat) {
+        var m = el('div', 'smh-batt'); m.title = 'Batteri ' + bat.text;
+        var f = el('div', 'smh-batt-fyll'); f.style.width = Math.max(4, Math.min(100, bat.pct)) + '%';
+        m.appendChild(f); r.appendChild(m);
+      }
+      g.appendChild(r);
+    });
+    h.appendChild(g);
+  }
+
   function ritaFlik() {
     ritaEnheter(kort('smart', 'enheter'));
+    ritaBrand(kort('smart', 'brand'));
     ritaForbrukning(kort('smart', 'dag'), 'todayKwh', 'Räknas från effekten var femte minut sedan midnatt.');
     ritaForbrukning(kort('smart', 'manad'), 'monthKwh', 'Avslutade dagar ur arket nedis_dag plus idag.');
   }
@@ -371,6 +431,14 @@
       var idag = matta.reduce(function (s, d) { return s + (d.todayKwh || 0); }, 0);
       var li = el('li', 'smh-rad'); li.appendChild(el('div', 'smh-namn', 'Mätta enheter drar nu'));
       li.appendChild(el('span', 'smh-varde', tal(w, 0) + ' W' + (idag ? ' · ' + kwh(idag) + ' idag' : ''))); lst.appendChild(li);
+    }
+    var br = lista.filter(function (d) { return typ(d) === 'brand'; });
+    if (br.length) {
+      var bl = br.filter(function (d) { return d.online && brandLarm(d); }).length, bo = br.filter(function (d) { return !d.online; }).length;
+      var bb = br.filter(function (d) { var x = brandBatteri(d); return x && x.lag; }).length;
+      var rb = el('li', 'smh-rad' + (bl ? ' larm' : '')); rb.appendChild(el('div', 'smh-namn', br.length + ' brandvarnare'));
+      rb.appendChild(el('span', 'smh-varde', bl ? 'LARM i ' + bl : bo || bb ? [bo ? bo + ' offline' : '', bb ? bb + ' lågt batteri' : ''].filter(String).join(' · ') : 'Alla OK'));
+      lst.appendChild(rb);
     }
     lista.filter(function (d) { return typ(d) === 'sensor' && d.online; }).slice(0, 3).forEach(function (d) {
       var r = el('li', 'smh-rad'); r.appendChild(el('div', 'smh-namn', d.name)); r.appendChild(el('span', 'smh-varde', sensorDelar(d).join(' · '))); lst.appendChild(r);

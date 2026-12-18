@@ -789,3 +789,30 @@ html[data-mode="mobile"] .smh-ruta { padding: 10px; }
   .smh-ruta, .smh-ruta::before, .smh-vaxel, .smh-vaxel-knopp, .smh-matare-fyll { transition: none; }
   .smh-ruta, .smh-ruta .smh-ik, .smh-vaxel, .smh-matare-fyll::after { animation: none !important; }
 }
+
+/* Smarta hem: kortet Brandvarnare (Niklas 2026-12-18) */
+.smh-brand-topp { display: flex; align-items: center; gap: 14px; }
+.smh-brand-topp .smh-ik { width: 46px; height: 46px; }
+.smh-brand-topp .smh-ik svg { width: 24px; height: 24px; }
+.smh-brand-topp.ok .smh-ik { background: color-mix(in oklab, var(--good) 22%, transparent); color: var(--good); }
+.smh-brand-topp.varning .smh-ik { background: color-mix(in oklab, var(--warn) 22%, transparent); color: var(--exp-ink); }
+.smh-brand-topp.larm .smh-ik { background: var(--rod); color: #fff; animation: smh-larm 1s ease-in-out infinite; }
+.smh-brand-status { font: 700 calc(22px * var(--ts, 1))/1.15 Inter, sans-serif; }
+.smh-brand-topp.larm .smh-brand-status { color: var(--roda); }
+.smh-brand-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.smh-brand { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 11px; background: rgb(var(--ink) / .04); border: 1px solid var(--meny-kant); min-width: 0; flex-wrap: wrap; }
+.smh-brand .smh-prick { flex: none; background: var(--good); }
+.smh-brand.varning .smh-prick { background: var(--warn); }
+.smh-brand.offline { opacity: .5; } .smh-brand.offline .smh-prick { background: rgb(var(--ink) / .3); }
+.smh-brand.larm { border-color: var(--rod); background: color-mix(in oklab, var(--rod) 18%, transparent); animation: smh-larm-kant 1s ease-in-out infinite; }
+.smh-brand.larm .smh-prick { background: var(--roda); }
+.smh-brand-namn { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.smh-brand-namn .smh-namn { font-size: .9em; }
+.smh-brand-namn .smh-under { font-size: .76em; }
+.smh-batt { flex: 1 0 100%; height: 4px; border-radius: 2px; background: rgb(var(--ink) / .08); overflow: hidden; }
+.smh-batt-fyll { height: 100%; background: var(--good); border-radius: 2px; }
+.smh-brand.varning .smh-batt-fyll { background: var(--warn); }
+.smh-rad.larm .smh-varde { color: var(--roda); font-weight: 700; }
+@keyframes smh-larm { 50% { box-shadow: 0 0 0 8px color-mix(in oklab, var(--rod) 30%, transparent); } }
+@keyframes smh-larm-kant { 50% { box-shadow: 0 0 14px color-mix(in oklab, var(--rod) 50%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .smh-brand-topp.larm .smh-ik, .smh-brand.larm { animation: none; } }
