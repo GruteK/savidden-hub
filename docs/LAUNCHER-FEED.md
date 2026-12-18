@@ -190,7 +190,7 @@ Kolumner: ID, SKAPAD (ÅÅÅÅ-MM-DD TT:MM), TEXT, REGNR, FEL, LAMPA, MÄTARSTÄ
 ## include "nedis" och action "styr" (2026-12-18)
 
 `include: ["nedis"]` ger `nedis` (eller null om Smart Life inte är inloggat):
-`{ enheter: [{ id, name, typ: lampa|uttag|annat, online, styr, onKod, on, dim: {code,min,max,value}|null, w?, idagKwh?, manadKwh?, arKwh? }], total: { w, idagKwh, manadKwh, arKwh }, dagar: [{ d, kwh }], sedan, manad }`.
+`{ enheter: [{ id, name, typ: lampa|uttag|kamera|annat, rum, rumOrdning, online, styr, onKod, on, dim: {code,min,max,value}|null, w?, idagKwh?, manadKwh?, arKwh? }], total: { w, idagKwh, manadKwh, arKwh }, dagar: [{ d, kwh }], sedan, manad }`.
 Bara läsning. `styr` är sant bara för enheter som ägaren kryssat i under Styrning i hubben.
 
 `{ action: "styr", feedKey, params: { id, commands: [{ code, value }], confirm? } }` styr EN ikryssad enhet.

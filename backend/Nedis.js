@@ -469,6 +469,7 @@ function feedNedis_() {
     var e = {
       id: d.id, name: d.name, typ: d.camera ? 'kamera' : lampa ? 'lampa' : (NEDIS_UTTAG_CATEGORIES_.indexOf(d.category) !== -1 ? 'uttag' : 'annat'),
       bild: !!d.cameraAllowed,
+      rum: d.room || null, rumOrdning: d.roomOrder === null || d.roomOrder === undefined ? null : d.roomOrder,
       online: d.online, styr: !!d.controllable && !!onKod, onKod: onKod, on: onKod ? s[onKod] : null, dim: d.controllable ? dim : null
     };
     if (d.powerW !== undefined && d.powerW !== null) {
