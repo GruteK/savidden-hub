@@ -172,3 +172,17 @@ Ronnys användning av plattan, ur fliken Analys i Ronnyhubs ark (bara läsning, 
 }
 ```
 `null` om arket inte hittas. `{ "tom": true }` om analysen är tom.
+
+## Jobbposter: action `jobb` (2026-12-18)
+
+Launcherns att göra-lista skickar sina **Jobb**-poster hit så att Bonway Fordonshantering kan göra felrapporter av dem.
+Samma FEED_KEY och takt som `summary`. Hubben skriver bara i arket **"Att göra – jobb"** (id i Script Property `JOBB_ARK`).
+
+```json
+{ "action": "jobb", "feedKey": "…", "params": { "rader": [
+  { "id": "1766066400000", "skapad": 1766066400000, "text": "Byt lampa", "regnr": "ABC123",
+    "fel": "Belysning", "lampa": "H7", "odo": "123 456", "klar": 0, "borttagen": false } ] } }
+```
+
+Svar: `{ "ark": "<arkets id>", "antal": 1 }`. Högst 40 rader per anrop; samma id uppdaterar raden.
+Kolumner: ID, SKAPAD (ÅÅÅÅ-MM-DD TT:MM), TEXT, REGNR, FEL, LAMPA, MÄTARSTÄLLNING, KLAR, STATUS (Öppen/Klar/Borttagen), ÄNDRAD.
