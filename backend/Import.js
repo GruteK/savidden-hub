@@ -51,6 +51,7 @@ function jobImport() {
 
 function jobRefreshNow() {
   try { refreshNow_(); } catch (err) { logJob_('nu', 'FEL', err.message); }
+  try { nedisSample_(); } catch (err) { console.error('Nedis-förbrukning: ' + err.message); }
 }
 
 /**

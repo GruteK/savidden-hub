@@ -96,7 +96,8 @@ function nedisLista() {
   nedisDevices_().forEach(function (d) {
     var lampa = NEDIS_LAMP_CATEGORIES_.indexOf(d.category) !== -1;
     console.log((d.online ? '' : '[offline] ') + d.name + ' | ' + d.id + ' | ' + d.category +
-      (lampa ? ' (lampa)' : ' (kan inte styras)') + (d.controllable ? ' | TILLÅTEN' : '') + ' | ' + d.home);
+      (lampa ? ' (lampa)' : ' (kan inte styras)') + (d.controllable ? ' | TILLÅTEN' : '') +
+      (d.powerW !== undefined ? ' | ' + d.powerW + ' W, ' + d.todayKwh + ' kWh i dag' : '') + ' | ' + d.home);
   });
 }
 
@@ -120,14 +121,81 @@ function nedisDevices_() {
       devs.forEach(function (d) {
         var status = {};
         (d.status || []).forEach(function (s) { if (s && s.code !== undefined) status[s.code] = s.value; });
-        out.push({
+        var dev = {
           id: d.id, name: d.name, category: d.category, product: d.product_name || null,
           online: !!d.online, home: home.name, status: status, controllable: allowed.indexOf(d.id) !== -1 && NEDIS_LAMP_CATEGORIES_.indexOf(d.category) !== -1
-        });
+        };
+        if (status.cur_power !== undefined) {
+          var sc = {};
+          try { sc = nedisScales_(d.id); } catch (e) { /* standardskalor används */ }
+          dev.powerW = nedisScaled_(status.cur_power, sc.cur_power, 1);
+          if (status.cur_voltage !== undefined) dev.voltageV = nedisScaled_(status.cur_voltage, sc.cur_voltage, 1);
+          if (status.cur_current !== undefined) dev.currentMa = nedisScaled_(status.cur_current, sc.cur_current, 0);
+        }
+        out.push(dev);
       });
+    });
+    var energy = nedisEnergyState_();
+    out.forEach(function (d) {
+      if (d.powerW !== undefined) d.todayKwh = Math.round((energy.wh[d.id] || 0) / 10) / 100;
     });
     return out;
   });
+}
+
+/* ---------- Förbrukning (stickproppar med energimätning). Bara läsning. ---------- */
+
+/** Skala per statuskod ur enhetens specifikation (t.ex. cur_power i 0,1 W => scale 1). Cachas 6 h. */
+function nedisScales_(id) {
+  return cached_('nedis:spec:' + id, 21600, function () {
+    var spec = nedisCall_('GET', '/v1.1/m/life/' + id + '/specifications') || {};
+    var out = {};
+    (spec.status || []).forEach(function (st) {
+      try { var v = JSON.parse(st.values || '{}'); if (v.scale !== undefined) out[st.code] = Number(v.scale); } catch (e) { /* ignorera */ }
+    });
+    return out;
+  });
+}
+
+function nedisScaled_(raw, scale, fallback) {
+  var n = Number(raw);
+  if (isNaN(n)) return null;
+  var s = scale === undefined || isNaN(scale) ? fallback : scale;
+  return Math.round(n / Math.pow(10, s) * 10) / 10;
+}
+
+function nedisEnergyState_() {
+  var raw = PropertiesService.getScriptProperties().getProperty('NEDIS_ENERGI');
+  try { return raw ? JSON.parse(raw) : { date: null, last: 0, wh: {}, names: {} }; } catch (e) { return { date: null, last: 0, wh: {}, names: {} }; }
+}
+
+/**
+ * Körs var 5:e minut (jobRefreshNow). Integrerar effekten till Wh per enhet och dag.
+ * Vid dygnsskifte skrivs gårdagens kWh till arket nedis_dag.
+ */
+function nedisSample_() {
+  if (!PropertiesService.getScriptProperties().getProperty('NEDIS_AUTH')) return;
+  CacheService.getScriptCache().remove('nedis:devices');
+  var devices = nedisDevices_().filter(function (d) { return d.powerW !== undefined && d.powerW !== null; });
+  if (!devices.length) return;
+  var st = nedisEnergyState_();
+  var now = Date.now();
+  var today = Utilities.formatDate(new Date(now), 'Europe/Stockholm', 'yyyy-MM-dd');
+  if (st.date && st.date !== today) {
+    var rows = Object.keys(st.wh).map(function (id) {
+      return [st.date + ' ' + id, st.date, id, st.names[id] || '', Math.round(st.wh[id]) / 1000, new Date()];
+    });
+    if (rows.length) upsertSheet_('nedis_dag', rows);
+    st = { date: today, last: st.last, wh: {}, names: {} };
+  }
+  st.date = today;
+  var dtMs = st.last ? Math.min(now - st.last, 15 * 60000) : 0; // högst 15 min om ett prov missats
+  devices.forEach(function (d) {
+    st.names[d.id] = d.name;
+    if (d.online) st.wh[d.id] = (st.wh[d.id] || 0) + d.powerW * dtMs / 3600000;
+  });
+  st.last = now;
+  PropertiesService.getScriptProperties().setProperty('NEDIS_ENERGI', JSON.stringify(st));
 }
 
 /* ---------- Styrning ---------- */
