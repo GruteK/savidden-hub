@@ -5,6 +5,7 @@
  *  - Varje anrop utom "login" och "summary" kräver en giltig enhetsnyckel (se Auth.js).
  *  - "summary" kräver FEED_KEY och returnerar bara en liten sammanfattning.
  *  - "jobb" kräver FEED_KEY och skriver bara rader i arket "Att göra – jobb" (Jobb.js).
+ *  - "recept" kräver FEED_KEY och läser/skriver bara arket "Recept" (Recept.js). FEED_RECEPT=0 stänger av.
  *  - "kamera" kräver FEED_KEY och ger bara en tillfällig videoadress för ikryssade kameror. FEED_KAMERA=0 stänger av.
  *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
  *  - Automationsregler (Regler.js) styr bara via nedisSet_; att stänga av en stickpropp kräver ägarens kryss per regel.
@@ -98,6 +99,13 @@ function doPost(e) {
       requireFeedKey_(req.feedKey);
       feedRateLimit_();
       return json_({ ok: true, data: feedJobb_(req.params) });
+    }
+    if (action === 'recept') {
+      // Launcherns receptwidget (Niklas 2026-12-18): sparade recept i arket "Recept" (Recept.js).
+      requireFeedKey_(req.feedKey);
+      feedRateLimit_();
+      if ((prop_('FEED_RECEPT') || '1') !== '1') throw httpError_(403, 'Recept i launchern är avstängda (FEED_RECEPT)');
+      return json_({ ok: true, data: feedRecept_(req.params) });
     }
 
     if (action === 'kamera') {
