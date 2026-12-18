@@ -4,6 +4,7 @@
  * Säkerhetsprinciper:
  *  - Varje anrop utom "login" och "summary" kräver en giltig enhetsnyckel (se Auth.js).
  *  - "summary" kräver FEED_KEY och returnerar bara en liten sammanfattning.
+ *  - "jobb" kräver FEED_KEY och skriver bara rader i arket "Att göra – jobb" (Jobb.js).
  *  - Endast åtgärderna i OWNER_ACTIONS_ finns. Det finns ingen åtgärd som styr någon enhet.
  *  - Interna funktioner slutar på "_" så att de inte kan köras som publika funktioner.
  */
@@ -73,6 +74,12 @@ function doPost(e) {
       requireFeedKey_(req.feedKey);
       feedRateLimit_();
       return json_({ ok: true, data: feedSummary_(req.params) });
+    }
+    if (action === 'jobb') {
+      // Jobbposter från launcherns att göra-lista till arket "Att göra – jobb" (Jobb.js). Skriver bara där.
+      requireFeedKey_(req.feedKey);
+      feedRateLimit_();
+      return json_({ ok: true, data: feedJobb_(req.params) });
     }
 
     var session = verifySession_(req.token);
