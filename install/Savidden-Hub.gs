@@ -2971,6 +2971,36 @@ function feedKamera_(params) {
   return nedisKameraStream_({ id: params.id, type: type }, { user: 'launchern' });
 }
 
+
+/**
+ * Felsökning från skripteditorn: nedisKameraDiag('Gurk'). Hämtar HLS-spellistan som webbläsaren skulle göra
+ * (med Origin från hubbens sida) och loggar värd, HTTP-status, CORS-huvud och segmentens värdar.
+ * Loggar aldrig hela adressen.
+ */
+function nedisKameraDiag(namn) {
+  namn = String(namn || 'Gurk').toLowerCase();
+  var cam = nedisDevices_().filter(function (d) { return d.category === 'sp' && d.name.toLowerCase().indexOf(namn) !== -1; })[0];
+  if (!cam) { console.log('Hittade ingen kamera som heter ' + namn); return; }
+  var r = nedisCall_('POST', '/v1.0/m/ipc/' + cam.id + '/stream/actions/allocate', null, { type: 'hls' }) || {};
+  if (!r.url) { console.log('Ingen HLS-adress från Tuya: ' + JSON.stringify(r).slice(0, 200)); return; }
+  var host = function (u) { var m = /^(https?):\/\/([^\/?#]+)/.exec(u); return m ? m[1] + '://' + m[2] : '(relativ)'; };
+  console.log('Spellista: ' + host(r.url));
+  var res = UrlFetchApp.fetch(r.url, { muteHttpExceptions: true, followRedirects: false,
+    headers: { Origin: 'https://grutek.github.io' } });
+  var h = res.getHeaders();
+  var pick = function (k) { return h[k] || h[k.toLowerCase()] || '(saknas)'; };
+  console.log('HTTP ' + res.getResponseCode() + ' | Content-Type ' + pick('Content-Type') +
+    ' | Access-Control-Allow-Origin ' + pick('Access-Control-Allow-Origin') + ' | Location ' + (pick('Location') === '(saknas)' ? '-' : host(pick('Location'))));
+  var text = res.getContentText().slice(0, 4000);
+  var lines = text.split(/\r?\n/);
+  console.log('Första raden: ' + lines[0]);
+  var segHosts = {};
+  lines.filter(function (l) { return l && l.charAt(0) !== '#'; }).forEach(function (l) { segHosts[host(l)] = true; });
+  console.log('Segment/underlistor på: ' + Object.keys(segHosts).join(', '));
+  var tags = lines.filter(function (l) { return /^#EXT-X-(KEY|STREAM-INF|MAP)/.test(l); }).map(function (l) { return l.replace(/URI="[^"]*"/, 'URI="…"').slice(0, 120); });
+  if (tags.length) console.log('Taggar: ' + tags.slice(0, 4).join(' || '));
+}
+
 // ===== Qrcode.js =====
 /* Vendored: qrcode-generator 1.4.4 (Kazuhiko Arase, MIT-licens), https://github.com/kazuhikoarase/qrcode-generator
  * Används bara för att visa QR-koden vid Nedis/Smart Life-inloggningen. UMD-delen i slutet är borttagen. */
