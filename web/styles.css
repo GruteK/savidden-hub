@@ -826,3 +826,22 @@ html[data-mode="mobile"] .smh-ruta { padding: 10px; }
 .smh-kp-rad.dold .smh-kp-namn { opacity: .45; text-decoration: line-through; }
 .smh-kp-namn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .smh-kp { max-height: 84vh; overflow-y: auto; }
+
+/* Smarta hem: kategorier och flyttbara rutor (Niklas 2026-12-18) */
+.smh-ruta.typ-varme { --smh-farg: var(--exp); }
+.smh-ruta.typ-kamera { --smh-farg: var(--grid); }
+.smh-grupp-rub { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin: 6px 2px -2px; font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgb(var(--ink) / .62); }
+.smh-grupp-rub:first-child { margin-top: 0; }
+.smh-grupp-rub .smh-ik { width: 16px; height: 16px; opacity: .8; }
+.smh-grupp-rub small { font-weight: 500; color: rgb(var(--ink) / .4); letter-spacing: 0; }
+.smh-grupp-rub::after { content: ""; flex: 1; height: 1px; background: rgb(var(--ink) / .08); }
+.smh-rutor .smh-ruta { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.smh-rutor.sorterad .smh-ruta { animation: none; }
+.smh-rutor .smh-ruta { transition: border-color .35s, background .35s, box-shadow .35s, transform .22s cubic-bezier(.2,.8,.2,1); }
+.smh-rutor.sorterar .smh-ruta { cursor: grabbing; }
+.smh-ruta.drar { z-index: 5; pointer-events: none; transition: box-shadow .2s, border-color .2s; box-shadow: 0 18px 40px rgb(0 0 0 / .45); border-color: var(--smh-farg); opacity: .96; }
+@media (hover: hover) { .smh-rutor .smh-ruta { cursor: grab; } }
+@media (prefers-reduced-motion: reduce) { .smh-rutor .smh-ruta { transition: none; } }
+.smh-filter { max-width: 100%; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+.smh-filter::-webkit-scrollbar { display: none; }
+.smh-filter button { flex: 0 0 auto; }
