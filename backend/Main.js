@@ -7,6 +7,7 @@
  *  - "jobb" kräver FEED_KEY och skriver bara rader i arket "Att göra – jobb" (Jobb.js).
  *  - "kamera" kräver FEED_KEY och ger bara en tillfällig videoadress för ikryssade kameror. FEED_KAMERA=0 stänger av.
  *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
+ *  - Automationsregler (Regler.js) styr bara via nedisSet_; att stänga av en stickpropp kräver ägarens kryss per regel.
  *  - Endast åtgärderna i OWNER_ACTIONS_ finns. Inget styr Victron eller Tibber.
  *  - Interna funktioner slutar på "_" så att de inte kan köras som publika funktioner.
  */
@@ -64,7 +65,11 @@ var OWNER_ACTIONS_ = Object.freeze({
   nedisLoginStart: function (params, session) { requireOwner_(session); return nedisLoginStart_(params.userCode); },
   nedisLoginCheck: function (params, session) { requireOwner_(session); return nedisLoginCheck_(); },
   nedisKameraStream: function (params, session) { requireOwner_(session); return nedisKameraStream_(params, session); },
-  nedisSattKameror: function (params, session) { requireOwner_(session); return nedisSattKameror_(params, session); }
+  nedisSattKameror: function (params, session) { requireOwner_(session); return nedisSattKameror_(params, session); },
+  // Automation (Regler.js, Niklas 2026-12-18): bara ägaren. Reglerna styr bara via nedisSet_ (ikryssade enheter).
+  reglerLista: function (params, session) { requireOwner_(session); return reglerLista_(); },
+  reglerSpara: function (params, session) { requireOwner_(session); return reglerSpara_(params, session); },
+  reglerTesta: function (params, session) { requireOwner_(session); return reglerTesta_(params, session); }
 });
 
 function doGet() {

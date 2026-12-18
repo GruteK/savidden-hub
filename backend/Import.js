@@ -16,7 +16,8 @@ function setupTriggers_(keepBackfill) {
   // En gemensam trigger för nu-läge och GitHub-koll (halverar antalet körningar).
   ScriptApp.newTrigger('jobTick').timeBased().everyMinutes(nuMin).create();
   ScriptApp.newTrigger('jobArchive').timeBased().onMonthDay(1).atHour(3).create();
-  return 'import var ' + importH + ':e timme, nu-läge och GitHub-koll var ' + nuMin + ':e minut, arkivering den 1:a varje månad';
+  var regler = reglerSchema_();
+  return 'import var ' + importH + ':e timme, nu-läge och GitHub-koll var ' + nuMin + ':e minut, arkivering den 1:a varje månad, ' + regler;
 }
 
 /** Hämtar historik bakåt i tiden. Startas automatiskt en gång av installera(). */

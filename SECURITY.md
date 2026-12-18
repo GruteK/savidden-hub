@@ -46,5 +46,14 @@
    - Launcherns widget Styrning (action `styr`, FEED_KEY) går genom samma kontroller: bara ikryssade enheter, bara av/på och ljusstyrka, stickpropp av bara med bekräftelse, högst 60 kommandon per 10 min. `FEED_STYR=0` stänger av den vägen.
    - Launcherns kamerawidget (action `kamera`, FEED_KEY) får bara en tillfällig videoadress för kameror som ägaren kryssat i (`NEDIS_KAMEROR`), högst 40 per 10 min. `FEED_KAMERA=0` stänger av.
    - Victron och Tibber nås aldrig härifrån.
+9. **Automationsregler** (`Regler.js`, fliken Automation, bara ägaren).
+   - Reglerna (`REGLER`) skapas och ändras bara av ägaren. De styr bara genom `nedisSet_`, alltså bara ikryssade
+     enheter och samma kommandovitlista som ovan.
+   - En regel får stänga AV en stickpropp eller brytare (direkt eller med "gör tvärtom") bara om ägaren kryssat i
+     "får stänga av" för just den enheten i just den regeln. Servern vägrar annars spara regeln och hoppar över
+     kommandot vid körning.
+   - Högst 40 kommandon per rullande timme och en körning per regel och minut, så två regler inte kan slå av och
+     på i en loop. Allt loggas (`REGLER_LOGG` och fliken `logg`).
+   - Triggern `jobRegler` finns bara när någon regel är aktiv, och anropar Tuya bara när en regel kan utlösas.
 
 Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRNING-SAKERHET.md) och är inte byggd än.
