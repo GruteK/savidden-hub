@@ -2478,6 +2478,7 @@ function nedisDevices_() {
   return cached_('nedis:devices', 60, function () {
     var homes = nedisCall_('GET', '/v1.0/m/life/users/homes') || [];
     var allowed = nedisAllowed_();
+    var dolda = nedisDolda_();
     var out = [];
     homes.forEach(function (home) {
       var devs = nedisCall_('GET', '/v1.0/m/life/ha/home/devices', { homeId: String(home.ownerId) }) || [];
@@ -2487,7 +2488,8 @@ function nedisDevices_() {
         var dev = {
           id: d.id, name: d.name, category: d.category, product: d.product_name || null,
           online: !!d.online, home: home.name, status: status, controllable: allowed.indexOf(d.id) !== -1 && nedisKanStyras_(d),
-          canAllow: nedisKanStyras_(d)
+          canAllow: nedisKanStyras_(d),
+          hidden: dolda.indexOf(d.id) !== -1
         };
         if (status.cur_power !== undefined) {
           var sc = {};
@@ -2646,6 +2648,21 @@ var NEDIS_LAMP_CATEGORIES_ = ['dj', 'dd', 'xdd', 'fwd', 'dc', 'tyndj', 'tgq', 't
 var NEDIS_UTTAG_CATEGORIES_ = ['cz', 'pc', 'kg', 'tdq'];
 function nedisKanStyras_(d) {
   return NEDIS_LAMP_CATEGORIES_.indexOf(d.category) !== -1 || NEDIS_UTTAG_CATEGORIES_.indexOf(d.category) !== -1;
+}
+
+/** Enheter som ägaren valt att dölja på Smarta hem (bara visning, påverkar inte styrning). Script Property NEDIS_DOLDA. */
+function nedisDolda_() {
+  return prop_('NEDIS_DOLDA').split(',').map(function (s) { return s.trim(); }).filter(String);
+}
+function nedisSattDolda_(params, session) {
+  var ids = Array.isArray(params.ids) ? params.ids.map(String) : null;
+  if (!ids || ids.length > 200) throw httpError_(400, 'Ange en lista med högst 200 enhets-id');
+  ids = ids.filter(function (id, i) { return ids.indexOf(id) === i; });
+  ids.forEach(function (id) { if (!/^[A-Za-z0-9]{6,40}$/.test(id)) throw httpError_(400, 'Ogiltigt enhets-id'); });
+  PropertiesService.getScriptProperties().setProperty('NEDIS_DOLDA', ids.join(','));
+  CacheService.getScriptCache().remove('nedis:devices');
+  logJob_('nedis', 'DOLDA', session.user + ': ' + ids.length + ' dolda');
+  return { ids: ids };
 }
 
 /** Ägarens val av styrbara enheter (kryssrutorna på Smarta hem). */
@@ -6714,6 +6731,7 @@ var OWNER_ACTIONS_ = Object.freeze({
   nedisDevices: function (params, session) { requireOwner_(session); return nedisDevices_(); },
   nedisSet: function (params, session) { requireOwner_(session); return nedisSet_(params); },
   nedisTillatna: function (params, session) { requireOwner_(session); return nedisTillatna_(); },
+  nedisSattDolda: function (params, session) { requireOwner_(session); return nedisSattDolda_(params, session); },
   nedisSattTillatna: function (params, session) { requireOwner_(session); return nedisSattTillatna_(params, session); },
   nedisLoginStart: function (params, session) { requireOwner_(session); return nedisLoginStart_(params.userCode); },
   nedisLoginCheck: function (params, session) { requireOwner_(session); return nedisLoginCheck_(); }

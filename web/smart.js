@@ -1,7 +1,8 @@
 /* Smarta hem (Niklas 2026-12-18): kort på översikten och fliken Smarta hem, byggt på Nedis/Smart Life (backend Nedis.js).
  * Fliken: kortet "Enheter" med en liten ruta per enhet (på/av-reglage, dimmer, watt nu med mätare, kWh idag och
  * månad, filter per typ), plus "Dagens förbrukning" och "Månadens förbrukning". Rutan animeras när läget byts.
- * Styrning: BARA enheter som ägaren kryssat i under "Styrning" (backend NEDIS_TILLATNA -> controllable).
+ * Styrning: BARA enheter som ägaren kryssat i under "Inställningar" (backend NEDIS_TILLATNA -> controllable).
+ * Inställningar har också Visa: dolda enheter (backend NEDIS_DOLDA -> hidden) syns inte någonstans på sidan.
  * Stickproppar och brytare får bara slås av/på, och AV kräver ett andra klick (backend kräver confirm), eftersom
  * de kan sitta på frysarna eller djurvärmen. Backend kontrollerar allt igen; knapparna här är bara bekvämlighet.
  * Svaret sparas lokalt (hub:smart). Backend cachar 60 s, så vi hämtar högst varje minut. */
@@ -76,7 +77,7 @@
     return ut;
   }
   function enheter() {
-    return (data && data.enheter || []).slice().sort(function (a, b) {
+    return (data && data.enheter || []).filter(function (d) { return !d.hidden; }).sort(function (a, b) {
       return (ORDNING[typ(a)] - ORDNING[typ(b)]) || a.name.localeCompare(b.name, 'sv');
     });
   }
@@ -233,7 +234,7 @@
     var g = el('div', 'smh-rutor');
     visa.forEach(function (d) { g.appendChild(ruta(d, maxW)); });
     h.appendChild(g);
-    h.appendChild(el('p', 'muted small', (styrs ? 'Använd reglagen för att slå på och av. ' : 'Välj under Styrning vilka enheter som får slås på och av härifrån. ') + 'Uppdaterat ' + klock(data.t) + '.'));
+    h.appendChild(el('p', 'muted small', (styrs ? 'Använd reglagen för att slå på och av. ' : 'Välj under Inställningar vilka enheter som syns och vilka som får slås på och av. ') + 'Uppdaterat ' + klock(data.t) + '.'));
     feltext(h);
   }
 
@@ -342,33 +343,56 @@
   /* ---------- Inställningar: vilka enheter som får styras ---------- */
   function installningar() {
     if (!data) return;
-    var valda = {};
-    data.enheter.forEach(function (d) { if (d.controllable) valda[d.id] = true; });
+    var valda = {}, dolda = {};
+    data.enheter.forEach(function (d) { if (d.controllable) valda[d.id] = true; if (d.hidden) dolda[d.id] = true; });
+    var foreV = JSON.stringify(Object.keys(valda).sort()), foreD = JSON.stringify(Object.keys(dolda).sort());
     var bg = el('div', 'kp-bg'), ruta = el('div', 'kp smh-kp');
-    ruta.setAttribute('role', 'dialog'); ruta.setAttribute('aria-label', 'Styrning av smarta hem');
-    var huv = el('div', 'kp-huv'); huv.appendChild(el('b', null, 'Vilka enheter får styras härifrån?'));
+    ruta.setAttribute('role', 'dialog'); ruta.setAttribute('aria-label', 'Inställningar för smarta hem');
+    var huv = el('div', 'kp-huv'); huv.appendChild(el('b', null, 'Inställningar för smarta hem'));
     var x = el('button', 'kp-stang', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Stäng'); huv.appendChild(x);
     ruta.appendChild(huv);
-    ruta.appendChild(el('p', 'muted small', 'Kryssa i det du vill kunna slå på och av med ett klick, både på den här fliken och på översikten. Stickproppar och brytare kan sitta på frysarna eller djurvärmen: de kan bara slås av och på, och att stänga av kräver alltid två klick.'));
-    var namn = { lampa: 'Lampor', uttag: 'Stickproppar & brytare' };
-    ['lampa', 'uttag'].forEach(function (t) {
-      var grupp = enheter().filter(function (d) { return typ(d) === t && d.canAllow !== false; });
+    ruta.appendChild(el('p', 'muted small', 'Visa: om enheten syns på fliken och översikten. Styr: om den kan slås på och av med ett klick. Stickproppar och brytare kan sitta på frysarna eller djurvärmen: de kan bara slås av och på, och att stänga av kräver alltid två klick.'));
+    var namn = { lampa: 'Lampor', uttag: 'Stickproppar & brytare', brand: 'Brandvarnare', sensor: 'Sensorer', ovrigt: 'Övrigt' };
+    var alla = data.enheter.slice().sort(function (a, b) { return (ORDNING[typ(a)] - ORDNING[typ(b)]) || a.name.localeCompare(b.name, 'sv'); });
+    var sok = el('input', 'kp-rub smh-kp-sok'); sok.type = 'search'; sok.placeholder = 'Sök enhet…';
+    ruta.appendChild(sok);
+    var rader = [];
+    ['lampa', 'uttag', 'brand', 'sensor', 'ovrigt'].forEach(function (t) {
+      var grupp = alla.filter(function (d) { return typ(d) === t; });
       if (!grupp.length) return;
-      ruta.appendChild(el('div', 'smh-kp-rub', namn[t]));
+      var rub = el('div', 'smh-kp-rub smh-kp-kol');
+      rub.appendChild(el('span', null, namn[t]));
+      rub.appendChild(el('span', 'smh-kp-kolrub', 'Visa'));
+      rub.appendChild(el('span', 'smh-kp-kolrub', 'Styr'));
+      ruta.appendChild(rub);
       var l = el('div', 'smh-kp-lista');
       grupp.forEach(function (d) {
-        var lab = el('label', 'smh-kp-rad');
-        var cb = el('input'); cb.type = 'checkbox'; cb.checked = !!valda[d.id];
-        cb.addEventListener('change', function () { if (cb.checked) valda[d.id] = true; else delete valda[d.id]; });
-        lab.appendChild(cb);
-        lab.appendChild(el('span', 'smh-kp-namn', d.name));
+        var rad = el('div', 'smh-kp-rad');
+        var n = el('div', 'smh-kp-namn');
+        n.appendChild(el('span', null, d.name));
         var info = [];
         if (!d.online) info.push('offline');
         if (typeof d.powerW === 'number') info.push(tal(d.powerW, 0) + ' W nu');
-        lab.appendChild(el('span', 'muted small', info.join(' · ')));
-        l.appendChild(lab);
+        if (info.length) n.appendChild(el('span', 'muted small', ' · ' + info.join(' · ')));
+        rad.appendChild(n);
+        var cv = el('input'); cv.type = 'checkbox'; cv.checked = !dolda[d.id]; cv.setAttribute('aria-label', 'Visa ' + d.name);
+        cv.addEventListener('change', function () { if (cv.checked) delete dolda[d.id]; else dolda[d.id] = true; rad.classList.toggle('dold', !cv.checked); });
+        rad.classList.toggle('dold', !!dolda[d.id]);
+        rad.appendChild(cv);
+        var kanStyras = (t === 'lampa' || t === 'uttag') && d.canAllow !== false;
+        if (kanStyras) {
+          var cs = el('input'); cs.type = 'checkbox'; cs.checked = !!valda[d.id]; cs.setAttribute('aria-label', 'Styr ' + d.name);
+          cs.addEventListener('change', function () { if (cs.checked) valda[d.id] = true; else delete valda[d.id]; });
+          rad.appendChild(cs);
+        } else rad.appendChild(el('span', 'smh-kp-tom', '–'));
+        l.appendChild(rad);
+        rader.push({ rad: rad, namn: d.name.toLowerCase() });
       });
       ruta.appendChild(l);
+    });
+    sok.addEventListener('input', function () {
+      var q = sok.value.trim().toLowerCase();
+      rader.forEach(function (r) { r.rad.hidden = !!q && r.namn.indexOf(q) === -1; });
     });
     var status = el('p', 'smh-fel');
     var fot = el('div', 'kp-fot');
@@ -383,15 +407,18 @@
     document.addEventListener('keydown', esc);
     spara.addEventListener('click', function () {
       spara.disabled = true; status.textContent = '';
-      C.api('nedisSattTillatna', { ids: Object.keys(valda) }).then(function (r) {
-        var ok = (r && r.ids) || Object.keys(valda);
-        data.enheter.forEach(function (d) { d.controllable = ok.indexOf(d.id) !== -1; });
+      var v = Object.keys(valda), dd = Object.keys(dolda), jobb = [];
+      if (JSON.stringify(v.slice().sort()) !== foreV) jobb.push(C.api('nedisSattTillatna', { ids: v }));
+      if (JSON.stringify(dd.slice().sort()) !== foreD) jobb.push(C.api('nedisSattDolda', { ids: dd }));
+      Promise.all(jobb).then(function () {
+        data.enheter.forEach(function (d) { d.controllable = !!valda[d.id]; d.hidden = !!dolda[d.id]; });
+        try { localStorage.setItem(NYCKEL, JSON.stringify(data)); } catch (e) { /* fullt */ }
         stang(); hamtaSnart(); rita();
       }, function (e) { spara.disabled = false; status.textContent = 'Kunde inte spara: ' + (e && e.message || 'okänt fel'); });
     });
     bg.appendChild(ruta);
     document.body.appendChild(bg);
-    x.focus();
+    sok.focus();
   }
 
   /* ---------- Översiktens kort (följer samma styrval) ---------- */
@@ -461,8 +488,8 @@
     if (!knapp) {
       var lay = document.getElementById('layout-knapp');
       if (!lay) return;
-      knapp = el('button', 'knapp', 'Styrning'); knapp.type = 'button'; knapp.id = 'smart-styrning';
-      knapp.title = 'Välj vilka enheter som får slås på och av härifrån';
+      knapp = el('button', 'knapp', 'Inställningar'); knapp.type = 'button'; knapp.id = 'smart-styrning';
+      knapp.title = 'Välj vilka enheter som syns och vilka som får slås på och av';
       knapp.addEventListener('click', installningar);
       lay.before(knapp);
     }

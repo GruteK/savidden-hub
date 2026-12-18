@@ -816,3 +816,13 @@ html[data-mode="mobile"] .smh-ruta { padding: 10px; }
 @keyframes smh-larm { 50% { box-shadow: 0 0 0 8px color-mix(in oklab, var(--rod) 30%, transparent); } }
 @keyframes smh-larm-kant { 50% { box-shadow: 0 0 14px color-mix(in oklab, var(--rod) 50%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .smh-brand-topp.larm .smh-ik, .smh-brand.larm { animation: none; } }
+/* Inställningar för smarta hem: kolumnerna Visa och Styr */
+.smh-kp { width: min(640px, 100%); }
+.smh-kp-sok { margin: 4px 0 2px; }
+.smh-kp-kol, .smh-kp-rad { display: grid; grid-template-columns: 1fr 44px 44px; align-items: center; gap: 0 4px; }
+.smh-kp-kolrub { text-align: center; }
+.smh-kp-rad input, .smh-kp-tom { justify-self: center; }
+.smh-kp-tom { color: var(--ljus); }
+.smh-kp-rad.dold .smh-kp-namn { opacity: .45; text-decoration: line-through; }
+.smh-kp-namn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.smh-kp { max-height: 84vh; overflow-y: auto; }
