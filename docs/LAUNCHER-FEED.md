@@ -200,3 +200,11 @@ Bara `switch_led`, `switch`, `switch_1..4`, `bright_value`, `bright_value_v2`. E
 `{ action: "kamera", feedKey, params: { id, type: "hls"|"rtsp" } }` ger `{ url, type, name }`, en tillfällig adress till
 livebilden. Bara kameror som är ikryssade under Bild i hubben (`NEDIS_KAMEROR`, i feeden `typ: "kamera", bild: true`).
 Högst 40 per 10 min. `FEED_KAMERA=0` stänger av.
+
+## Recept: action `recept` (2026-12-18)
+
+Launcherns receptwidget (surfplattan och telefonen). `{ action: "recept", feedKey, params: { op, ... } }`, Recept.js.
+- `op: "lista"` → `{ recept: [{ id, namn, url, bild, minuter, portioner, ingredienser: [..], steg: [..], taggar, kalla, sparad, favorit }] }` (nyast först).
+- `op: "spara", url` hämtar sidan (bara https, högst 3 MB) och läser schema.org Recipe (JSON-LD). Samma url igen = uppdateras. Eget recept: `namn, ingredienser, steg, minuter?, portioner?, taggar?`.
+- `op: "favorit", id, on` och `op: "ta_bort", id`.
+Skriver bara i arket "Recept" (Script Property RECEPT_ARK). Delar feedens takt. `FEED_RECEPT=0` stänger av.
