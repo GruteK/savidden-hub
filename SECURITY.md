@@ -1,6 +1,7 @@
 # Säkerhet
 
-**Hubben kan bara läsa. Den kan inte slå av, slå på eller ändra växelriktare, batteri eller något annat.**
+**Hubben kan inte styra växelriktare, batteri eller något annat hos Victron eller Tibber. Det enda som går att styra
+är Nedis/Smart Life-enheter som ägaren själv har kryssat i (se 8).**
 
 1. **Inloggning.** Användarnamn och lösenord (minst 10 tecken, en Script Property per användare) ger en slumpad
    enhetsnyckel som gäller i 90 dagar.
@@ -15,7 +16,7 @@
 2. **Inga hemligheter i repot.** Tibber- och VRM-token, lösenordshashen och fil-id:n ligger i Script Properties.
    `web/config.js` innehåller bara backend-adressen.
 3. **Endast läsning i koden.**
-   - API:t har en fast lista med läs-åtgärder (`Main.js`, `OWNER_ACTIONS_`). Det finns ingen styråtgärd.
+   - API:t har en fast lista med åtgärder (`Main.js`, `OWNER_ACTIONS_`). Den enda styråtgärden är `nedisSet` (se 8).
    - Tibber-klienten avvisar `mutation` och `subscription` innan något skickas.
    - VRM-klienten gör bara GET, och bara mot sökvägar i `VRM_ALLOWED_PATHS_`.
    - Interna funktioner slutar på `_`.
@@ -32,5 +33,16 @@
    Den som kan pusha signerade commits till `main` styr ändå koden, så skrivrätten till repot ska bara ha ägaren
    och GitHub-kontot ska ha tvåstegsverifiering.
 
-Framtida styrning (t.ex. lampor via Nedis/SmartThings) blir en separat modul med en uttrycklig lista över
-tillåtna enheter och kommandon. Victron-utrustning kan aldrig hamna på den listan.
+8. **Styrning av Nedis/Smart Life** (`Nedis.js`, fliken Smarta hem).
+   - Bara ägaren kan styra, och servern kontrollerar det.
+   - Inget kan styras förrän ägaren kryssat i enheten (`NEDIS_TILLATNA`, tom från början). Varje ändring av
+     listan loggas.
+   - Bara kommandona i `NEDIS_KODER_`: av/på, ljusstyrka och färgtemperatur, med typkontroll och högst 4 per anrop.
+     Stickproppar och brytare får bara slås av och på.
+   - Att slå AV kräver `confirm: true` (två klick på sidan), annars svarar servern 409. Det skyddar mot att en
+     stickpropp till t.ex. frysarna stängs av av misstag.
+   - Varje kommando loggas i fliken `logg`. Token finns bara i `NEDIS_AUTH`, och den skickas bara till Tuyas egna
+     https-adresser.
+   - Victron och Tibber nås aldrig härifrån.
+
+Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRNING-SAKERHET.md) och är inte byggd än.
