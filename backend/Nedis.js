@@ -139,6 +139,13 @@ function nedisDevices_() {
         out.push(dev);
       });
     });
+    var rooms = {};
+    try { rooms = nedisRooms_(out.map(function (d) { return d.id; })); } catch (e) { /* rum är bara visning */ }
+    out.forEach(function (d) {
+      var r = rooms[d.id];
+      d.room = r ? r.name : null;
+      d.roomOrder = r ? r.order : null;
+    });
     var energy = nedisEnergyState_();
     var manad = nedisManad_(energy);
     out.forEach(function (d) {
@@ -635,4 +642,30 @@ function nedisKameraDiag(namn) {
   console.log('Segment/underlistor på: ' + Object.keys(segHosts).join(', '));
   var tags = lines.filter(function (l) { return /^#EXT-X-(KEY|STREAM-INF|MAP)/.test(l); }).map(function (l) { return l.replace(/URI="[^"]*"/, 'URI="…"').slice(0, 120); });
   if (tags.length) console.log('Taggar: ' + tags.slice(0, 4).join(' || '));
+}
+
+
+/**
+ * Rummet varje enhet ligger i enligt Smart Life (samma anrop som Home Assistant: /v1.0/m/thing/ha/{id}/room).
+ * Ett anrop per enhet, så resultatet cachas 6 h. Returnerar { id: { name, order } }.
+ */
+function nedisRooms_(ids) {
+  var key = 'nedis:rooms';
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get(key);
+  var map = hit ? JSON.parse(hit) : {};
+  var missing = ids.filter(function (id) { return !Object.prototype.hasOwnProperty.call(map, id); });
+  if (!missing.length) return map;
+  var started = Date.now();
+  missing.forEach(function (id) {
+    if (Date.now() - started > 20000) return; // resten tas nästa gång
+    try {
+      var r = nedisCall_('GET', '/v1.0/m/thing/ha/' + id + '/room');
+      map[id] = r && r.name ? { name: String(r.name), order: Number(r.displayOrder) || 0 } : null;
+    } catch (e) {
+      map[id] = null;
+    }
+  });
+  cache.put(key, JSON.stringify(map), 21600);
+  return map;
 }
