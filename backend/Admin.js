@@ -143,6 +143,7 @@ var ADMIN_SETTINGS_ = Object.freeze({
   LARM_SOC_LAG: { group: 'Larm', label: 'Varning när batteriet är under', unit: '%', min: 5, max: 90, dflt: 30 },
   LARM_SOC_KRITISK: { group: 'Larm', label: 'Kritiskt när batteriet är under', unit: '%', min: 1, max: 80, dflt: 15 },
   LARM_OFFLINE_MIN: { group: 'Larm', label: 'Larma när VRM varit tyst i', unit: 'minuter', min: 10, max: 1440, dflt: 30 },
+  REGLER_MIN: { group: 'Synk', label: 'Automationsreglerna kollar enheterna, var', unit: 'min', options: [1, 5], dflt: 1, triggers: true },
   FEED_MAX_PER_TIMME: { group: 'Mobiler', label: 'Högst antal anrop från telefonerna per timme', unit: 'anrop', min: 10, max: 600, dflt: 60 },
   FEED_GAMMAL_MIN: { group: 'Mobiler', label: 'Telefonerna visar "gammal data" efter', unit: 'minuter', min: 2, max: 120, dflt: 10 },
   FEED_EKONOMI: { group: 'Ekonomi', label: 'Skicka månadens budget till telefonerna (0 = av, 1 = på)', options: [0, 1], dflt: 1 },

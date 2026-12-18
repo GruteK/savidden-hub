@@ -855,3 +855,46 @@ html[data-mode="mobile"] .smh-ruta { padding: 10px; }
 .smh-kam-video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
 .smh-kam-info { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: #e8e8e8; font-weight: 600; background: rgb(0 0 0 / .55); pointer-events: none; }
 .smh-kam-ram.fel .smh-kam-info { color: var(--roda); }
+
+/* ---------- Automation (regler.js, Niklas 2026-12-18) ---------- */
+.rg { display: flex; flex-direction: column; gap: 12px; }
+.rg-topp { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.rg-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rg-pris b { font-size: 1.25em; color: var(--stark); font-variant-numeric: tabular-nums; }
+.rg-tom { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px; border: 1px dashed var(--meny-kant); border-radius: 14px; }
+.rg-tom p { margin: 0; flex: 1; min-width: 14em; }
+.rg-regel { --smh-farg: var(--cheap); display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--yta); border: 1px solid var(--meny-kant); transition: border-color .3s, opacity .3s; }
+.rg-regel:not(.pa) { opacity: .62; }
+.rg-regel.pa { border-color: color-mix(in oklab, var(--cheap) 35%, var(--meny-kant)); }
+.rg-huvud { display: flex; align-items: center; gap: 12px; }
+.rg-namn { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.rg-namn b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rg-knappar { display: flex; gap: 6px; }
+.rg-mening { display: flex; flex-wrap: wrap; gap: 6px; }
+.rg-del { display: inline-flex; align-items: baseline; gap: 7px; padding: 5px 10px; border-radius: 9px; background: rgb(var(--ink) / .05); border: 1px solid var(--meny-kant); font-size: .9em; }
+.rg-del small, .rg-etikett { font: 700 10px Inter, sans-serif; letter-spacing: .08em; color: var(--dov); }
+.rg-del.nar small, .rg-etikett.nar { color: var(--grid); }
+.rg-del.om small, .rg-etikett.om { color: var(--solar); }
+.rg-del.gor small, .rg-etikett.gor { color: var(--cheap-ink); }
+.rg-editor { display: flex; flex-direction: column; gap: 9px; padding: 14px; border-radius: 14px; background: var(--yta); border: 1px solid color-mix(in oklab, var(--grid) 45%, var(--meny-kant)); }
+.rg-rad { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rg-rad .rg-etikett { width: 3.6em; flex: none; }
+.rg-falt { font: inherit; padding: 7px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt, var(--yta2)); color: var(--text); min-width: 0; }
+.rg-rad input[type="text"].rg-falt { flex: 1; min-width: 12em; }
+.rg-rad input[type="number"].rg-falt { width: 6.5em; }
+.rg-enhet { color: var(--dov); font-size: .9em; }
+.rg-bort { padding: 5px 10px; }
+.rg-lagg { align-self: flex-start; margin-left: calc(3.6em + 8px); padding: 5px 10px; }
+.rg-varning { margin-left: calc(3.6em + 8px); padding: 8px 10px; border-radius: 10px; border: 1px solid color-mix(in oklab, var(--exp) 55%, transparent); color: var(--exp-ink); font-size: .9em; }
+.rg-tvartom { padding-top: 4px; font-size: .92em; }
+.rg-tips { margin: 0 0 0 calc(3.6em + 8px); }
+.rg-fot { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 6px; }
+.rg-fot .fara { margin-left: auto; }
+.rg-logg { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; font-size: .9em; }
+.rg-logg li { display: flex; gap: 10px; }
+.rg-tid { color: var(--dov); font-variant-numeric: tabular-nums; flex: none; min-width: 3.2em; }
+@media (max-width: 700px) {
+  .rg-huvud { flex-wrap: wrap; }
+  .rg-knappar { width: 100%; }
+  .rg-lagg, .rg-varning, .rg-tips { margin-left: 0; }
+}

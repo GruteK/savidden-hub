@@ -591,6 +591,7 @@
       else if (state.view === 'analys' && window.HubAnalys) window.HubAnalys.render(core);
       if (state.view === 'now' && window.HubOversikt) window.HubOversikt.render(core);
       if (window.HubSmart) window.HubSmart.render(core, state.view, agareNu);
+      if (window.HubRegler) window.HubRegler.render(core, state.view, agareNu);
       if (window.HubInsikt) window.HubInsikt.render(state.view, core);
       if (window.HubKort) HubKort.layout(state.view);
       $('ts-nu').textContent = (window.HubKort ? HubKort.textSidaNu(state.view) : 100) + ' %';
@@ -673,6 +674,7 @@
   function visaAgareFlikar(agare) {
     $('tab-launcher').hidden = !agare;
     $('tab-installningar').hidden = !agare;
+    $('tab-regler').hidden = !agare;
     document.querySelectorAll('.owner-only').forEach(function (x) { x.hidden = !agare; });
   }
   if (state.token && localStorage.getItem('hub:agare') === '1') { agareNu = true; visaAgareFlikar(true); }

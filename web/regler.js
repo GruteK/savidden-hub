@@ -1,0 +1,369 @@
+/* Automation (Niklas 2026-12-18): fliken "Automation" till höger om Smarta hem. Egna regler av typen
+ * "NÄR det här händer, OM villkoren stämmer, GÖR det här", t.ex. "När TV:n startar och elpriset är under 180 öre:
+ * slå på stereon". Reglerna körs i backend (Regler.js) var minut, även när sidan är stängd.
+ * Bara ägaren ser fliken. Bara enheter som är ikryssade som styrbara under Smarta hem > Inställningar kan styras,
+ * och en regel får bara stänga AV en stickpropp om ägaren kryssat i det för just den regeln. Backend kontrollerar allt. */
+(function () {
+  'use strict';
+  var C, vy = null, agareNu = false, data = null, enheter = [], fel = null, hamtar = false, senast = 0, timer = null;
+  var redigerar = null; // regel som redigeras (kopia), eller null
+  var sparar = false, testar = {};
+  var LAMPOR = ['dj', 'dd', 'xdd', 'fwd', 'dc', 'tyndj', 'tgq', 'tgkg', 'gyd', 'sxd'];
+
+  var NAR = [
+    ['pa', 'slås på'], ['av', 'stängs av'], ['effekt_over', 'drar mer än'], ['effekt_under', 'drar mindre än'],
+    ['pris_under', 'Elpriset går under'], ['pris_over', 'Elpriset går över'], ['klockan', 'Klockan blir']
+  ];
+  var OM = [['pris_under', 'Elpriset är under'], ['pris_over', 'Elpriset är över'], ['tid_mellan', 'Tiden är mellan'], ['enhet_pa', 'Enhet är på'], ['enhet_av', 'Enhet är av']];
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function kort(id) { return document.querySelector('[data-view="regler"] > .kort[data-id="' + id + '"] .rg'); }
+  function enhet(id) { return enheter.filter(function (d) { return d.id === id; })[0] || null; }
+  function namn(id) { var d = enhet(id); return d ? d.name : 'okänd enhet'; }
+  function arUttag(d) { return !!d && LAMPOR.indexOf(d.category) === -1; }
+  function harPaAv(d) { var s = d.status || {}; return ['switch_led', 'switch', 'switch_1'].some(function (k) { return typeof s[k] === 'boolean'; }); }
+  function styrbara() { return enheter.filter(function (d) { return d.controllable && harPaAv(d) && !d.hidden; }); }
+  function matbara() { return enheter.filter(function (d) { return typeof d.powerW === 'number'; }); }
+  function alla() { return enheter.filter(function (d) { return harPaAv(d) || typeof d.powerW === 'number'; }); }
+  function tal(v) { return Number(v).toLocaleString('sv-SE', { maximumFractionDigits: 1 }); }
+  function klock(ms) {
+    var d = new Date(ms), idag = new Date().toDateString() === d.toDateString();
+    return (idag ? '' : d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' }) + ' ') + d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+  }
+  function nyttId() { return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  /* ---------- Hämta och spara ---------- */
+  function hamta(tvinga) {
+    if (hamtar || !C || !agareNu) return;
+    if (!tvinga && Date.now() - senast < 30000) return;
+    hamtar = true; senast = Date.now();
+    Promise.all([C.api('reglerLista'), C.api('nedisDevices')]).then(function (r) {
+      data = r[0]; enheter = Array.isArray(r[1]) ? r[1] : []; fel = null;
+    }, function (e) { fel = e && e.message || 'Automationen svarar inte'; })
+      .then(function () { hamtar = false; rita(); });
+  }
+  function spara(lista, klar) {
+    sparar = true; fel = null; rita();
+    C.api('reglerSpara', { regler: lista }).then(function (svar) {
+      data = svar; sparar = false; if (klar) klar(); rita();
+    }, function (e) {
+      sparar = false; fel = e && e.message || 'Kunde inte spara'; rita();
+    });
+  }
+  function regler() { return data && Array.isArray(data.regler) ? data.regler : []; }
+  function utan(id) { return regler().filter(function (r) { return r.id !== id; }); }
+
+  /* ---------- Text för en regel ---------- */
+  function narText(n) {
+    if (n.typ === 'pa') return namn(n.enhet) + ' slås på';
+    if (n.typ === 'av') return namn(n.enhet) + ' stängs av';
+    if (n.typ === 'effekt_over') return namn(n.enhet) + ' drar mer än ' + n.w + ' W';
+    if (n.typ === 'effekt_under') return namn(n.enhet) + ' drar mindre än ' + n.w + ' W';
+    if (n.typ === 'pris_under') return 'elpriset går under ' + tal(n.ore) + ' öre';
+    if (n.typ === 'pris_over') return 'elpriset går över ' + tal(n.ore) + ' öre';
+    return 'klockan blir ' + n.tid;
+  }
+  function omText(o) {
+    if (o.typ === 'pris_under') return 'elpriset är under ' + tal(o.ore) + ' öre';
+    if (o.typ === 'pris_over') return 'elpriset är över ' + tal(o.ore) + ' öre';
+    if (o.typ === 'tid_mellan') return 'klockan är ' + o.fran + '–' + o.till;
+    return namn(o.enhet) + ' är ' + (o.typ === 'enhet_pa' ? 'på' : 'av');
+  }
+  function gorText(g) { return (g.till === 'av' ? 'stäng av ' : 'slå på ') + namn(g.enhet); }
+  function motsatsText(r) {
+    var n = r.nar;
+    if (n.typ === 'pa') return namn(n.enhet) + ' stängs av';
+    if (n.typ === 'av') return namn(n.enhet) + ' slås på igen';
+    if (n.typ === 'effekt_over') return namn(n.enhet) + ' drar mindre igen';
+    if (n.typ === 'effekt_under') return namn(n.enhet) + ' drar mer igen';
+    if (n.typ === 'pris_under') return 'elpriset går över ' + tal(n.ore) + ' öre igen';
+    if (n.typ === 'pris_over') return 'elpriset går under ' + tal(n.ore) + ' öre igen';
+    return '';
+  }
+
+  /* ---------- Rita ---------- */
+  function rita() {
+    if (vy !== 'regler') return;
+    try { ritaRegler(); ritaLogg(); } catch (e) { console.warn('Automation:', e); }
+    if (window.HubKort) HubKort.layout('regler');
+  }
+
+  function ritaRegler() {
+    var h = kort('regler');
+    if (!h) return;
+    var ut = [];
+    var topp = el('div', 'rg-topp');
+    var info = el('div', 'rg-info');
+    if (data && data.prisOre != null) {
+      var p = el('span', 'rg-pris'); p.appendChild(el('b', null, tal(data.prisOre) + ' öre'));
+      p.appendChild(document.createTextNode(' elpris nu'));
+      info.appendChild(p);
+    }
+    info.appendChild(el('span', 'muted small', 'Tibbers pris inkl. moms, utan nätavgift. Reglerna kollas var ' +
+      ((data && data.intervallMin) || 1) + ':e minut, även när sidan är stängd.'));
+    topp.appendChild(info);
+    var ny = el('button', 'knapp prim', '+ Ny regel'); ny.type = 'button';
+    ny.disabled = !!redigerar || sparar;
+    ny.addEventListener('click', function () { redigerar = tomRegel(); rita(); });
+    topp.appendChild(ny);
+    ut.push(topp);
+    if (fel) { var f = el('p', 'error', fel); f.setAttribute('role', 'alert'); ut.push(f); }
+    if (!data && hamtar) ut.push(el('p', 'muted', 'Hämtar reglerna…'));
+    if (redigerar && !regler().some(function (r) { return r.id === redigerar.id; })) ut.push(editor());
+    regler().forEach(function (r) { ut.push(redigerar && redigerar.id === r.id ? editor() : regelRad(r)); });
+    if (data && !regler().length && !redigerar) {
+      var tom = el('div', 'rg-tom');
+      tom.appendChild(el('p', null, 'Inga regler än. Exempel: när TV:n startar och elpriset är under 180 öre, slå på stereon.'));
+      var ex = el('button', 'knapp', 'Börja från exemplet'); ex.type = 'button';
+      ex.addEventListener('click', function () { redigerar = exempel(); rita(); });
+      tom.appendChild(ex);
+      ut.push(tom);
+    }
+    if (data && !styrbara().length) {
+      ut.push(el('p', 'muted small', 'Ingen enhet är ikryssad som styrbar än. Kryssa i dem under Smarta hem > Inställningar > Styr.'));
+    }
+    h.replaceChildren.apply(h, ut);
+  }
+
+  function regelRad(r) {
+    var st = data && data.status && data.status[r.id] || {};
+    var rad = el('div', 'rg-regel' + (r.aktiv ? ' pa' : ''));
+    var huvud = el('div', 'rg-huvud');
+    var v = el('button', 'smh-vaxel' + (r.aktiv ? ' pa' : '')); v.type = 'button';
+    v.setAttribute('role', 'switch'); v.setAttribute('aria-checked', String(!!r.aktiv));
+    v.setAttribute('aria-label', (r.aktiv ? 'Pausa ' : 'Aktivera ') + r.namn); v.title = r.aktiv ? 'Pausa regeln' : 'Aktivera regeln';
+    v.disabled = sparar || !!redigerar;
+    v.appendChild(el('span', 'smh-vaxel-knopp'));
+    v.addEventListener('click', function () {
+      spara(regler().map(function (x) { return x.id === r.id ? Object.assign({}, x, { aktiv: !x.aktiv }) : x; }));
+    });
+    huvud.appendChild(v);
+    var nm = el('div', 'rg-namn'); nm.appendChild(el('b', null, r.namn));
+    nm.appendChild(el('span', 'muted small', !r.aktiv ? 'Pausad' : st.korde ? 'Körde senast ' + klock(st.korde) : 'Har inte körts än'));
+    huvud.appendChild(nm);
+    var knappar = el('div', 'rg-knappar');
+    var t = el('button', 'knapp', testar[r.id] ? 'Testar…' : 'Testa'); t.type = 'button';
+    t.title = 'Gör GÖR-delen direkt, utan att vänta på NÄR och OM';
+    t.disabled = !!testar[r.id] || sparar;
+    t.addEventListener('click', function () {
+      testar[r.id] = true; rita();
+      C.api('reglerTesta', { id: r.id }).then(function () { delete testar[r.id]; hamta(true); },
+        function (e) { delete testar[r.id]; fel = 'Testet misslyckades: ' + (e && e.message || 'okänt fel'); rita(); });
+    });
+    var red = el('button', 'knapp', 'Ändra'); red.type = 'button'; red.disabled = !!redigerar || sparar;
+    red.addEventListener('click', function () { redigerar = JSON.parse(JSON.stringify(r)); rita(); });
+    knappar.appendChild(t); knappar.appendChild(red);
+    huvud.appendChild(knappar);
+    rad.appendChild(huvud);
+
+    var mening = el('div', 'rg-mening');
+    var del = function (etikett, text, cls) {
+      var d = el('span', 'rg-del ' + cls); d.appendChild(el('small', null, etikett)); d.appendChild(el('span', null, text)); mening.appendChild(d);
+    };
+    del('NÄR', narText(r.nar), 'nar');
+    if (r.om.length) del('OM', r.om.map(omText).join(' och '), 'om');
+    del('GÖR', r.gor.map(gorText).join(', '), 'gor');
+    if (r.aterstall) del('SEN', 'gör tvärtom när ' + motsatsText(r), 'sen');
+    rad.appendChild(mening);
+    return rad;
+  }
+
+  function ritaLogg() {
+    var h = kort('rlogg');
+    if (!h) return;
+    var logg = data && data.logg || [];
+    if (!logg.length) { h.replaceChildren(el('p', 'muted', 'Här syns vad reglerna gjort.')); return; }
+    var ul = el('ul', 'rg-logg');
+    logg.forEach(function (x) {
+      var li = el('li');
+      li.appendChild(el('span', 'rg-tid', klock(x.t)));
+      var txt = el('span', null);
+      if (x.r) txt.appendChild(el('b', null, x.r + ': '));
+      txt.appendChild(document.createTextNode(x.text));
+      li.appendChild(txt);
+      ul.appendChild(li);
+    });
+    h.replaceChildren(ul);
+  }
+
+  /* ---------- Redigera ---------- */
+  function tomRegel() {
+    var s = styrbara()[0];
+    return { id: nyttId(), namn: '', aktiv: true, nar: { typ: 'pa', enhet: (alla()[0] || {}).id || '' }, om: [], gor: [{ enhet: s ? s.id : '', till: 'pa' }], aterstall: false, ny: true };
+  }
+  function exempel() {
+    var r = tomRegel();
+    var tv = alla().filter(function (d) { return /tv/i.test(d.name); })[0];
+    var stereo = styrbara().filter(function (d) { return /stereo|förstärk|receiver|högtal|ljud/i.test(d.name); })[0];
+    r.namn = 'Stereon följer TV:n';
+    if (tv) r.nar.enhet = tv.id;
+    if (tv && typeof tv.powerW === 'number') r.nar = { typ: 'effekt_over', enhet: tv.id, w: 20 };
+    if (stereo) r.gor[0].enhet = stereo.id;
+    r.om = [{ typ: 'pris_under', ore: 180 }];
+    return r;
+  }
+
+  function valj(alternativ, varde, onChange, tomText) {
+    var s = el('select', 'rg-falt');
+    if (tomText) { var o0 = el('option', null, tomText); o0.value = ''; s.appendChild(o0); }
+    alternativ.forEach(function (a) { var o = el('option', null, a[1]); o.value = a[0]; if (String(a[0]) === String(varde)) o.selected = true; s.appendChild(o); });
+    s.addEventListener('change', function () { onChange(s.value); });
+    return s;
+  }
+  function falt(typ, varde, onChange, attr) {
+    var i = el('input', 'rg-falt'); i.type = typ; i.value = varde == null ? '' : varde;
+    Object.keys(attr || {}).forEach(function (k) { i.setAttribute(k, attr[k]); });
+    i.addEventListener('input', function () { onChange(i.value); });
+    return i;
+  }
+  function enhetsVal(lista, varde, onChange) {
+    var alt = lista.map(function (d) { return [d.id, d.name + (d.online ? '' : ' (offline)')]; });
+    if (varde && !lista.some(function (d) { return d.id === varde; })) alt.unshift([varde, namn(varde)]);
+    return valj(alt, varde, onChange, 'Välj enhet…');
+  }
+  function editor() {
+    var r = redigerar;
+    var box = el('form', 'rg-editor');
+    box.addEventListener('submit', function (e) { e.preventDefault(); sparaEditor(); });
+    var ny = r.ny || !regler().some(function (x) { return x.id === r.id; });
+
+    var namnRad = el('div', 'rg-rad');
+    namnRad.appendChild(el('label', 'rg-etikett', 'Namn'));
+    namnRad.appendChild(falt('text', r.namn, function (v) { r.namn = v; }, { maxlength: '50', placeholder: 't.ex. Stereon följer TV:n' }));
+    box.appendChild(namnRad);
+
+    // NÄR
+    var nar = el('div', 'rg-rad');
+    nar.appendChild(el('label', 'rg-etikett nar', 'NÄR'));
+    var n = r.nar;
+    var enhetsTyp = /^(pa|av|effekt_)/.test(n.typ);
+    var typVal = valj(NAR.map(function (a) { return [a[0], /^(pa|av|effekt)/.test(a[0]) ? 'Enhet ' + a[1] : a[1]]; }), n.typ, function (v) {
+      var e = n.enhet; r.nar = { typ: v };
+      if (/^(pa|av|effekt_)/.test(v)) r.nar.enhet = e || (alla()[0] || {}).id || '';
+      if (/^effekt_/.test(v)) { r.nar.w = 20; if (!matbara().some(function (d) { return d.id === r.nar.enhet; })) r.nar.enhet = (matbara()[0] || {}).id || ''; }
+      if (/^pris_/.test(v)) r.nar.ore = 180;
+      if (v === 'klockan') r.nar.tid = '07:00';
+      if (!/^(pa|av|effekt_|pris_)/.test(v)) r.aterstall = false;
+      rita();
+    });
+    if (enhetsTyp) nar.appendChild(enhetsVal(/^effekt_/.test(n.typ) ? matbara() : alla(), n.enhet, function (v) { n.enhet = v; rita(); }));
+    nar.appendChild(typVal);
+    if (/^effekt_/.test(n.typ)) { nar.appendChild(falt('number', n.w, function (v) { n.w = Number(v); }, { min: '0', max: '4000', step: '1' })); nar.appendChild(el('span', 'rg-enhet', 'W')); }
+    if (/^pris_/.test(n.typ)) { nar.appendChild(falt('number', n.ore, function (v) { n.ore = Number(v); }, { min: '-500', max: '2000', step: '1' })); nar.appendChild(el('span', 'rg-enhet', 'öre/kWh')); }
+    if (n.typ === 'klockan') nar.appendChild(falt('time', n.tid, function (v) { n.tid = v; }));
+    box.appendChild(nar);
+    if (n.typ === 'pa' || n.typ === 'av') {
+      var d0 = enhet(n.enhet);
+      if (d0 && typeof d0.powerW === 'number') {
+        box.appendChild(el('p', 'muted small rg-tips', 'Tips: står stickproppen alltid på räcker "drar mer än" (t.ex. 20 W), så märks det när själva TV:n startas.'));
+      }
+    }
+
+    // OM
+    r.om.forEach(function (o, i) {
+      var rad = el('div', 'rg-rad');
+      rad.appendChild(el('label', 'rg-etikett om', i === 0 ? 'OM' : 'OCH'));
+      rad.appendChild(valj(OM, o.typ, function (v) {
+        var ny_ = { typ: v };
+        if (/^pris_/.test(v)) ny_.ore = o.ore != null ? o.ore : 180;
+        if (v === 'tid_mellan') { ny_.fran = '06:00'; ny_.till = '23:00'; }
+        if (/^enhet_/.test(v)) ny_.enhet = o.enhet || (alla()[0] || {}).id || '';
+        r.om[i] = ny_; rita();
+      }));
+      if (/^pris_/.test(o.typ)) { rad.appendChild(falt('number', o.ore, function (v) { o.ore = Number(v); }, { min: '-500', max: '2000', step: '1' })); rad.appendChild(el('span', 'rg-enhet', 'öre/kWh')); }
+      if (o.typ === 'tid_mellan') {
+        rad.appendChild(falt('time', o.fran, function (v) { o.fran = v; }));
+        rad.appendChild(el('span', 'rg-enhet', '–'));
+        rad.appendChild(falt('time', o.till, function (v) { o.till = v; }));
+      }
+      if (/^enhet_/.test(o.typ)) rad.appendChild(enhetsVal(alla(), o.enhet, function (v) { o.enhet = v; }));
+      var x = el('button', 'knapp rg-bort', '×'); x.type = 'button'; x.title = 'Ta bort villkoret';
+      x.addEventListener('click', function () { r.om.splice(i, 1); rita(); });
+      rad.appendChild(x);
+      box.appendChild(rad);
+    });
+    if (r.om.length < 4) {
+      var omKnapp = el('button', 'knapp rg-lagg', '+ villkor (OM)'); omKnapp.type = 'button';
+      omKnapp.addEventListener('click', function () { r.om.push({ typ: 'pris_under', ore: 180 }); rita(); });
+      box.appendChild(omKnapp);
+    }
+
+    // GÖR
+    r.gor.forEach(function (g, i) {
+      var rad = el('div', 'rg-rad');
+      rad.appendChild(el('label', 'rg-etikett gor', i === 0 ? 'GÖR' : 'OCH'));
+      rad.appendChild(valj([['pa', 'Slå på'], ['av', 'Stäng av']], g.till, function (v) { g.till = v; rita(); }));
+      rad.appendChild(enhetsVal(styrbara(), g.enhet, function (v) { g.enhet = v; delete g.tillatAv; rita(); }));
+      if (r.gor.length > 1) {
+        var x = el('button', 'knapp rg-bort', '×'); x.type = 'button'; x.title = 'Ta bort';
+        x.addEventListener('click', function () { r.gor.splice(i, 1); rita(); });
+        rad.appendChild(x);
+      }
+      box.appendChild(rad);
+      var d = enhet(g.enhet);
+      if (arUttag(d) && (g.till === 'av' || r.aterstall)) {
+        var lbl = el('label', 'rg-varning');
+        var cb = el('input'); cb.type = 'checkbox'; cb.checked = !!g.tillatAv;
+        cb.addEventListener('change', function () { g.tillatAv = cb.checked; });
+        lbl.appendChild(cb);
+        lbl.appendChild(document.createTextNode(' Regeln får stänga av ' + d.name + '. Kontrollera att den inte sitter på frysar eller djurvärme.'));
+        box.appendChild(lbl);
+      }
+    });
+    if (r.gor.length < 4) {
+      var gorKnapp = el('button', 'knapp rg-lagg', '+ åtgärd (GÖR)'); gorKnapp.type = 'button';
+      gorKnapp.addEventListener('click', function () { var s = styrbara()[0]; r.gor.push({ enhet: s ? s.id : '', till: 'pa' }); rita(); });
+      box.appendChild(gorKnapp);
+    }
+
+    if (/^(pa|av|effekt_|pris_)/.test(n.typ)) {
+      var ts = el('label', 'rg-tvartom');
+      var cb2 = el('input'); cb2.type = 'checkbox'; cb2.checked = !!r.aterstall;
+      cb2.addEventListener('change', function () { r.aterstall = cb2.checked; rita(); });
+      ts.appendChild(cb2);
+      ts.appendChild(document.createTextNode(' Gör tvärtom när ' + motsatsText(r) + ' (bara om regeln själv ändrade läget)'));
+      box.appendChild(ts);
+    }
+
+    var fot = el('div', 'rg-fot');
+    var sp = el('button', 'knapp prim', sparar ? 'Sparar…' : 'Spara'); sp.type = 'submit'; sp.disabled = sparar;
+    var av = el('button', 'knapp', 'Avbryt'); av.type = 'button';
+    av.addEventListener('click', function () { redigerar = null; fel = null; rita(); });
+    fot.appendChild(sp); fot.appendChild(av);
+    if (!ny) {
+      var tb = el('button', 'knapp fara', 'Ta bort regeln'); tb.type = 'button';
+      tb.addEventListener('click', function () {
+        if (tb.dataset.bekrafta) { spara(utan(r.id), function () { redigerar = null; }); return; }
+        tb.dataset.bekrafta = '1'; tb.textContent = 'Klicka igen för att ta bort';
+        setTimeout(function () { delete tb.dataset.bekrafta; tb.textContent = 'Ta bort regeln'; }, 4000);
+      });
+      fot.appendChild(tb);
+    }
+    box.appendChild(fot);
+    return box;
+  }
+
+  function sparaEditor() {
+    var r = redigerar;
+    fel = null;
+    if (!r.namn.trim()) r.namn = narText(r.nar).replace(/^./, function (c) { return c.toUpperCase(); });
+    if (/^(pa|av|effekt_)/.test(r.nar.typ) && !r.nar.enhet) { fel = 'Välj vilken enhet som ska utlösa regeln.'; rita(); return; }
+    if (r.gor.some(function (g) { return !g.enhet; })) { fel = 'Välj vilken enhet regeln ska styra.'; rita(); return; }
+    var ren = { id: r.id, namn: r.namn.trim().slice(0, 50), aktiv: r.aktiv !== false, nar: r.nar, om: r.om, gor: r.gor, aterstall: !!r.aterstall };
+    var lista = regler().some(function (x) { return x.id === r.id; })
+      ? regler().map(function (x) { return x.id === r.id ? ren : x; })
+      : regler().concat([ren]);
+    spara(lista, function () { redigerar = null; });
+  }
+
+  window.HubRegler = {
+    render: function (core, v, agare) {
+      C = core; vy = v; agareNu = !!agare;
+      if (v !== 'regler') { clearInterval(timer); timer = null; return; }
+      // Medan en regel redigeras ritas inte formuläret om (då tappar man markören mitt i ett fält)
+      if (!redigerar) rita(); else if (window.HubKort) HubKort.layout('regler');
+      hamta(false);
+      if (!timer) timer = setInterval(function () { if (!document.hidden && vy === 'regler' && !redigerar) hamta(true); }, 60000);
+    }
+  };
+})();
