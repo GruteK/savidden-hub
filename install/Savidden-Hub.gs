@@ -2511,9 +2511,9 @@ function nedisSet_(params) {
 
 /**
  * Bara lampkategorier får styras (Tuya-kategorier). Stickproppar (cz, pc) och allt annat blockeras,
- * eftersom en stickpropp kan sitta på frysarna eller djurvärmen.
+ * eftersom en stickpropp kan sitta på frysarna eller djurvärmen. Vanliga strömbrytare (kg) blockeras av samma skäl.
  */
-var NEDIS_LAMP_CATEGORIES_ = ['dj', 'dd', 'xdd', 'fwd', 'dc', 'tyndj', 'tgq', 'tgkg', 'kg', 'gyd', 'sxd'];
+var NEDIS_LAMP_CATEGORIES_ = ['dj', 'dd', 'xdd', 'fwd', 'dc', 'tyndj', 'tgq', 'tgkg', 'gyd', 'sxd'];
 
 function nedisAllowed_() {
   return prop_('NEDIS_TILLATNA').split(',').map(function (s) { return s.trim(); }).filter(String);
