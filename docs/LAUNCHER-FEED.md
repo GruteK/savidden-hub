@@ -186,3 +186,13 @@ Samma FEED_KEY och takt som `summary`. Hubben skriver bara i arket **"Att göra 
 
 Svar: `{ "ark": "<arkets id>", "antal": 1 }`. Högst 40 rader per anrop; samma id uppdaterar raden.
 Kolumner: ID, SKAPAD (ÅÅÅÅ-MM-DD TT:MM), TEXT, REGNR, FEL, LAMPA, MÄTARSTÄLLNING, KLAR, STATUS (Öppen/Klar/Borttagen), ÄNDRAD.
+
+## include "nedis" och action "styr" (2026-12-18)
+
+`include: ["nedis"]` ger `nedis` (eller null om Smart Life inte är inloggat):
+`{ enheter: [{ id, name, typ: lampa|uttag|annat, online, styr, onKod, on, dim: {code,min,max,value}|null, w?, idagKwh?, manadKwh?, arKwh? }], total: { w, idagKwh, manadKwh, arKwh }, dagar: [{ d, kwh }], sedan, manad }`.
+Bara läsning. `styr` är sant bara för enheter som ägaren kryssat i under Styrning i hubben.
+
+`{ action: "styr", feedKey, params: { id, commands: [{ code, value }], confirm? } }` styr EN ikryssad enhet.
+Bara `switch_led`, `switch`, `switch_1..4`, `bright_value`, `bright_value_v2`. En stickpropp stängs bara av med
+`confirm: true`. Högst 60 kommandon per 10 min. Script Property `FEED_STYR=0` stänger av vägen helt.

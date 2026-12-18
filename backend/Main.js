@@ -5,7 +5,8 @@
  *  - Varje anrop utom "login" och "summary" kräver en giltig enhetsnyckel (se Auth.js).
  *  - "summary" kräver FEED_KEY och returnerar bara en liten sammanfattning.
  *  - "jobb" kräver FEED_KEY och skriver bara rader i arket "Att göra – jobb" (Jobb.js).
- *  - Endast åtgärderna i OWNER_ACTIONS_ finns. Det finns ingen åtgärd som styr någon enhet.
+ *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
+ *  - Endast åtgärderna i OWNER_ACTIONS_ finns. Inget styr Victron eller Tibber.
  *  - Interna funktioner slutar på "_" så att de inte kan köras som publika funktioner.
  */
 
@@ -87,6 +88,12 @@ function doPost(e) {
       requireFeedKey_(req.feedKey);
       feedRateLimit_();
       return json_({ ok: true, data: feedJobb_(req.params) });
+    }
+
+    if (action === 'styr') {
+      // Launcherns Styrning-widget (Niklas 2026-12-18): samma regler som nedisSet, bara ikryssade enheter.
+      requireFeedKey_(req.feedKey);
+      return json_({ ok: true, data: feedStyr_(req.params) });
     }
 
     var session = verifySession_(req.token);

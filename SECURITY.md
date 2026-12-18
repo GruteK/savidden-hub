@@ -16,7 +16,7 @@
 2. **Inga hemligheter i repot.** Tibber- och VRM-token, lösenordshashen och fil-id:n ligger i Script Properties.
    `web/config.js` innehåller bara backend-adressen.
 3. **Endast läsning i koden.**
-   - API:t har en fast lista med åtgärder (`Main.js`, `OWNER_ACTIONS_`). Den enda styråtgärden är `nedisSet` (se 8).
+   - API:t har en fast lista med åtgärder (`Main.js`, `OWNER_ACTIONS_`). Styråtgärderna är `nedisSet` och launcherns `styr` (se 8).
    - Tibber-klienten avvisar `mutation` och `subscription` innan något skickas.
    - VRM-klienten gör bara GET, och bara mot sökvägar i `VRM_ALLOWED_PATHS_`.
    - Interna funktioner slutar på `_`.
@@ -43,6 +43,7 @@
      stickpropp till t.ex. frysarna stängs av av misstag.
    - Varje kommando loggas i fliken `logg`. Token finns bara i `NEDIS_AUTH`, och den skickas bara till Tuyas egna
      https-adresser.
+   - Launcherns widget Styrning (action `styr`, FEED_KEY) går genom samma kontroller: bara ikryssade enheter, bara av/på och ljusstyrka, stickpropp av bara med bekräftelse, högst 60 kommandon per 10 min. `FEED_STYR=0` stänger av den vägen.
    - Victron och Tibber nås aldrig härifrån.
 
 Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRNING-SAKERHET.md) och är inte byggd än.
