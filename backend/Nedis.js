@@ -112,7 +112,7 @@ function nedisDevices_() {
         (d.status || []).forEach(function (s) { if (s && s.code !== undefined) status[s.code] = s.value; });
         out.push({
           id: d.id, name: d.name, category: d.category, product: d.product_name || null,
-          online: !!d.online, home: home.name, status: status, controllable: allowed.indexOf(d.id) !== -1
+          online: !!d.online, home: home.name, status: status, controllable: allowed.indexOf(d.id) !== -1 && NEDIS_LAMP_CATEGORIES_.indexOf(d.category) !== -1
         });
       });
     });
@@ -143,11 +143,20 @@ function nedisSet_(params) {
   });
   var dev = nedisDevices_().filter(function (d) { return d.id === id; })[0];
   if (!dev) throw httpError_(404, 'Enheten finns inte');
+  if (NEDIS_LAMP_CATEGORIES_.indexOf(dev.category) === -1) {
+    throw httpError_(403, dev.name + ' är inte en lampa (kategori ' + dev.category + ') och får inte styras härifrån');
+  }
   nedisCall_('POST', '/v1.1/m/thing/' + id + '/commands', null, { commands: cmds });
   CacheService.getScriptCache().remove('nedis:devices');
   logJob_('nedis', 'STYR', dev.name + ': ' + cmds.map(function (c) { return c.code + '=' + c.value; }).join(', '));
   return { ok: true };
 }
+
+/**
+ * Bara lampkategorier får styras (Tuya-kategorier). Stickproppar (cz, pc) och allt annat blockeras,
+ * eftersom en stickpropp kan sitta på frysarna eller djurvärmen.
+ */
+var NEDIS_LAMP_CATEGORIES_ = ['dj', 'dd', 'xdd', 'fwd', 'dc', 'tyndj', 'tgq', 'tgkg', 'kg', 'gyd', 'sxd'];
 
 function nedisAllowed_() {
   return prop_('NEDIS_TILLATNA').split(',').map(function (s) { return s.trim(); }).filter(String);
@@ -222,7 +231,7 @@ function nedisRefreshIfNeeded_() {
     if (Number(auth.t) + Number(auth.expire_time) * 1000 - 60000 > Date.now()) return auth;
     var r = nedisRequest_('GET', '/v1.0/m/token/' + auth.refresh_token, null, null, true);
     var res = r.result || {};
-    if (!res.accessToken) throw sourceError_('Nedis', 'auth', 'kunde inte förnya token, logga in igen');
+    if (!res.accessToken) throw markFailure_(sourceError_('Nedis', 'auth', 'kunde inte förnya token, logga in igen'));
     auth.t = r.t; auth.expire_time = res.expireTime; auth.uid = res.uid;
     auth.access_token = res.accessToken; auth.refresh_token = res.refreshToken;
     PropertiesService.getScriptProperties().setProperty('NEDIS_AUTH', JSON.stringify(auth));
