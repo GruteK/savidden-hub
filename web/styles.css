@@ -637,3 +637,91 @@ html:not([data-mode="tablet"]):not([data-mode="mobile"]) :is(#tab-launcher, #tab
 @media (max-width: 1520px) { body:has(#tab-smart:not([hidden])) .meny .mv { letter-spacing: .9px; } body:has(#tab-smart:not([hidden])) .meny .sida > * + *::before { margin: 0 10px; } }
 @media (max-width: 1380px) { body:has(#tab-smart:not([hidden])) .meny .mv { font-size: 10.5px; letter-spacing: .5px; } body:has(#tab-smart:not([hidden])) .meny .sida > * + *::before { margin: 0 7px; } }
 @media (max-width: 1250px) { body:has(#tab-smart:not([hidden])) .meny .mv { font-size: 10px; letter-spacing: .3px; } body:has(#tab-smart:not([hidden])) .meny .sida > * + *::before { margin: 0 5px; } }
+
+/* Smarta hem: nyckeltalskort per enhet (Niklas 2026-12-18). Fyller kortet; animeras när läget byts. */
+.smh { flex: 1; min-height: 0; }
+.kort .smh:has(> .smh-enhet) { margin: 0 -20px -18px; }
+.smh-enhet { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-start; gap: 8px; padding: 2px 20px 16px; overflow: hidden; border-radius: 0 0 14px 14px; outline: none; transition: background .4s; }
+.smh-enhet::before { content: ""; position: absolute; inset: -40% -20% auto auto; width: 70%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, color-mix(in oklab, var(--smh-farg, var(--solar)) 40%, transparent), transparent 68%); opacity: 0; transform: scale(.6); transition: opacity .5s, transform .6s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
+.smh-enhet.typ-lampa { --smh-farg: var(--solar); }
+.smh-enhet.typ-uttag { --smh-farg: var(--battery); }
+.smh-enhet.typ-sensor { --smh-farg: var(--grid); }
+.smh-enhet.pa::before { opacity: 1; transform: scale(1); }
+.smh-enhet.styrbar { cursor: pointer; }
+.smh-enhet.styrbar:hover { background: rgb(var(--ink) / .025); }
+.smh-enhet.styrbar:focus-visible { box-shadow: inset 0 0 0 2px var(--gron); }
+.smh-enhet.offline { opacity: .5; }
+.smh-enhet.vantar { cursor: progress; }
+.kort.smh-pa { border-color: color-mix(in oklab, var(--solar) 32%, var(--meny-kant)); }
+.smh-topp { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 18px; }
+.smh-status { display: inline-flex; align-items: center; gap: 7px; font: 600 10.5px Inter, sans-serif; letter-spacing: 1.3px; text-transform: uppercase; color: var(--dov); }
+.smh-prick { width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--ink) / .25); }
+.pa .smh-status { color: var(--stark); }
+.pa .smh-prick { background: var(--smh-farg, var(--solar)); box-shadow: 0 0 0 0 color-mix(in oklab, var(--smh-farg, var(--solar)) 60%, transparent); animation: smh-puls 2.4s ease-out infinite; }
+.smh-hint { font-size: .78em; color: var(--ljus); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .2s; }
+.smh-enhet:hover .smh-hint, .smh-enhet:focus-visible .smh-hint, .smh-hint.varning, .vantar .smh-hint { opacity: 1; }
+.smh-hint.varning { color: var(--exp-ink); font-weight: 600; }
+@media (hover: none) { .smh-hint { opacity: 1; } }
+.smh-mitt { position: relative; margin: auto 0; display: flex; align-items: center; gap: 14px; min-width: 0; }
+.smh-storik { flex: none; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: rgb(var(--ink) / .06); color: var(--dov); transition: background .35s, color .35s, box-shadow .35s; }
+.smh-storik svg { width: 27px; height: 27px; }
+.pa .smh-storik { background: var(--smh-farg, var(--solar)); color: #14110a; box-shadow: 0 0 24px color-mix(in oklab, var(--smh-farg, var(--solar)) 45%, transparent); }
+.smh-varden { min-width: 0; }
+.smh-stort { font: 700 calc(38px * var(--ts, 1))/1.05 Inter, sans-serif; letter-spacing: -.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.smh-stort small { font-size: .42em; font-weight: 600; letter-spacing: .4px; color: var(--dov); }
+.smh-enhet .smh-under { margin-top: 3px; }
+.smh-kwh { position: relative; display: flex; gap: 8px; }
+.smh-kwh > div { flex: 1; min-width: 0; padding: 6px 9px; border-radius: 9px; background: rgb(var(--ink) / .045); }
+.smh-kwh-rub { display: block; font: 600 9.5px Inter, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; color: var(--dov); }
+.smh-kwh b { font-size: .95em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.smh-enhet .smh-slider { position: relative; margin: 0; width: 100%; }
+/* Byter läge: ikonen studsar och en ring sprids ut; vid avstängning tonar glöden ner */
+.smh-enhet.tands .smh-storik { animation: smh-studs .55s cubic-bezier(.2,.8,.2,1.4); }
+.smh-enhet.tands .smh-mitt::after { content: ""; position: absolute; left: 27px; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; border: 2px solid var(--smh-farg, var(--solar)); animation: smh-ring .8s ease-out forwards; pointer-events: none; }
+.smh-enhet.slacks .smh-storik { animation: smh-slack .45s ease-out; }
+.smh-enhet.bekrafta { background: color-mix(in oklab, var(--exp) 9%, transparent); }
+.smh-enhet.bekrafta .smh-storik { animation: smh-skaka .4s ease-in-out; }
+@keyframes smh-puls { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--smh-farg, var(--solar)) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 7px transparent; } }
+@keyframes smh-studs { 0% { transform: scale(.82); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes smh-ring { from { transform: scale(1); opacity: .9; } to { transform: scale(2.6); opacity: 0; } }
+@keyframes smh-slack { 0% { transform: scale(1.06); filter: brightness(1.4); } 100% { transform: scale(1); filter: none; } }
+@keyframes smh-skaka { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+
+/* Sammanfattning och förbrukningskort */
+.smh-info { display: flex; flex-wrap: wrap; gap: 10px 28px; }
+.smh-info-del { display: flex; align-items: baseline; gap: 7px; }
+.smh-info-del b { font: 700 calc(22px * var(--ts, 1)) Inter, sans-serif; font-variant-numeric: tabular-nums; }
+.smh-info-del span { color: var(--dov); }
+.smh-info + p { margin: 0; }
+.smh-staplar { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.smh-stapel-topp { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 5px; font-size: .92em; }
+.smh-stapel-topp .smh-namn { font-weight: 500; }
+.smh-stapel { height: 8px; border-radius: 4px; background: rgb(var(--ink) / .07); overflow: hidden; }
+.smh-stapel-fyll { height: 100%; border-radius: 4px; background: linear-gradient(90deg, color-mix(in oklab, var(--battery) 70%, transparent), var(--battery)); transform-origin: left; }
+.smh-stapel-fyll.aktiv { background: linear-gradient(90deg, color-mix(in oklab, var(--solar) 70%, transparent), var(--solar)); }
+.rita-in .smh-stapel-fyll { animation: smh-stapel .9s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes smh-stapel { from { transform: scaleX(0); } }
+.smh .muted.small { margin: 0; }
+
+/* Styrning: kryssrutor */
+.smh-kp-rub { margin: 14px 0 6px; font: 600 10px Inter, sans-serif; letter-spacing: 1.4px; text-transform: uppercase; color: var(--dov); }
+.smh-kp-lista { border: 1px solid var(--meny-kant); border-radius: 12px; overflow: hidden; }
+.smh-kp-rad { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; cursor: pointer; }
+.smh-kp-rad + .smh-kp-rad { border-top: 1px solid var(--meny-kant); }
+.smh-kp-rad:hover { background: rgb(var(--ink) / .03); }
+.smh-kp-rad input { width: 18px; height: 18px; accent-color: var(--battery); flex: none; }
+.smh-kp-namn { flex: 1; min-width: 0; }
+.smh-kp .smh-fel:empty { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .smh-enhet, .smh-enhet::before, .smh-storik { transition: none; }
+  .smh-enhet .smh-storik, .pa .smh-prick, .rita-in .smh-stapel-fyll, .smh-enhet.tands .smh-mitt::after { animation: none !important; }
+}
+html[data-mode="mobile"] .smh-enhet { padding: 2px 14px 12px; }
+html[data-mode="mobile"] .kort .smh:has(> .smh-enhet) { margin: 0 -14px -14px; }
+html[data-mode="mobile"] .smh-mitt { gap: 9px; }
+html[data-mode="mobile"] .smh-storik { width: 38px; height: 38px; } html[data-mode="mobile"] .smh-storik svg { width: 20px; height: 20px; }
+html[data-mode="mobile"] .smh-stort { font-size: calc(24px * var(--ts, 1)); }
+html[data-mode="mobile"] .smh-kwh { flex-direction: column; gap: 4px; }
+html[data-mode="mobile"] .smh-kwh > div { padding: 4px 8px; display: flex; justify-content: space-between; align-items: baseline; }
+html[data-mode="mobile"] .smh-hint { display: none; }
+html[data-mode="mobile"] .smh-enhet.tands .smh-mitt::after { left: 19px; width: 38px; height: 38px; margin: -19px 0 0 -19px; }

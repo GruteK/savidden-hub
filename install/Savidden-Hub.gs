@@ -2482,7 +2482,8 @@ function nedisDevices_() {
         (d.status || []).forEach(function (s) { if (s && s.code !== undefined) status[s.code] = s.value; });
         var dev = {
           id: d.id, name: d.name, category: d.category, product: d.product_name || null,
-          online: !!d.online, home: home.name, status: status, controllable: allowed.indexOf(d.id) !== -1 && NEDIS_LAMP_CATEGORIES_.indexOf(d.category) !== -1
+          online: !!d.online, home: home.name, status: status, controllable: allowed.indexOf(d.id) !== -1 && nedisKanStyras_(d),
+          canAllow: nedisKanStyras_(d)
         };
         if (status.cur_power !== undefined) {
           var sc = {};
@@ -2495,8 +2496,12 @@ function nedisDevices_() {
       });
     });
     var energy = nedisEnergyState_();
+    var manad = nedisManad_(energy);
     out.forEach(function (d) {
-      if (d.powerW !== undefined) d.todayKwh = Math.round((energy.wh[d.id] || 0) / 10) / 100;
+      if (d.powerW === undefined) return;
+      d.todayKwh = Math.round((energy.wh[d.id] || 0) / 10) / 100;
+      // Månaden hittills = avslutade dagar denna månad + idag (designtråden 2026-12-18, för nyckeltalskorten)
+      d.monthKwh = Math.round(((manad[d.id] || 0) + (energy.wh[d.id] || 0)) / 10) / 100;
     });
     return out;
   });
@@ -2523,6 +2528,29 @@ function nedisScaled_(raw, scale, fallback) {
   return Math.round(n / Math.pow(10, s) * 10) / 10;
 }
 
+/**
+ * Wh per enhet för avslutade dagar i innevarande månad. Hålls i NEDIS_ENERGI (manad/manadKey) och fylls
+ * vid dygnsskiftet i nedisSample_. Första gången en månad läses den i stället ur arket nedis_dag. Bara läsning.
+ */
+function nedisManad_(st) {
+  var nu = Utilities.formatDate(new Date(), 'Europe/Stockholm', 'yyyy-MM');
+  if (st.manadKey === nu && st.manad) return st.manad;
+  return cached_('nedis:manad:' + nu, 3600, function () { return nedisManadArk_(nu); });
+}
+
+/** Summerar arket nedis_dag för en månad (ÅÅÅÅ-MM) till Wh per enhets-id. */
+function nedisManadArk_(nu) {
+  var ut = {};
+  try {
+    var sh = sheet_('import', 'nedis_dag'), last = sh.getLastRow();
+    if (last > 1) sh.getRange(2, 1, last - 1, 5).getValues().forEach(function (r) {
+      var dag = r[1] instanceof Date ? Utilities.formatDate(r[1], 'Europe/Stockholm', 'yyyy-MM-dd') : String(r[1]).replace(/^'/, '');
+      if (dag.slice(0, 7) === nu && r[2]) ut[r[2]] = (ut[r[2]] || 0) + (Number(r[4]) || 0) * 1000;
+    });
+  } catch (e) { /* arket finns inte än */ }
+  return ut;
+}
+
 function nedisEnergyState_() {
   var raw = PropertiesService.getScriptProperties().getProperty('NEDIS_ENERGI');
   try { return raw ? JSON.parse(raw) : { date: null, last: 0, wh: {}, names: {} }; } catch (e) { return { date: null, last: 0, wh: {}, names: {} }; }
@@ -2545,7 +2573,11 @@ function nedisSample_() {
       return [st.date + ' ' + id, st.date, id, st.names[id] || '', Math.round(st.wh[id]) / 1000, new Date()];
     });
     if (rows.length) upsertSheet_('nedis_dag', rows);
-    st = { date: today, last: st.last, wh: {}, names: {} };
+    // Månadssumman räknas om ur arket (som nu har gårdagen); ny månad börjar om från noll
+    var nyManad = today.slice(0, 7);
+    var manad = st.date.slice(0, 7) === nyManad ? nedisManadArk_(nyManad) : {};
+    CacheService.getScriptCache().remove('nedis:manad:' + nyManad);
+    st = { date: today, last: st.last, wh: {}, names: {}, manad: manad, manadKey: nyManad };
   }
   st.date = today;
   var dtMs = st.last ? Math.min(now - st.last, 15 * 60000) : 0; // högst 15 min om ett prov missats
@@ -2580,8 +2612,16 @@ function nedisSet_(params) {
   });
   var dev = nedisDevices_().filter(function (d) { return d.id === id; })[0];
   if (!dev) throw httpError_(404, 'Enheten finns inte');
-  if (NEDIS_LAMP_CATEGORIES_.indexOf(dev.category) === -1) {
-    throw httpError_(403, dev.name + ' är inte en lampa (kategori ' + dev.category + ') och får inte styras härifrån');
+  if (!nedisKanStyras_(dev)) {
+    throw httpError_(403, dev.name + ' (kategori ' + dev.category + ') får inte styras härifrån');
+  }
+  // Stickproppar och brytare: bara av/på, aldrig något annat
+  if (NEDIS_LAMP_CATEGORIES_.indexOf(dev.category) === -1 && cmds.some(function (c) { return !/^switch(_[1-4])?$/.test(c.code); })) {
+    throw httpError_(403, dev.name + ' får bara slås av och på');
+  }
+  // Att stänga AV en stickpropp/brytare kräver en uttrycklig bekräftelse från sidan (kan sitta på frysarna)
+  if (NEDIS_LAMP_CATEGORIES_.indexOf(dev.category) === -1 && cmds.some(function (c) { return c.value === false; }) && params.confirm !== true) {
+    throw httpError_(409, 'Bekräfta att ' + dev.name + ' ska stängas av');
   }
   nedisCall_('POST', '/v1.1/m/thing/' + id + '/commands', null, { commands: cmds });
   CacheService.getScriptCache().remove('nedis:devices');
@@ -2594,6 +2634,40 @@ function nedisSet_(params) {
  * eftersom en stickpropp kan sitta på frysarna eller djurvärmen. Vanliga strömbrytare (kg) blockeras av samma skäl.
  */
 var NEDIS_LAMP_CATEGORIES_ = ['dj', 'dd', 'xdd', 'fwd', 'dc', 'tyndj', 'tgq', 'tgkg', 'gyd', 'sxd'];
+
+/**
+ * Stickproppar och brytare (Niklas 2026-12-18): får styras (bara av/på) OM ägaren själv kryssat i dem i
+ * Smarta hem-inställningarna. Inget är styrbart förrän det valts; sidan varnar för frysar och djurvärme.
+ */
+var NEDIS_UTTAG_CATEGORIES_ = ['cz', 'pc', 'kg', 'tdq'];
+function nedisKanStyras_(d) {
+  return NEDIS_LAMP_CATEGORIES_.indexOf(d.category) !== -1 || NEDIS_UTTAG_CATEGORIES_.indexOf(d.category) !== -1;
+}
+
+/** Ägarens val av styrbara enheter (kryssrutorna på Smarta hem). */
+function nedisTillatna_() { return { ids: nedisAllowed_() }; }
+function nedisSattTillatna_(params, session) {
+  var ids = Array.isArray(params.ids) ? params.ids.map(String) : null;
+  if (!ids || ids.length > 50) throw httpError_(400, 'Ange en lista med högst 50 enhets-id');
+  var finns = {};
+  nedisDevices_().forEach(function (d) { finns[d.id] = d; });
+  ids = ids.filter(function (id, i) { return ids.indexOf(id) === i; });
+  ids.forEach(function (id) {
+    if (!/^[A-Za-z0-9]{6,40}$/.test(id)) throw httpError_(400, 'Ogiltigt enhets-id');
+    if (!finns[id]) throw httpError_(404, 'Enheten finns inte: ' + id);
+    if (!nedisKanStyras_(finns[id])) throw httpError_(403, finns[id].name + ' kan inte styras härifrån');
+  });
+  // Samma format som adminvägen (ADMIN_KEYS_.NEDIS_TILLATNA i Admin.js)
+  if (ids.length && !ADMIN_KEYS_.NEDIS_TILLATNA.re.test(ids.join(','))) throw httpError_(400, 'Ogiltig lista');
+  var fore = nedisAllowed_();
+  PropertiesService.getScriptProperties().setProperty('NEDIS_TILLATNA', ids.join(','));
+  CacheService.getScriptCache().remove('nedis:devices');
+  var namn = function (id) { return (finns[id] || {}).name || id; };
+  var till = ids.filter(function (id) { return fore.indexOf(id) === -1; }).map(namn);
+  var bort = fore.filter(function (id) { return ids.indexOf(id) === -1; }).map(namn);
+  logJob_('nedis', 'TILLÅTNA', session.user + ': +' + (till.join(', ') || '–') + ' / −' + (bort.join(', ') || '–'));
+  return { ids: ids };
+}
 
 function nedisAllowed_() {
   return prop_('NEDIS_TILLATNA').split(',').map(function (s) { return s.trim(); }).filter(String);
@@ -6540,6 +6614,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   // Nedis/Smart Life (Nedis.js). Bara ägaren. Styrning bara av enheter i NEDIS_TILLATNA.
   nedisDevices: function (params, session) { requireOwner_(session); return nedisDevices_(); },
   nedisSet: function (params, session) { requireOwner_(session); return nedisSet_(params); },
+  nedisTillatna: function (params, session) { requireOwner_(session); return nedisTillatna_(); },
+  nedisSattTillatna: function (params, session) { requireOwner_(session); return nedisSattTillatna_(params, session); },
   nedisLoginStart: function (params, session) { requireOwner_(session); return nedisLoginStart_(params.userCode); },
   nedisLoginCheck: function (params, session) { requireOwner_(session); return nedisLoginCheck_(); }
 });
