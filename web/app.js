@@ -82,7 +82,7 @@
 
   function signedOut(message) {
     state.token = null;
-    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(TOKEN_KEY); localStorage.removeItem('hub:agare');
     Object.keys(localStorage).filter(function (k) { return k.indexOf(LS_PREFIX) === 0; })
       .forEach(function (k) { localStorage.removeItem(k); });
     mem = null;
@@ -668,13 +668,20 @@
 
   /* ---------- GK Launcher: Bygg APK (bara ägaren; servern kontrollerar också) ---------- */
   var launcherTimer = null, agareNu = false;
+  /* Ägarflikarna visas direkt vid start från förra svaret (hub:agare), så Smarta hem inte dyker upp sist.
+     Det är bara utseende: servern kontrollerar ägaren vid varje anrop. */
+  function visaAgareFlikar(agare) {
+    $('tab-launcher').hidden = !agare;
+    $('tab-installningar').hidden = !agare;
+    document.querySelectorAll('.owner-only').forEach(function (x) { x.hidden = !agare; });
+  }
+  if (state.token && localStorage.getItem('hub:agare') === '1') { agareNu = true; visaAgareFlikar(true); }
   function checkOwner() {
     api('me').then(function (me) {
       var agare = !!(me && me.owner), byte = agare !== agareNu;
       agareNu = agare;
-      $('tab-launcher').hidden = !agare;
-      $('tab-installningar').hidden = !agare;
-      document.querySelectorAll('.owner-only').forEach(function (x) { x.hidden = !agare; });
+      try { localStorage.setItem('hub:agare', agare ? '1' : '0'); } catch (e) { /* fullt */ }
+      visaAgareFlikar(agare);
       var flik = document.querySelector('#tabs button[data-view="' + state.view + '"]');
       if (!agare && flik && flik.hidden) visaFlik('now');
       if (byte) renderAll();

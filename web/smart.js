@@ -19,6 +19,9 @@
   var C, data = null, hamtar = false, senast = 0, tvinga = false, fel = null, vantar = {}, bekrafta = {}, forra = {};
   try { data = JSON.parse(localStorage.getItem(NYCKEL) || 'null'); } catch (e) { data = null; }
 
+  /* Alla inloggade ser enheterna; bara ägaren kan styra, se kameror och ändra inställningar (Niklas 2026-12-18) */
+  var agareNu = false;
+  function styrbar(d) { return agareNu && d.controllable; }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function kort(vy, id) { return document.querySelector('[data-view="' + vy + '"] > .kort[data-id="' + id + '"] .smh'); }
   function storlek(h) { var k = h && h.closest('.kort'); return k ? k.dataset.storlek : ''; }
@@ -120,7 +123,7 @@
   /* Ett klick slår på/av. Stickproppar och brytare: AV kräver ett andra klick inom 5 s. */
   function klick(d) {
     var k = paKod(d);
-    if (!k || !d.controllable || !d.online || vantar[d.id]) return;
+    if (!k || !styrbar(d) || !d.online || vantar[d.id]) return;
     var fore = d.status[k], uttag = typ(d) !== 'lampa';
     if (uttag && fore && !bekrafta[d.id]) {
       bekrafta[d.id] = setTimeout(function () { delete bekrafta[d.id]; rita(); }, 5000);
@@ -132,7 +135,7 @@
     styr(d, [{ code: k, value: !fore }], function () { d.status[k] = fore; }, uttag && fore ? { confirm: true } : null);
   }
   function dimma(d, pct) {
-    var l = ljus(d); if (!l || !d.controllable) return;
+    var l = ljus(d); if (!l || !styrbar(d)) return;
     var fore = d.status[l.kod], v = Math.round(l.min + (l.max - l.min) * pct / 100), k = paKod(d);
     d.status[l.kod] = v;
     var cmds = [{ code: l.kod, value: v }];
@@ -140,7 +143,7 @@
     styr(d, cmds, function () { d.status[l.kod] = fore; });
   }
   function klickbar(node, d) {
-    if (!(d.controllable && d.online && paKod(d))) return;
+    if (!(styrbar(d) && d.online && paKod(d))) return;
     node.classList.add('styrbar');
     node.tabIndex = 0; node.setAttribute('role', 'button'); node.setAttribute('aria-pressed', String(!!pa(d)));
     node.title = (pa(d) ? 'Stäng av ' : 'Slå på ') + d.name;
@@ -184,9 +187,9 @@
     var n = el('div', 'smh-ruta-namn');
     n.appendChild(el('span', 'smh-namn', d.name));
     var lage = !d.online ? 'Offline' : ber ? 'Klicka igen för att stänga av' : p == null ? (t === 'sensor' ? 'Online' : '') : p ? 'På' : 'Av';
-    n.appendChild(el('span', 'smh-under' + (ber ? ' varning' : ''), lage + (d.online && paKod(d) && !d.controllable ? ' · låst' : '')));
+    n.appendChild(el('span', 'smh-under' + (ber ? ' varning' : ''), lage + (d.online && paKod(d) && !styrbar(d) ? ' · låst' : '')));
     topp.appendChild(n);
-    if (d.controllable && d.online && paKod(d)) topp.appendChild(vaxel(d));
+    if (styrbar(d) && d.online && paKod(d)) topp.appendChild(vaxel(d));
     r.appendChild(topp);
     // Rad 2: stort tal
     var stortText, enhet = '', extra = [];
@@ -201,18 +204,18 @@
     if (window.HubDiagram && e != null && forraW[d.id] != null && forraW[d.id] !== e) HubDiagram.rakna(tv, forraW[d.id]);
     if (e != null) forraW[d.id] = e;
     // Rad 3: dimmer, effektmätare eller sensorvärden
-    if (t === 'lampa' && l && d.controllable && d.online) r.appendChild(slider(d, l));
+    if (t === 'lampa' && l && styrbar(d) && d.online) r.appendChild(slider(d, l));
     else if (e != null) {
       var m = el('div', 'smh-matare'), f = el('div', 'smh-matare-fyll');
       f.style.width = (maxW ? Math.max(e > 0 ? 3 : 0, e / maxW * 100) : 0) + '%';
       m.appendChild(f); r.appendChild(m);
     }
-    if (t === 'kamera' && d.online && d.cameraAllowed) {
+    if (t === 'kamera' && d.online && d.cameraAllowed && agareNu) {
       var kb = el('button', 'smh-kamera-knapp'); kb.type = 'button';
       kb.appendChild(ikon('spela')); kb.appendChild(el('span', null, 'Visa bild'));
       kb.addEventListener('click', function (ev) { ev.stopPropagation(); visaKamera(d); });
       r.appendChild(kb);
-    } else if (t === 'kamera' && d.online) r.appendChild(el('div', 'smh-ruta-kwh', 'Kryssa i Bild under Inställningar'));
+    } else if (t === 'kamera' && d.online && agareNu) r.appendChild(el('div', 'smh-ruta-kwh', 'Kryssa i Bild under Inställningar'));
     if (typeof d.todayKwh === 'number' || typeof d.monthKwh === 'number') {
       var k = [];
       if (typeof d.todayKwh === 'number') k.push('idag ' + kwh(d.todayKwh));
@@ -398,7 +401,7 @@
     var lista = enheter().filter(function (d) { return typ(d) !== 'brand'; });
     var huv = el('div', 'smh-enh-huv');
     var sum = el('div', 'smh-info');
-    var styrs = lista.filter(function (d) { return d.controllable; }).length;
+    var styrs = lista.filter(function (d) { return styrbar(d); }).length;
     [[lista.filter(function (d) { return d.online && pa(d); }).length, 'på'], [lista.filter(function (d) { return !d.online; }).length, 'offline'], [styrs, 'styrbara']].forEach(function (x) {
       var c = el('div', 'smh-info-del'); c.appendChild(el('b', null, String(x[0]))); c.appendChild(el('span', null, x[1])); sum.appendChild(c);
     });
@@ -433,7 +436,7 @@
     });
     sorterbar(g, h);
     h.appendChild(g);
-    h.appendChild(el('p', 'muted small', (styrs ? 'Använd reglagen för att slå på och av. ' : 'Välj under Inställningar vilka enheter som syns och vilka som får slås på och av. ') +
+    h.appendChild(el('p', 'muted small', (!agareNu ? 'Bara ägaren kan slå på och av. ' : styrs ? 'Använd reglagen för att slå på och av. ' : 'Välj under Inställningar vilka enheter som syns och vilka som får slås på och av. ') +
       'Dra en ruta för att flytta den inom sin kategori (håll in fingret på mobil). Uppdaterat ' + klock(data.t) + '.'));
     feltext(h);
   }
@@ -641,7 +644,7 @@
     k.appendChild(el('div', 'kpi-s', 'lampor tända' + (off.length ? ' · ' + off.length + ' enheter offline' : ' · alla enheter online')));
     h.appendChild(k);
     if (storlek(h) === 'liten') return;
-    var styrbara = lista.filter(function (d) { return d.controllable; });
+    var styrbara = lista.filter(function (d) { return styrbar(d); });
     if (styrbara.length) {
       var rut = el('div', 'smh-lampor kompakt');
       styrbara.slice(0, 8).forEach(function (d) {
@@ -704,13 +707,9 @@
   window.HubSmart = {
     render: function (core, v, agare) {
       C = core; vy = v;
+      if (!!agare !== agareNu) { agareNu = !!agare; }
       styrKnapp(v === 'smart' && agare);
       if (v !== 'now' && v !== 'smart') return;
-      if (!agare) {
-        var h = kort('now', 'smart');
-        if (h) h.replaceChildren(el('p', 'muted', 'Smarta hem visas bara för ägaren.'));
-        return;
-      }
       rita();
       hamta(v === 'smart' ? 60000 : 5 * 60000);
       clearInterval(timer);

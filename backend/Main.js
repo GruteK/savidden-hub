@@ -53,8 +53,9 @@ var OWNER_ACTIONS_ = Object.freeze({
   adminSetKey: function (params, session) { return apiAdminSetKey_(session, params); },
   adminSetSetting: function (params, session) { return apiAdminSetSetting_(session, params); },
   adminLog: function (params, session) { return apiAdminLog_(session); },
-  // Nedis/Smart Life (Nedis.js). Bara ägaren. Styrning bara av enheter i NEDIS_TILLATNA.
-  nedisDevices: function (params, session) { requireOwner_(session); return nedisDevices_(); },
+  // Nedis/Smart Life (Nedis.js). Styrning bara av enheter i NEDIS_TILLATNA.
+  // Alla inloggade får se enheterna (Niklas 2026-12-18); styrning, kameror och inställningar är bara för ägaren
+  nedisDevices: function (params, session) { return nedisDevices_(); },
   nedisSet: function (params, session) { requireOwner_(session); return nedisSet_(params); },
   nedisTillatna: function (params, session) { requireOwner_(session); return nedisTillatna_(); },
   nedisSattDolda: function (params, session) { requireOwner_(session); return nedisSattDolda_(params, session); },
