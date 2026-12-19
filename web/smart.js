@@ -224,6 +224,50 @@
     } else if (extra.length) r.appendChild(el('div', 'smh-ruta-kwh', extra.join(' · ')));
     return r;
   }
+  /* ---------- Visningar i kugghjulet (Niklas 2026-12-19: 3–5 visningsalternativ per kort) ---------- */
+  function valdVy(h) { var k = h && h.closest('.kort'); return k && k.dataset.vald || ''; }
+  /** Stora eller små reglage för lampor och stickproppar. Låsta enheter visas men går inte att trycka på. */
+  function reglage(lista, stor) {
+    var l = lista.filter(function (d) { var t = typ(d); return t === 'lampa' || t === 'uttag'; });
+    if (!l.length) return el('p', 'muted', 'Inga lampor eller stickproppar.');
+    var g = el('div', stor ? 'smh-stora' : 'smh-sma');
+    l.forEach(function (d) {
+      var p = pa(d), e = wNu(d), ber = !!bekrafta[d.id], lj = ljus(d), t = typ(d);
+      var r = el('div', (stor ? 'smh-stor' : 'smh-liten') + ' typ-' + t + (p && d.online ? ' pa' : '') + (d.online ? '' : ' offline') + (vantar[d.id] ? ' vantar' : '') + (ber ? ' bekrafta' : '') + (styrbar(d) ? '' : ' last'));
+      r.appendChild(ikon(IKON[t]));
+      var n = el('div', 'smh-text');
+      n.appendChild(el('span', 'smh-namn', d.name));
+      var lage = !d.online ? 'Offline' : ber ? 'Klicka igen för att stänga av' : (p ? (lj && t === 'lampa' ? procent(lj) + ' %' : 'På') : 'Av') + (e ? ' · ' + tal(e, e < 10 ? 1 : 0) + ' W' : '') + (styrbar(d) ? '' : ' · låst');
+      n.appendChild(el('span', 'smh-under', lage));
+      r.appendChild(n);
+      if (stor) {
+        klickbar(r, d);
+        if (t === 'lampa' && lj && styrbar(d) && d.online) r.appendChild(slider(d, lj));
+      } else if (styrbar(d) && d.online && paKod(d)) r.appendChild(vaxel(d));
+      g.appendChild(r);
+    });
+    return g;
+  }
+  /** Lista: en rad per enhet med läge, effekt och förbrukning. */
+  function enhetsLista(lista, smal) {
+    var t = el('table', 'smh-tabell' + (smal ? ' smal' : '')), hr = el('tr');
+    (smal ? ['Enhet', 'Läge', 'Nu'] : ['Enhet', 'Läge', 'Nu', 'Idag', 'Månad']).forEach(function (x) { hr.appendChild(el('th', null, x)); });
+    t.appendChild(hr);
+    lista.forEach(function (d) {
+      var p = pa(d), e = wNu(d), tr = el('tr', d.online ? (p ? 'pa' : '') : 'offline');
+      var c = el('td', 'smh-tab-namn'); c.appendChild(ikon(IKON[typ(d)])); c.appendChild(el('span', null, d.name)); tr.appendChild(c);
+      var s2 = typ(d) === 'sensor' || typ(d) === 'varme' ? sensorDelar(d).join(' · ') : '';
+      tr.appendChild(el('td', null, !d.online ? 'Offline' : s2 || (p == null ? 'Online' : p ? 'På' : 'Av')));
+      tr.appendChild(el('td', 'num', e == null ? '' : tal(e, e < 10 ? 1 : 0) + ' W'));
+      if (!smal) {
+        tr.appendChild(el('td', 'num', typeof d.todayKwh === 'number' ? kwh(d.todayKwh) : ''));
+        tr.appendChild(el('td', 'num', typeof d.monthKwh === 'number' ? kwh(d.monthKwh) : ''));
+      }
+      t.appendChild(tr);
+    });
+    var w = el('div', 'table-wrap'); w.appendChild(t); return w;
+  }
+
   /* ---------- Kamerabild (integrationstråden PR #65: nedisKameraStream ger en tillfällig HLS-adress) ----------
      Adressen hämtas på nytt varje gång och sparas aldrig (inte i localStorage, inte i loggar). */
   var hlsLaddar = null;
@@ -419,6 +463,13 @@
     if (filter !== 'alla' && !lista.some(function (d) { return typ(d) === filter; })) filter = 'alla';
     var visa = lista.filter(function (d) { return filter === 'alla' || typ(d) === filter; });
     var maxW = Math.max.apply(null, [1].concat(lista.map(function (d) { return wNu(d) || 0; })));
+    var alt = valdVy(h);
+    if (alt === 'stora reglage' || alt === 'små reglage' || alt === 'lista') {
+      h.appendChild(alt === 'lista' ? enhetsLista(visa, h.clientWidth < 640) : reglage(visa, alt === 'stora reglage'));
+      h.appendChild(el('p', 'muted small', (!agareNu ? 'Bara ägaren kan slå på och av. ' : '') + 'Byt visning i kugghjulet. Uppdaterat ' + klock(data.t) + '.'));
+      feltext(h);
+      return;
+    }
     var g = el('div', 'smh-rutor'), forraT = null;
     // Kategorier efter typ (Niklas 2026-12-18); rubrik bara när flera kategorier visas
     var flera = visa.some(function (d) { return typ(d) !== typ(visa[0]); });
@@ -449,6 +500,25 @@
     if (!data) { h.appendChild(el('p', 'muted', fel || 'Hämtar…')); return; }
     if (!matta.length) { h.appendChild(el('p', 'muted', 'Ingen enhet mäter sin förbrukning ännu.')); return; }
     var summa = matta.reduce(function (s, d) { return s + d[falt]; }, 0);
+    var alt = valdVy(h);
+    if (alt && alt !== 'staplar' && window.HubVisning) {
+      var sorterade = matta.slice().sort(function (a, b) { return b[falt] - a[falt]; });
+      if (alt === 'tabell') {
+        var t = el('table', 'smh-tabell'), hr = el('tr');
+        ['Enhet', 'kWh', 'Andel', 'Nu'].forEach(function (x) { hr.appendChild(el('th', null, x)); }); t.appendChild(hr);
+        sorterade.forEach(function (d) {
+          var tr = el('tr'); tr.appendChild(el('td', null, d.name)); tr.appendChild(el('td', 'num', kwh(d[falt])));
+          tr.appendChild(el('td', 'num', summa ? Math.round(d[falt] / summa * 100) + ' %' : '')); tr.appendChild(el('td', 'num', wNu(d) ? tal(wNu(d), 0) + ' W' : ''));
+          t.appendChild(tr);
+        });
+        var tr2 = el('tr', 'summa'); tr2.appendChild(el('td', null, 'Totalt')); tr2.appendChild(el('td', 'num', kwh(summa))); tr2.appendChild(el('td')); tr2.appendChild(el('td')); t.appendChild(tr2);
+        var w2 = el('div', 'table-wrap'); w2.appendChild(t); h.appendChild(w2); return;
+      }
+      var m = { varde: kwh(summa), under: (falt === 'monthKwh' ? 'denna månad' : 'idag') + ' · ' + matta.length + ' enheter med mätning',
+        delar: sorterade.slice(0, 8).map(function (d, i) { return { namn: d.name, v: d[falt], text: kwh(d[falt]), cls: 'f' + (i % 6) }; }),
+        rader: sorterade.slice(0, 5).map(function (d, i) { return { cls: i === 0 ? 'ins-varning' : '', tagg: i === 0 ? 'Mest' : String(i + 1), text: d.name + ': ' + kwh(d[falt]), detalj: summa ? Math.round(d[falt] / summa * 100) + ' % av allt' + (wNu(d) ? ' · drar ' + tal(wNu(d), 0) + ' W nu' : '') : '' }; }) };
+      if (HubVisning.rita(h, m, alt)) return;
+    }
     var k = el('div', 'kpi ovs-kpi');
     var kv = el('div', 'kpi-v', kwh(summa));
     k.appendChild(kv);
@@ -495,6 +565,25 @@
     var larm = b.filter(function (d) { return d.online && brandLarm(d); });
     var off = b.filter(function (d) { return !d.online; });
     var lagt = b.filter(function (d) { var x = brandBatteri(d); return x && x.lag; });
+    var alt = valdVy(h);
+    if (alt === 'nyckeltal') {
+      var k = el('div', 'kpi ovs-kpi');
+      k.appendChild(el('div', 'kpi-v ' + (larm.length ? 'lv-exp' : off.length || lagt.length ? '' : 'c-battery'), larm.length ? 'LARM' : off.length || lagt.length ? String(off.length + lagt.length) : 'OK'));
+      k.appendChild(el('div', 'kpi-s', larm.length ? larm.map(function (d) { return d.name; }).join(', ') : b.length + ' brandvarnare' + (off.length ? ' · ' + off.length + ' offline' : '') + (lagt.length ? ' · ' + lagt.length + ' lågt batteri' : '')));
+      h.appendChild(k); return;
+    }
+    if (alt === 'rutor') {
+      var gr = el('div', 'smh-brand-rutor');
+      b.forEach(function (d) {
+        var bat = brandBatteri(d), l = d.online && brandLarm(d);
+        var r = el('div', 'smh-brand-ruta' + (l ? ' larm' : !d.online ? ' offline' : bat && bat.lag ? ' varning' : ' ok'));
+        r.appendChild(ikon('brand'));
+        r.appendChild(el('span', 'smh-namn', d.name));
+        r.appendChild(el('span', 'smh-under', l ? 'RÖK' : !d.online ? 'Offline' : bat ? 'Batteri ' + bat.text : 'OK'));
+        gr.appendChild(r);
+      });
+      h.appendChild(gr); return;
+    }
     var topp = el('div', 'smh-brand-topp' + (larm.length ? ' larm' : off.length || lagt.length ? ' varning' : ' ok'));
     topp.appendChild(ikon('brand'));
     var t = el('div');
@@ -639,6 +728,22 @@
     var lampor = lista.filter(function (d) { return typ(d) === 'lampa'; });
     var tanda = lampor.filter(function (d) { return d.online && pa(d); });
     var off = lista.filter(function (d) { return !d.online; });
+    var alt = valdVy(h);
+    if (alt === 'stora reglage' || alt === 'små reglage') {
+      var val = lista.filter(function (d) { return styrbar(d); });
+      if (!val.length) val = lista.filter(function (d) { var t = typ(d); return (t === 'lampa' || t === 'uttag') && d.online; });
+      h.appendChild(reglage(val, alt === 'stora reglage'));
+      feltext(h); return;
+    }
+    if (alt === 'lista') { h.appendChild(enhetsLista(lista.filter(function (d) { return typ(d) !== 'brand'; }), h.clientWidth < 640)); feltext(h); return; }
+    if (alt === 'nyckeltal') {
+      var wSum = lista.reduce(function (s2, d) { return s2 + (wNu(d) || 0); }, 0);
+      var tre = el('div', 'smh-tre');
+      [[tanda.length + ' av ' + lampor.length, 'lampor tända'], [tal(wSum, 0) + ' W', 'drar just nu'], [String(off.length), 'offline']].forEach(function (x) {
+        var c = el('div', 'smh-tre-del'); c.appendChild(el('b', null, x[0])); c.appendChild(el('span', null, x[1])); tre.appendChild(c);
+      });
+      h.appendChild(tre); return;
+    }
     var k = el('div', 'kpi ovs-kpi');
     k.appendChild(el('div', 'kpi-v', tanda.length + ' av ' + lampor.length));
     k.appendChild(el('div', 'kpi-s', 'lampor tända' + (off.length ? ' · ' + off.length + ' enheter offline' : ' · alla enheter online')));

@@ -282,6 +282,15 @@
     var list = res.list.sort(function (a, b) { return b.vikt - a.vikt; });
     var storlek = kort.dataset.storlek || (kort.classList.contains('liten') ? 'liten' : '');
     var max = storlek === 'liten' ? 1 : storlek === 'bred' ? 3 : 6;
+    // Visning i kugghjulet: Auto | Lista | Växlande | Diagram | Nyckeltal (web/visning.js)
+    if (window.HubVisning) {
+      var obsAntal = list.filter(function (o) { return o.ton === 'varning'; }).length;
+      var top = res.diagram ? Math.max.apply(null, res.diagram.items.map(function (i) { return i.v || 0; })) : 0;
+      var m = { varde: String(list.length), under: (list.length === 1 ? 'observation' : 'observationer') + (obsAntal ? ' · ' + obsAntal + ' att se upp med' : ''),
+        rader: list.map(function (o) { return { cls: 'ins-' + o.ton, tagg: TON[o.ton], text: o.text, detalj: o.detalj }; }),
+        graf: res.diagram ? res.diagram.items : null, fmt: function (x) { return C.nf(top < 5 ? 1 : 0).format(x); } };
+      if (HubVisning.rita(host, m)) return;
+    }
     var nodes = [];
     if (!list.length) nodes.push(C.el('p', 'dov', 'Inga särskilda observationer just nu. Mer syns när det finns några dagars data.'));
     var ul = C.el('ul', 'insikt-lista');

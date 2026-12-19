@@ -456,7 +456,7 @@
       bort.textContent = 'Ta bort kortet';
       bort.addEventListener('click', function () { gg.bort = true; verkst(); stang(); });
       var kids = [huv, rad('Rubrik', rub)];
-      if (lays.length > 1) kids.push(rad('Layout', val(lays.map(function (x) { return [x.toLowerCase(), x]; }), gg.lay || lays[0].toLowerCase(), function (x) { gg.lay = x; verkst(); })));
+      if (lays.length > 1) kids.push(rad('Visning', val(lays.map(function (x) { return [x.toLowerCase(), x]; }), gg.lay || lays[0].toLowerCase(), function (x) { gg.lay = x; verkst(); })));
       kids.push(rad('Bredd', val(bredd, w, function (x) { c.w = x; verkst(); })));
       kids.push(rad('Höjd', val([['a', 'Följ innehållet']].concat([1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return [n, String(n)]; })), h, function (x) { c.h = x === 'a' ? 'a' : Number(x); c.min = false; verkst(); })));
       kids.push(rad('Textstorlek', ts));
