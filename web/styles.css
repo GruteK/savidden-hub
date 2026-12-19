@@ -1085,3 +1085,5 @@ html[data-mode="mobile"] .smh-ruta { padding: 10px; }
 .vx-matare-box svg.vx-matare, .chart .vx-matare-box svg.vx-matare { width: 240px; max-width: 100%; height: auto; }
 .vx-matare-box .vx-matare-tal { position: static; margin-top: -62px; }
 .vx-matare-box .vx-matare-skala { width: 240px; max-width: 100%; margin-top: 4px; }
+.rc-krav { font: 600 11.5px Inter, sans-serif; color: var(--exp-ink); }
+.rc-kort.rc-saknar { opacity: .72; }

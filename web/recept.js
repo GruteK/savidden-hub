@@ -109,18 +109,19 @@
       if (s.fel && s.fel.length) ut.appendChild(el('p', 'muted small', s.fel.join(' · ')));
       if (!s.traffar || !s.traffar.length) ut.appendChild(el('p', 'muted', 'Hittade inget recept med de ingredienserna. Prova färre eller andra ord.'));
       else {
-        ut.appendChild(el('p', 'muted small', s.traffar.length + ' recept, flest av dina ingredienser först'));
+        ut.appendChild(el('p', 'muted small', s.traffar.length + ' recept. Det du valt av kött och fisk först, recept som kräver annat kött eller fisk sist'));
         var g = el('div', 'rc-rutnat');
         s.traffar.forEach(function (t) {
           var k = receptKort(t, (arSparad(t.url) || t.sparad) ? '✓ Sparat' : '');
           var m = el('div', 'rc-match', 'Har ' + t.matchar.length + ' av ' + t.antal + ': ' + t.matchar.join(', '));
           k.querySelector('.rc-kort-text').insertBefore(m, k.querySelector('.rc-meta'));
+          if (t.saknas && t.saknas.length) { k.classList.add('rc-saknar'); k.querySelector('.rc-kort-text').insertBefore(el('div', 'rc-krav', 'Kräver ' + t.saknas.join(', ')), k.querySelector('.rc-meta')); }
           k.addEventListener('click', function () { oppna(t, true); });
           g.appendChild(k);
         });
         ut.appendChild(g);
       }
-    } else ut.appendChild(el('p', 'muted small', 'Klicka i det du har hemma eller skriv egna ord med komma emellan. De tre första styr sökningen på ICA och Arla.'));
+    } else ut.appendChild(el('p', 'muted small', 'Klicka i det du har hemma eller skriv egna ord med komma emellan. Kött eller fisk du väljer styr sökningen på ICA och Arla.'));
     host.replaceChildren(rad, chips, ut);
     if (window.HubKort) HubKort.layout('recept');
   }
