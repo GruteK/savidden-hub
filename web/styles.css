@@ -1090,3 +1090,11 @@ html[data-tema="dyn"] .rc-dlg { background: rgba(16,16,22,.94); }
 .vx-matare-box .vx-matare-skala { width: 240px; max-width: 100%; margin-top: 4px; }
 .rc-krav { font: 600 11.5px Inter, sans-serif; color: var(--exp-ink); }
 .rc-kort.rc-saknar { opacity: .72; }
+/* Receptrutan öppnas mjukt (Niklas 2026-12-19): växer fram med lätt fjädring, raderna glider in en i taget */
+@keyframes rc-in { from { opacity: 0; transform: translateY(24px) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes rc-rad { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes rc-bak { from { opacity: 0; } to { opacity: 1; } }
+.rc-dlg[open] { animation: rc-in .42s cubic-bezier(.2, 1.25, .35, 1) both; }
+.rc-dlg[open]::backdrop { animation: rc-bak .3s ease both; }
+.rc-dlg.rc-ny .rc-anim { animation: rc-rad .36s cubic-bezier(.2, .8, .3, 1) both; animation-delay: calc(90ms + var(--i, 0) * 32ms); }
+@media (prefers-reduced-motion: reduce) { .rc-dlg[open], .rc-dlg[open]::backdrop, .rc-dlg.rc-ny .rc-anim { animation: none; } }

@@ -196,6 +196,9 @@
       document.body.appendChild(dlg);
     }
     ritaDlg(r, arTraff, null);
+    // Raderna glider bara in när rutan öppnas, inte när den ritas om (favorit, spara)
+    dlg.classList.add('rc-ny');
+    clearTimeout(dlg.rcTimer); dlg.rcTimer = setTimeout(function () { dlg.classList.remove('rc-ny'); }, 1400);
     if (!dlg.open) dlg.showModal();
   }
   function ritaDlg(r, arTraff, meddelande) {
@@ -238,9 +241,12 @@
     kn.appendChild(knapp('Stäng', 'rc-knapp rc-stang', function () { dlg.close(); }));
     topp.appendChild(kn);
 
+    var nr = 0;
+    function anim(e, i) { e.classList.add('rc-anim'); e.style.setProperty('--i', String(Math.min(i == null ? nr++ : i, 14))); return e; }
+    anim(h, 0);
     var kropp = el('div', 'rc-dlg-kropp');
     var v = el('div', 'rc-dlg-vanster');
-    if (r.bild) v.appendChild(bild(r.bild, 'rc-dlg-bild'));
+    if (r.bild) v.appendChild(anim(bild(r.bild, 'rc-dlg-bild'), 1));
     if (r.ingredienser.length) {
       v.appendChild(el('div', 'rc-katrub', 'Ingredienser'));
       var ul = el('ul', 'rc-ingr');
@@ -249,7 +255,7 @@
         lb.appendChild(cb); lb.appendChild(el('span', null, i));
         var stam = function (w) { return w.replace(/[rn]+$/, '') || w; };
         if (hem.some(function (w) { return lc(i).indexOf(stam(w)) !== -1; })) { li.className = 'har'; lb.appendChild(el('small', null, 'har hemma')); }
-        li.appendChild(lb); ul.appendChild(li);
+        li.appendChild(lb); ul.appendChild(anim(li, 3 + ul.childNodes.length));
       });
       v.appendChild(ul);
     }
@@ -266,6 +272,7 @@
         ol.querySelectorAll('li.vald').forEach(function (x) { x.classList.remove('vald'); });
         if (!hade) li.classList.add('vald');
       }
+      anim(li, 2 + i);
       li.addEventListener('click', valj);
       li.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); valj(); } });
       ol.appendChild(li);
