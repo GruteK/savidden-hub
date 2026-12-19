@@ -7,12 +7,16 @@
 function feedMaxPerHour_() { return settingNum_('FEED_MAX_PER_TIMME', 60, 10, 600); }
 function feedStaleMs_() { return settingNum_('FEED_GAMMAL_MIN', 10, 2, 120) * 60000; }
 
-/** 60 anrop per timme och nyckel, räknat i CacheService per timfönster. */
-function feedRateLimit_() {
+/**
+ * Anrop per timme, räknat i CacheService per timfönster. Utan grupp: feedens gemensamma tak (FEED_MAX_PER_TIMME, 60).
+ * Med grupp (t.ex. "recept") räknas den för sig, så att telefonernas och plattans flödesuppdateringar inte äter upp
+ * taket för receptsökningen (Niklas 2026-12-19: "för många anrop" efter två sökningar).
+ */
+function feedRateLimit_(grupp, max) {
   var cache = CacheService.getScriptCache();
-  var key = 'feed:rate:' + Math.floor(Date.now() / 3600000);
+  var key = 'feed:rate:' + (grupp ? grupp + ':' : '') + Math.floor(Date.now() / 3600000);
   var n = Number(cache.get(key) || 0) + 1;
-  if (n > feedMaxPerHour_()) throw httpError_(429, 'För många anrop, vänta en stund');
+  if (n > (max || feedMaxPerHour_())) throw httpError_(429, 'För många anrop, vänta en stund');
   cache.put(key, String(n), 3700);
 }
 
