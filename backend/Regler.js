@@ -5,6 +5,9 @@
  * En regel = NÄR (utlösare) + OM (villkor, alla måste stämma) + GÖR (slå på/av enheter).
  *   Utlösare: enhet slås på/av, enhetens effekt går över/under X W, elpriset går under/över X öre, klockan blir HH:MM.
  *   Villkor:  elpriset under/över X öre, tid mellan HH:MM–HH:MM, enhet är på/av.
+ *   Brand:    "en brandvarnare larmar" (en vald eller vilken som helst, Niklas 2026-12-19).
+ *   Gör:      slå på/av en enhet, eller BLINKA lampor (en vald eller alla styrbara lampor) så länge larmet
+ *             pågår, högst 30 min. Därefter, och när larmet upphör, lyser lamporna. Bara lampor kan blinka.
  *   Gör:      slå på/av en enhet. "Gör tvärtom när utlösaren upphör" (aterstall) stänger t.ex. av stereon
  *             när TV:n stängs av, men bara om regeln själv slog på den.
  * Regeln körs när utlösaren GÅR från falsk till sann (en kant), inte hela tiden medan den är sann.
@@ -21,7 +24,10 @@
 
 var REGLER_MAX_ = 20;
 var REGLER_MAX_TIMME_ = 40;
-var REGLER_NAR_ = ['pa', 'av', 'effekt_over', 'effekt_under', 'pris_under', 'pris_over', 'klockan'];
+var REGLER_NAR_ = ['pa', 'av', 'effekt_over', 'effekt_under', 'pris_under', 'pris_over', 'klockan', 'brand'];
+var REGLER_ALLA_LAMPOR_ = '*lampor'; // GÖR-mål: alla lampor som är ikryssade som styrbara
+var REGLER_BLINK_MAX_MS_ = 30 * 60000; // blinkar högst 30 min per larm, sedan lyser lamporna
+var REGLER_BLINK_KORNING_MS_ = 270000; // en körning blinkar högst 4,5 min (Apps Script stoppar vid 6)
 var REGLER_OM_ = ['pris_under', 'pris_over', 'tid_mellan', 'enhet_pa', 'enhet_av'];
 var REGLER_ID_RE_ = /^[A-Za-z0-9]{6,40}$/;
 var REGLER_TID_RE_ = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -132,6 +138,12 @@ function reglerKontrollera_(r, finns) {
   }
   if (/^pris_/.test(n.typ)) nar.ore = ore(n.ore);
   if (n.typ === 'klockan') nar.tid = tid(n.tid);
+  if (n.typ === 'brand') {
+    if (n.enhet) {
+      nar.enhet = enhet(n.enhet, false);
+      if (!reglerArBrand_(finns[nar.enhet])) throw httpError_(400, namn + ': ' + finns[nar.enhet].name + ' är ingen brandvarnare');
+    } else nar.enhet = ''; // vilken brandvarnare som helst
+  }
 
   var om = (Array.isArray(r.om) ? r.om : []).slice(0, 4).map(function (o) {
     o = o || {};
@@ -145,14 +157,23 @@ function reglerKontrollera_(r, finns) {
 
   var gor = (Array.isArray(r.gor) ? r.gor : []).slice(0, 4).map(function (g) {
     g = g || {};
-    var v = { enhet: enhet(g.enhet, true), till: g.till === 'av' ? 'av' : 'pa' };
+    var till = g.till === 'av' ? 'av' : g.till === 'blinka' ? 'blinka' : 'pa';
+    if (g.enhet === REGLER_ALLA_LAMPOR_) {
+      if (till === 'av') throw httpError_(400, namn + ': "alla lampor" kan bara slås på eller blinka');
+      return { enhet: REGLER_ALLA_LAMPOR_, till: till };
+    }
+    var v = { enhet: enhet(g.enhet, true), till: till };
+    if (till === 'blinka' && reglerArUttag_(finns[v.enhet])) throw httpError_(400, namn + ': bara lampor kan blinka, inte ' + finns[v.enhet].name);
     if (g.tillatAv === true) v.tillatAv = true;
     return v;
   });
   if (!gor.length) throw httpError_(400, namn + ': lägg till minst en sak att göra');
   var aterstall = r.aterstall === true && /^(pa|av|effekt_over|effekt_under|pris_under|pris_over)$/.test(nar.typ);
   // En stickpropp som regeln kan stänga av kräver ägarens uttryckliga kryss
+  var blinkar = gor.some(function (g) { return g.till === 'blinka'; });
+  if (blinkar) aterstall = false; // blinkande lampor lyser när utlösaren upphör
   gor.forEach(function (g) {
+    if (g.enhet === REGLER_ALLA_LAMPOR_) return;
     var stangs = g.till === 'av' || aterstall;
     if (stangs && reglerArUttag_(finns[g.enhet]) && !g.tillatAv) {
       throw httpError_(400, namn + ': kryssa i att regeln får stänga av ' + finns[g.enhet].name + ' (kan sitta på frysar eller värme)');
@@ -162,6 +183,14 @@ function reglerKontrollera_(r, finns) {
 }
 
 function reglerArUttag_(d) { return !!d && NEDIS_LAMP_CATEGORIES_.indexOf(d.category) === -1; }
+function reglerArBrand_(d) {
+  var s = d && d.status || {};
+  return !!d && (d.category === 'ywbj' || 'smoke_sensor_status' in s || 'smoke_sensor_state' in s);
+}
+function reglerBrandLarm_(d) {
+  var s = d && d.status || {};
+  return s.smoke_sensor_status === 'alarm' || s.smoke_sensor_state === '1' || s.smoke_sensor_state === 'alarm';
+}
 
 /** Skapar eller tar bort triggern jobRegler. Returnerar en kort text. */
 function reglerSchema_() {
@@ -223,6 +252,13 @@ function reglerNarSant_(nar, ctx) {
   }
   if (nar.typ === 'klockan') return ctx.minut >= reglerTidTal_(nar.tid);
   if (!ctx.enheter) return null;
+  if (nar.typ === 'brand') {
+    // Larm räknas även om varnaren just tappat nätet (den kan ha brunnit). Vald varnare eller alla.
+    var varnare = Object.keys(ctx.enheter).map(function (k) { return ctx.enheter[k]; })
+      .filter(function (d) { return reglerArBrand_(d) && (!nar.enhet || d.id === nar.enhet); });
+    if (!varnare.length) return null;
+    return varnare.some(reglerBrandLarm_);
+  }
   var d = ctx.enheter[nar.enhet];
   if (!d || !d.online) return nar.typ === 'av' || nar.typ === 'effekt_under' ? (d ? true : null) : (d ? false : null);
   if (nar.typ === 'pa' || nar.typ === 'av') {
@@ -259,7 +295,7 @@ function reglerOmKanske_(om, ctx) {
 }
 
 function reglerBehoverEnhet_(r) {
-  return /^(pa|av|effekt_)/.test(r.nar.typ);
+  return /^(pa|av|effekt_|brand)/.test(r.nar.typ);
 }
 
 function reglerKor_(regler) {
@@ -301,6 +337,13 @@ function reglerKor_(regler) {
     }
     var fore = rs.sant;
     rs.sant = sant;
+    // Blinkande regel vars larm upphört: lamporna tänds och blinkandet slutar
+    if (rs.blinkar && !sant) {
+      rs.blinkar = null;
+      try { reglerBlinkSlut_(r, ctx.enheter); reglerLogg_('larmet upphörde, lamporna lyser', r); } catch (e) { reglerLogg_('FEL: ' + e.message, r); }
+    }
+    // Brandlarm som redan pågår när regeln börjar bevakas ska också utlösa (inget utgångsläge behövs)
+    if (fore !== true && fore !== false && r.nar.typ === 'brand' && sant && !rs.blinkar && !rs.korde) fore = false;
     if (fore !== true && fore !== false) return; // första mätningen = utgångsläge
     try {
       if (!fore && sant) {
@@ -308,6 +351,7 @@ function reglerKor_(regler) {
         if (!reglerOmSant_(r.om, ctx)) return;
         if (!reglerKvot_(st, r.gor.length)) return;
         var ut = reglerGor_(r, false, false, ctx.enheter);
+        if (r.gor.some(function (g) { return g.till === 'blinka'; })) { rs.blinkar = Date.now(); }
         rs.korde = Date.now();
         rs.aktiverad = r.aterstall && ut.some(function (x) { return !/redan/.test(x); });
         gjorda += ut.length;
@@ -324,6 +368,22 @@ function reglerKor_(regler) {
       reglerLogg_('FEL: ' + err.message, r);
     }
   });
+  // Blinka så länge larmet pågår (fortsätter i nästa körning, högst REGLER_BLINK_MAX_MS_ totalt)
+  var blink = regler.filter(function (r) { var rs = st.regel[r.id]; return rs && rs.blinkar && rs.sant; });
+  if (blink.length) {
+    st.t = Date.now();
+    reglerSparaState_(st); // spara innan vi blinkar en lång stund
+    blink.forEach(function (r) {
+      var rs = st.regel[r.id];
+      if (Date.now() - rs.blinkar > REGLER_BLINK_MAX_MS_) {
+        rs.blinkar = null;
+        reglerBlinkSlut_(r, ctx.enheter);
+        reglerLogg_('har blinkat i 30 minuter, lamporna lyser nu', r);
+      }
+    });
+    blink = blink.filter(function (r) { return st.regel[r.id].blinkar; });
+    if (blink.length) reglerBlinka_(blink, ctx);
+  }
   // Rensa läge för borttagna regler
   var finns = {};
   reglerLas_().forEach(function (r) { finns[r.id] = 1; });
@@ -352,7 +412,20 @@ function reglerGor_(r, tvartom, test, enheter) {
     nedisDevices_().forEach(function (d) { enheter[d.id] = d; });
   }
   var ut = [];
-  r.gor.forEach(function (g) {
+  reglerMal_(r, enheter).forEach(function (g) {
+    if (g.till === 'blinka') {
+      var vad = g.enhet === REGLER_ALLA_LAMPOR_ ? 'alla lampor' : (enheter[g.enhet] || {}).name;
+      if (test) { // Testa: tre snabba blinkningar, sedan tänt
+        var lampor = reglerBlinkLampor_({ gor: [g] }, enheter);
+        for (var i = 0; i < 6; i++) {
+          lampor.forEach(function (l) { nedisCall_('POST', '/v1.1/m/thing/' + l.id + '/commands', null, { commands: [{ code: l.kod, value: i % 2 === 1 }] }); });
+          Utilities.sleep(300);
+        }
+        CacheService.getScriptCache().remove('nedis:devices');
+        ut.push('blinkade ' + vad + ' (' + lampor.length + ' st) tre gånger');
+      } else ut.push('blinkar ' + vad);
+      return;
+    }
     var d = enheter[g.enhet];
     if (!d) { ut.push('enheten finns inte längre'); return; }
     var pa = (g.till === 'pa') !== !!tvartom;
@@ -368,12 +441,87 @@ function reglerGor_(r, tvartom, test, enheter) {
   return ut;
 }
 
+/** GÖR-listan med "alla lampor" utbytt mot varje styrbar lampa (blinka behålls som en rad för loggen). */
+function reglerMal_(r, enheter) {
+  var ut = [];
+  r.gor.forEach(function (g) {
+    if (g.enhet !== REGLER_ALLA_LAMPOR_ || g.till === 'blinka') { ut.push(g); return; }
+    reglerLampor_(enheter).forEach(function (d) { ut.push({ enhet: d.id, till: g.till }); });
+  });
+  return ut;
+}
+
+/** Styrbara lampor (ikryssade, lampkategori, med av/på) online. */
+function reglerLampor_(enheter) {
+  return Object.keys(enheter).map(function (k) { return enheter[k]; }).filter(function (d) {
+    return d.controllable && d.online && NEDIS_LAMP_CATEGORIES_.indexOf(d.category) !== -1 && reglerPa_(d);
+  });
+}
+
+/** Lamporna som en blinkande regel ska blinka. Samma kontroller som nedisSet_ (ikryssad + lampkategori). */
+function reglerBlinkLampor_(r, enheter) {
+  var ids = {}, ut = [];
+  r.gor.forEach(function (g) {
+    if (g.till !== 'blinka') return;
+    var lista = g.enhet === REGLER_ALLA_LAMPOR_ ? reglerLampor_(enheter) : [enheter[g.enhet]];
+    lista.forEach(function (d) {
+      if (!d || ids[d.id] || !d.controllable || !d.online || NEDIS_LAMP_CATEGORIES_.indexOf(d.category) === -1) return;
+      var s = reglerPa_(d);
+      if (!s) return;
+      ids[d.id] = 1;
+      ut.push({ id: d.id, name: d.name, kod: s.kod });
+    });
+  });
+  return ut;
+}
+
+/**
+ * Blinkar lamporna av/på så snabbt Tuya hinner (ett kommando per lampa och växling), i högst
+ * REGLER_BLINK_KORNING_MS_. Kollar larmet var 20:e sekund och slutar direkt när det upphört.
+ * Nästa körning (en minut senare) fortsätter om larmet pågår. Lamporna lämnas alltid tända.
+ */
+function reglerBlinka_(regler, ctx) {
+  var slut = Date.now() + REGLER_BLINK_KORNING_MS_, kollad = Date.now(), pa = false;
+  var lampor = {};
+  regler.forEach(function (r) { reglerBlinkLampor_(r, ctx.enheter).forEach(function (l) { lampor[l.id] = l; }); });
+  var lista = Object.keys(lampor).map(function (k) { return lampor[k]; });
+  if (!lista.length) return;
+  var skicka = function (l, v) {
+    try { nedisCall_('POST', '/v1.1/m/thing/' + l.id + '/commands', null, { commands: [{ code: l.kod, value: v }] }); } catch (e) { /* nästa växling försöker igen */ }
+  };
+  while (Date.now() < slut) {
+    lista.forEach(function (l) { skicka(l, pa); });
+    pa = !pa;
+    Utilities.sleep(300);
+    if (Date.now() - kollad > 20000) {
+      kollad = Date.now();
+      CacheService.getScriptCache().remove('nedis:devices');
+      var e = {};
+      nedisDevices_().forEach(function (d) { e[d.id] = d; });
+      var pagar = regler.some(function (r) { return reglerNarSant_(r.nar, { enheter: e }) === true; });
+      if (!pagar) break; // nästa körning ser att larmet upphört och loggar det
+    }
+  }
+  lista.forEach(function (l) { skicka(l, true); });
+  CacheService.getScriptCache().remove('nedis:devices');
+}
+
+/** När blinkandet slutar: alla regelns lampor tänds. */
+function reglerBlinkSlut_(r, enheter) {
+  if (!enheter) { enheter = {}; nedisDevices_().forEach(function (d) { enheter[d.id] = d; }); }
+  reglerBlinkLampor_(r, enheter).forEach(function (l) {
+    nedisCall_('POST', '/v1.1/m/thing/' + l.id + '/commands', null, { commands: [{ code: l.kod, value: true }] });
+  });
+  CacheService.getScriptCache().remove('nedis:devices');
+}
+
 function reglerNarText_(r, ctx) {
   var n = r.nar, d = ctx.enheter && n.enhet ? ctx.enheter[n.enhet] : null, namn = d ? d.name : 'enheten';
   if (n.typ === 'pa') return namn + ' slogs på';
   if (n.typ === 'av') return namn + ' stängdes av';
   if (n.typ === 'effekt_over') return namn + ' drar över ' + n.w + ' W';
   if (n.typ === 'effekt_under') return namn + ' drar under ' + n.w + ' W';
+  if (n.typ === 'brand') return (n.enhet ? namn : 'en brandvarnare') + ' larmar';
   if (n.typ === 'pris_under') return 'elpriset under ' + n.ore + ' öre';
   if (n.typ === 'pris_over') return 'elpriset över ' + n.ore + ' öre';
   return 'klockan ' + n.tid;

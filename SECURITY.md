@@ -54,6 +54,8 @@
      kommandot vid körning.
    - Högst 40 kommandon per rullande timme och en körning per regel och minut, så två regler inte kan slå av och
      på i en loop. Allt loggas (`REGLER_LOGG` och fliken `logg`).
+   - Brandlarm (2026-12-19): en regel kan BLINKA lampor medan en brandvarnare larmar. Bara ikryssade lampor
+     (lampkategori, aldrig stickproppar), högst 30 min per larm, sedan lämnas de tända.
    - Triggern `jobRegler` finns bara när någon regel är aktiv, och anropar Tuya bara när en regel kan utlösas.
 
 Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRNING-SAKERHET.md) och är inte byggd än.

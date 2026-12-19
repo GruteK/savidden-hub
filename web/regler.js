@@ -12,14 +12,19 @@
 
   var NAR = [
     ['pa', 'slås på'], ['av', 'stängs av'], ['effekt_over', 'drar mer än'], ['effekt_under', 'drar mindre än'],
-    ['pris_under', 'Elpriset går under'], ['pris_over', 'Elpriset går över'], ['klockan', 'Klockan blir']
+    ['pris_under', 'Elpriset går under'], ['pris_over', 'Elpriset går över'], ['klockan', 'Klockan blir'],
+    ['brand', 'larmar']
   ];
+  var ALLA_LAMPOR = '*lampor';
   var OM = [['pris_under', 'Elpriset är under'], ['pris_over', 'Elpriset är över'], ['tid_mellan', 'Tiden är mellan'], ['enhet_pa', 'Enhet är på'], ['enhet_av', 'Enhet är av']];
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function kort(id) { return document.querySelector('[data-view="regler"] > .kort[data-id="' + id + '"] .rg'); }
   function enhet(id) { return enheter.filter(function (d) { return d.id === id; })[0] || null; }
-  function namn(id) { var d = enhet(id); return d ? d.name : 'okänd enhet'; }
+  function namn(id) { if (id === ALLA_LAMPOR) return 'alla lampor'; var d = enhet(id); return d ? d.name : 'okänd enhet'; }
+  function arBrand(d) { var s = d.status || {}; return d.category === 'ywbj' || 'smoke_sensor_status' in s || 'smoke_sensor_state' in s; }
+  function brandvarnare() { return enheter.filter(arBrand); }
+  function arLampa(d) { return !!d && LAMPOR.indexOf(d.category) !== -1; }
   function arUttag(d) { return !!d && LAMPOR.indexOf(d.category) === -1; }
   function harPaAv(d) { var s = d.status || {}; return ['switch_led', 'switch', 'switch_1'].some(function (k) { return typeof s[k] === 'boolean'; }); }
   function styrbara() { return enheter.filter(function (d) { return d.controllable && harPaAv(d) && !d.hidden; }); }
@@ -59,6 +64,7 @@
     if (n.typ === 'av') return namn(n.enhet) + ' stängs av';
     if (n.typ === 'effekt_over') return namn(n.enhet) + ' drar mer än ' + n.w + ' W';
     if (n.typ === 'effekt_under') return namn(n.enhet) + ' drar mindre än ' + n.w + ' W';
+    if (n.typ === 'brand') return (n.enhet ? namn(n.enhet) : 'någon brandvarnare') + ' larmar';
     if (n.typ === 'pris_under') return 'elpriset går under ' + tal(n.ore) + ' öre';
     if (n.typ === 'pris_over') return 'elpriset går över ' + tal(n.ore) + ' öre';
     return 'klockan blir ' + n.tid;
@@ -69,7 +75,8 @@
     if (o.typ === 'tid_mellan') return 'klockan är ' + o.fran + '–' + o.till;
     return namn(o.enhet) + ' är ' + (o.typ === 'enhet_pa' ? 'på' : 'av');
   }
-  function gorText(g) { return (g.till === 'av' ? 'stäng av ' : 'slå på ') + namn(g.enhet); }
+  function gorText(g) { return (g.till === 'av' ? 'stäng av ' : g.till === 'blinka' ? 'blinka ' : 'slå på ') + namn(g.enhet); }
+  function blinkar(r) { return r.gor.some(function (g) { return g.till === 'blinka'; }); }
   function motsatsText(r) {
     var n = r.nar;
     if (n.typ === 'pa') return namn(n.enhet) + ' stängs av';
@@ -105,7 +112,18 @@
     var ny = el('button', 'knapp prim', '+ Ny regel'); ny.type = 'button';
     ny.disabled = !!redigerar || sparar;
     ny.addEventListener('click', function () { redigerar = tomRegel(); rita(); });
-    topp.appendChild(ny);
+    var knappar = el('div', 'rg-knappar');
+    if (brandvarnare().length) {
+      var br = el('button', 'knapp', '+ Brandlarm'); br.type = 'button'; br.title = 'Ny regel: när någon brandvarnare larmar blinkar alla lampor';
+      br.disabled = !!redigerar || sparar;
+      br.addEventListener('click', function () {
+        redigerar = tomRegel(); redigerar.namn = 'Brandlarm: blinka alla lampor';
+        redigerar.nar = { typ: 'brand', enhet: '' }; redigerar.gor = [{ enhet: ALLA_LAMPOR, till: 'blinka' }]; rita();
+      });
+      knappar.appendChild(br);
+    }
+    knappar.appendChild(ny);
+    topp.appendChild(knappar);
     ut.push(topp);
     if (fel) { var f = el('p', 'error', fel); f.setAttribute('role', 'alert'); ut.push(f); }
     if (!data && hamtar) ut.push(el('p', 'muted', 'Hämtar reglerna…'));
@@ -164,6 +182,7 @@
     if (r.om.length) del('OM', r.om.map(omText).join(' och '), 'om');
     del('GÖR', r.gor.map(gorText).join(', '), 'gor');
     if (r.aterstall) del('SEN', 'gör tvärtom när ' + motsatsText(r), 'sen');
+    if (blinkar(r)) del('SEN', 'lamporna lyser när larmet upphört (blinkar högst 30 min)', 'sen');
     rad.appendChild(mening);
     return rad;
   }
@@ -218,7 +237,7 @@
   }
   function enhetsVal(lista, varde, onChange) {
     var alt = lista.map(function (d) { return [d.id, d.name + (d.online ? '' : ' (offline)')]; });
-    if (varde && !lista.some(function (d) { return d.id === varde; })) alt.unshift([varde, namn(varde)]);
+    if (varde && varde !== ALLA_LAMPOR && !lista.some(function (d) { return d.id === varde; })) alt.unshift([varde, namn(varde)]);
     return valj(alt, varde, onChange, 'Välj enhet…');
   }
   function editor() {
@@ -237,8 +256,9 @@
     nar.appendChild(el('label', 'rg-etikett nar', 'NÄR'));
     var n = r.nar;
     var enhetsTyp = /^(pa|av|effekt_)/.test(n.typ);
-    var typVal = valj(NAR.map(function (a) { return [a[0], /^(pa|av|effekt)/.test(a[0]) ? 'Enhet ' + a[1] : a[1]]; }), n.typ, function (v) {
+    var typVal = valj(NAR.map(function (a) { return [a[0], /^(pa|av|effekt)/.test(a[0]) ? 'Enhet ' + a[1] : a[0] === 'brand' ? 'Brandvarnare larmar' : a[1]]; }), n.typ, function (v) {
       var e = n.enhet; r.nar = { typ: v };
+      if (v === 'brand') { r.nar.enhet = ''; r.aterstall = false; if (!r.gor.some(function (g) { return g.till === 'blinka'; })) r.gor = [{ enhet: ALLA_LAMPOR, till: 'blinka' }]; rita(); return; }
       if (/^(pa|av|effekt_)/.test(v)) r.nar.enhet = e || (alla()[0] || {}).id || '';
       if (/^effekt_/.test(v)) { r.nar.w = 20; if (!matbara().some(function (d) { return d.id === r.nar.enhet; })) r.nar.enhet = (matbara()[0] || {}).id || ''; }
       if (/^pris_/.test(v)) r.nar.ore = 180;
@@ -246,6 +266,10 @@
       if (!/^(pa|av|effekt_|pris_)/.test(v)) r.aterstall = false;
       rita();
     });
+    if (n.typ === 'brand') {
+      nar.appendChild(valj([['', 'Vilken brandvarnare som helst']].concat(brandvarnare().map(function (d) { return [d.id, d.name + (d.online ? '' : ' (offline)')]; })),
+        n.enhet || '', function (v) { n.enhet = v; }));
+    }
     if (enhetsTyp) nar.appendChild(enhetsVal(/^effekt_/.test(n.typ) ? matbara() : alla(), n.enhet, function (v) { n.enhet = v; rita(); }));
     nar.appendChild(typVal);
     if (/^effekt_/.test(n.typ)) { nar.appendChild(falt('number', n.w, function (v) { n.w = Number(v); }, { min: '0', max: '4000', step: '1' })); nar.appendChild(el('span', 'rg-enhet', 'W')); }
@@ -292,8 +316,21 @@
     r.gor.forEach(function (g, i) {
       var rad = el('div', 'rg-rad');
       rad.appendChild(el('label', 'rg-etikett gor', i === 0 ? 'GÖR' : 'OCH'));
-      rad.appendChild(valj([['pa', 'Slå på'], ['av', 'Stäng av']], g.till, function (v) { g.till = v; rita(); }));
-      rad.appendChild(enhetsVal(styrbara(), g.enhet, function (v) { g.enhet = v; delete g.tillatAv; rita(); }));
+      rad.appendChild(valj([['pa', 'Slå på'], ['av', 'Stäng av'], ['blinka', 'Blinka']], g.till, function (v) {
+        g.till = v;
+        if (v === 'av' && g.enhet === ALLA_LAMPOR) g.enhet = '';
+        if (v === 'blinka' && g.enhet !== ALLA_LAMPOR && !arLampa(enhet(g.enhet))) g.enhet = ALLA_LAMPOR;
+        if (v === 'blinka') r.aterstall = false;
+        rita();
+      }));
+      var mal = g.till === 'blinka' ? styrbara().filter(arLampa) : styrbara();
+      var ev = enhetsVal(mal, g.enhet, function (v) { g.enhet = v; delete g.tillatAv; rita(); });
+      if (g.till !== 'av') {
+        var oa = el('option', null, 'Alla styrbara lampor (' + styrbara().filter(arLampa).length + ' st)'); oa.value = ALLA_LAMPOR;
+        if (g.enhet === ALLA_LAMPOR) oa.selected = true;
+        ev.insertBefore(oa, ev.children[1] || null);
+      }
+      rad.appendChild(ev);
       if (r.gor.length > 1) {
         var x = el('button', 'knapp rg-bort', '×'); x.type = 'button'; x.title = 'Ta bort';
         x.addEventListener('click', function () { r.gor.splice(i, 1); rita(); });
@@ -316,7 +353,10 @@
       box.appendChild(gorKnapp);
     }
 
-    if (/^(pa|av|effekt_|pris_)/.test(n.typ)) {
+    if (blinkar(r)) {
+      box.appendChild(el('p', 'muted small rg-tips', 'Lamporna blinkar så snabbt Tuya hinner så länge larmet pågår, högst 30 minuter, och lyser sedan. Hubben kollar brandvarnarna varje minut, så det kan dröja upp till en minut innan det börjar. Bara lampor som är ikryssade under Styr kan blinka.'));
+    }
+    if (/^(pa|av|effekt_|pris_)/.test(n.typ) && !blinkar(r)) {
       var ts = el('label', 'rg-tvartom');
       var cb2 = el('input'); cb2.type = 'checkbox'; cb2.checked = !!r.aterstall;
       cb2.addEventListener('change', function () { r.aterstall = cb2.checked; rita(); });
@@ -347,6 +387,7 @@
     var r = redigerar;
     fel = null;
     if (!r.namn.trim()) r.namn = narText(r.nar).replace(/^./, function (c) { return c.toUpperCase(); });
+    if (blinkar(r)) r.aterstall = false;
     if (/^(pa|av|effekt_)/.test(r.nar.typ) && !r.nar.enhet) { fel = 'Välj vilken enhet som ska utlösa regeln.'; rita(); return; }
     if (r.gor.some(function (g) { return !g.enhet; })) { fel = 'Välj vilken enhet regeln ska styra.'; rita(); return; }
     var ren = { id: r.id, namn: r.namn.trim().slice(0, 50), aktiv: r.aktiv !== false, nar: r.nar, om: r.om, gor: r.gor, aterstall: !!r.aterstall };
