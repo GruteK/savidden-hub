@@ -202,17 +202,142 @@
     host.replaceChildren(svg);
   }
 
+  /* ---------- Fler visningar (Niklas 2026-12-19: 3–5 visningsalternativ per kort) ---------- */
+  function etikett(it) { var t = String(it.title || it.label || ''), i = t.lastIndexOf(': '); return i > 0 ? t.slice(0, i) : t; }
+  function pctText(x) { return Math.round(Math.abs(x) * 100) + ' %'; }
+
+  /** Insikt: vad siffrorna säger i ord (högst, lägst, trend, läget nu mot snittet). */
+  function insikt(host, items, opts) {
+    var sm = sammanfatta(items, opts);
+    if (!sm) { host.replaceChildren(el('p', 'muted', 'Ingen data ännu.')); return; }
+    var stor = opts.stor || opts.fmt, box = el('div', 'vx-insikt');
+    var top = el('div', 'kpi');
+    top.appendChild(el('div', 'kpi-v', stor(sm.varde)));
+    top.appendChild(el('div', 'kpi-s', sm.text + (opts.title ? ' · ' + opts.title : '')));
+    box.appendChild(top);
+    var ul = el('ul', 'insikt-lista');
+    function rad(cls, tagg, text) { var li = el('li', cls); li.appendChild(el('span', 'ins-tag', tagg)); li.appendChild(el('div', null, text)); ul.appendChild(li); }
+    var giltiga = items.filter(function (i) { return i.v != null && isFinite(i.v); });
+    var hog = giltiga.reduce(function (a, b) { return b.v > a.v ? b : a; }, giltiga[0]);
+    var lag = giltiga.reduce(function (a, b) { return b.v < a.v ? b : a; }, giltiga[0]);
+    if (sm.cur && sm.snitt) {
+      var d = sm.cur.v / sm.snitt - 1;
+      rad(Math.abs(d) < 0.1 ? 'ins-info' : d > 0 ? 'ins-varning' : 'ins-bra', 'Nu', Math.abs(d) < 0.1 ? 'Nära snittet just nu' : pctText(d) + (d > 0 ? ' över' : ' under') + ' snittet just nu');
+    }
+    rad('ins-varning', 'Högst', etikett(hog) + ': ' + opts.fmt(hog.v));
+    rad('ins-bra', 'Lägst', etikett(lag) + ': ' + opts.fmt(lag.v));
+    if (giltiga.length >= 6) {
+      var tredje = Math.max(1, Math.floor(giltiga.length / 3));
+      var a = giltiga.slice(0, tredje).reduce(function (x, y) { return x + y.v; }, 0) / tredje;
+      var b = giltiga.slice(-tredje).reduce(function (x, y) { return x + y.v; }, 0) / tredje;
+      if (a > 0) {
+        var t = b / a - 1;
+        rad(Math.abs(t) < 0.08 ? 'ins-info' : 'ins-info', 'Trend', Math.abs(t) < 0.08 ? 'Ganska jämnt över perioden' : (t > 0 ? 'Stigande' : 'Sjunkande') + ', ' + pctText(t) + ' från början till slutet');
+      }
+    }
+    box.appendChild(ul);
+    host.replaceChildren(box);
+  }
+
+  /** Mätare: halvcirkel från lägsta till högsta värdet, med läget nu. */
+  function matare(host, items, opts) {
+    var sm = sammanfatta(items, opts);
+    if (!sm) { host.replaceChildren(el('p', 'muted', 'Ingen data ännu.')); return; }
+    var giltiga = items.filter(function (i) { return i.v != null && isFinite(i.v); });
+    var nu = sm.cur || giltiga[giltiga.length - 1], span = (sm.max - sm.min) || 1;
+    var andel = Math.max(0, Math.min(1, (nu.v - sm.min) / span));
+    var W = 220, H = 128, R = 92, cx = W / 2, cy = 112;
+    function pkt(a) { var v = Math.PI * (1 - a); return (cx + R * Math.cos(v)).toFixed(1) + ' ' + (cy - R * Math.sin(v)).toFixed(1); }
+    var svg = s('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'vx-matare', role: 'img', 'aria-label': (opts.title || '') + ' ' + opts.fmt(nu.v) });
+    svg.appendChild(s('path', { d: 'M' + pkt(0) + ' A' + R + ' ' + R + ' 0 0 1 ' + pkt(1), class: 'vx-bana' }));
+    svg.appendChild(s('path', { d: 'M' + pkt(0) + ' A' + R + ' ' + R + ' 0 0 1 ' + pkt(Math.max(0.001, andel)), class: 'vx-fyll ' + ((nu.cls || '').split(' ').filter(function (c) { return /^lv-|^c-|buy|sell|solar|battery|grid/.test(c); })[0] || ''), pathLength: 1 }));
+    var snittA = Math.max(0, Math.min(1, (sm.snitt - sm.min) / span));
+    svg.appendChild(s('circle', { cx: pkt(snittA).split(' ')[0], cy: pkt(snittA).split(' ')[1], r: 4, class: 'vx-snitt' }));
+    var box = el('div', 'vx-matare-box');
+    box.appendChild(svg);
+    var tal_ = el('div', 'vx-matare-tal');
+    tal_.appendChild(el('b', null, (opts.stor || opts.fmt)(nu.v)));
+    tal_.appendChild(el('span', null, sm.cur ? 'nu' : 'senast'));
+    box.appendChild(tal_);
+    var skala = el('div', 'vx-matare-skala');
+    skala.appendChild(el('span', null, opts.fmt(sm.min)));
+    skala.appendChild(el('span', null, 'snitt ' + opts.fmt(sm.snitt)));
+    skala.appendChild(el('span', null, opts.fmt(sm.max)));
+    box.appendChild(skala);
+    host.replaceChildren(box);
+  }
+
+  /** Topplista: de fem största värdena som liggande staplar. */
+  function topplista(host, items, opts) {
+    var giltiga = items.filter(function (i) { return i.v != null && isFinite(i.v); }).slice().sort(function (a, b) { return b.v - a.v; });
+    if (!giltiga.length) { host.replaceChildren(el('p', 'muted', 'Ingen data ännu.')); return; }
+    var max = giltiga[0].v || 1, lista = el('div', 'vx-topp');
+    giltiga.slice(0, 5).forEach(function (it, i) {
+      var rad = el('div', 'vx-topp-rad');
+      rad.appendChild(el('span', 'vx-topp-nr', String(i + 1)));
+      rad.appendChild(el('span', 'vx-topp-namn', etikett(it)));
+      rad.appendChild(el('span', 'vx-topp-v', opts.fmt(it.v)));
+      var b = el('div', 'vx-topp-bar'), f = el('div', 'vx-topp-fyll ' + ((it.cls || '').split(' ')[0] || ''));
+      f.style.setProperty('--w', Math.max(2, it.v / max * 100) + '%');
+      f.style.setProperty('--f', i * 70 + 'ms');
+      b.appendChild(f); rad.appendChild(b);
+      lista.appendChild(rad);
+    });
+    host.replaceChildren(lista);
+  }
+
+  /** Växlande: byter mellan flera visningar var 7:e sekund (prickarna visar var man är, klick byter direkt). */
+  function vaxla(host, antal, ritaDel) {
+    var st = host._vx = host._vx || { i: 0 };
+    st.antal = antal; st.rita = ritaDel;
+    function visa() {
+      var del = el('div', 'vx-del');
+      var prickar = el('div', 'vx-prickar');
+      for (var n = 0; n < st.antal; n++) {
+        var p = el('button', 'vx-prick' + (n === st.i % st.antal ? ' aktiv' : ''));
+        p.type = 'button'; p.setAttribute('aria-label', 'Visa del ' + (n + 1));
+        (function (n2) { p.addEventListener('click', function (e) { e.stopPropagation(); st.i = n2; visa(); }); })(n);
+        prickar.appendChild(p);
+      }
+      host.replaceChildren(del, prickar);
+      st.rita(del, st.i % st.antal);
+    }
+    visa();
+    if (!st.timer) st.timer = setInterval(function () {
+      var k = host.closest('.kort');
+      if (!host.isConnected || !host._vx || (k && k.dataset.vald && k.dataset.vald !== 'växlande') || (k && !k.dataset.vald)) { clearInterval(st.timer); st.timer = null; host._vx = null; return; }
+      if (document.hidden || (k && k.matches(':hover'))) return;
+      st.i++; visa();
+    }, 7000);
+  }
+  function stoppaVaxla(host) { if (host._vx) { clearInterval(host._vx.timer); host._vx = null; } }
+
   function rita(host, items, opts) {
     if (!host) return;
     opts = opts || {};
     var kort = host.closest('.kort'), t = typ(kort, opts);
     host.dataset.typ = t;
     if (kort) kort.dataset.visar = t;
+    if (t !== 'växlande') stoppaVaxla(host);
     if (!items.length) { host.replaceChildren(el('p', 'muted', 'Ingen data ännu.')); return; }
-    if (t === 'tabell') tabell(host, items, opts);
+    if (t === 'växlande') {
+      var former = ['nyckeltal', opts.typ === 'linje' || opts.typ === 'yta' ? 'linje' : 'staplar', 'insikt', 'topplista'];
+      vaxla(host, former.length, function (del, i) {
+        var f = former[i];
+        if (f === 'nyckeltal') nyckeltal(del, items, opts, null);
+        else if (f === 'insikt') insikt(del, items, opts);
+        else if (f === 'topplista') topplista(del, items, opts);
+        else { del.classList.add('vx-graf'); del.style.height = Math.max(110, Math.min(260, host.clientHeight - 30)) + 'px'; diagram(del, items, opts, f, kort); }
+      });
+      return;
+    }
+    if (t === 'insikt') insikt(host, items, opts);
+    else if (t === 'mätare') matare(host, items, opts);
+    else if (t === 'topplista') topplista(host, items, opts);
+    else if (t === 'tabell') tabell(host, items, opts);
     else if (t === 'nyckeltal') nyckeltal(host, items, opts, kort);
     else diagram(host, items, opts, t === 'linje' || t === 'yta' ? t : 'staplar', kort);
   }
 
-  window.HubDiagram = { rita: rita, spark: spark, typ: typ, niceMax: niceMax, rakna: rakna, tal: tal, animera: animera, lugn: function () { return lugn.matches; } };
+  window.HubDiagram = { vaxla: vaxla, stoppaVaxla: stoppaVaxla, insikt: insikt, topplista: topplista, rita: rita, spark: spark, typ: typ, niceMax: niceMax, rakna: rakna, tal: tal, animera: animera, lugn: function () { return lugn.matches; } };
 })();
