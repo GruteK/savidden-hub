@@ -110,6 +110,20 @@ function nedisLoggaUt() {
 
 /* ---------- Läsning ---------- */
 
+/**
+ * Egna namn som ersätter namnen från Smart Life överallt i hubben (webb, feed, launcher, regler).
+ * Nyckel = namnet i Smart Life, gemener utan mellanslag. Niklas 2026-12-19:
+ * Sänglampa 1 = Jessis lampa, Sänglampa 2 = Niklas lampa.
+ */
+var NEDIS_NAMNBYTEN_ = {
+  'sänglampa1': 'Jessis lampa',
+  'sänglampa2': 'Niklas lampa'
+};
+function nedisNamn_(namn) {
+  var nyckel = String(namn || '').toLowerCase().replace(/\s+/g, '');
+  return NEDIS_NAMNBYTEN_[nyckel] || namn;
+}
+
 /** Alla enheter i alla hem, med status. Cachas 60 s. */
 function nedisDevices_() {
   return cached_('nedis:devices', 60, function () {
@@ -123,7 +137,7 @@ function nedisDevices_() {
         var status = {};
         (d.status || []).forEach(function (s) { if (s && s.code !== undefined) status[s.code] = s.value; });
         var dev = {
-          id: d.id, name: d.name, category: d.category, product: d.product_name || null,
+          id: d.id, name: nedisNamn_(d.name), category: d.category, product: d.product_name || null,
           online: !!d.online, home: home.name, status: status, controllable: allowed.indexOf(d.id) !== -1 && nedisKanStyras_(d),
           canAllow: nedisKanStyras_(d),
           hidden: dolda.indexOf(d.id) !== -1,
