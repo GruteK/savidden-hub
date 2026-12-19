@@ -594,6 +594,7 @@
       if (state.view === 'now' && window.HubOversikt) window.HubOversikt.render(core);
       if (window.HubSmart) window.HubSmart.render(core, state.view, agareNu);
       if (window.HubRegler) window.HubRegler.render(core, state.view, agareNu);
+      if (window.HubRecept) window.HubRecept.render(core, state.view);
       if (window.HubInsikt) window.HubInsikt.render(state.view, core);
       if (window.HubKort) HubKort.layout(state.view);
       $('ts-nu').textContent = (window.HubKort ? HubKort.textSidaNu(state.view) : 100) + ' %';

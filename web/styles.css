@@ -898,3 +898,67 @@ html[data-mode="mobile"] .smh-ruta { padding: 10px; }
   .rg-knappar { width: 100%; }
   .rg-lagg, .rg-varning, .rg-tips { margin-left: 0; }
 }
+/* Recept (Niklas 2026-12-19): fliken Recept, web/recept.js */
+.rc { display: flex; flex-direction: column; gap: 12px; }
+.rc-sokrad { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rc-falt { background: var(--falt); color: var(--text); border: 1px solid var(--meny-kant); border-radius: 12px; padding: 9px 12px; font: 500 14px Inter, sans-serif; }
+.rc-sokrad .rc-falt[type="search"] { flex: 1 1 260px; min-width: 0; }
+.rc-kat { padding: 8px 10px; }
+.rc-knapp { display: inline-flex; align-items: center; border: 1px solid var(--meny-kant); background: rgb(var(--ink) / .05); color: var(--text); border-radius: 12px; padding: 8px 14px; font: 600 13px Inter, sans-serif; text-decoration: none; white-space: nowrap; }
+.rc-knapp:hover { background: rgb(var(--ink) / .1); }
+.rc-knapp:disabled { opacity: .6; cursor: default; }
+.rc-prim { background: rgba(60,200,180,.16); border-color: rgba(60,200,180,.45); color: var(--stark); }
+.rc-stang { background: rgb(var(--ink) / .14); color: var(--stark); }
+.rc-grupper { display: grid; gap: 8px; }
+.rc-grupp { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: start; }
+.rc-grupp-rub { font: 600 10px Inter, sans-serif; letter-spacing: 1.3px; text-transform: uppercase; color: var(--dov); padding-top: 8px; }
+.rc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rc-chip { border: 1px solid var(--meny-kant); background: rgb(var(--ink) / .04); color: var(--text); border-radius: 999px; padding: 6px 12px; font: 500 13px Inter, sans-serif; }
+.rc-chip:hover { background: rgb(var(--ink) / .09); }
+.rc-chip.pa { background: rgba(60,200,180,.2); border-color: rgba(60,200,180,.55); color: var(--stark); }
+.rc-traffar p { margin: 0 0 8px; }
+.rc-fel { margin: 0; color: var(--roda); }
+.rc-rutnat { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.rc-kort { display: flex; flex-direction: column; text-align: left; padding: 0; border: 1px solid var(--meny-kant); border-radius: 14px; background: rgb(var(--ink) / .04); color: var(--text); overflow: hidden; transition: transform .15s, background .15s; }
+.rc-kort:hover { transform: translateY(-2px); background: rgb(var(--ink) / .08); }
+.rc-kort-bild { position: relative; aspect-ratio: 4 / 3; background: rgb(var(--ink) / .06); }
+.rc-kort-bild img, .rc-dlg-bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rc-stjarna { position: absolute; top: 6px; right: 8px; color: #FFD166; font-size: 16px; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+.rc-stampel { position: absolute; left: 8px; bottom: 8px; background: rgba(0,0,0,.65); color: #fff; border-radius: 8px; padding: 2px 8px; font: 600 11px Inter, sans-serif; }
+.rc-kort-text { padding: 9px 11px 11px; display: flex; flex-direction: column; gap: 4px; }
+.rc-namn { font: 500 14px/1.3 Inter, sans-serif; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; }
+.rc-match { font: 600 11.5px Inter, sans-serif; color: var(--cheap-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-meta { font: 500 11.5px Inter, sans-serif; color: var(--dov); }
+.rc-katrub { font: 600 10.5px Inter, sans-serif; letter-spacing: 1.3px; text-transform: uppercase; color: var(--dov); margin: 6px 0 2px; }
+.rc-dlg { width: min(1280px, 96vw); height: min(900px, 92vh); max-width: none; max-height: none; padding: 0; background: var(--yta); color: var(--text); border: 1px solid var(--meny-kant); border-radius: 18px; overflow: hidden; }
+.rc-dlg[open] { display: flex; flex-direction: column; }
+.rc-dlg::backdrop { background: rgba(0,0,0,.6); }
+.rc-dlg-topp { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; padding: 18px 22px 12px; border-bottom: 1px solid var(--meny-kant); flex-wrap: wrap; }
+.rc-dlg-rub h2 { margin: 0 0 4px; font: 300 26px Inter, sans-serif; }
+.rc-dlg-rub p { margin: 0; }
+.rc-dlg-knappar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rc-dlg > .rc-fel { padding: 8px 22px 0; }
+.rc-dlg-kropp { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 36%) 1fr; }
+.rc-dlg-vanster, .rc-dlg-hoger { overflow: auto; padding: 16px 22px 22px; }
+.rc-dlg-vanster { border-right: 1px solid var(--meny-kant); }
+.rc-dlg-bild { aspect-ratio: 16 / 10; border-radius: 14px; overflow: hidden; background: rgb(var(--ink) / .06); margin-bottom: 8px; }
+.rc-ingr { list-style: none; margin: 0; padding: 0; }
+.rc-ingr label { display: flex; gap: 10px; align-items: center; padding: 6px 0; font: 400 15px Inter, sans-serif; cursor: pointer; }
+.rc-ingr label span { flex: 1; }
+.rc-ingr input:checked + span { color: var(--dov); text-decoration: line-through; }
+.rc-ingr li.har span { font-weight: 600; }
+.rc-ingr small { color: var(--cheap-ink); font: 600 11px Inter, sans-serif; }
+.rc-steg { margin: 0; padding-left: 26px; display: grid; gap: 12px; }
+.rc-steg li { font: 400 16.5px/1.55 Inter, sans-serif; padding-left: 6px; }
+.rc-steg li::marker { color: var(--dov); font-weight: 600; }
+@media (max-width: 760px) {
+  .rc-grupp { grid-template-columns: 1fr; gap: 4px; }
+  .rc-grupp-rub { padding-top: 0; }
+  .rc-dlg { width: 100vw; height: 100dvh; border-radius: 0; }
+  .rc-dlg-kropp { display: block; overflow: auto; }
+  .rc-dlg-vanster, .rc-dlg-hoger { overflow: visible; border: 0; }
+  .rc-rutnat { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+}
+/* Recept-fliken (2026-12-19): med ägarens flikar behöver menyn bli tätare tidigare */
+@media (max-width: 1560px) { body:has(#tab-regler:not([hidden])) .meny .mv { font-size: 10.5px; letter-spacing: .5px; } body:has(#tab-regler:not([hidden])) .meny .sida > * + *::before { margin: 0 7px; } }
+@media (max-width: 1400px) { body:has(#tab-regler:not([hidden])) .meny .mv { font-size: 10px; letter-spacing: .2px; } body:has(#tab-regler:not([hidden])) .meny .sida > * + *::before { margin: 0 4px; } body:has(#tab-regler:not([hidden])) .meny .mv svg:not(.pil) { display: none; } body:has(#tab-regler:not([hidden])) .meny { padding: 0 14px; } }

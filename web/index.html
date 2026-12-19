@@ -3,28 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; frame-src 'none'; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://*.tuyaeu.com:* https://*.tuyaus.com:* https://*.tuyacn.com:* https://*.tuyain.com:* https://*.tuya.com:*; media-src 'self' blob: https://*.tuyaeu.com:* https://*.tuyaus.com:* https://*.tuyacn.com:* https://*.tuyain.com:* https://*.tuya.com:*; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; frame-src 'none'; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://*.tuyaeu.com:* https://*.tuyaus.com:* https://*.tuyacn.com:* https://*.tuyain.com:* https://*.tuya.com:*; media-src 'self' blob: https://*.tuyaeu.com:* https://*.tuyaus.com:* https://*.tuyacn.com:* https://*.tuyain.com:* https://*.tuya.com:*; img-src 'self' data: https:; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#0f0f0f">
   <title>Savidden Hub</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=40">
-  <script src="tema.js?v=40"></script>
-  <script src="logga.js?v=40" defer></script>
-  <script src="config.js?v=40"></script>
-  <script src="diagram.js?v=40" defer></script>
-  <script src="kort.js?v=40" defer></script>
-  <script src="analys.js?v=40" defer></script>
-  <script src="oversikt.js?v=40" defer></script>
-  <script src="smart.js?v=40" defer></script>
-  <script src="regler.js?v=40" defer></script>
-  <script src="insikt.js?v=40" defer></script>
-  <script src="admin.js?v=40" defer></script>
-  <script src="svepmeny.js?v=40" defer></script>
-  <script src="avdelningar.js?v=40" defer></script>
-  <script src="app.js?v=40" defer></script>
+  <link rel="stylesheet" href="styles.css?v=41">
+  <script src="tema.js?v=41"></script>
+  <script src="logga.js?v=41" defer></script>
+  <script src="config.js?v=41"></script>
+  <script src="diagram.js?v=41" defer></script>
+  <script src="kort.js?v=41" defer></script>
+  <script src="analys.js?v=41" defer></script>
+  <script src="oversikt.js?v=41" defer></script>
+  <script src="smart.js?v=41" defer></script>
+  <script src="regler.js?v=41" defer></script>
+  <script src="recept.js?v=41" defer></script>
+  <script src="insikt.js?v=41" defer></script>
+  <script src="admin.js?v=41" defer></script>
+  <script src="svepmeny.js?v=41" defer></script>
+  <script src="avdelningar.js?v=41" defer></script>
+  <script src="app.js?v=41" defer></script>
 </head>
 <body>
   <header class="menyrad" id="side" hidden>
@@ -36,6 +37,7 @@
         <button type="button" class="mv" data-view="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span>Historik</span></button>
         <button type="button" class="mv" data-view="analys"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Analys</span></button>
         <button type="button" class="mv" data-view="smart" id="tab-smart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/></svg><span>Smarta hem</span></button>
+        <button type="button" class="mv" data-view="recept" id="tab-recept"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 13.9A4 4 0 0 1 7.5 6a5 5 0 0 1 9 0A4 4 0 0 1 18 13.9V20H6z"/><path d="M6 17h12"/></svg><span>Recept</span></button>
         <button type="button" class="mv" data-view="regler" id="tab-regler" title="Automation" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Automation</span></button>
         <button type="button" class="mv" data-view="launcher" id="tab-launcher" title="Launcher" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg><span>Launcher</span></button>
         <button type="button" class="mv" data-view="installningar" id="tab-installningar" title="Inställningar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Inställningar</span></button>
@@ -149,6 +151,10 @@
       <article class="kort" data-id="brand" data-w="2" data-w6="3" data-h="a" data-ikon="brand"><h2>Brandvarnare <small>Smart Life</small></h2><div class="smh"></div></article>
       <article class="kort" data-id="dag" data-w="2" data-w6="3" data-h="a" data-ikon="blixt"><h2>Dagens förbrukning <small>mätta enheter</small></h2><div class="smh"></div></article>
       <article class="kort" data-id="manad" data-w="2" data-w6="3" data-h="a" data-ikon="kalender"><h2>Månadens förbrukning <small>mätta enheter</small></h2><div class="smh"></div></article>
+    </section>
+    <section data-view="recept" class="view rut" hidden>
+      <article class="kort" data-id="rsok" data-w="4" data-w6="6" data-h="a" data-ikon="lista"><h2>Har hemma <small>sök recept på ICA och Arla</small></h2><div class="rc"></div></article>
+      <article class="kort" data-id="rsparade" data-w="4" data-w6="6" data-h="a" data-ikon="lista"><h2>Sparade recept <small>samma som i launchern</small></h2><div class="rc"></div></article>
     </section>
     <section data-view="regler" class="view rut" hidden>
       <article class="kort" data-id="regler" data-w="4" data-w6="4" data-h="a" data-ikon="lista"><h2>Regler <small>om det här, gör det där</small></h2><div class="rg"></div></article>
