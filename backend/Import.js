@@ -256,6 +256,7 @@ function refreshNow_() {
   var vrm = null, vrmError = null;
   var vrmErrorCode = null;
   try { vrm = vrmNow_(); feedStoreDiag_(); } catch (err) { vrmError = err.message; vrmErrorCode = err.code || 'unavailable'; }
+  if (vrm) { try { vrm.dcTodayKwh = vrmDcSample_(vrm); } catch (err) { console.error('DC-förbrukning: ' + err.message); } }
   var obj = { key: 'now', version: new Date().toISOString(), vrm: vrm, vrmError: vrmError, vrmErrorCode: vrmErrorCode };
   writeNow_(obj);
   try { checkAlerts_(obj); } catch (err) { console.error('Larmkontroll: ' + err.message); }
@@ -267,7 +268,7 @@ function refreshNow_() {
 function archive_() {
   var cutoff = Utilities.formatDate(new Date(Date.now() - archiveDays_() * 86400000), 'Europe/Stockholm', 'yyyy-MM-dd');
   var moved = 0;
-  ['tibber_timme', 'tibber_priser', 'vrm_dag', 'vrm_timme'].forEach(function (name) { moved += archiveSheetRows_(name, cutoff); });
+  ['tibber_timme', 'tibber_priser', 'vrm_dag', 'vrm_timme', 'vrm_dc_dag'].forEach(function (name) { moved += archiveSheetRows_(name, cutoff); });
 
   // Partitioner som helt ligger före cutoff flyttas till data/arkiv/ (dagar: före cutoff, månader: före cutoff-månaden)
   var index = readIndex_(), arkiv = readIndex_(true), parts = 0;

@@ -382,6 +382,7 @@ var SHEETS_ = {
   vrm_timme: ['från', 'sol_kwh', 'sol_till_hus', 'sol_till_batteri', 'sol_till_nät', 'nät_till_hus',
     'nät_till_batteri', 'batteri_till_hus', 'batteri_till_nät', 'hus_kwh', 'soc_medel', 'soc_min', 'soc_max', 'importerad'],
   nedis_dag: ['nyckel', 'datum', 'enhet_id', 'namn', 'kwh', 'importerad'],
+  vrm_dc_dag: ['datum', 'dc_kwh', 'max_w', 'importerad'],
   logg: ['tid', 'jobb', 'status', 'meddelande']
 };
 
@@ -816,6 +817,7 @@ function vrmNow_() {
     pvPower: pv,
     gridPower: sum(phases.map(function (l) { return '/Ac/Grid/' + l + '/Power'; })),
     consumptionPower: sum(phases.map(function (l) { return '/Ac/Consumption/' + l + '/Power'; })),
+    dcLoadPower: sys('/Dc/System/Power'), // DC-förbrukare (kräver DC-system/DC-mätare i Victron), annars null
     dataAt: latestTs ? new Date(latestTs * 1000).toISOString() : null, // när anläggningen senast rapporterade
     updatedAt: new Date().toISOString()
   };
@@ -910,6 +912,34 @@ function vrmHourlyRange_(hours) {
       return row;
     });
   });
+}
+
+
+/**
+ * DC-förbrukning (Niklas 2026-12-19): VRM:s kWh-statistik saknar DC-laster, så effekten /Dc/System/Power
+ * integreras var 5:e minut (refreshNow_) till Wh per dag. Vid dygnsskifte skrivs gårdagen till arket vrm_dc_dag.
+ * Returnerar dagens kWh hittills, eller null om anläggningen inte rapporterar DC-last.
+ */
+function vrmDcSample_(vrm) {
+  if (!vrm || vrm.dcLoadPower === null || vrm.dcLoadPower === undefined) return null;
+  var props = PropertiesService.getScriptProperties();
+  var st;
+  try { st = JSON.parse(props.getProperty('VRM_DC') || 'null'); } catch (e) { st = null; }
+  st = st || { date: null, last: 0, wh: 0, maxW: 0 };
+  var now = Date.now();
+  var today = Utilities.formatDate(new Date(now), 'Europe/Stockholm', 'yyyy-MM-dd');
+  if (st.date && st.date !== today) {
+    upsertSheet_('vrm_dc_dag', [[st.date, Math.round(st.wh) / 1000, Math.round(st.maxW), new Date()]]);
+    st = { date: today, last: st.last, wh: 0, maxW: 0 };
+  }
+  st.date = today;
+  var dtMs = st.last ? Math.min(now - st.last, 15 * 60000) : 0; // högst 15 min om ett prov missats
+  var w = Math.max(0, Number(vrm.dcLoadPower));
+  st.wh += w * dtMs / 3600000;
+  st.maxW = Math.max(st.maxW || 0, w);
+  st.last = now;
+  props.setProperty('VRM_DC', JSON.stringify(st));
+  return Math.round(st.wh) / 1000;
 }
 
 // ===== Import.js =====
@@ -1171,6 +1201,7 @@ function refreshNow_() {
   var vrm = null, vrmError = null;
   var vrmErrorCode = null;
   try { vrm = vrmNow_(); feedStoreDiag_(); } catch (err) { vrmError = err.message; vrmErrorCode = err.code || 'unavailable'; }
+  if (vrm) { try { vrm.dcTodayKwh = vrmDcSample_(vrm); } catch (err) { console.error('DC-förbrukning: ' + err.message); } }
   var obj = { key: 'now', version: new Date().toISOString(), vrm: vrm, vrmError: vrmError, vrmErrorCode: vrmErrorCode };
   writeNow_(obj);
   try { checkAlerts_(obj); } catch (err) { console.error('Larmkontroll: ' + err.message); }
@@ -1182,7 +1213,7 @@ function refreshNow_() {
 function archive_() {
   var cutoff = Utilities.formatDate(new Date(Date.now() - archiveDays_() * 86400000), 'Europe/Stockholm', 'yyyy-MM-dd');
   var moved = 0;
-  ['tibber_timme', 'tibber_priser', 'vrm_dag', 'vrm_timme'].forEach(function (name) { moved += archiveSheetRows_(name, cutoff); });
+  ['tibber_timme', 'tibber_priser', 'vrm_dag', 'vrm_timme', 'vrm_dc_dag'].forEach(function (name) { moved += archiveSheetRows_(name, cutoff); });
 
   // Partitioner som helt ligger före cutoff flyttas till data/arkiv/ (dagar: före cutoff, månader: före cutoff-månaden)
   var index = readIndex_(), arkiv = readIndex_(true), parts = 0;
@@ -5348,6 +5379,7 @@ var qrcode = function() {
   };
 
 }();
+
 
 // ===== Uppdatera.js =====
 /**

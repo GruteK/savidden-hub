@@ -15,6 +15,7 @@ var SHEETS_ = {
   vrm_timme: ['från', 'sol_kwh', 'sol_till_hus', 'sol_till_batteri', 'sol_till_nät', 'nät_till_hus',
     'nät_till_batteri', 'batteri_till_hus', 'batteri_till_nät', 'hus_kwh', 'soc_medel', 'soc_min', 'soc_max', 'importerad'],
   nedis_dag: ['nyckel', 'datum', 'enhet_id', 'namn', 'kwh', 'importerad'],
+  vrm_dc_dag: ['datum', 'dc_kwh', 'max_w', 'importerad'],
   logg: ['tid', 'jobb', 'status', 'meddelande']
 };
 
