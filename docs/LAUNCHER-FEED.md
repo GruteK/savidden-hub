@@ -38,7 +38,7 @@ Fel hos Tibber eller VRM ger **aldrig** `ok:false`, bara `errors.tibber`/`errors
 
 Två skilda anläggningar som **aldrig blandas**:
 - **Gården**: mäts av Tibber (`today`, `yesterday`, `month`, `price`).
-- **Victron**: en liten fristående anläggning för frysar och djurstugan (`victron`). Den driver aldrig hela gården,
+- **Victron**: en liten fristående solcellsinstallation (`victron`). Den driver aldrig hela gården,
   så dess sol, batteri och last räknas aldrig in i gårdens förbrukning eller kostnad.
 
 ```jsonc
@@ -65,7 +65,7 @@ Två skilda anläggningar som **aldrig blandas**:
     "days": [ { "d": "2026-12-01", "used": 15.0, "kr": 13.2 } ]
   },
   "victron": {
-    "name": "Frysar och djurstuga",
+    "name": "Solcellsinstallationen",
     "now": { "soc": 87, "batteryW": -420, "pvW": 230, "loadW": 150, "gridW": 0 },   // null om VRM inte svarar
     "today": {           // från VRM, uppdateras varje timme
       "solarKwh": 1.2, "loadKwh": 3.7,
@@ -76,7 +76,7 @@ Två skilda anläggningar som **aldrig blandas**:
     "month": { "solarKwh": 30.1, "loadKwh": 110.0, "days": [ { "d": "2026-12-01", "solar": 1.0, "load": 3.6 } ] }  // med include "month"
   },
   "alerts": [           // alltid med (litet). Tom lista = inga larm. Viktigast först.
-    { "id": "victron.lowSoc", "level": "bad", "text": "Djurstugans batteri är 14 % och laddar ur med 200 W", "since": "…" }
+    { "id": "victron.lowSoc", "level": "bad", "text": "Solcellsbatteriet är 14 % och laddar ur med 200 W", "since": "…" }
   ],                     // id: victron.lowSoc | victron.offline (fler kan komma), level: bad | warn | info
   "errors": {            // null = OK. Annars { code, msg }, code: "auth" | "rate_limited" | "unavailable" | "no_data"
     "vrm": null,

@@ -147,7 +147,7 @@ body.kort-drar, body.kort-drar * { cursor: grabbing !important; user-select: non
 .meter { height: 6px; background: rgb(var(--ink) / .08); border-radius: 3px; margin-top: 8px; overflow: hidden; }
 .meter > div { height: 100%; background: var(--battery); border-radius: 3px; }
 
-/* Små nyckeltal inne i ett kort (Frysar & djurstuga, Analys) */
+/* Små nyckeltal inne i ett kort (Solcellsinstallationen, Analys) */
 .nt-rad, .cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 .nt-rad { flex: 1; align-content: center; }
 .kort.folj .nt-rad { align-content: start; }

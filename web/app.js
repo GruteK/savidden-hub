@@ -418,15 +418,15 @@
         v && v.batterySoc != null ? meter(v.batterySoc) : null),
       sourceCard('src-load', dc != null ? 'AC-last' : 'Förbrukning', v ? kw(load) : '–', 'Just nu')
     ];
-    // DC-last (frysar m.m. direkt på batteriet), bara om anläggningen rapporterar den (integrationstråden PR #78)
+    // DC-last (direkt på batteriet), bara om anläggningen rapporterar den (integrationstråden PR #78)
     if (dc != null) vrmCards.push(sourceCard('src-load', 'DC-last', dc < 1000 ? nf(0).format(dc) + ' W' : kw(dc), v.dcTodayKwh != null ? 'Idag ' + kwh(v.dcTodayKwh) : 'Just nu'));
     // Bara om systemet faktiskt har nätanslutning (annars är värdet tomt)
     if (grid != null && Math.abs(grid) >= 1) {
       vrmCards.push(sourceCard('src-grid', 'AC-ingång', kw(Math.abs(grid)), grid >= 0 ? 'Tar in' : 'Matar ut'));
     }
     // Litet kort (1×1): bara batteriet stort, sol och last som text
-    var frysKort = $('vrm-cards').closest('.kort');
-    if (frysKort && frysKort.dataset.storlek === 'liten') {
+    var solKort = $('vrm-cards').closest('.kort');
+    if (solKort && solKort.dataset.storlek === 'liten') {
       vrmCards = [sourceCard('src-battery', 'Batteri', v && v.batterySoc != null ? Math.round(v.batterySoc) + ' %' : '–',
         v ? 'Sol ' + kw(v.pvPower) + ' · last ' + kw(load) + (dc != null ? ' · DC ' + nf(0).format(dc) + ' W' : '') : '', v && v.batterySoc != null ? meter(v.batterySoc) : null)];
     }
@@ -466,7 +466,7 @@
     row('Snittpris köpt', avgPrice == null ? '–' : ore(avgPrice) + ' öre');
     list.replaceChildren.apply(list, rows);
 
-    // Victron-systemet (frysar och djurstuga) redovisas för sig
+    // Solcellsinstallationen (Victron) redovisas för sig
     var g = r.gridToHouse || 0, so = r.solarToHouse || 0, b = r.batteryToHouse || 0, tot = g + so + b;
     if (r.solar == null && !tot) { box.replaceChildren(); return; }
     var kv = el('dl', 'kv'), vr = [];
@@ -475,7 +475,7 @@
     var own = so + Math.max(0, b - (r.gridToBattery || 0));
     if (avgPrice != null && own) vr.push(el('dt', null, 'Sparade'), el('dd', 'num c-battery', kr(own * avgPrice)));
     kv.replaceChildren.apply(kv, vr);
-    var parts = [el('div', 'muted small', 'Frysar & djurstuga'), kv];
+    var parts = [el('div', 'muted small', 'Solcellsinstallationen'), kv];
     if (tot) {
       var bar = el('div', 'mix'), legend = el('div', 'mix-legend');
       [['solar', 'Sol', so], ['battery', 'Batteri', b], ['grid', 'AC-ingång', g]].forEach(function (x) {
@@ -494,7 +494,7 @@
     var since = new Date(Date.now() - 30 * 86400000).toLocaleDateString('sv-SE');
     var rows = dailyRows().filter(function (r) { return r.date > since; });
     var sum = function (k) { return rows.reduce(function (a, r) { return a + (r[k] || 0); }, 0); };
-    $('month-total').textContent = rows.length ? 'Totalt ' + kr(sum('cost')) + ' · ' + kwh(sum('kwh'), 0) + ' köpt · sol frysar ' + kwh(sum('solar'), 0) : '';
+    $('month-total').textContent = rows.length ? 'Totalt ' + kr(sum('cost')) + ' · ' + kwh(sum('kwh'), 0) + ' köpt · sol ' + kwh(sum('solar'), 0) : '';
     barChart('now-30-chart', rows.map(function (r, i) {
       return { v: r.cost, cls: 'buy', label: i % (innerWidth < 600 ? 10 : 6) === 0 ? dagMan(r.date + 'T12:00') : '', title: r.date + ': ' + kr(r.cost) + ', ' + kwh(r.kwh) + ', sol ' + kwh(r.solar) };
     }), { fmt: function (x) { return nf(0).format(x); }, stor: kr, nyckel: 'summa', title: 'Kostnad per dag' });
@@ -529,7 +529,7 @@
     kpi('h-kopt', kwh(bought, 0), kr(cost), '', null, { items: dagSerie(rows, function (r) { return r.kwh; }), form: 'staplar' });
     kpi('h-snitt', avgPrice == null ? '–' : ore(avgPrice) + ' öre', 'per kWh inkl. skatt och moms', '', null,
       { items: dagSerie(rows, function (r) { return r.kwh ? r.cost / r.kwh * 100 : null; }), form: 'linje' });
-    kpi('h-sol', kwh(solar, 0), 'Till frysar och djurstuga ' + kwh(selfUse, 0), 'c-solar', null,
+    kpi('h-sol', kwh(solar, 0), 'Egenförbrukning ' + kwh(selfUse, 0), 'c-solar', null,
       { items: dagSerie(rows, function (r) { return r.solar; }, 'solar'), form: 'staplar' });
     kpi('h-spar', avgPrice == null ? '–' : kr(selfUse * avgPrice), 'dess last × gårdens snittpris', 'c-battery', null,
       { items: dagSerie(rows, function (r) { return ((r.solarToHouse || 0) + (r.batteryToHouse || 0)) * (r.kwh ? r.cost / r.kwh : avgPrice || 0); }, 'battery'), form: 'staplar' });
@@ -569,7 +569,7 @@
     }
     var table = $('history-table');
     var head = el('tr');
-    ['Datum', 'Köpt', 'Kostnad', 'Snittpris', 'Sol', 'Sol till frysar/stuga', 'Batteri till frysar/stuga', 'Såld'].forEach(function (h) { head.appendChild(el('th', null, h)); });
+    ['Datum', 'Köpt', 'Kostnad', 'Snittpris', 'Sol', 'Sol till egenförbrukning', 'Batteri till egenförbrukning', 'Såld'].forEach(function (h) { head.appendChild(el('th', null, h)); });
     var body = rows.slice().reverse().map(function (r) {
       var tr = el('tr');
       [r.date, kwh(r.kwh), kr(r.cost), r.kwh ? ore(r.cost / r.kwh) + ' öre' : '–', kwh(r.solar), kwh(r.solarToHouse),

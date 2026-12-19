@@ -117,7 +117,7 @@
     C.barChart('an-day-chart', items, { fmt: function (v) { return C.nf(1).format(v); }, title: 'Kostnad per timme idag och imorgon' });
     $('an-day-note').textContent = 'Blå staplar är verklig förbrukning från Tibber, grå är prognos. ' +
       (t.actualHours ? '' : 'Tibber har inte fått dagens mätvärden ännu, så hela idag är prognos. ') +
-      'Gäller gårdens el via Tibber (ösystemet med frysar och djurstuga ingår inte).';
+      'Gäller gårdens el via Tibber (solcellsinstallationen ingår inte).';
   }
 
   /* ---------- Månaden ---------- */
@@ -184,7 +184,7 @@
   }
 
   /* ---------- Ösystemet (Victron) ----------
-   * Victron är en fristående anläggning för frysar och djurstugan, helt skild från gårdens el via Tibber.
+   * Victron är en fristående solcellsinstallation, helt skild från gårdens el via Tibber.
    * Värdet räknas därför som vad ösystemets egen last hade kostat på gårdens el (Tibbers snittpris den dagen).
    * Inget av det påverkar Tibbers förbrukning, och överskott av sol kan inte säljas.
    */
@@ -207,7 +207,7 @@
     var load = toLoad + battLoad + extLoad, nDays = vrmRows.length;
     var cards = [
       C.card('Värde av ösystemet', C.kr(value), 'vad lasten hade kostat på gårdens el (' + C.ore(periodPrice) + ' öre/kWh i snitt)', 'good'),
-      C.card('Frysar och djurstuga', C.kwh(load, 0), C.kwh(load / nDays, 1) + ' per dag i snitt'),
+      C.card('Egenförbrukning', C.kwh(load, 0), C.kwh(load / nDays, 1) + ' per dag i snitt'),
       C.card('Solproduktion', C.kwh(solar, 0), 'Direkt till last ' + C.kwh(toLoad, 0) + ', till batteri ' + C.kwh(toBatt, 0)),
       C.card('Täckt av sol och batteri', pct(load ? (toLoad + battLoad) / load : null), extLoad ? 'Resten, ' + C.kwh(extLoad, 0) + ', från extern källa' : 'av ösystemets förbrukning')
     ];
@@ -219,7 +219,7 @@
     return (r.solarToHouse || 0) + Math.max(0, (r.batteryToHouse || 0) - (r.gridToBattery || 0));
   }
 
-  /* ---------- Kostnad för frysar och djurstuga ----------
+  /* ---------- Kostnad för egenförbrukningen ----------
    * Per dag: ösystemets last (VRM "house") × gårdens elpris samma timme.
    *  1. islandCost från servern (räknad med sparade kvartspriser eller Tibbers timpris)
    *  2. annars från lokala timrader (idag: dagens kvartspriser, annars Tibbers timpris)

@@ -1,5 +1,5 @@
 /**
- * Larm för Victron-anläggningen (frysar, värme och kameror i djurstugan). Bara läsning:
+ * Larm för solcellsinstallationen (Victron). Bara läsning:
  * larmen tittar på nu-läget och styr aldrig något.
  *
  * Regler (gränser kan ändras i Script Properties):
@@ -30,7 +30,7 @@ function checkAlerts_(now) {
     var level = soc < socCrit ? 'kritiskt' : soc < socLow ? 'varning' : null;
     var cleared = soc >= socLow + 5;
     updateAlert_(state, 'soc_low', level, cleared,
-      'Djurstugans batteri är ' + Math.round(soc) + ' %' + (v.batteryPower !== null && v.batteryPower < 0
+      'Solcellsbatteriet är ' + Math.round(soc) + ' %' + (v.batteryPower !== null && v.batteryPower < 0
         ? ' och laddar ur med ' + Math.round(-v.batteryPower) + ' W' : ''), t);
   }
 

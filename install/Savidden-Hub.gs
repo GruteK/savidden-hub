@@ -1161,7 +1161,7 @@ function islandBackfillOnce_() {
 }
 
 /**
- * Vad det kostade att driva ösystemets last (frysar och djurstuga) per dag, om den el hade köpts
+ * Vad det kostade att driva solcellsinstallationens egenförbrukning per dag, om den el hade köpts
  * via Tibber: förbrukningen per timme (VRM "house") × elpriset just den timmen.
  * Pris: snittet av timmens sparade kvartspriser, annars Tibbers timpris för gården samma timme.
  * Resultatet läggs i dagsraden som islandKwh, islandCost, islandHours (timmar med pris) och
@@ -1497,9 +1497,9 @@ function feedBuildV1_(opts) {
     // Gården (Tibbers mätare). Victron ingår aldrig här.
     today: feedDay_(dayRow_(month, todayStr)),
     yesterday: feedDayShort_(dayRow_(yMonth, yStr)),
-    // Victron: liten fristående anläggning för frysar och djurstugan. Egna siffror, blandas aldrig med gården.
+    // Victron: liten fristående solcellsinstallation. Egna siffror, blandas aldrig med gården.
     victron: {
-      name: 'Frysar och djurstuga',
+      name: 'Solcellsinstallationen',
       now: vrm ? {
         soc: roundTo_(vrm.batterySoc, 0),
         batteryW: roundTo_(vrm.batteryPower, 0),
@@ -1970,7 +1970,7 @@ function apiLauncherBuild_(session) {
 
 // ===== Alerts.js =====
 /**
- * Larm för Victron-anläggningen (frysar, värme och kameror i djurstugan). Bara läsning:
+ * Larm för solcellsinstallationen (Victron). Bara läsning:
  * larmen tittar på nu-läget och styr aldrig något.
  *
  * Regler (gränser kan ändras i Script Properties):
@@ -2001,7 +2001,7 @@ function checkAlerts_(now) {
     var level = soc < socCrit ? 'kritiskt' : soc < socLow ? 'varning' : null;
     var cleared = soc >= socLow + 5;
     updateAlert_(state, 'soc_low', level, cleared,
-      'Djurstugans batteri är ' + Math.round(soc) + ' %' + (v.batteryPower !== null && v.batteryPower < 0
+      'Solcellsbatteriet är ' + Math.round(soc) + ' %' + (v.batteryPower !== null && v.batteryPower < 0
         ? ' och laddar ur med ' + Math.round(-v.batteryPower) + ' W' : ''), t);
   }
 
@@ -2693,13 +2693,13 @@ function nedisSet_(params) {
 
 /**
  * Bara lampkategorier får styras (Tuya-kategorier). Stickproppar (cz, pc) och allt annat blockeras,
- * eftersom en stickpropp kan sitta på frysarna eller djurvärmen. Vanliga strömbrytare (kg) blockeras av samma skäl.
+ * eftersom en stickpropp kan sitta på frysarna eller värmen. Vanliga strömbrytare (kg) blockeras av samma skäl.
  */
 var NEDIS_LAMP_CATEGORIES_ = ['dj', 'dd', 'xdd', 'fwd', 'dc', 'tyndj', 'tgq', 'tgkg', 'gyd', 'sxd'];
 
 /**
  * Stickproppar och brytare (Niklas 2026-12-18): får styras (bara av/på) OM ägaren själv kryssat i dem i
- * Smarta hem-inställningarna. Inget är styrbart förrän det valts; sidan varnar för frysar och djurvärme.
+ * Smarta hem-inställningarna. Inget är styrbart förrän det valts; sidan varnar för frysar och värme.
  */
 var NEDIS_UTTAG_CATEGORIES_ = ['cz', 'pc', 'kg', 'tdq'];
 function nedisKanStyras_(d) {
@@ -6887,7 +6887,7 @@ function feedJobb_(params) {
  *
  * Säkerhet: allt går genom nedisSet_ (bara ikryssade enheter, bara av/på för stickproppar). Att en regel får
  * stänga AV en stickpropp/brytare kräver att ägaren uttryckligen kryssat i "får stänga av" (tillatAv) för just
- * den enheten i just den regeln, eftersom proppar kan sitta på frysar och djurvärme. Högst REGLER_MAX_TIMME_
+ * den enheten i just den regeln, eftersom proppar kan sitta på frysar och värme. Högst REGLER_MAX_TIMME_
  * kommandon per timme, högst en körning per regel och minut. Allt loggas.
  *
  * Elpriset = Tibbers totalpris (spot + påslag + moms, utan nätavgift), samma som på Elpris-fliken.
@@ -7031,7 +7031,7 @@ function reglerKontrollera_(r, finns) {
   gor.forEach(function (g) {
     var stangs = g.till === 'av' || aterstall;
     if (stangs && reglerArUttag_(finns[g.enhet]) && !g.tillatAv) {
-      throw httpError_(400, namn + ': kryssa i att regeln får stänga av ' + finns[g.enhet].name + ' (kan sitta på frysar eller djurvärme)');
+      throw httpError_(400, namn + ': kryssa i att regeln får stänga av ' + finns[g.enhet].name + ' (kan sitta på frysar eller värme)');
     }
   });
   return { id: id, namn: namn, aktiv: r.aktiv !== false, nar: nar, om: om, gor: gor, aterstall: aterstall };
