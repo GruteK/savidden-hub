@@ -206,6 +206,8 @@ Högst 40 per 10 min. `FEED_KAMERA=0` stänger av.
 
 Launcherns receptwidget (surfplattan och telefonen). `{ action: "recept", feedKey, params: { op, ... } }`, Recept.js.
 - `op: "lista"` → `{ recept: [{ id, namn, url, bild, minuter, portioner, ingredienser: [..], steg: [..], taggar, kalla, sparad, favorit }] }` (nyast först).
+- `op: "sok", ingredienser: ["kyckling","ris"] | "kyckling, ris", kallor?: ["ica","arla"]` (2026-12-19) söker på ICA och Arla, läser högst 12 träffar och svarar `{ traffar: [{ namn, url, bild, minuter, portioner, ingredienser, steg, taggar, kalla, kategori, matchar: [..], antal, sparad }], ingredienser, fel: [..] }`, flest matchande ingredienser först. Sparar ingenting; Spara = `op: "spara", url`.
+- `op: "kategori", id, kategori` sätter kategori (en av `kategorier` i listsvaret: Middag, Soppa, Sallad, Förrätt & smårätt, Frukost, Bakning, Efterrätt, Sås & tillbehör, Dryck, Övrigt). `lista` ger varje recept `kategori` (gissad från receptets recipeCategory om den inte är vald).
 - `op: "spara", url` hämtar sidan (bara https, högst 3 MB) och läser schema.org Recipe (JSON-LD). Samma url igen = uppdateras. Eget recept: `namn, ingredienser, steg, minuter?, portioner?, taggar?`.
 - `op: "favorit", id, on` och `op: "ta_bort", id`.
 Skriver bara i arket "Recept" (Script Property RECEPT_ARK). Delar feedens takt. `FEED_RECEPT=0` stänger av.
