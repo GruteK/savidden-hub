@@ -102,8 +102,10 @@ function doPost(e) {
       feedRateLimit_();
       return json_({ ok: true, data: feedJobb_(req.params) });
     }
-    if (action === 'recept') {
+    if (action === 'recept' && req.feedKey) {
       // Launcherns receptwidget (Niklas 2026-12-18): sparade recept i arket "Recept" (Recept.js).
+      // Bara med feednyckel: webbens flik Recept skickar enhetsnyckeln och går via OWNER_ACTIONS_.recept nedan.
+      // (Utan villkoret fick webben 401 "Fel nyckel" här och loggades ut direkt efter inloggningen.)
       requireFeedKey_(req.feedKey);
       feedRateLimit_();
       if ((prop_('FEED_RECEPT') || '1') !== '1') throw httpError_(403, 'Recept i launchern är avstängda (FEED_RECEPT)');
