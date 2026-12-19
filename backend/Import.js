@@ -216,7 +216,7 @@ function islandBackfillOnce_() {
 }
 
 /**
- * Vad det kostade att driva ösystemets last (frysar och djurstuga) per dag, om den el hade köpts
+ * Vad det kostade att driva solcellsinstallationens egenförbrukning per dag, om den el hade köpts
  * via Tibber: förbrukningen per timme (VRM "house") × elpriset just den timmen.
  * Pris: snittet av timmens sparade kvartspriser, annars Tibbers timpris för gården samma timme.
  * Resultatet läggs i dagsraden som islandKwh, islandCost, islandHours (timmar med pris) och

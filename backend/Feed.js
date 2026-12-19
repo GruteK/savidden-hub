@@ -49,9 +49,9 @@ function feedBuildV1_(opts) {
     // Gården (Tibbers mätare). Victron ingår aldrig här.
     today: feedDay_(dayRow_(month, todayStr)),
     yesterday: feedDayShort_(dayRow_(yMonth, yStr)),
-    // Victron: liten fristående anläggning för frysar och djurstugan. Egna siffror, blandas aldrig med gården.
+    // Victron: liten fristående solcellsinstallation. Egna siffror, blandas aldrig med gården.
     victron: {
-      name: 'Frysar och djurstuga',
+      name: 'Solcellsinstallationen',
       now: vrm ? {
         soc: roundTo_(vrm.batterySoc, 0),
         batteryW: roundTo_(vrm.batteryPower, 0),

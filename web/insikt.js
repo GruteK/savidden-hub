@@ -72,10 +72,10 @@
     // Ösystemet just nu
     var now = C.now && C.now(), v = now && now.vrm;
     if (v) {
-      if (v.batterySoc != null && v.batterySoc < 30) obs(list, 'varning', 10, 'Batteriet i ösystemet är nere på ' + Math.round(v.batterySoc) + ' %.', 'Håll koll på frysarna om det fortsätter sjunka.');
+      if (v.batterySoc != null && v.batterySoc < 30) obs(list, 'varning', 10, 'Batteriet i ösystemet är nere på ' + Math.round(v.batterySoc) + ' %.', 'Håll koll på det om det fortsätter sjunka.');
       if (v.pvPower != null && v.consumptionPower) {
         var cov = v.pvPower / v.consumptionPower;
-        if (v.pvPower > 50) obs(list, cov >= 1 ? 'bra' : 'info', 5, 'Solen ger ' + C.nf(1).format(v.pvPower / 1000) + ' kW och täcker ' + (cov >= 1 ? 'hela' : pct(cov)) + ' av frysarnas och djurstugans last just nu.');
+        if (v.pvPower > 50) obs(list, cov >= 1 ? 'bra' : 'info', 5, 'Solen ger ' + C.nf(1).format(v.pvPower / 1000) + ' kW och täcker ' + (cov >= 1 ? 'hela' : pct(cov)) + ' av egenförbrukningen just nu.');
       }
       if (v.batteryPower != null && v.batteryPower < -50 && v.batterySoc != null && v.batterySoc < 60) {
         obs(list, 'info', 3, 'Batteriet laddar ur med ' + C.nf(1).format(-v.batteryPower / 1000) + ' kW.');
@@ -184,7 +184,7 @@
     }
     // Ösystemets kostnad
     var isl = rows.filter(function (r) { return r.islandCost != null; });
-    if (isl.length >= 3) obs(list, 'info', 4, 'Frysarna och djurstugan hade kostat ' + C.kr(sum(isl, 'islandCost') / isl.length) + ' per dag på gårdens el.', 'Det är ' + pct(sum(isl, 'islandCost') / isl.length / (cost / rows.length)) + ' av gårdens egen elkostnad.');
+    if (isl.length >= 3) obs(list, 'info', 4, 'Egenförbrukningen hade kostat ' + C.kr(sum(isl, 'islandCost') / isl.length) + ' per dag på gårdens el.', 'Det är ' + pct(sum(isl, 'islandCost') / isl.length / (cost / rows.length)) + ' av gårdens egen elkostnad.');
     // Diagram: snittkostnad per veckodag
     var names = ['sön', 'mån', 'tis', 'ons', 'tors', 'fre', 'lör'], by = [[], [], [], [], [], [], []];
     rows.forEach(function (r) { by[new Date(r.date + 'T12:00').getDay()].push(r.cost || 0); });
@@ -240,7 +240,7 @@
       var a = avg(isl.slice(-7).map(function (r) { return r.islandCost; })), b = avg(isl.slice(-14, -7).map(function (r) { return r.islandCost; }));
       if (b) {
         var di = a / b - 1;
-        obs(list, Math.abs(di) < 0.1 ? 'info' : di > 0 ? 'varning' : 'bra', 5, 'Frysar och djurstuga: ' + C.kr(a) + ' per dag senaste veckan' + (Math.abs(di) >= 0.1 ? ', ' + pct(di) + ' ' + mer(di) + ' än veckan innan.' : ', samma nivå som veckan innan.'));
+        obs(list, Math.abs(di) < 0.1 ? 'info' : di > 0 ? 'varning' : 'bra', 5, 'Egenförbrukning: ' + C.kr(a) + ' per dag senaste veckan' + (Math.abs(di) >= 0.1 ? ', ' + pct(di) + ' ' + mer(di) + ' än veckan innan.' : ', samma nivå som veckan innan.'));
       }
     }
     // Sol i ösystemet denna månad mot förra året samma månad

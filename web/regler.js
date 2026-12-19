@@ -306,7 +306,7 @@
         var cb = el('input'); cb.type = 'checkbox'; cb.checked = !!g.tillatAv;
         cb.addEventListener('change', function () { g.tillatAv = cb.checked; });
         lbl.appendChild(cb);
-        lbl.appendChild(document.createTextNode(' Regeln får stänga av ' + d.name + '. Kontrollera att den inte sitter på frysar eller djurvärme.'));
+        lbl.appendChild(document.createTextNode(' Regeln får stänga av ' + d.name + '. Kontrollera att den inte sitter på frysar eller värme.'));
         box.appendChild(lbl);
       }
     });

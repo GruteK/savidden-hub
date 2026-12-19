@@ -11,7 +11,7 @@
  *
  * Säkerhet: allt går genom nedisSet_ (bara ikryssade enheter, bara av/på för stickproppar). Att en regel får
  * stänga AV en stickpropp/brytare kräver att ägaren uttryckligen kryssat i "får stänga av" (tillatAv) för just
- * den enheten i just den regeln, eftersom proppar kan sitta på frysar och djurvärme. Högst REGLER_MAX_TIMME_
+ * den enheten i just den regeln, eftersom proppar kan sitta på frysar och värme. Högst REGLER_MAX_TIMME_
  * kommandon per timme, högst en körning per regel och minut. Allt loggas.
  *
  * Elpriset = Tibbers totalpris (spot + påslag + moms, utan nätavgift), samma som på Elpris-fliken.
@@ -155,7 +155,7 @@ function reglerKontrollera_(r, finns) {
   gor.forEach(function (g) {
     var stangs = g.till === 'av' || aterstall;
     if (stangs && reglerArUttag_(finns[g.enhet]) && !g.tillatAv) {
-      throw httpError_(400, namn + ': kryssa i att regeln får stänga av ' + finns[g.enhet].name + ' (kan sitta på frysar eller djurvärme)');
+      throw httpError_(400, namn + ': kryssa i att regeln får stänga av ' + finns[g.enhet].name + ' (kan sitta på frysar eller värme)');
     }
   });
   return { id: id, namn: namn, aktiv: r.aktiv !== false, nar: nar, om: om, gor: gor, aterstall: aterstall };

@@ -296,13 +296,13 @@ function nedisSet_(params) {
 
 /**
  * Bara lampkategorier får styras (Tuya-kategorier). Stickproppar (cz, pc) och allt annat blockeras,
- * eftersom en stickpropp kan sitta på frysarna eller djurvärmen. Vanliga strömbrytare (kg) blockeras av samma skäl.
+ * eftersom en stickpropp kan sitta på frysarna eller värmen. Vanliga strömbrytare (kg) blockeras av samma skäl.
  */
 var NEDIS_LAMP_CATEGORIES_ = ['dj', 'dd', 'xdd', 'fwd', 'dc', 'tyndj', 'tgq', 'tgkg', 'gyd', 'sxd'];
 
 /**
  * Stickproppar och brytare (Niklas 2026-12-18): får styras (bara av/på) OM ägaren själv kryssat i dem i
- * Smarta hem-inställningarna. Inget är styrbart förrän det valts; sidan varnar för frysar och djurvärme.
+ * Smarta hem-inställningarna. Inget är styrbart förrän det valts; sidan varnar för frysar och värme.
  */
 var NEDIS_UTTAG_CATEGORIES_ = ['cz', 'pc', 'kg', 'tdq'];
 function nedisKanStyras_(d) {

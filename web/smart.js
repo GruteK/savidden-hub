@@ -4,7 +4,7 @@
  * Styrning: BARA enheter som ägaren kryssat i under "Inställningar" (backend NEDIS_TILLATNA -> controllable).
  * Inställningar har också Visa: dolda enheter (backend NEDIS_DOLDA -> hidden) syns inte någonstans på sidan.
  * Stickproppar och brytare får bara slås av/på, och AV kräver ett andra klick (backend kräver confirm), eftersom
- * de kan sitta på frysarna eller djurvärmen. Backend kontrollerar allt igen; knapparna här är bara bekvämlighet.
+ * de kan sitta på frysarna eller värmen. Backend kontrollerar allt igen; knapparna här är bara bekvämlighet.
  * Svaret sparas lokalt (hub:smart). Backend cachar 60 s, så vi hämtar högst varje minut. */
 (function () {
   'use strict';
@@ -554,7 +554,7 @@
     var huv = el('div', 'kp-huv'); huv.appendChild(el('b', null, 'Inställningar för smarta hem'));
     var x = el('button', 'kp-stang', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Stäng'); huv.appendChild(x);
     ruta.appendChild(huv);
-    ruta.appendChild(el('p', 'muted small', 'Visa: om enheten syns på fliken och översikten. Styr: om den kan slås på och av med ett klick. Bild: om kamerans livebild får visas. Stickproppar och brytare kan sitta på frysarna eller djurvärmen: de kan bara slås av och på, och att stänga av kräver alltid två klick.'));
+    ruta.appendChild(el('p', 'muted small', 'Visa: om enheten syns på fliken och översikten. Styr: om den kan slås på och av med ett klick. Bild: om kamerans livebild får visas. Stickproppar och brytare kan sitta på frysarna eller värmen: de kan bara slås av och på, och att stänga av kräver alltid två klick.'));
     var namn = GRUPPNAMN;
     var alla = data.enheter.slice().sort(function (a, b) { return (ORDNING[typ(a)] - ORDNING[typ(b)]) || a.name.localeCompare(b.name, 'sv'); });
     var sok = el('input', 'kp-rub smh-kp-sok'); sok.type = 'search'; sok.placeholder = 'Sök enhet…';
