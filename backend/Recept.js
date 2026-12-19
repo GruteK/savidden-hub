@@ -245,16 +245,48 @@ function receptSokLankar_(kallor, q, max, fel) {
  * ger för få träffar, med bara den första. Läser sedan högst 12 träffar och räknar hur många av
  * ingredienserna varje recept använder.
  */
+/**
+ * Huvudråvaror (kött, fågel, fisk). Ett recept som kräver en huvudråvara man inte har hemma sorteras sist
+ * och märks (Niklas 2026-12-19: fick kyckling- och räkrecept fast han bara valt falukorv). Rader med buljong,
+ * fond, sås m.m. räknas inte ("kycklingbuljong", "fisksås").
+ */
+var RECEPT_RAVAROR_ = ['kyckling', 'kalkon', 'anka', 'fläsk', 'bacon', 'pancetta', 'skinka', 'korv', 'chorizo', 'salami', 'köttfärs', 'nötfärs',
+  'blandfärs', 'lammfärs', 'nötkött', 'högrev', 'entrecote', 'oxfilé', 'ryggbiff', 'biff', 'lamm', 'kalv', 'älg', 'rådjur', 'hjort', 'vilt',
+  'lax', 'torsk', 'sej', 'kolja', 'gös', 'abborre', 'sill', 'makrill', 'tonfisk', 'fisk', 'räk', 'scampi', 'mussl', 'kräft', 'krabb', 'hummer', 'bläckfisk'];
+
+function receptRavaror_(rader) {
+  var ut = [];
+  rader.forEach(function (rad) {
+    rad = String(rad).toLowerCase();
+    if (/buljong|fond|tärning|sås|kryddmix/.test(rad)) return;
+    RECEPT_RAVAROR_.forEach(function (p) { if (rad.indexOf(p) !== -1 && ut.indexOf(p) === -1) ut.push(p); });
+  });
+  return ut;
+}
+
+/** Är huvudråvaran p täckt av det man har (falukorv täcker korv, kycklingfilé täcker kyckling)? */
+function receptTackt_(p, ord) {
+  return ord.some(function (w) { return w.indexOf(p) !== -1 || (p.length > 4 && p.indexOf(w) !== -1); });
+}
+
+/**
+ * Söker recept som innehåller det man har hemma. Valda huvudråvaror (kött/fisk) styr sökningen först,
+ * oavsett i vilken ordning de klickats. Ger en källa för få träffar söks det på bara huvudråvaran.
+ * Läser sedan högst 12 träffar och sorterar: inga saknade huvudråvaror först, sedan flest av ingredienserna.
+ */
 function receptSok_(params, sparade) {
   var ord = receptOrd_(params.ingredienser);
   if (!ord.length) throw httpError_(400, 'Skriv minst en ingrediens');
   var kallor = (Array.isArray(params.kallor) ? params.kallor : ['ica', 'arla']).filter(function (k) { return RECEPT_SOK_KALLOR_[k]; });
   if (!kallor.length) kallor = ['ica', 'arla'];
+  var arRavara = function (w) { return RECEPT_RAVAROR_.some(function (p) { return w.indexOf(p) !== -1; }); };
+  var huvud = ord.filter(arRavara);
+  var ordning = huvud.concat(ord.filter(function (w) { return !arRavara(w); }));
   var fel = [];
-  var lankar = receptSokLankar_(kallor, ord.slice(0, 3).join(' '), 8, fel);
-  var fa = kallor.filter(function (k) { return lankar[k].length < 3; });
-  if (fa.length && ord.length > 1) {
-    var extra = receptSokLankar_(fa, ord[0], 8, []);
+  var lankar = receptSokLankar_(kallor, ordning.slice(0, huvud.length ? 2 : 3).join(' '), 8, fel);
+  var fa = kallor.filter(function (k) { return lankar[k].length < 4; });
+  if (fa.length && ordning.length > 1) {
+    var extra = receptSokLankar_(fa, ordning[0], 8, []);
     fa.forEach(function (k) { extra[k].forEach(function (u) { if (lankar[k].indexOf(u) === -1) lankar[k].push(u); }); });
   }
   // Varva källorna så att båda syns, högst 12 sidor.
@@ -269,10 +301,18 @@ function receptSok_(params, sparade) {
     r.matchar = ord.filter(function (w) { return r.ingredienser.some(function (rad) { return receptHar_(rad, w); }); });
     if (!r.matchar.length) return;
     r.antal = ord.length;
+    r.saknas = receptRavaror_(r.ingredienser).filter(function (p) { return !receptTackt_(p, ord); })
+      .filter(function (p, j, a) { return !a.some(function (q) { return q !== p && q.indexOf(p) !== -1; }); }); // "korv" bort om "falukorv"
+    r.saknas = r.saknas.map(function (p) { return { 'räk': 'räkor', 'mussl': 'musslor', 'kräft': 'kräftor', 'krabb': 'krabba' }[p] || p; });
+    r.huvud = huvud.filter(function (w) { return r.matchar.indexOf(w) !== -1; }).length;
     r.sparad = sparade.indexOf(r.url) !== -1;
     traffar.push(r);
   });
-  traffar.sort(function (a, b) { return (b.matchar.length - a.matchar.length) || (a.ingredienser.length - b.ingredienser.length); });
+  traffar.sort(function (a, b) {
+    return ((a.saknas.length > 0) - (b.saknas.length > 0)) || (b.huvud - a.huvud) ||
+      (b.matchar.length - a.matchar.length) || (a.ingredienser.length - b.ingredienser.length);
+  });
+  traffar.forEach(function (r) { delete r.huvud; });
   return { traffar: traffar, ingredienser: ord, fel: fel };
 }
 
@@ -280,7 +320,7 @@ function receptSok_(params, sparade) {
  * params.op:
  *  - "lista": alla sparade recept (nyast först).
  *  - "spara": { url } eller { namn, ingredienser, steg } för ett eget recept. Samma länk två gånger = uppdateras.
- *  - "sok": { ingredienser: [..] eller "a, b, c", kallor?: ["ica","arla"] } -> { traffar: [recept + matchar, antal, sparad], ingredienser, fel }.
+ *  - "sok": { ingredienser: [..] eller "a, b, c", kallor?: ["ica","arla"] } -> { traffar: [recept + matchar, antal, saknas (huvudråvaror man inte har), sparad], ingredienser, fel }.
  *  - "kategori": { id, kategori } (en av RECEPT_KATEGORIER_)
  *  - "favorit": { id, on }
  *  - "ta_bort": { id }
