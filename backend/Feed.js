@@ -436,9 +436,9 @@ function feedPrognos_(todayStr, month) {
 
 /* Budgetblocket räknas om högst en gång i kvarten (ekonomin ändras bara vid import). */
 function feedBudget_() {
-  var c = CacheService.getScriptCache(), hit = c.get('feed:budget');
+  var c = CacheService.getScriptCache(), hit = c.get('feed:budget2');
   if (hit) return JSON.parse(hit);
   var b = ekoBudgetFeed_();
-  c.put('feed:budget', JSON.stringify(b), 900);
+  c.put('feed:budget2', JSON.stringify(b), 900);
   return b;
 }

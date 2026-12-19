@@ -440,6 +440,9 @@ function ekoBudgetFeed_() {
   return {
     manad: b.manad, dagar: b.dagar, dagarGatt: b.dagarGatt, senastData: b.senastData,
     budget: b.rorlig.budget, utfall: b.rorlig.utfall, kvar: b.rorlig.kvar, takt: b.rorlig.takt, kvarPerDag: b.rorlig.kvarPerDag,
-    fasta: b.fasta, over: over, kurva: b.kurva
+    fasta: b.fasta, over: over, kurva: b.kurva,
+    // Alla kategorier (plattans budgetpopup, Niklas 2026-12-19): namn, budget, utfall, fast eller rörlig.
+    kat: b.kategorier.filter(function (k) { return k.budget > 0 || k.utfall > 0; })
+      .map(function (k) { return { k: k.k, b: Math.round(k.budget), u: Math.round(k.utfall), f: !!k.fast }; })
   };
 }
