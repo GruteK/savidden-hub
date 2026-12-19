@@ -2852,6 +2852,13 @@ function feedNedis_() {
       rum: d.room || null, rumOrdning: d.roomOrder === null || d.roomOrder === undefined ? null : d.roomOrder,
       online: d.online, styr: !!d.controllable && !!onKod, onKod: onKod, on: onKod ? s[onKod] : null, dim: d.controllable ? dim : null
     };
+    // Brandvarnare (Tuya ywbj): bara läsning, larm och batteri, för launcherns Gården-widget (2026-12-19).
+    if (d.category === 'ywbj' || 'smoke_sensor_status' in s || 'smoke_sensor_state' in s) {
+      e.typ = 'brand';
+      e.larm = s.smoke_sensor_status === 'alarm' || s.smoke_sensor_state === '1' || s.smoke_sensor_state === 'alarm';
+      if (s.battery_percentage !== undefined) e.batt = Number(s.battery_percentage);
+      else if (s.battery_state) e.batt = { low: 10, middle: 50, high: 100 }[s.battery_state] || null;
+    }
     if (d.powerW !== undefined && d.powerW !== null) {
       e.w = d.powerW;
       e.idagKwh = d.todayKwh;
