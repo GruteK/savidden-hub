@@ -402,7 +402,7 @@
   function renderNow() {
     var slots = prices(), cur = currentSlot(slots), v = state.now && state.now.vrm;
     var grid = v && v.gridPower;
-    var load = v && v.consumptionPower, bat = v && v.batteryPower;
+    var load = v && v.consumptionPower, bat = v && v.batteryPower, dc = v && typeof v.dcLoadPower === 'number' ? v.dcLoadPower : null;
     var tabletMode = document.documentElement.dataset.mode === 'tablet';
     var change = nextLevelChange(slots, cur);
     var todayRow = todayDaily();
@@ -416,8 +416,10 @@
       sourceCard('src-battery', 'Batteri', v && v.batterySoc != null ? Math.round(v.batterySoc) + ' %' : '–',
         bat == null ? '' : Math.abs(bat) < 50 ? 'Vilar' : (bat >= 0 ? 'Laddar ' : 'Laddar ur ') + kw(Math.abs(bat)),
         v && v.batterySoc != null ? meter(v.batterySoc) : null),
-      sourceCard('src-load', 'Förbrukning', v ? kw(load) : '–', 'Just nu')
+      sourceCard('src-load', dc != null ? 'AC-last' : 'Förbrukning', v ? kw(load) : '–', 'Just nu')
     ];
+    // DC-last (frysar m.m. direkt på batteriet), bara om anläggningen rapporterar den (integrationstråden PR #78)
+    if (dc != null) vrmCards.push(sourceCard('src-load', 'DC-last', dc < 1000 ? nf(0).format(dc) + ' W' : kw(dc), v.dcTodayKwh != null ? 'Idag ' + kwh(v.dcTodayKwh) : 'Just nu'));
     // Bara om systemet faktiskt har nätanslutning (annars är värdet tomt)
     if (grid != null && Math.abs(grid) >= 1) {
       vrmCards.push(sourceCard('src-grid', 'AC-ingång', kw(Math.abs(grid)), grid >= 0 ? 'Tar in' : 'Matar ut'));
@@ -426,7 +428,7 @@
     var frysKort = $('vrm-cards').closest('.kort');
     if (frysKort && frysKort.dataset.storlek === 'liten') {
       vrmCards = [sourceCard('src-battery', 'Batteri', v && v.batterySoc != null ? Math.round(v.batterySoc) + ' %' : '–',
-        v ? 'Sol ' + kw(v.pvPower) + ' · last ' + kw(load) : '', v && v.batterySoc != null ? meter(v.batterySoc) : null)];
+        v ? 'Sol ' + kw(v.pvPower) + ' · last ' + kw(load) + (dc != null ? ' · DC ' + nf(0).format(dc) + ' W' : '') : '', v && v.batterySoc != null ? meter(v.batterySoc) : null)];
     }
     fill('vrm-cards', vrmCards);
     var best = window_(slots, 3, true), worst = window_(slots, 3, false);
