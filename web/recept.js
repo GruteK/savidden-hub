@@ -254,8 +254,21 @@
     }
     var hger = el('div', 'rc-dlg-hoger');
     hger.appendChild(el('div', 'rc-katrub', 'Gör så här'));
+    // Varje steg är ett eget kort; klick markerar steget man är på (Niklas 2026-12-19)
     var ol = el('ol', 'rc-steg');
-    r.steg.forEach(function (s) { ol.appendChild(el('li', null, s)); });
+    r.steg.forEach(function (s, i) {
+      var li = el('li'); li.tabIndex = 0;
+      li.appendChild(el('span', 'rc-steg-nr', String(i + 1)));
+      li.appendChild(el('span', 'rc-steg-text', s));
+      function valj() {
+        var hade = li.classList.contains('vald');
+        ol.querySelectorAll('li.vald').forEach(function (x) { x.classList.remove('vald'); });
+        if (!hade) li.classList.add('vald');
+      }
+      li.addEventListener('click', valj);
+      li.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); valj(); } });
+      ol.appendChild(li);
+    });
     hger.appendChild(ol);
     kropp.appendChild(v); kropp.appendChild(hger);
     var delar = [topp];
