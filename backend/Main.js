@@ -107,7 +107,9 @@ function doPost(e) {
       // Bara med feednyckel: webbens flik Recept skickar enhetsnyckeln och går via OWNER_ACTIONS_.recept nedan.
       // (Utan villkoret fick webben 401 "Fel nyckel" här och loggades ut direkt efter inloggningen.)
       requireFeedKey_(req.feedKey);
-      feedRateLimit_();
+      // Eget tak för recepten (inte flödets 60/h): 300 anrop i timmen, varav sökningar högst 60 (de hämtar många sidor).
+      feedRateLimit_('recept', 300);
+      if (req.params && req.params.op === 'sok') feedRateLimit_('receptsok', 60);
       if ((prop_('FEED_RECEPT') || '1') !== '1') throw httpError_(403, 'Recept i launchern är avstängda (FEED_RECEPT)');
       return json_({ ok: true, data: feedRecept_(req.params) });
     }
