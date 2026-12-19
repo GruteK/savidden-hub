@@ -443,6 +443,43 @@ function ekoBudgetFeed_() {
     fasta: b.fasta, over: over, kurva: b.kurva,
     // Alla kategorier (plattans budgetpopup, Niklas 2026-12-19): namn, budget, utfall, fast eller rörlig.
     kat: b.kategorier.filter(function (k) { return k.budget > 0 || k.utfall > 0; })
-      .map(function (k) { return { k: k.k, b: Math.round(k.budget), u: Math.round(k.utfall), f: !!k.fast }; })
+      .map(function (k) { return { k: k.k, b: Math.round(k.budget), u: Math.round(k.utfall), f: !!k.fast }; }),
+    // Plattans ekonomikort (Niklas 2026-12-19): största utgifterna, in/ut per månad, vanligaste ställena
+    tid: ekoTidFeed_()
+  };
+}
+
+/* Största utgifter senaste 30 dagarna, inkomster och utgifter per månad (6 mån) och vanligaste ställena (90 dagar).
+ * Samma urval som budgeten: bara Utgift/Inkomst, inte överföringar, sparande eller bortfiltrerade rader. */
+function ekoTidFeed_() {
+  var t = ekoTransaktioner_({}), rader = [];
+  t.personer.forEach(function (p) { rader = rader.concat(p.rader); });
+  rader = rader.concat(t.gemensam);
+  var nu = new Date(), dag = function (n) { return Utilities.formatDate(new Date(nu.getTime() - n * 864e5), 'Europe/Stockholm', 'yyyy-MM-dd'); };
+  var d30 = dag(30), d90 = dag(90), m6 = dag(186).slice(0, 7);
+  var stora = [], manad = {}, stallen = {};
+  rader.forEach(function (r) {
+    if (r[10]) return;
+    var ut = r[4] === 'Utgift', ink = r[4] === 'Inkomst';
+    if (!ut && !ink) return;
+    var m = r[0].slice(0, 7);
+    if (m >= m6) {
+      var x = manad[m] || (manad[m] = { m: m, in: 0, ut: 0 });
+      if (ut) x.ut += -r[5]; else x.in += r[5];
+    }
+    if (!ut) return;
+    var namn = ekoTxt_(r[2]) || ekoTxt_(r[1]);
+    if (r[0] >= d30) stora.push({ d: r[0], s: namn, k: r[3] || '', b: Math.round(-r[5]) });
+    if (r[0] >= d90 && namn) {
+      var st = stallen[namn] || (stallen[namn] = { s: namn, b: 0, n: 0 });
+      st.b += -r[5]; st.n++;
+    }
+  });
+  stora.sort(function (a, b) { return b.b - a.b; });
+  return {
+    stora: stora.slice(0, 10),
+    flode: Object.keys(manad).sort().map(function (k) { var x = manad[k]; return { m: x.m, in: Math.round(x.in), ut: Math.round(x.ut) }; }),
+    stallen: Object.keys(stallen).map(function (k) { return stallen[k]; }).sort(function (a, b) { return b.b - a.b; }).slice(0, 10)
+      .map(function (x) { return { s: x.s, b: Math.round(x.b), n: x.n }; })
   };
 }
