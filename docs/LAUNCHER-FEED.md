@@ -221,3 +221,9 @@ Levererade visas i två dygn.
 
 `action: "paket"` (FEED_KEY): `params.op` = `lagg` (`nr`, `namn`, `bolag`), `tabort` (`nr`) eller `dolj` (`id`). Svarar med nya `paket`-blocket.
 Kräver att ägaren godkänt Gmail-läsrätten: kör `paketGodkannGmail` i skripteditorn en gång efter uppdateringen.
+## include "sol" (2026-12-20)
+
+Plattans flik Sol, bara solcellsinstallationen (Victron), aldrig gårdens el.
+`sol: { now: { pvW, batteryW, soc, loadW, dcW, dcTodayKwh, at }, days: [{ d, solar, load, own, grid, price, saved, dc, dcMaxW }] (60 dagar),
+month: { solar, own, saved, dc }, year: { solar, own, saved, best: { d, solar } } }`.
+`own` = last från sol + batteri, `saved` = own × timpriset lasten annars hade kostat (kr). Historiken cachas 10 min.
