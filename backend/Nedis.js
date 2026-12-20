@@ -473,6 +473,8 @@ function feedNedis_() {
       .reduce(function (a, d) { return a + hist.perEnhet[id][d]; }, 0);
   });
   var r2 = function (v) { return Math.round(v * 100) / 100; };
+  var stopp = {};
+  try { stopp = reglerStopp_(devs); } catch (err) { console.warn('reglerStopp_: ' + err.message); }
   var ut = devs.map(function (d) {
     var s = d.status || {};
     var onKod = ['switch_led', 'switch', 'switch_1'].filter(function (k) { return typeof s[k] === 'boolean'; })[0] || null;
@@ -509,6 +511,8 @@ function feedNedis_() {
       e.manadKwh = d.monthKwh;
       e.arKwh = r2((perEnhetAr[d.id] || 0) + (idagWh[d.id] || 0) / 1000);
     }
+    // Automation som står still just nu och varför (Regler.js reglerStopp_), t.ex. "Startas inte: elpriset för högt"
+    if (stopp[d.id]) e.automation = stopp[d.id];
     return e;
   });
   var matare = ut.filter(function (e) { return e.w !== undefined; });

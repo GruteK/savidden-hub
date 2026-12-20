@@ -2960,6 +2960,8 @@ function feedNedis_() {
       .reduce(function (a, d) { return a + hist.perEnhet[id][d]; }, 0);
   });
   var r2 = function (v) { return Math.round(v * 100) / 100; };
+  var stopp = {};
+  try { stopp = reglerStopp_(devs); } catch (err) { console.warn('reglerStopp_: ' + err.message); }
   var ut = devs.map(function (d) {
     var s = d.status || {};
     var onKod = ['switch_led', 'switch', 'switch_1'].filter(function (k) { return typeof s[k] === 'boolean'; })[0] || null;
@@ -2996,6 +2998,8 @@ function feedNedis_() {
       e.manadKwh = d.monthKwh;
       e.arKwh = r2((perEnhetAr[d.id] || 0) + (idagWh[d.id] || 0) / 1000);
     }
+    // Automation som står still just nu och varför (Regler.js reglerStopp_), t.ex. "Startas inte: elpriset för högt"
+    if (stopp[d.id]) e.automation = stopp[d.id];
     return e;
   });
   var matare = ut.filter(function (e) { return e.w !== undefined; });
@@ -7609,6 +7613,60 @@ function reglerNarText_(r, ctx) {
   return 'klockan ' + n.tid;
 }
 
+/* ---------- Varför står regeln still? (Niklas 2026-12-20) ----------
+ * "Stereon ska starta när TV:n startar, om inte elpriset är för högt": när TV:n är på men elpriset för högt
+ * ska Smart hem visa på stereon att den hålls av och varför. Räknas fram vid läsning (ingen lagring):
+ * aktiva regler vars utlösare är sann just nu men där ett OM-villkor stoppar, och målenheten inte redan
+ * är i rätt läge. Klockslag räknas bara 30 min efter tiden. Blinkregler visas inte.
+ * Returnerar { enhetsId: [{ regel, text }] }.
+ */
+function reglerStopp_(lista) {
+  var regler = reglerLas_().filter(function (r) { return r.aktiv; });
+  if (!regler.length || !lista || !lista.length) return {};
+  var enheter = {};
+  lista.forEach(function (d) { enheter[d.id] = d; });
+  var ctx = { pris: reglerPrisNu_(), minut: reglerMinut_(new Date()), enheter: enheter };
+  var ut = {};
+  regler.forEach(function (r) {
+    if (r.gor.some(function (g) { return g.till === 'blinka'; })) return;
+    if (r.nar.typ === 'klockan') {
+      var efter = ctx.minut - reglerTidTal_(r.nar.tid);
+      if (efter < 0 || efter > 30) return;
+    }
+    if (reglerNarSant_(r.nar, ctx) !== true) return;
+    var stopp = r.om.filter(function (o) { return !reglerOmSant_([o], ctx); }).map(function (o) { return reglerOmVarfor_(o, ctx); });
+    if (!stopp.length) return;
+    reglerMal_(r, enheter).forEach(function (g) {
+      var d = enheter[g.enhet], s = d && reglerPa_(d);
+      if (!s || s.pa === (g.till === 'pa')) return;
+      (ut[d.id] = ut[d.id] || []).push({
+        regel: r.namn,
+        text: (g.till === 'pa' ? 'Startas inte: ' : 'Stängs inte av: ') + stopp.join(', ')
+      });
+    });
+  });
+  return ut;
+}
+
+/** Kort text om varför ett OM-villkor inte stämmer nu. */
+function reglerOmVarfor_(o, ctx) {
+  var ore = ctx.pris == null ? null : Math.round(ctx.pris * 100);
+  if (o.typ === 'pris_under') return ore == null ? 'elpriset okänt' : 'elpriset för högt (' + ore + ' öre, gräns ' + o.ore + ')';
+  if (o.typ === 'pris_over') return ore == null ? 'elpriset okänt' : 'elpriset för lågt (' + ore + ' öre, gräns ' + o.ore + ')';
+  if (o.typ === 'tid_mellan') return 'bara ' + o.fran + '–' + o.till;
+  var d = ctx.enheter && ctx.enheter[o.enhet], namn = d ? d.name : 'en enhet';
+  return namn + (o.typ === 'enhet_pa' ? ' är av' : ' är på');
+}
+
+/** Lägger till d.automation (lista med texter) på enheterna. Fel här får aldrig stoppa enhetslistan. */
+function reglerMarkera_(lista) {
+  try {
+    var st = reglerStopp_(lista);
+    lista.forEach(function (d) { if (st[d.id]) d.automation = st[d.id]; else delete d.automation; });
+  } catch (e) { console.warn('reglerMarkera_: ' + e.message); }
+  return lista;
+}
+
 // ===== Recept.js =====
 /**
  * Recept (Niklas 2026-12-18): GK Launchers receptwidget söker bland sparade recept och sparar nya från en länk.
@@ -8662,7 +8720,7 @@ var OWNER_ACTIONS_ = Object.freeze({
   adminLog: function (params, session) { return apiAdminLog_(session); },
   // Nedis/Smart Life (Nedis.js). Styrning bara av enheter i NEDIS_TILLATNA.
   // Alla inloggade får se enheterna (Niklas 2026-12-18); styrning, kameror och inställningar är bara för ägaren
-  nedisDevices: function (params, session) { return nedisDevices_(); },
+  nedisDevices: function (params, session) { return reglerMarkera_(nedisDevices_().slice()); },
   nedisSet: function (params, session) { requireOwner_(session); return nedisSet_(params); },
   nedisTillatna: function (params, session) { requireOwner_(session); return nedisTillatna_(); },
   nedisSattDolda: function (params, session) { requireOwner_(session); return nedisSattDolda_(params, session); },
