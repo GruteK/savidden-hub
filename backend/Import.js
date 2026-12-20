@@ -40,7 +40,7 @@ function jobBackfillOnce() {
 }
 
 function jobImport() {
-  if (new Date().getHours() === 3) { try { pruneSessions_(); } catch (e) { /* inte kritiskt */ } }
+  if (new Date().getHours() === 3) { try { pruneSessions_(); capSessions_(); } catch (e) { /* inte kritiskt */ } }
   withLock_('import', function () {
     var h = importHourly_(48);
     var d = importDaily_(3);
