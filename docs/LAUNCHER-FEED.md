@@ -237,3 +237,10 @@ sensorType t.ex. radonShortTermAvg, temp, humidity, co2, voc, pressure, pm1, pm2
 `{ action: "luftHistorik", feedKey, params: { sn, period: dygn|vecka|manad|ar } }` ger
 `{ sn, period, upplosning, t: [ms…], serier: { temp|radonShortTermAvg|humidity|co2: [tal|null…] }, units, hamtad }`.
 Bara läsning, cachas 10 min–6 h per period, högst 120 anrop i timmen.
+
+## include "nyheter" (2026-12-20)
+
+Rubriker från SVT Nyheter (`svt`) och Norrtelje Tidning (`nt`) via deras RSS (backend/Nyheter.js, cache 15 min).
+`nyheter: { t, kallor: [{ id, namn, antal, fel }], lista: [{ id, k, titel, text, lank, bild, t }] }`, nyast först,
+högst 40. `bild` och `lank` är alltid https eller null. `FEED_NYHETER=0` ger `nyheter: null`.
+Webben läser samma data med action `nyheter` (alla inloggade).

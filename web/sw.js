@@ -1,6 +1,6 @@
 // Cachar bara appens egna filer. API-svar cachas aldrig här (de sparas per partition i appen).
-var CACHE = 'savidden-shell-v54';
-var SHELL = ['./', 'index.html', 'styles.css?v=54', 'app.js?v=54', 'diagram.js?v=54', 'visning.js?v=54', 'kort.js?v=54', 'analys.js?v=54', 'oversikt.js?v=54', 'smart.js?v=54', 'luft.js?v=54', 'regler.js?v=54', 'recept.js?v=54', 'insikt.js?v=54', 'logga.js?v=54', 'tema.js?v=54', 'icons/logo-anim.svg?v=2', 'admin.js?v=54', 'ekonomi.html', 'svepmeny.js?v=54', 'avdelningar.js?v=54', 'ekonomi.js?v=54', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2', 'config.js?v=54', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.svg', 'icons/icon-192.png'];
+var CACHE = 'savidden-shell-v55';
+var SHELL = ['./', 'index.html', 'styles.css?v=55', 'app.js?v=55', 'diagram.js?v=55', 'visning.js?v=55', 'kort.js?v=55', 'analys.js?v=55', 'oversikt.js?v=55', 'smart.js?v=55', 'luft.js?v=55', 'nyheter.js?v=55', 'regler.js?v=55', 'recept.js?v=55', 'insikt.js?v=55', 'logga.js?v=55', 'tema.js?v=55', 'icons/logo-anim.svg?v=2', 'admin.js?v=55', 'ekonomi.html', 'svepmeny.js?v=55', 'avdelningar.js?v=55', 'ekonomi.js?v=55', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2', 'config.js?v=55', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
