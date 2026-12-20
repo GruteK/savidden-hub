@@ -1167,3 +1167,4 @@ html[data-tema="dyn"] .rc-dlg { background: rgba(16,16,22,.94); }
 @keyframes smh-bild-in { from { opacity: 0; transform: scale(1.03); } }
 @media (prefers-reduced-motion: reduce) { .smh-kambild img { animation: none; } }
 .smh-kambild.klickbar { cursor: pointer; }
+.eko-hjalp { margin: 0; padding-left: 18px; line-height: 1.7; color: var(--dov); }

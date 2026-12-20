@@ -10,15 +10,15 @@
   <title>Ekonomi – Savidden Hub</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=48">
-  <script src="tema.js?v=48"></script>
-  <script src="logga.js?v=48" defer></script>
-  <script src="config.js?v=48"></script>
-  <script src="diagram.js?v=48" defer></script>
-  <script src="kort.js?v=48" defer></script>
-  <script src="svepmeny.js?v=48" defer></script>
-  <script src="avdelningar.js?v=48" defer></script>
-  <script src="ekonomi.js?v=48" defer></script>
+  <link rel="stylesheet" href="styles.css?v=53">
+  <script src="tema.js?v=53"></script>
+  <script src="logga.js?v=53" defer></script>
+  <script src="config.js?v=53"></script>
+  <script src="diagram.js?v=53" defer></script>
+  <script src="kort.js?v=53" defer></script>
+  <script src="svepmeny.js?v=53" defer></script>
+  <script src="avdelningar.js?v=53" defer></script>
+  <script src="ekonomi.js?v=53" defer></script>
 </head>
 <body class="eko">
   <header class="menyrad" id="side">
@@ -28,6 +28,7 @@
         <button type="button" class="mv aktiv active" data-view="eo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7M5 10v10h14V10"/></svg><span>Översikt</span></button>
         <button type="button" class="mv" data-view="et"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg><span>Transaktioner</span></button>
         <button type="button" class="mv" data-view="eb"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v8l6 4"/></svg><span>Budget</span></button>
+        <button type="button" class="mv" data-view="ei"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg><span>Import</span></button>
         <button type="button" class="mv" data-view="ek"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/></svg><span>Konton</span></button>
         <button type="button" class="mv" data-view="es"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Sparande</span></button>
         <button type="button" class="mv" data-view="ef"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11M9 20v-6h6v6"/></svg><span>Företaget</span></button>
@@ -68,6 +69,8 @@
     <p id="eko-meddelande" class="dov" hidden></p>
 
     <section data-view="eo" class="view rut">
+      <article class="kort" data-id="eo-import" data-w="2" data-h="1" data-ikon="kalender"><h2>Nya transaktioner?</h2>
+        <p class="dov small" id="eo-import-text">Lägg in kontoutdrag från banken.</p><button type="button" class="knapp prim" id="eo-import-knapp">Importera kontoutdrag</button></article>
       <article class="kort" data-id="eo-budget" data-w="2" data-h="1" data-ikon="plånbok"><h2>Budget kvar <small id="eo-budget-info"></small></h2><div class="kpi" id="eo-budget"></div></article>
       <article class="kort" data-id="eo-budget-stapel" data-w="2" data-h="1" data-ikon="diagram"><h2>Använt av månadens budget</h2>
         <div class="eko-matare" id="eo-budget-matare" role="img" aria-label="Använt av budgeten"></div><p class="dov small" id="eo-budget-text"></p></article>
@@ -130,8 +133,8 @@
       </article>
     </section>
 
-    <section data-view="ek" class="view rut" hidden>
-      <article class="kort" data-id="ek-import" data-w="4" data-h="a" data-ikon="kugg"><h2>Importera kontoutdrag <small>CSV eller Excel från banken</small></h2>
+    <section data-view="ei" class="view rut" hidden>
+      <article class="kort" data-id="ei-import" data-w="4" data-h="a" data-ikon="kugg"><h2>Importera kontoutdrag <small>CSV eller Excel från banken, för alla konton</small></h2>
         <div class="eko-import" id="ei-drop">
           <label class="knapp prim" for="ei-fil">Välj fil…</label><input type="file" id="ei-fil" accept=".csv,.txt,.tsv,.xlsx,.xls" hidden>
           <span class="dov small">eller släpp filen här. Rader som redan finns hoppas över, så exporten kan börja samma dag som senaste importen.</span>
@@ -139,6 +142,17 @@
         <div class="eko-senast small" id="ei-senast"></div>
         <div id="ei-ut"></div>
       </article>
+      <article class="kort" data-id="ei-hjalp" data-w="4" data-h="a" data-ikon="lista"><h2>Så gör du</h2>
+        <ol class="small eko-hjalp">
+          <li>Exportera kontoutdraget från banken som CSV eller Excel. Börja gärna exporten samma dag som "importera från" ovan visar.</li>
+          <li>Välj filen eller släpp den i rutan. Hubben känner igen Swedbank, ICA Banken, Avanza och vanliga bankexporter och föreslår konto.</li>
+          <li>Kontrollera kontot och raderna och tryck Lägg till. Rader som redan finns hoppas över.</li>
+          <li>Reglerna och era egna ändringar gäller direkt. Rätta en rad under Transaktioner om något blev fel.</li>
+        </ol>
+      </article>
+    </section>
+
+    <section data-view="ek" class="view rut" hidden>
       <article class="kort" data-id="ek-lista" data-w="4" data-h="a" data-ikon="plånbok"><h2>Konton <small>senaste import och saldo</small></h2><div class="cards" id="ek-cards"></div></article>
       <article class="kort" data-id="ek-man" data-w="4" data-h="a" data-ikon="tabell"><h2>Per månad <small id="ek-man-info"></small></h2>
         <div class="seg" id="ek-val"></div>
