@@ -182,7 +182,7 @@ var LOCK_MAX_FAILS_ = 5;
 var LOCK_MAX_FAILS_TOTAL_ = 20;
 var LOCK_SECONDS_ = 900;
 var HASH_ROUNDS_ = 2000;
-// Namn får ha bokstäver (även å ä ö é ü), siffror, mellanslag och . _ - , t.ex. "Jessi Lööv".
+// Namn får ha bokstäver (även å ä ö é ü), siffror, mellanslag och . _ - , t.ex. "Anna Åberg".
 var USER_RE_ = /^[a-z0-9åäöéüæø._ -]{2,30}$/;
 var DUMMY_SALT_ = '00000000000000000000000000000000';
 
