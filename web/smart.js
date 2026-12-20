@@ -226,6 +226,7 @@
       f.style.width = (maxW ? Math.max(e > 0 ? 3 : 0, e / maxW * 100) : 0) + '%';
       m.appendChild(f); r.appendChild(m);
     }
+    if (t === 'kamera' && agareNu) forhandsbild(r, d);
     if (t === 'kamera' && d.online && d.cameraAllowed && agareNu) {
       var kb = el('button', 'smh-kamera-knapp'); kb.type = 'button';
       kb.appendChild(ikon('spela')); kb.appendChild(el('span', null, 'Visa bild'));
@@ -282,6 +283,37 @@
       t.appendChild(tr);
     });
     var w = el('div', 'table-wrap'); w.appendChild(t); return w;
+  }
+
+  /* ---------- Förhandsbild på kamerarutan (integrationstråden PR #105: kameraBild ger den senaste bilden som
+     plattan laddat upp, ungefär var 10:e minut). Bilden hålls bara i minnet, aldrig i localStorage. */
+  var bilder = {}, bildHamtas = {};
+  function sedanText(ms) {
+    var m = Math.max(0, Math.round((Date.now() - ms) / 60000));
+    if (m < 1) return 'nyss';
+    if (m < 60) return 'för ' + m + ' min sedan';
+    var h = Math.floor(m / 60);
+    return h < 24 ? 'för ' + h + ' h sedan' : new Date(ms).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' }) + ' ' + klock(ms);
+  }
+  function forhandsbild(r, d) {
+    var b = bilder[d.id];
+    if ((!b || Date.now() - b.hamtad > 4 * 60000) && !bildHamtas[d.id] && C) {
+      bildHamtas[d.id] = true;
+      C.api('kameraBild', { id: d.id }).then(function (x) {
+        var forr = bilder[d.id];
+        bilder[d.id] = { at: x && x.at ? Date.parse(x.at) || x.at : null, url: x && x.at && /^data:image\/(jpeg|png|webp);base64,/.test(x.dataUrl || '') ? x.dataUrl : null, hamtad: Date.now() };
+        if (!forr || forr.at !== bilder[d.id].at) rita();
+      }, function () { bilder[d.id] = { at: null, url: null, hamtad: Date.now() }; })
+        .then(function () { delete bildHamtas[d.id]; });
+    }
+    if (!b || !b.url) return;
+    r.classList.add('med-bild');
+    var f = el('div', 'smh-kambild');
+    var img = el('img'); img.src = b.url; img.alt = 'Senaste bilden från ' + d.name; img.decoding = 'async';
+    f.appendChild(img);
+    f.appendChild(el('span', 'smh-kambild-tid', sedanText(typeof b.at === 'number' ? b.at : Date.parse(b.at))));
+    if (d.online && d.cameraAllowed) { f.classList.add('klickbar'); f.title = 'Visa livebild'; f.addEventListener('click', function (e) { e.stopPropagation(); visaKamera(d); }); }
+    r.insertBefore(f, r.firstChild);
   }
 
   /* ---------- Kamerabild (integrationstråden PR #65: nedisKameraStream ger en tillfällig HLS-adress) ----------
