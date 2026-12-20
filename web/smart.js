@@ -31,6 +31,7 @@
 
   /* ---------- Tolka Tuya-status ---------- */
   function typ(d) {
+    if (d.airthings) return 'sensor';
     if (brand(d)) return 'brand';
     if (LAMPOR.indexOf(d.category) !== -1) return 'lampa';
     if (UTTAG.indexOf(d.category) !== -1) return 'uttag';
@@ -75,6 +76,7 @@
   function wNu(d) { var e = effekt(d); return e == null ? null : d.online && pa(d) !== false ? e : 0; }
   function kwh(v) { return tal(v, v < 10 ? 2 : 1) + ' kWh'; }
   function sensorDelar(d) {
+    if (d.airthings) return d.delar.slice();
     var s = d.status || {}, ut = [];
     // Tuyas temperatursensorer (wsdcg) skickar tiondels grader i va_temperature
     var t = typeof s.va_temperature === 'number' ? s.va_temperature / 10 : s.temp_current;
@@ -92,6 +94,15 @@
     return (data && data.enheter || []).filter(function (d) { return !d.hidden; }).sort(function (a, b) {
       return (ORDNING[typ(a)] - ORDNING[typ(b)]) || (plats(a) - plats(b)) || a.name.localeCompare(b.name, 'sv');
     });
+  }
+
+  /* Airthings-mätarna (luft.js) läggs in bland sensorerna i kortet Enheter. Bara visning, styrs aldrig. */
+  function medLuft(lista) {
+    var luft = window.HubLuft ? HubLuft.enheter() : [];
+    if (!luft.length) return lista;
+    return lista.concat(luft).map(function (d, i) { return { d: d, i: i }; }).sort(function (a, b) {
+      return (ORDNING[typ(a.d)] - ORDNING[typ(b.d)]) || (plats(a.d) - plats(b.d)) || ((a.d.airthings ? 1 : 0) - (b.d.airthings ? 1 : 0)) || (a.i - b.i);
+    }).map(function (x) { return x.d; });
   }
 
   /* ---------- Hämta ---------- */
@@ -179,14 +190,14 @@
     var nu = !!(p && d.online), byte = d.id in forra && forra[d.id] !== nu;
     forra[d.id] = nu;
     var r = el('div', 'smh-ruta typ-' + t + (nu ? ' pa' : '') + (d.online ? '' : ' offline') + (vantar[d.id] ? ' vantar' : '') +
-      (ber ? ' bekrafta' : '') + (byte ? (nu ? ' tands' : ' slacks') : ''));
+      (ber ? ' bekrafta' : '') + (byte ? (nu ? ' tands' : ' slacks') : '') + (d.betyg ? ' luft-' + d.betyg : ''));
     r.dataset.id = d.id; r.dataset.grupp = t;
     // Rad 1: ikon, namn och läge, reglage
     var topp = el('div', 'smh-ruta-topp');
     topp.appendChild(ikon(IKON[t]));
     var n = el('div', 'smh-ruta-namn');
     n.appendChild(el('span', 'smh-namn', d.name));
-    var lage = !d.online ? 'Offline' : ber ? 'Klicka igen för att stänga av' : p == null ? (t === 'sensor' ? 'Online' : '') : p ? 'På' : 'Av';
+    var lage = d.airthings ? (d.online ? d.under : 'Inga nya värden · ' + d.under) : !d.online ? 'Offline' : ber ? 'Klicka igen för att stänga av' : p == null ? (t === 'sensor' ? 'Online' : '') : p ? 'På' : 'Av';
     n.appendChild(el('span', 'smh-under' + (ber ? ' varning' : ''), lage + (d.online && paKod(d) && !styrbar(d) ? ' · låst' : '')));
     topp.appendChild(n);
     if (styrbar(d) && d.online && paKod(d)) topp.appendChild(vaxel(d));
@@ -442,7 +453,7 @@
     if (drag && h.contains(drag.r)) { drag.ritaSen = true; return; }
     h.replaceChildren();
     if (!data) { h.appendChild(el('p', 'muted', fel || 'Hämtar enheterna…')); return; }
-    var lista = enheter().filter(function (d) { return typ(d) !== 'brand'; });
+    var lista = medLuft(enheter().filter(function (d) { return typ(d) !== 'brand'; }));
     var huv = el('div', 'smh-enh-huv');
     var sum = el('div', 'smh-info');
     var styrs = lista.filter(function (d) { return styrbar(d); }).length;
@@ -810,6 +821,7 @@
     knapp.hidden = !syns;
   }
   window.HubSmart = {
+    ritaOm: function () { if (vy === 'smart') rita(); },
     render: function (core, v, agare) {
       C = core; vy = v;
       if (!!agare !== agareNu) { agareNu = !!agare; }
