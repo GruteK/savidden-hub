@@ -1142,3 +1142,19 @@ html[data-tema="dyn"] .rc-dlg { background: rgba(16,16,22,.94); }
 .smh-ruta.luft-fair { border-color: color-mix(in srgb, var(--exp) 60%, var(--meny-kant)); }
 .smh-ruta.luft-poor { border-color: var(--rod); background: color-mix(in srgb, var(--rod) 12%, var(--yta)); }
 .smh-ruta.luft-good .smh-ik { color: var(--battery); } .smh-ruta.luft-fair .smh-ik { color: var(--exp); } .smh-ruta.luft-poor .smh-ik { color: var(--roda); }
+/* Historik för Airthings-mätare (luft.js historik) */
+.luft-ruta, .luft-klick, .smh-ruta.klickbar { cursor: pointer; }
+.luft-ruta:hover, .smh-ruta.klickbar:hover { border-color: rgb(var(--ink) / .25); }
+.kp.luft-hist { width: min(760px, 100%); }
+.luft-hist-seg { margin-bottom: 10px; }
+.luft-hist-kropp { display: grid; gap: 14px; min-height: 120px; }
+.luft-hist-rub { display: flex; gap: 8px; align-items: baseline; margin-bottom: 2px; }
+.luft-graf { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.luft-rut { stroke: var(--kant); stroke-width: 1; }
+.luft-ax { fill: var(--dov); font-size: 10px; font-family: Inter, sans-serif; }
+.luft-grans { stroke-width: 1; stroke-dasharray: 4 4; } .luft-grans.fair { stroke: var(--exp); } .luft-grans.poor { stroke: var(--roda); }
+.luft-linje { fill: none; stroke: var(--grid); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.luft-linje.k-radonShortTermAvg { stroke: var(--battery); } .luft-linje.k-temp { stroke: var(--solar); } .luft-linje.k-co2 { stroke: var(--house); }
+.luft-vlin { stroke: rgb(var(--ink) / .3); stroke-width: 1; }
+.luft-mark { fill: var(--stark); }
+.luft-hist-info { font-size: .8rem; color: var(--dov); font-variant-numeric: tabular-nums; min-height: 1.2em; }
