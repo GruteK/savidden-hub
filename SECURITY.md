@@ -56,6 +56,8 @@
      på i en loop. Allt loggas (`REGLER_LOGG` och fliken `logg`).
    - Brandlarm (2026-12-19): en regel kan BLINKA lampor medan en brandvarnare larmar. Bara ikryssade lampor
      (lampkategori, aldrig stickproppar), högst 30 min per larm, sedan lämnas de tända.
+   - Egna grupper (`REGLER_GRUPPER`, 2026-12-20): GÖR på en grupp styr bara gruppens ikryssade enheter, med samma
+     kontroller som en enskild enhet. Stickproppar i en grupp stängs bara av med ägarens kryss för just den regeln.
    - Triggern `jobRegler` finns bara när någon regel är aktiv, och anropar Tuya bara när en regel kan utlösas.
 
 Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRNING-SAKERHET.md) och är inte byggd än.

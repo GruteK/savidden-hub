@@ -7112,6 +7112,8 @@ var REGLER_MAX_ = 20;
 var REGLER_MAX_TIMME_ = 40;
 var REGLER_NAR_ = ['pa', 'av', 'effekt_over', 'effekt_under', 'pris_under', 'pris_over', 'klockan', 'brand'];
 var REGLER_ALLA_LAMPOR_ = '*lampor'; // GÖR-mål: alla lampor som är ikryssade som styrbara
+var REGLER_GRUPP_RE_ = /^g:[a-z0-9]{4,20}$/; // egen grupp (kortet Grupper), t.ex. g:gk3x9a
+var REGLER_MAX_GRUPPER_ = 20, REGLER_MAX_I_GRUPP_ = 40;
 var REGLER_BLINK_MAX_MS_ = 30 * 60000; // blinkar högst 30 min per larm, sedan lyser lamporna
 var REGLER_BLINK_KORNING_MS_ = 270000; // en körning blinkar högst 4,5 min (Apps Script stoppar vid 6)
 var REGLER_OM_ = ['pris_under', 'pris_over', 'tid_mellan', 'enhet_pa', 'enhet_av'];
@@ -7137,6 +7139,67 @@ function reglerLogg_(text, regel) {
   logJob_('regler', 'KÖR', (regel ? regel.namn + ': ' : '') + text);
 }
 
+/* ---------- Egna grupper (Niklas 2026-12-20) ----------
+ * Kortet Grupper i Automation: ägaren samlar enheter i grupper (t.ex. "Alla lampor nere") som kan väljas
+ * i NÄR, OM och GÖR, bredvid de enskilda enheterna. Script Property REGLER_GRUPPER: [{ id, namn, enheter }].
+ * I en regel skrivs gruppen som "g:<id>". Betydelse: NÄR/OM "på" = någon i gruppen är på, "av" = alla är av,
+ * effekt = summan av gruppens effekt, brand = någon av gruppens brandvarnare larmar. GÖR gäller varje enhet i
+ * gruppen som är ikryssad som styrbar (andra hoppas över), med samma kontroller som en enskild enhet.
+ */
+var REGLER_GRUPPER_CACHE_ = null;
+function reglerGrupper_() {
+  if (REGLER_GRUPPER_CACHE_) return REGLER_GRUPPER_CACHE_;
+  try { REGLER_GRUPPER_CACHE_ = JSON.parse(prop_('REGLER_GRUPPER') || '[]') || []; } catch (e) { REGLER_GRUPPER_CACHE_ = []; }
+  return REGLER_GRUPPER_CACHE_;
+}
+function reglerGrupp_(ref) {
+  var id = String(ref || '').slice(2);
+  return reglerGrupper_().filter(function (g) { return g.id === id; })[0] || null;
+}
+function reglerArGrupp_(ref) { return REGLER_GRUPP_RE_.test(String(ref || '')); }
+/** Gruppens enheter som finns i enhetslistan just nu. */
+function reglerMedlemmar_(ref, enheter) {
+  var g = reglerGrupp_(ref);
+  return g ? g.enheter.map(function (id) { return enheter[id]; }).filter(Boolean) : [];
+}
+
+/** Sparar HELA grupplistan. params: { grupper: [{ id, namn, enheter: [...] }] }. */
+function reglerSparaGrupper_(params, session) {
+  var in_ = Array.isArray(params.grupper) ? params.grupper : null;
+  if (!in_ || in_.length > REGLER_MAX_GRUPPER_) throw httpError_(400, 'Högst ' + REGLER_MAX_GRUPPER_ + ' grupper');
+  var finns = {};
+  nedisDevices_().forEach(function (d) { finns[d.id] = d; });
+  var sedda = {};
+  var grupper = in_.map(function (g) {
+    g = g || {};
+    var id = String(g.id || '');
+    if (!/^[a-z0-9]{4,20}$/.test(id) || sedda[id]) throw httpError_(400, 'Ogiltigt grupp-id');
+    sedda[id] = 1;
+    var namn = String(g.namn || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 40);
+    if (!namn) throw httpError_(400, 'Ge gruppen ett namn');
+    var ids = (Array.isArray(g.enheter) ? g.enheter : []).map(String).filter(function (x, i, a) { return a.indexOf(x) === i; });
+    if (!ids.length) throw httpError_(400, namn + ': välj minst en enhet');
+    if (ids.length > REGLER_MAX_I_GRUPP_) throw httpError_(400, namn + ': högst ' + REGLER_MAX_I_GRUPP_ + ' enheter');
+    ids.forEach(function (x) { if (!REGLER_ID_RE_.test(x) || !finns[x]) throw httpError_(400, namn + ': en enhet finns inte längre'); });
+    return { id: id, namn: namn, enheter: ids };
+  });
+  // En grupp som används i en regel får inte tas bort
+  var kvar = {};
+  grupper.forEach(function (g) { kvar['g:' + g.id] = 1; });
+  reglerLas_().forEach(function (r) {
+    var refs = [r.nar.enhet].concat(r.om.map(function (o) { return o.enhet; }), r.gor.map(function (g) { return g.enhet; }));
+    refs.forEach(function (ref) {
+      if (reglerArGrupp_(ref) && !kvar[ref]) throw httpError_(409, 'Gruppen används i regeln "' + r.namn + '". Ändra regeln först.');
+    });
+  });
+  var text = JSON.stringify(grupper);
+  if (text.length > 8500) throw httpError_(413, 'Grupperna tar för mycket plats, ta bort någon');
+  PropertiesService.getScriptProperties().setProperty('REGLER_GRUPPER', text);
+  REGLER_GRUPPER_CACHE_ = grupper;
+  logJob_('regler', 'GRUPPER', session.user + ': ' + grupper.map(function (g) { return g.namn + ' (' + g.enheter.length + ')'; }).join(', '));
+  return reglerLista_();
+}
+
 /* ---------- API (bara ägaren, se Main.js) ---------- */
 
 /** Reglerna, senaste händelserna, elpriset nu och vilka enheter som kan användas. */
@@ -7145,7 +7208,7 @@ function reglerLista_() {
   try { logg = JSON.parse(prop_('REGLER_LOGG') || '[]') || []; } catch (e) { logg = []; }
   var pris = reglerPrisNu_();
   return {
-    regler: reglerLas_(), logg: logg, prisOre: pris == null ? null : Math.round(pris * 1000) / 10,
+    regler: reglerLas_(), grupper: reglerGrupper_(), logg: logg, prisOre: pris == null ? null : Math.round(pris * 1000) / 10,
     senast: st.t || null, intervallMin: settingNum_('REGLER_MIN', 1, 1, 5),
     status: Object.keys(st.regel || {}).reduce(function (o, id) {
       var r = st.regel[id]; o[id] = { korde: r.korde || null, aktiverad: !!r.aktiverad }; return o;
@@ -7201,6 +7264,14 @@ function reglerKontrollera_(r, finns) {
   var namn = String(r.namn || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 50) || 'Regel';
   var enhet = function (eid, maste) {
     eid = String(eid || '');
+    if (reglerArGrupp_(eid)) {
+      var gr = reglerGrupp_(eid);
+      if (!gr) throw httpError_(400, namn + ': gruppen finns inte');
+      if (maste && !reglerMedlemmar_(eid, finns).some(function (d) { return d.controllable; })) {
+        throw httpError_(403, namn + ': ingen enhet i gruppen ' + gr.namn + ' är ikryssad som styrbar (Smarta hem > Inställningar)');
+      }
+      return eid;
+    }
     if (!REGLER_ID_RE_.test(eid) || !finns[eid]) throw httpError_(400, namn + ': enheten finns inte');
     if (maste && !finns[eid].controllable) throw httpError_(403, namn + ': ' + finns[eid].name + ' är inte ikryssad som styrbar (Smarta hem > Inställningar)');
     return eid;
@@ -7219,7 +7290,9 @@ function reglerKontrollera_(r, finns) {
   if (/^effekt_/.test(n.typ)) {
     var w = Number(n.w);
     if (!isFinite(w) || w < 0 || w > 4000) throw httpError_(400, namn + ': effekten ska vara 0–4000 W');
-    if (finns[nar.enhet].powerW === undefined) throw httpError_(400, namn + ': ' + finns[nar.enhet].name + ' mäter inte effekt');
+    if (reglerArGrupp_(nar.enhet)) {
+      if (!reglerMedlemmar_(nar.enhet, finns).some(function (d) { return d.powerW !== undefined; })) throw httpError_(400, namn + ': ingen enhet i gruppen mäter effekt');
+    } else if (finns[nar.enhet].powerW === undefined) throw httpError_(400, namn + ': ' + finns[nar.enhet].name + ' mäter inte effekt');
     nar.w = Math.round(w);
   }
   if (/^pris_/.test(n.typ)) nar.ore = ore(n.ore);
@@ -7227,7 +7300,9 @@ function reglerKontrollera_(r, finns) {
   if (n.typ === 'brand') {
     if (n.enhet) {
       nar.enhet = enhet(n.enhet, false);
-      if (!reglerArBrand_(finns[nar.enhet])) throw httpError_(400, namn + ': ' + finns[nar.enhet].name + ' är ingen brandvarnare');
+      if (reglerArGrupp_(nar.enhet)) {
+        if (!reglerMedlemmar_(nar.enhet, finns).some(reglerArBrand_)) throw httpError_(400, namn + ': gruppen har ingen brandvarnare');
+      } else if (!reglerArBrand_(finns[nar.enhet])) throw httpError_(400, namn + ': ' + finns[nar.enhet].name + ' är ingen brandvarnare');
     } else nar.enhet = ''; // vilken brandvarnare som helst
   }
 
@@ -7249,7 +7324,10 @@ function reglerKontrollera_(r, finns) {
       return { enhet: REGLER_ALLA_LAMPOR_, till: till };
     }
     var v = { enhet: enhet(g.enhet, true), till: till };
-    if (till === 'blinka' && reglerArUttag_(finns[v.enhet])) throw httpError_(400, namn + ': bara lampor kan blinka, inte ' + finns[v.enhet].name);
+    if (till === 'blinka' && reglerArGrupp_(v.enhet) && !reglerMedlemmar_(v.enhet, finns).some(function (d) { return d.controllable && !reglerArUttag_(d); })) {
+      throw httpError_(400, namn + ': gruppen har ingen styrbar lampa att blinka');
+    }
+    if (till === 'blinka' && !reglerArGrupp_(v.enhet) && reglerArUttag_(finns[v.enhet])) throw httpError_(400, namn + ': bara lampor kan blinka, inte ' + finns[v.enhet].name);
     if (g.tillatAv === true) v.tillatAv = true;
     return v;
   });
@@ -7261,6 +7339,11 @@ function reglerKontrollera_(r, finns) {
   gor.forEach(function (g) {
     if (g.enhet === REGLER_ALLA_LAMPOR_) return;
     var stangs = g.till === 'av' || aterstall;
+    if (stangs && reglerArGrupp_(g.enhet) && !g.tillatAv) {
+      var proppar = reglerMedlemmar_(g.enhet, finns).filter(function (d) { return d.controllable && reglerArUttag_(d); });
+      if (proppar.length) throw httpError_(400, namn + ': kryssa i att regeln får stänga av ' + proppar.map(function (d) { return d.name; }).join(', ') + ' i gruppen (kan sitta på frysar eller värme)');
+      return;
+    }
     if (stangs && reglerArUttag_(finns[g.enhet]) && !g.tillatAv) {
       throw httpError_(400, namn + ': kryssa i att regeln får stänga av ' + finns[g.enhet].name + ' (kan sitta på frysar eller värme)');
     }
@@ -7341,10 +7424,11 @@ function reglerNarSant_(nar, ctx) {
   if (nar.typ === 'brand') {
     // Larm räknas även om varnaren just tappat nätet (den kan ha brunnit). Vald varnare eller alla.
     var varnare = Object.keys(ctx.enheter).map(function (k) { return ctx.enheter[k]; })
-      .filter(function (d) { return reglerArBrand_(d) && (!nar.enhet || d.id === nar.enhet); });
+      .filter(function (d) { return reglerArBrand_(d) && (!nar.enhet || d.id === nar.enhet || reglerIGrupp_(nar.enhet, d.id)); });
     if (!varnare.length) return null;
     return varnare.some(reglerBrandLarm_);
   }
+  if (reglerArGrupp_(nar.enhet)) return reglerGruppSant_(nar, reglerMedlemmar_(nar.enhet, ctx.enheter));
   var d = ctx.enheter[nar.enhet];
   if (!d || !d.online) return nar.typ === 'av' || nar.typ === 'effekt_under' ? (d ? true : null) : (d ? false : null);
   if (nar.typ === 'pa' || nar.typ === 'av') {
@@ -7359,6 +7443,25 @@ function reglerNarSant_(nar, ctx) {
   return nar.typ === 'effekt_over' ? w > nar.w : w < nar.w;
 }
 
+function reglerIGrupp_(ref, id) {
+  var g = reglerArGrupp_(ref) && reglerGrupp_(ref);
+  return !!g && g.enheter.indexOf(id) !== -1;
+}
+
+/** NÄR för en grupp: på = någon är på, av = alla av, effekt = summan. null = ingen i gruppen kan svara. */
+function reglerGruppSant_(nar, medl) {
+  if (nar.typ === 'pa' || nar.typ === 'av') {
+    var med = medl.filter(function (d) { return reglerPa_(d); });
+    if (!med.length) return null;
+    var nagonPa = med.some(function (d) { return d.online && reglerPa_(d).pa; });
+    return nar.typ === 'pa' ? nagonPa : !nagonPa;
+  }
+  var matare = medl.filter(function (d) { return typeof d.powerW === 'number'; });
+  if (!matare.length) return null;
+  var w = matare.reduce(function (a, d) { var s = reglerPa_(d); return a + (d.online && (!s || s.pa) ? d.powerW : 0); }, 0);
+  return nar.typ === 'effekt_over' ? w > nar.w : w < nar.w;
+}
+
 function reglerOmSant_(om, ctx) {
   return om.every(function (o) {
     if (/^pris_/.test(o.typ)) {
@@ -7368,6 +7471,10 @@ function reglerOmSant_(om, ctx) {
     if (o.typ === 'tid_mellan') {
       var f = reglerTidTal_(o.fran), t = reglerTidTal_(o.till), m = ctx.minut;
       return f <= t ? m >= f && m < t : m >= f || m < t; // över midnatt
+    }
+    if (reglerArGrupp_(o.enhet)) {
+      var g = ctx.enheter ? reglerGruppSant_({ typ: o.typ === 'enhet_pa' ? 'pa' : 'av' }, reglerMedlemmar_(o.enhet, ctx.enheter)) : null;
+      return g === true;
     }
     var d = ctx.enheter && ctx.enheter[o.enhet], s = d && d.online ? reglerPa_(d) : null;
     if (!s) return o.typ === 'enhet_av' && d && !d.online;
@@ -7500,7 +7607,7 @@ function reglerGor_(r, tvartom, test, enheter) {
   var ut = [];
   reglerMal_(r, enheter).forEach(function (g) {
     if (g.till === 'blinka') {
-      var vad = g.enhet === REGLER_ALLA_LAMPOR_ ? 'alla lampor' : (enheter[g.enhet] || {}).name;
+      var vad = g.enhet === REGLER_ALLA_LAMPOR_ ? 'alla lampor' : reglerArGrupp_(g.enhet) ? (reglerGrupp_(g.enhet) || { namn: 'gruppen' }).namn : (enheter[g.enhet] || {}).name;
       if (test) { // Testa: tre snabba blinkningar, sedan tänt
         var lampor = reglerBlinkLampor_({ gor: [g] }, enheter);
         for (var i = 0; i < 6; i++) {
@@ -7530,9 +7637,20 @@ function reglerGor_(r, tvartom, test, enheter) {
 /** GÖR-listan med "alla lampor" utbytt mot varje styrbar lampa (blinka behålls som en rad för loggen). */
 function reglerMal_(r, enheter) {
   var ut = [];
+  var sedda = {};
   r.gor.forEach(function (g) {
-    if (g.enhet !== REGLER_ALLA_LAMPOR_ || g.till === 'blinka') { ut.push(g); return; }
-    reglerLampor_(enheter).forEach(function (d) { ut.push({ enhet: d.id, till: g.till }); });
+    if (g.till === 'blinka') { ut.push(g); return; }
+    var lista = g.enhet === REGLER_ALLA_LAMPOR_ ? reglerLampor_(enheter)
+      : reglerArGrupp_(g.enhet) ? reglerMedlemmar_(g.enhet, enheter).filter(function (d) { return d.controllable && reglerPa_(d); })
+      : null;
+    if (!lista) { ut.push(g); return; }
+    lista.forEach(function (d) {
+      if (sedda[d.id]) return;
+      sedda[d.id] = 1;
+      var m = { enhet: d.id, till: g.till };
+      if (g.tillatAv) m.tillatAv = true;
+      ut.push(m);
+    });
   });
   return ut;
 }
@@ -7549,7 +7667,8 @@ function reglerBlinkLampor_(r, enheter) {
   var ids = {}, ut = [];
   r.gor.forEach(function (g) {
     if (g.till !== 'blinka') return;
-    var lista = g.enhet === REGLER_ALLA_LAMPOR_ ? reglerLampor_(enheter) : [enheter[g.enhet]];
+    var lista = g.enhet === REGLER_ALLA_LAMPOR_ ? reglerLampor_(enheter)
+      : reglerArGrupp_(g.enhet) ? reglerMedlemmar_(g.enhet, enheter) : [enheter[g.enhet]];
     lista.forEach(function (d) {
       if (!d || ids[d.id] || !d.controllable || !d.online || NEDIS_LAMP_CATEGORIES_.indexOf(d.category) === -1) return;
       var s = reglerPa_(d);
@@ -7603,6 +7722,7 @@ function reglerBlinkSlut_(r, enheter) {
 
 function reglerNarText_(r, ctx) {
   var n = r.nar, d = ctx.enheter && n.enhet ? ctx.enheter[n.enhet] : null, namn = d ? d.name : 'enheten';
+  if (reglerArGrupp_(n.enhet)) namn = (reglerGrupp_(n.enhet) || { namn: 'gruppen' }).namn;
   if (n.typ === 'pa') return namn + ' slogs på';
   if (n.typ === 'av') return namn + ' stängdes av';
   if (n.typ === 'effekt_over') return namn + ' drar över ' + n.w + ' W';
@@ -7654,6 +7774,10 @@ function reglerOmVarfor_(o, ctx) {
   if (o.typ === 'pris_under') return ore == null ? 'elpriset okänt' : 'elpriset för högt (' + ore + ' öre, gräns ' + o.ore + ')';
   if (o.typ === 'pris_over') return ore == null ? 'elpriset okänt' : 'elpriset för lågt (' + ore + ' öre, gräns ' + o.ore + ')';
   if (o.typ === 'tid_mellan') return 'bara ' + o.fran + '–' + o.till;
+  if (reglerArGrupp_(o.enhet)) {
+    var gn = (reglerGrupp_(o.enhet) || { namn: 'gruppen' }).namn;
+    return o.typ === 'enhet_pa' ? 'allt i ' + gn + ' är av' : 'något i ' + gn + ' är på';
+  }
   var d = ctx.enheter && ctx.enheter[o.enhet], namn = d ? d.name : 'en enhet';
   return namn + (o.typ === 'enhet_pa' ? ' är av' : ' är på');
 }
@@ -8740,7 +8864,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   // Automation (Regler.js, Niklas 2026-12-18): bara ägaren. Reglerna styr bara via nedisSet_ (ikryssade enheter).
   reglerLista: function (params, session) { requireOwner_(session); return reglerLista_(); },
   reglerSpara: function (params, session) { requireOwner_(session); return reglerSpara_(params, session); },
-  reglerTesta: function (params, session) { requireOwner_(session); return reglerTesta_(params, session); }
+  reglerTesta: function (params, session) { requireOwner_(session); return reglerTesta_(params, session); },
+  reglerSparaGrupper: function (params, session) { requireOwner_(session); return reglerSparaGrupper_(params, session); }
 });
 
 function doGet() {
