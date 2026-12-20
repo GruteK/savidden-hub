@@ -918,6 +918,8 @@ html[data-mode="mobile"] .smh-ruta { padding: 10px; }
 .rc-sokrad { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .rc-falt { background: var(--falt); color: var(--text); border: 1px solid var(--meny-kant); border-radius: 12px; padding: 9px 12px; font: 500 14px Inter, sans-serif; }
 .rc-sokrad .rc-falt[type="search"] { flex: 1 1 260px; min-width: 0; }
+.rc-lchf { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: rgb(var(--ink) / .8); cursor: pointer; white-space: nowrap; user-select: none; }
+.rc-lchf input { width: 16px; height: 16px; accent-color: var(--accent, #3CC8B4); margin: 0; }
 .rc-kat { padding: 8px 10px; }
 .rc-knapp { display: inline-flex; align-items: center; border: 1px solid var(--meny-kant); background: rgb(var(--ink) / .05); color: var(--text); border-radius: 12px; padding: 8px 14px; font: 600 13px Inter, sans-serif; text-decoration: none; white-space: nowrap; }
 .rc-knapp:hover { background: rgb(var(--ink) / .1); }
