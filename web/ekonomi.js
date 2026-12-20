@@ -814,7 +814,7 @@
   });
 
   /* ---------- Navigering och filter ---------- */
-  var TITLAR = { eo: 'Ekonomi', eb: 'Budget', et: 'Transaktioner', ek: 'Konton', es: 'Sparande och skatt', ef: 'Företaget', ey: 'Flytt' };
+  var TITLAR = { eo: 'Ekonomi', eb: 'Budget', et: 'Transaktioner', ei: 'Importera kontoutdrag', ek: 'Konton', es: 'Sparande och skatt', ef: 'Företaget', ey: 'Flytt' };
   function visaFlik(vy) {
     var b = document.querySelector('button[data-view="' + vy + '"]'); if (!b) return;
     state.view = vy;
@@ -827,6 +827,11 @@
   }
   $('tabs').addEventListener('click', function (e) { var b = e.target.closest('button[data-view]'); if (b) visaFlik(b.dataset.view); });
   $('tab-flytt').addEventListener('click', function () { visaFlik('ey'); });
+  $('eo-import-knapp').addEventListener('click', function () { visaFlik('ei'); });
+  function renderImportPuff() {
+    var k = importKonton().filter(function (x) { return x.senast && x.senast.d; }), aldst = k.reduce(function (a, x) { return !a || x.senast.d < a.senast.d ? x : a; }, null);
+    $('eo-import-text').textContent = aldst ? 'Äldst importerade konto är ' + kontoEtikett(aldst) + ', senast ' + datum(aldst.senast.d) + '.' : 'Lägg in kontoutdrag från banken.';
+  }
   (function () {
     var start = location.hash.slice(1);
     if (TITLAR[start] && start !== 'eo' && start !== 'ey') visaFlik(start);
@@ -855,10 +860,11 @@
     try {
       ritaFilter();
       var v = state.view;
-      if (v === 'eo' && state.d.trans) { renderOversikt(); renderBudget(); }
+      if (v === 'eo' && state.d.trans) { renderOversikt(); renderBudget(); renderImportPuff(); }
       else if (v === 'et') { renderTrans(); renderRegler(); }
       else if (v === 'eb') { if (!bud.andrad) renderBudgetPlan(); }
-      else if (v === 'ek') { renderKonton(); renderImportSenast(); }
+      else if (v === 'ek') renderKonton();
+      else if (v === 'ei') renderImportSenast();
       else if (v === 'es') { renderSparande(); renderSkatt(); }
       else if (v === 'ef') renderForetag();
       else if (v === 'ey') renderFlytt();
