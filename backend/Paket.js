@@ -20,7 +20,19 @@ var PAKET_BOLAG_ = [
   { namn: 'FedEx', dom: /fedex/i, lank: 'https://www.fedex.com/fedextrack/?trknbr=' }
 ];
 
-var PAKET_SOK_ = 'newer_than:21d {from:postnord from:dhl from:budbee from:instabox from:bring from:schenker from:airmee from:earlybird from:ups from:gls from:fedex}';
+var PAKET_AVS_ = '{from:postnord from:dhl from:budbee from:instabox from:bring from:schenker from:airmee from:earlybird from:ups from:gls from:fedex}';
+
+/**
+ * Hur långt bak mejlen läses (Niklas 2026-12-20: inte gamla paket som redan är klara). Script Property PAKET_FRAN:
+ * "t:<ms>" = från en fast tidpunkt (Från idag i plattans inställningar), "d:<n>" = senaste n dagarna. Förval 21 dagar.
+ */
+function paketFran_() {
+  var v = prop_('PAKET_FRAN') || 'd:21';
+  var m = /^t:(\d+)$/.exec(v);
+  if (m) return { ms: Number(m[1]), q: 'after:' + Math.floor(Number(m[1]) / 1000), v: v };
+  var d = Math.max(1, Math.min(60, Number((/^d:(\d+)$/.exec(v) || [])[1]) || 21));
+  return { ms: Date.now() - d * 86400000, q: 'newer_than:' + d + 'd', v: 'd:' + d };
+}
 
 /** Statusord, starkast först. Ordningen avgör vilken status ett mejl får. */
 var PAKET_STATUS_ = [
@@ -99,8 +111,9 @@ function paketTolka_(msg) {
 
 /** Paket ur mejlen (cache 15 min). Senaste mejlet per paket ger statusen; tidigare mejl fyller i saknade fält. */
 function paketFranMejl_() {
-  return cached_('paket:mejl2', 900, function () {
-    var lista = paketGmail_('messages?maxResults=40&q=' + encodeURIComponent(PAKET_SOK_)).messages || [];
+  var fran = paketFran_();
+  return cached_('paket:mejl3:' + fran.v, 900, function () {
+    var lista = paketGmail_('messages?maxResults=40&q=' + encodeURIComponent(fran.q + ' ' + PAKET_AVS_)).messages || [];
     var per = {};
     lista.forEach(function (m) {
       var p;
@@ -148,7 +161,7 @@ function feedPaket_() {
     return dolda.indexOf(p.id) < 0 && !(p.status === 'levererad' && p.tid < gransTid);
   });
   alla.sort(function (a, b) { return (PAKET_ORDNING_[a.status] - PAKET_ORDNING_[b.status]) || (b.tid - a.tid); });
-  return { lista: alla.slice(0, 30), fel: fel };
+  return { lista: alla.slice(0, 30), fel: fel, fran: paketFran_().v };
 }
 
 /** Launcherns action "paket": lägg till/ta bort spårningsnummer för hand, dölj ett paket. */
@@ -165,6 +178,10 @@ function feedPaketAndra_(params) {
     props.setProperty('PAKET_MANUELLA', JSON.stringify(l.slice(0, 30)));
   } else if (op === 'tabort') {
     props.setProperty('PAKET_MANUELLA', JSON.stringify(paketManuella_().filter(function (m) { return m.nr !== nr; })));
+  } else if (op === 'fran') {
+    // "idag" = från och med nu, annars antal dagar bakåt (1–60).
+    var dagar = String(params.fran || '');
+    props.setProperty('PAKET_FRAN', dagar === 'idag' ? 't:' + Date.now() : 'd:' + Math.max(1, Math.min(60, Number(dagar) || 21)));
   } else if (op === 'dolj') {
     var id = String(params.id || '').slice(0, 60);
     var d = paketDolda_().filter(function (x) { return x !== id; });

@@ -219,7 +219,7 @@ Skriver bara i arket "Recept" (Script Property RECEPT_ARK). Delar feedens takt. 
 Utplockat ur fraktbolagens aviseringsmejl (Gmail, bara läsning, cache 15 min). Mejltexten sparas aldrig.
 Levererade visas i två dygn.
 
-`action: "paket"` (FEED_KEY): `params.op` = `lagg` (`nr`, `namn`, `bolag`), `tabort` (`nr`) eller `dolj` (`id`). Svarar med nya `paket`-blocket.
+`action: "paket"` (FEED_KEY): `params.op` = `lagg` (`nr`, `namn`, `bolag`), `tabort` (`nr`), `dolj` (`id`) eller `fran` (`fran` = "idag" eller antal dagar; blocket svarar med `fran` = "t:<ms>" | "d:<n>"). Svarar med nya `paket`-blocket.
 Kräver att ägaren godkänt Gmail-läsrätten: kör `paketGodkannGmail` i skripteditorn en gång efter uppdateringen.
 ## include "sol" (2026-12-20)
 
