@@ -274,6 +274,7 @@ function login_(username, password, device) {
     created: new Date().toISOString()
   };
   PropertiesService.getScriptProperties().setProperty('SESS_' + sha256Hex_(token).slice(0, 40), JSON.stringify(session));
+  try { capSessions_(); } catch (e) { /* städning får aldrig stoppa inloggningen */ }
   return { token: token, user: user, expires: new Date(session.exp).toISOString() };
 }
 
@@ -331,6 +332,39 @@ function logout_(token) {
     CacheService.getScriptCache().remove(s.key);
   } catch (e) { /* redan utloggad */ }
   return { ok: true };
+}
+
+/**
+ * Varje inloggning skapar en ny SESS_-nyckel, och gamla ligger kvar tills de går ut (SESSION_DAYS_). Det fyllde
+ * Script Properties (över 50 = editorn blir skrivskyddad, 2026-12-20). Behåll därför per användare bara de
+ * SESS_PER_ENHET_ senaste per enhetsnamn och högst SESS_PER_ANVANDARE_ totalt; äldre loggas ut.
+ */
+var SESS_PER_ENHET_ = 2;
+var SESS_PER_ANVANDARE_ = 8;
+function capSessions_() {
+  var props = PropertiesService.getScriptProperties(), all = props.getProperties(), perUser = {}, bort = [];
+  Object.keys(all).forEach(function (k) {
+    if (k.indexOf('SESS_') !== 0) return;
+    var s; try { s = JSON.parse(all[k]); } catch (e) { bort.push(k); return; }
+    var u = sessionUser_(s);
+    (perUser[u] = perUser[u] || []).push({ k: k, device: String(s.device || ''), t: Date.parse(s.created) || (s.exp || 0) - SESSION_DAYS_ * 86400000 });
+  });
+  Object.keys(perUser).forEach(function (u) {
+    var lista = perUser[u].sort(function (a, b) { return b.t - a.t; }), perEnhet = {}, kvar = 0;
+    lista.forEach(function (x) {
+      perEnhet[x.device] = (perEnhet[x.device] || 0) + 1;
+      if (perEnhet[x.device] > SESS_PER_ENHET_ || kvar >= SESS_PER_ANVANDARE_) bort.push(x.k); else kvar++;
+    });
+  });
+  bort.forEach(function (k) { props.deleteProperty(k); });
+  if (bort.length) CacheService.getScriptCache().removeAll(bort);
+  return bort.length;
+}
+
+/** Kör i skripteditorn för att städa direkt (annars sker det vid nästa inloggning och i nattjobbet). */
+function rensaSessioner() {
+  pruneSessions_();
+  Logger.log('Tog bort ' + capSessions_() + ' gamla inloggningar. Script Properties nu: ' + Object.keys(PropertiesService.getScriptProperties().getProperties()).length);
 }
 
 /** Tar bort utgångna enhetsnycklar och nycklar för borttagna användare. Körs av nattjobbet. */
@@ -985,7 +1019,7 @@ function jobBackfillOnce() {
 }
 
 function jobImport() {
-  if (new Date().getHours() === 3) { try { pruneSessions_(); } catch (e) { /* inte kritiskt */ } }
+  if (new Date().getHours() === 3) { try { pruneSessions_(); capSessions_(); } catch (e) { /* inte kritiskt */ } }
   withLock_('import', function () {
     var h = importHourly_(48);
     var d = importDaily_(3);
