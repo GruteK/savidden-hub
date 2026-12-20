@@ -26,7 +26,7 @@ function feedSummary_(params) {
   if (Number(params.v) !== 1) return apiSummary_();
   var include = Array.isArray(params.include) ? params.include : [];
   var opts = {};
-  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny', 'nedis'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
+  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny', 'nedis', 'paket'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
   var data = feedBuildV1_(opts);
   if (params.since && params.since === data.version) return { notModified: true, version: data.version };
   return data;
@@ -99,6 +99,10 @@ function feedBuildV1_(opts) {
   // Smart Life-enheter och deras förbrukning (Nedis.js). Bara läsning; styrning går via action "styr".
   if (opts.nedis) {
     try { out.nedis = feedNedis_(); } catch (e) { out.nedis = null; out.errors = Object.assign(out.errors || {}, { nedis: { code: 'unavailable', message: 'Smart Life svarar inte' } }); }
+  }
+  // Paket på väg (Paket.js), utplockat ur fraktbolagens mejl och manuella spårningsnummer. FEED_PAKET=0 stänger av.
+  if (opts.paket) {
+    try { out.paket = feedPaket_(); } catch (e) { out.paket = null; out.errors = Object.assign(out.errors || {}, { paket: { code: 'unavailable', message: 'Paketen svarar inte' } }); }
   }
   if (opts.month) {
     var sum = function (f) {

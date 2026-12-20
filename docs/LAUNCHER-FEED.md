@@ -211,3 +211,13 @@ Launcherns receptwidget (surfplattan och telefonen). `{ action: "recept", feedKe
 - `op: "spara", url` hämtar sidan (bara https, högst 3 MB) och läser schema.org Recipe (JSON-LD). Samma url igen = uppdateras. Eget recept: `namn, ingredienser, steg, minuter?, portioner?, taggar?`.
 - `op: "favorit", id, on` och `op: "ta_bort", id`.
 Skriver bara i arket "Recept" (Script Property RECEPT_ARK). Delar feedens takt. `FEED_RECEPT=0` stänger av.
+
+## include "paket" och action "paket" (2026-12-20)
+
+`include: ["paket"]` ger `paket: { lista: [...], fel }` (null om FEED_PAKET=0). Varje paket:
+`id, nr, bolag, lank, handlare, namn, status (idag|hamta|pavag|info|levererad), datum, kod, rubrik, tid, kalla (mejl|manuell), manuell`.
+Utplockat ur fraktbolagens aviseringsmejl (Gmail, bara läsning, cache 15 min). Mejltexten sparas aldrig.
+Levererade visas i två dygn.
+
+`action: "paket"` (FEED_KEY): `params.op` = `lagg` (`nr`, `namn`, `bolag`), `tabort` (`nr`) eller `dolj` (`id`). Svarar med nya `paket`-blocket.
+Kräver att ägaren godkänt Gmail-läsrätten: kör `paketGodkannGmail` i skripteditorn en gång efter uppdateringen.
