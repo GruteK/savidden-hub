@@ -7618,7 +7618,7 @@ function reglerNarText_(r, ctx) {
  * Kolumner: ID, NAMN, URL, BILD, MINUTER, PORTIONER, INGREDIENSER (JSON-lista), STEG (JSON-lista),
  * TAGGAR, KÄLLA, SPARAD, FAVORIT, KATEGORI.
  *
- * Sök på ingredienser (Niklas 2026-12-19): op "sok" söker på ICA och Arla med det man har hemma, läser
+ * Sök på ingredienser (Niklas 2026-12-19): op "sok" söker på ICA, Arla, Köket, 56kilo, Tasteline och Zeta med det man har hemma, läser
  * träffarnas receptdata och returnerar dem sorterade efter hur många av ingredienserna som finns med.
  * Inget sparas förrän man trycker Spara (op "spara" med länken). Kategori gissas från receptets
  * recipeCategory (annars namnet) och kan ändras i kortet (op "kategori").
@@ -7768,6 +7768,22 @@ function receptUrl_(url) {
   return mUrl[0].slice(0, 500);
 }
 
+/**
+ * Vissa sajter (56kilo) klistrar ihop flera ingrediensrader: "3 dl grädde2 dl creme fraiche1 pkt saffran".
+ * Delar bara rader där det händer minst två gånger, så vanliga rader lämnas orörda.
+ */
+function receptDela_(lista) {
+  if (!Array.isArray(lista)) return lista;
+  var ut = [];
+  lista.forEach(function (x) {
+    var t = String(x == null ? '' : x);
+    var skarvar = t.match(/[a-zåäöé)][0-9½¼¾]|[a-zåäö][A-ZÅÄÖ]/g) || [];
+    if (skarvar.length < 2) { ut.push(x); return; }
+    t.replace(/([a-zåäöé)])(?=[0-9½¼¾])|([a-zåäö])(?=[A-ZÅÄÖ])/g, '$1$2\n').split('\n').forEach(function (d) { if (d.trim()) ut.push(d.trim()); });
+  });
+  return ut;
+}
+
 /** Gör om sidans receptdata till ett receptobjekt, eller null om sidan saknar receptdata. */
 function receptTolka_(url, html) {
   var r = receptFranHtml_(html);
@@ -7775,14 +7791,16 @@ function receptTolka_(url, html) {
   var yld = Array.isArray(r.recipeYield) ? r.recipeYield[0] : r.recipeYield;
   var kat = [].concat(r.recipeCategory || []);
   var taggar = [].concat(kat, r.recipeCuisine || [], typeof r.keywords === 'string' ? r.keywords.split(',') : (r.keywords || []));
-  var namn = receptText_(r.name, 200) || 'Recept';
+  // Tomt namn i receptdatan (56kilo har det ibland): ta sidans og:title i stället.
+  var og = /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i.exec(html);
+  var namn = receptText_(r.name, 200) || (og ? receptText_(og[1].replace(/&amp;/g, '&').replace(/&#8211;|&ndash;/g, '–').replace(/\s+[-–|]\s+56kilo.*$/i, ''), 200) : '') || 'Recept';
   return {
     namn: namn,
     url: url,
     bild: receptBild_(r.image),
     minuter: receptMinuter_(r.totalTime || r.cookTime || r.prepTime),
     portioner: receptText_(yld, 40),
-    ingredienser: receptLista_(r.recipeIngredient || r.ingredients, 80, 200),
+    ingredienser: receptLista_(receptDela_(r.recipeIngredient || r.ingredients), 80, 200),
     steg: receptLista_(receptSteg_(r.recipeInstructions), 60, 1000),
     taggar: receptLista_(taggar, 12, 40).join(', '),
     kalla: url.replace(/^https:\/\/(www\.)?/, '').split('/')[0],
@@ -7825,18 +7843,53 @@ var RECEPT_SOK_KALLOR_ = {
     re: /href="((?:https:\/\/www\.ica\.se)?\/recept\/[a-z0-9-]+-\d+\/)"/g },
   arla: { namn: 'Arla', bas: 'https://www.arla.se', url: function (q) { return 'https://www.arla.se/recept/?search=' + encodeURIComponent(q); },
     re: /href="((?:https:\/\/www\.arla\.se)?\/recept\/[a-z0-9-]+\/)"/g, utom: /\/recept\/arla-mat-app\/$/ },
+  // Källorna nedan har sök-API:er som svarar med JSON (testat 2026-12-20). lchf = lägg till "lchf" i sökordet.
+  koket: { namn: 'Köket', url: function (q, lchf) { return 'https://www.koket.se/api/search?query=' + encodeURIComponent(lchf ? q + ' lchf' : q); },
+    json: function (d) { return (d.items || []).filter(function (x) { return x.type === 'recipe' && /^\//.test(x.url || ''); })
+      .map(function (x) { return 'https://www.koket.se' + x.url; }); } },
+  s56kilo: { namn: '56kilo', url: function (q) { return 'https://www.56kilo.se/wp-json/wp/v2/search?per_page=12&search=' + encodeURIComponent(q); },
+    json: function (d) { return (Array.isArray(d) ? d : []).filter(function (x) { return x.subtype === 'post'; }).map(function (x) { return x.url; }); } },
+  tasteline: { namn: 'Tasteline', url: function (q) { return 'https://www.tasteline.com/wp-json/wp/v2/search?per_page=12&search=' + encodeURIComponent(q); },
+    json: function (d) { return (Array.isArray(d) ? d : []).map(function (x) { return x.url; }).filter(function (u) { return /^https:\/\/www\.tasteline\.com\/recept\//.test(u || ''); }); } },
+  zeta: { namn: 'Zeta', url: function (q) { return 'https://www.zeta.nu/wp-json/wp/v2/oa_recipe?_fields=link&per_page=12&search=' + encodeURIComponent(q); },
+    json: function (d) { return (Array.isArray(d) ? d : []).map(function (x) { return x.link; }); } },
 };
+var RECEPT_STD_KALLOR_ = ['ica', 'arla', 'koket', 's56kilo', 'tasteline', 'zeta'];
 
-/** Söker på ICA/Arla, returnerar sökträffarnas länkar per källa (i sidornas ordning). */
-function receptSokLankar_(kallor, q, max, fel) {
+/**
+ * LCHF (Niklas 2026-12-20): recept med pasta, ris, potatis, bröd, socker, mjöl m.m. sorteras bort när LCHF är ikryssat.
+ * Kollar varje ord, så sammansättningar som "carnaroliris" och "vetemjöl" fångas. Undantag: blomkålsris,
+ * mandelmjöl, currypasta och liknande.
+ */
+var RECEPT_KH_HELT_ = /^(ris|risoni|risotto|nudl\w*|gnocchi|couscous|bulgur|matvete|tortilla\w*|baguette\w*|panko|havregryn|potatis\w*|majsstärkelse|spaghetti|tagliatelle|penne|fusilli|makaron\w*|lasagne\w*|pasta\w*|bröd\w*|sirap|honung)$/;
+var RECEPT_KH_SLUT_ = /(ris|pasta|bröd|mjöl|socker|potatis|nudlar|spaghetti|makaroner|tortillas?)$/;
+var RECEPT_KH_UTOM_ = /^((blomkåls|broccoli)ris|(mandel|kokos|fiber|lupin|psyllium|sesam|chia)mjöl|(curry|chili|miso|tomat|anjovis|tryffel|wasabi|harissa|vitlöks|ingefärs|räk|krydd|oliv|sesam|jordnöts|mandel|sardell)pasta|pris|kris|paris|sockerfri)$/;
+function receptKolhydrater_(rad) {
+  var ord = String(rad).toLowerCase().split(/[^a-zåäöéüè]+/);
+  for (var i = 0; i < ord.length; i++) {
+    var w = ord[i];
+    if (w.length < 3 || RECEPT_KH_UTOM_.test(w)) continue;
+    if (RECEPT_KH_HELT_.test(w) || RECEPT_KH_SLUT_.test(w)) return w;
+  }
+  return '';
+}
+
+/** Söker på receptsajterna, returnerar sökträffarnas länkar per källa (i sidornas ordning). */
+function receptSokLankar_(kallor, q, max, fel, lchf) {
   var svar = UrlFetchApp.fetchAll(kallor.map(function (k) {
-    return { url: RECEPT_SOK_KALLOR_[k].url(q), muteHttpExceptions: true, followRedirects: true, headers: RECEPT_UA_ };
+    return { url: RECEPT_SOK_KALLOR_[k].url(q, lchf), muteHttpExceptions: true, followRedirects: true, headers: RECEPT_UA_ };
   }));
   var ut = {};
   svar.forEach(function (res, i) {
     var k = kallor[i], kd = RECEPT_SOK_KALLOR_[k];
     ut[k] = [];
     if (res.getResponseCode() !== 200) { fel.push(kd.namn + ' svarade ' + res.getResponseCode()); return; }
+    if (kd.json) {
+      var lista = [];
+      try { lista = kd.json(JSON.parse(res.getContentText())); } catch (e) { fel.push(kd.namn + ' gav ett oväntat svar'); }
+      lista.forEach(function (u) { if (/^https:\/\//.test(u || '') && ut[k].length < max && ut[k].indexOf(u) === -1) ut[k].push(u); });
+      return;
+    }
     var html = res.getContentText(), m;
     kd.re.lastIndex = 0;
     while ((m = kd.re.exec(html)) !== null && ut[k].length < max) {
@@ -7885,21 +7938,22 @@ function receptTackt_(p, ord) {
 function receptSok_(params, sparade) {
   var ord = receptOrd_(params.ingredienser);
   if (!ord.length) throw httpError_(400, 'Skriv minst en ingrediens');
-  var kallor = (Array.isArray(params.kallor) ? params.kallor : ['ica', 'arla']).filter(function (k) { return RECEPT_SOK_KALLOR_[k]; });
-  if (!kallor.length) kallor = ['ica', 'arla'];
+  var kallor = (Array.isArray(params.kallor) ? params.kallor : RECEPT_STD_KALLOR_).filter(function (k) { return RECEPT_SOK_KALLOR_[k]; });
+  if (!kallor.length) kallor = RECEPT_STD_KALLOR_;
+  var lchf = params.lchf === true || params.lchf === 1 || params.lchf === '1' || params.lchf === 'true';
   var arRavara = function (w) { return RECEPT_RAVAROR_.some(function (p) { return w.indexOf(p) !== -1; }); };
   var huvud = ord.filter(arRavara);
   var ordning = huvud.concat(ord.filter(function (w) { return !arRavara(w); }));
   var fel = [];
-  var lankar = receptSokLankar_(kallor, ordning.slice(0, huvud.length ? 2 : 3).join(' '), 8, fel);
+  var lankar = receptSokLankar_(kallor, ordning.slice(0, huvud.length ? 2 : 3).join(' '), 8, fel, lchf);
   var fa = kallor.filter(function (k) { return lankar[k].length < 4; });
   if (fa.length && ordning.length > 1) {
-    var extra = receptSokLankar_(fa, ordning[0], 8, []);
+    var extra = receptSokLankar_(fa, ordning[0], 8, [], lchf);
     fa.forEach(function (k) { extra[k].forEach(function (u) { if (lankar[k].indexOf(u) === -1) lankar[k].push(u); }); });
   }
-  // Varva källorna så att båda syns, högst 12 sidor.
-  var urls = [];
-  for (var i = 0; urls.length < 12 && i < 16; i++) kallor.forEach(function (k) { if (lankar[k][i] && urls.length < 12) urls.push(lankar[k][i]); });
+  // Varva källorna så att alla syns, högst 18 sidor (24 med LCHF, eftersom en del sorteras bort).
+  var maxSidor = lchf ? 24 : 18, urls = [];
+  for (var i = 0; urls.length < maxSidor && i < 16; i++) kallor.forEach(function (k) { if (lankar[k][i] && urls.length < maxSidor) urls.push(lankar[k][i]); });
   var sidor = urls.length ? UrlFetchApp.fetchAll(urls.map(function (u) { return { url: u, muteHttpExceptions: true, followRedirects: true, headers: RECEPT_UA_ }; })) : [];
   var traffar = [];
   sidor.forEach(function (res, i) {
@@ -7908,6 +7962,7 @@ function receptSok_(params, sparade) {
     if (!r) return;
     r.matchar = ord.filter(function (w) { return r.ingredienser.some(function (rad) { return receptHar_(rad, w); }); });
     if (!r.matchar.length) return;
+    if (lchf && r.ingredienser.some(receptKolhydrater_)) return;
     r.antal = ord.length;
     r.saknas = receptRavaror_(r.ingredienser).filter(function (p) { return !receptTackt_(p, ord); })
       .filter(function (p, j, a) { return !a.some(function (q) { return q !== p && q.indexOf(p) !== -1; }); }); // "korv" bort om "falukorv"
@@ -7921,14 +7976,14 @@ function receptSok_(params, sparade) {
       (b.matchar.length - a.matchar.length) || (a.ingredienser.length - b.ingredienser.length);
   });
   traffar.forEach(function (r) { delete r.huvud; });
-  return { traffar: traffar, ingredienser: ord, fel: fel };
+  return { traffar: traffar, ingredienser: ord, fel: fel, lchf: lchf };
 }
 
 /**
  * params.op:
  *  - "lista": alla sparade recept (nyast först).
  *  - "spara": { url } eller { namn, ingredienser, steg } för ett eget recept. Samma länk två gånger = uppdateras.
- *  - "sok": { ingredienser: [..] eller "a, b, c", kallor?: ["ica","arla"] } -> { traffar: [recept + matchar, antal, saknas (huvudråvaror man inte har), sparad], ingredienser, fel }.
+ *  - "sok": { ingredienser: [..] eller "a, b, c", kallor?: ["ica","arla","koket","s56kilo","tasteline","zeta"], lchf?: true } -> { traffar: [recept + matchar, antal, saknas (huvudråvaror man inte har), sparad], ingredienser, fel }.
  *  - "kategori": { id, kategori } (en av RECEPT_KATEGORIER_)
  *  - "favorit": { id, on }
  *  - "ta_bort": { id }
