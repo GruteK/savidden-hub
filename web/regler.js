@@ -17,7 +17,16 @@
     ['brand', 'larmar']
   ];
   var ALLA_LAMPOR = '*lampor';
-  var OM = [['pris_under', 'Elpriset är under'], ['pris_over', 'Elpriset är över'], ['tid_mellan', 'Tiden är mellan'], ['enhet_pa', 'Enhet är på'], ['enhet_av', 'Enhet är av']];
+  var OM = [['pris_under', 'Elpriset är under'], ['pris_over', 'Elpriset är över'], ['tid_mellan', 'Tiden är mellan'], ['enhet_pa', 'Enhet är på'], ['enhet_av', 'Enhet är av'],
+    ['effekt_over', 'Enhet drar mer än'], ['effekt_under', 'Enhet drar mindre än'], ['dagar', 'Veckodag är']];
+  var DAGAR = ['', 'Mån', 'Tis', 'Ons', 'Tor', 'Fre', 'Lör', 'Sön'];
+  function dagText(d) {
+    var k = d.slice().sort().join(',');
+    if (k === '6,7') return 'helger';
+    if (k === '1,2,3,4,5') return 'vardagar';
+    return d.slice().sort().map(function (x) { return DAGAR[x].toLowerCase(); }).join(', ');
+  }
+  function mattar(d) { return typeof d.powerW === 'number'; }
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function kort(id) { return document.querySelector('[data-view="regler"] > .kort[data-id="' + id + '"] .rg'); }
@@ -70,6 +79,10 @@
 
   /* ---------- Text för en regel ---------- */
   function narText(n) {
+    var t = narText0(n);
+    return n.min ? t + ' i ' + n.min + ' min' : t;
+  }
+  function narText0(n) {
     if (n.typ === 'pa' && arGrupp(n.enhet)) return 'något i ' + namn(n.enhet) + ' slås på';
     if (n.typ === 'av' && arGrupp(n.enhet)) return 'allt i ' + namn(n.enhet) + ' är av';
     if (n.typ === 'pa') return namn(n.enhet) + ' slås på';
@@ -85,6 +98,9 @@
     if (o.typ === 'pris_under') return 'elpriset är under ' + tal(o.ore) + ' öre';
     if (o.typ === 'pris_over') return 'elpriset är över ' + tal(o.ore) + ' öre';
     if (o.typ === 'tid_mellan') return 'klockan är ' + o.fran + '–' + o.till;
+    if (o.typ === 'dagar') return 'det är ' + dagText(o.dagar || []);
+    if (o.typ === 'effekt_over') return namn(o.enhet) + ' drar mer än ' + o.w + ' W';
+    if (o.typ === 'effekt_under') return namn(o.enhet) + ' drar mindre än ' + o.w + ' W';
     if (arGrupp(o.enhet)) return o.typ === 'enhet_pa' ? 'något i ' + namn(o.enhet) + ' är på' : 'allt i ' + namn(o.enhet) + ' är av';
     return namn(o.enhet) + ' är ' + (o.typ === 'enhet_pa' ? 'på' : 'av');
   }
@@ -432,6 +448,13 @@
     }
     nar.appendChild(typVal);
     if (/^effekt_/.test(n.typ)) { nar.appendChild(falt('number', n.w, function (v) { n.w = Number(v); }, { min: '0', max: '4000', step: '1' })); nar.appendChild(el('span', 'rg-enhet', 'W')); }
+    if (/^(pa|av|effekt_)/.test(n.typ)) {
+      // "i minst N minuter" (Niklas 2026-12-20): tomt = direkt
+      nar.appendChild(el('span', 'rg-enhet', 'i minst'));
+      nar.appendChild(falt('number', n.min || '', function (v) { var m = Math.round(Number(v)); if (m > 0) n.min = m; else delete n.min; },
+        { min: '0', max: '240', step: '1', placeholder: '0', title: 'Hur länge det ska ha stämt innan regeln körs. Tomt eller 0 = direkt.' }));
+      nar.appendChild(el('span', 'rg-enhet', 'min'));
+    }
     if (/^pris_/.test(n.typ)) { nar.appendChild(falt('number', n.ore, function (v) { n.ore = Number(v); }, { min: '-500', max: '2000', step: '1' })); nar.appendChild(el('span', 'rg-enhet', 'öre/kWh')); }
     if (n.typ === 'klockan') nar.appendChild(falt('time', n.tid, function (v) { n.tid = v; }));
     box.appendChild(nar);
@@ -451,6 +474,8 @@
         if (/^pris_/.test(v)) ny_.ore = o.ore != null ? o.ore : 180;
         if (v === 'tid_mellan') { ny_.fran = '06:00'; ny_.till = '23:00'; }
         if (/^enhet_/.test(v)) ny_.enhet = o.enhet || (alla()[0] || {}).id || '';
+        if (v === 'dagar') ny_.dagar = [6, 7];
+        if (/^effekt_/.test(v)) { ny_.enhet = o.enhet && (arGrupp(o.enhet) || mattar(enhet(o.enhet) || {})) ? o.enhet : (matbara()[0] || {}).id || ''; ny_.w = 10; }
         r.om[i] = ny_; rita();
       }));
       if (/^pris_/.test(o.typ)) { rad.appendChild(falt('number', o.ore, function (v) { o.ore = Number(v); }, { min: '-500', max: '2000', step: '1' })); rad.appendChild(el('span', 'rg-enhet', 'öre/kWh')); }
@@ -460,6 +485,31 @@
         rad.appendChild(falt('time', o.till, function (v) { o.till = v; }));
       }
       if (/^enhet_/.test(o.typ)) rad.appendChild(enhetsVal(alla(), o.enhet, function (v) { o.enhet = v; rita(); }, harNagon(harPaAv)));
+      if (o.typ === 'dagar') {
+        // Alla dagar valbara (Niklas 2026-12-20) + genvägar Vardag och Helg
+        var dg = el('div', 'rg-dagar');
+        [1, 2, 3, 4, 5, 6, 7].forEach(function (x) {
+          var b = el('button', 'rg-dag' + (o.dagar.indexOf(x) !== -1 ? ' vald' : ''), DAGAR[x]); b.type = 'button';
+          b.setAttribute('aria-pressed', String(o.dagar.indexOf(x) !== -1));
+          b.addEventListener('click', function () {
+            var i = o.dagar.indexOf(x);
+            if (i === -1) o.dagar.push(x); else o.dagar.splice(i, 1);
+            o.dagar.sort(); rita();
+          });
+          dg.appendChild(b);
+        });
+        [['Vardag', [1, 2, 3, 4, 5]], ['Helg', [6, 7]]].forEach(function (p) {
+          var b = el('button', 'knapp rg-bort', p[0]); b.type = 'button';
+          b.addEventListener('click', function () { o.dagar = p[1].slice(); rita(); });
+          dg.appendChild(b);
+        });
+        rad.appendChild(dg);
+      }
+      if (/^effekt_/.test(o.typ)) {
+        rad.appendChild(enhetsVal(matbara(), o.enhet, function (v) { o.enhet = v; rita(); }, harNagon(mattar)));
+        rad.appendChild(falt('number', o.w, function (v) { o.w = Number(v); }, { min: '0', max: '4000', step: '1' }));
+        rad.appendChild(el('span', 'rg-enhet', 'W'));
+      }
       var x = el('button', 'knapp rg-bort', '×'); x.type = 'button'; x.title = 'Ta bort villkoret';
       x.addEventListener('click', function () { r.om.splice(i, 1); rita(); });
       rad.appendChild(x);

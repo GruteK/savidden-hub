@@ -1198,3 +1198,6 @@ html[data-tema="dyn"] .rc-dlg { background: rgba(16,16,22,.94); }
 .rg-gruta { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--meny-kant); background: rgb(var(--ink) / .03); cursor: pointer; font-size: .9em; min-width: 0; transition: border-color .2s, background .2s; }
 .rg-gruta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rg-gruta.vald { border-color: color-mix(in oklab, var(--cheap) 55%, var(--meny-kant)); background: color-mix(in oklab, var(--cheap) 9%, transparent); }
+.rg-dagar { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.rg-dag { min-width: 3.1em; padding: 6px 8px; border-radius: 9px; border: 1px solid var(--meny-kant); background: rgb(var(--ink) / .03); color: var(--dov); font: 600 12px Inter, sans-serif; transition: border-color .2s, background .2s, color .2s; }
+.rg-dag.vald { color: var(--stark); border-color: color-mix(in oklab, var(--solar) 60%, var(--meny-kant)); background: color-mix(in oklab, var(--solar) 14%, transparent); }
