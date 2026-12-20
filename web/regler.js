@@ -7,6 +7,7 @@
   'use strict';
   var C, vy = null, agareNu = false, data = null, enheter = [], fel = null, hamtar = false, senast = 0, timer = null;
   var redigerar = null; // regel som redigeras (kopia), eller null
+  var gredigerar = null; // grupp som redigeras (kopia), eller null
   var sparar = false, testar = {};
   var LAMPOR = ['dj', 'dd', 'xdd', 'fwd', 'dc', 'tyndj', 'tgq', 'tgkg', 'gyd', 'sxd'];
 
@@ -21,7 +22,16 @@
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function kort(id) { return document.querySelector('[data-view="regler"] > .kort[data-id="' + id + '"] .rg'); }
   function enhet(id) { return enheter.filter(function (d) { return d.id === id; })[0] || null; }
-  function namn(id) { if (id === ALLA_LAMPOR) return 'alla lampor'; var d = enhet(id); return d ? d.name : 'okänd enhet'; }
+  function namn(id) {
+    if (id === ALLA_LAMPOR) return 'alla lampor';
+    if (arGrupp(id)) { var g = grupp(id); return g ? g.namn : 'okänd grupp'; }
+    var d = enhet(id); return d ? d.name : 'okänd enhet';
+  }
+  /* Egna grupper (kortet Grupper, Niklas 2026-12-20). I reglerna skrivs en grupp som "g:<id>". */
+  function grupper() { return data && Array.isArray(data.grupper) ? data.grupper : []; }
+  function arGrupp(id) { return /^g:/.test(String(id || '')); }
+  function grupp(id) { var g = String(id).slice(2); return grupper().filter(function (x) { return x.id === g; })[0] || null; }
+  function medlemmar(g) { return (g.enheter || []).map(enhet).filter(Boolean); }
   function arBrand(d) { var s = d.status || {}; return d.category === 'ywbj' || 'smoke_sensor_status' in s || 'smoke_sensor_state' in s; }
   function brandvarnare() { return enheter.filter(arBrand); }
   function arLampa(d) { return !!d && LAMPOR.indexOf(d.category) !== -1; }
@@ -60,6 +70,8 @@
 
   /* ---------- Text för en regel ---------- */
   function narText(n) {
+    if (n.typ === 'pa' && arGrupp(n.enhet)) return 'något i ' + namn(n.enhet) + ' slås på';
+    if (n.typ === 'av' && arGrupp(n.enhet)) return 'allt i ' + namn(n.enhet) + ' är av';
     if (n.typ === 'pa') return namn(n.enhet) + ' slås på';
     if (n.typ === 'av') return namn(n.enhet) + ' stängs av';
     if (n.typ === 'effekt_over') return namn(n.enhet) + ' drar mer än ' + n.w + ' W';
@@ -73,6 +85,7 @@
     if (o.typ === 'pris_under') return 'elpriset är under ' + tal(o.ore) + ' öre';
     if (o.typ === 'pris_over') return 'elpriset är över ' + tal(o.ore) + ' öre';
     if (o.typ === 'tid_mellan') return 'klockan är ' + o.fran + '–' + o.till;
+    if (arGrupp(o.enhet)) return o.typ === 'enhet_pa' ? 'något i ' + namn(o.enhet) + ' är på' : 'allt i ' + namn(o.enhet) + ' är av';
     return namn(o.enhet) + ' är ' + (o.typ === 'enhet_pa' ? 'på' : 'av');
   }
   function gorText(g) { return (g.till === 'av' ? 'stäng av ' : g.till === 'blinka' ? 'blinka ' : 'slå på ') + namn(g.enhet); }
@@ -91,7 +104,7 @@
   /* ---------- Rita ---------- */
   function rita() {
     if (vy !== 'regler') return;
-    try { ritaRegler(); ritaLogg(); } catch (e) { console.warn('Automation:', e); }
+    try { ritaRegler(); ritaGrupper(); ritaLogg(); } catch (e) { console.warn('Automation:', e); }
     if (window.HubKort) HubKort.layout('regler');
   }
 
@@ -125,7 +138,7 @@
     knappar.appendChild(ny);
     topp.appendChild(knappar);
     ut.push(topp);
-    if (fel) { var f = el('p', 'error', fel); f.setAttribute('role', 'alert'); ut.push(f); }
+    if (fel && !gredigerar) { var f = el('p', 'error', fel); f.setAttribute('role', 'alert'); ut.push(f); }
     if (!data && hamtar) ut.push(el('p', 'muted', 'Hämtar reglerna…'));
     if (redigerar && !regler().some(function (r) { return r.id === redigerar.id; })) ut.push(editor());
     regler().forEach(function (r) { ut.push(redigerar && redigerar.id === r.id ? editor() : regelRad(r)); });
@@ -205,6 +218,134 @@
     h.replaceChildren(ul);
   }
 
+  /* ---------- Kortet Grupper ---------- */
+  function anvandI(g) {
+    var ref = 'g:' + g.id;
+    return regler().filter(function (r) {
+      return [r.nar.enhet].concat(r.om.map(function (o) { return o.enhet; }), r.gor.map(function (x) { return x.enhet; })).indexOf(ref) !== -1;
+    });
+  }
+  function sparaGrupper(lista, klar) {
+    sparar = true; fel = null; rita();
+    C.api('reglerSparaGrupper', { grupper: lista }).then(function (svar) {
+      data = svar; sparar = false; if (klar) klar(); rita();
+    }, function (e) { sparar = false; fel = e && e.message || 'Kunde inte spara grupperna'; rita(); });
+  }
+  function ritaGrupper() {
+    var h = kort('grupper');
+    if (!h) return;
+    var ut = [];
+    var topp = el('div', 'rg-topp');
+    topp.appendChild(el('span', 'muted small', 'Samla enheter i egna grupper och välj dem i reglerna, bredvid de enskilda enheterna.'));
+    var ny = el('button', 'knapp prim', '+ Ny grupp'); ny.type = 'button';
+    ny.disabled = !!gredigerar || sparar || !data;
+    ny.addEventListener('click', function () { gredigerar = { id: nyttId().slice(0, 14), namn: '', enheter: [], ny: true }; rita(); });
+    topp.appendChild(ny);
+    ut.push(topp);
+    if (gredigerar && gredigerar.ny) ut.push(gruppEditor());
+    grupper().forEach(function (g) {
+      if (gredigerar && gredigerar.id === g.id) { ut.push(gruppEditor()); return; }
+      var rad = el('div', 'rg-grupp');
+      var huvud = el('div', 'rg-huvud');
+      var nm = el('div', 'rg-namn'); nm.appendChild(el('b', null, g.namn));
+      var anv = anvandI(g);
+      nm.appendChild(el('span', 'muted small', g.enheter.length + ' enheter' + (anv.length ? ' · används i ' + anv.length + (anv.length === 1 ? ' regel' : ' regler') : '')));
+      huvud.appendChild(nm);
+      var red = el('button', 'knapp', 'Ändra'); red.type = 'button'; red.disabled = !!gredigerar || sparar;
+      red.addEventListener('click', function () { gredigerar = JSON.parse(JSON.stringify(g)); rita(); });
+      huvud.appendChild(red);
+      rad.appendChild(huvud);
+      var chips = el('div', 'rg-mening');
+      g.enheter.forEach(function (id) { chips.appendChild(el('span', 'rg-del', namn(id))); });
+      rad.appendChild(chips);
+      ut.push(rad);
+    });
+    if (data && !grupper().length && !gredigerar) ut.push(el('p', 'muted', 'Inga grupper än. Exempel: "Lampor nere" med alla lampor på nedervåningen.'));
+    h.replaceChildren.apply(h, ut);
+  }
+  var GRUPP_TYPER = [
+    ['Belysning', function (d) { return arLampa(d); }],
+    ['Stickproppar & brytare', function (d) { return !arLampa(d) && harPaAv(d); }],
+    ['Brandvarnare', arBrand],
+    ['Övrigt', function (d) { return !arLampa(d) && !harPaAv(d) && !arBrand(d); }]
+  ];
+  function gruppEditor() {
+    var g = gredigerar;
+    var box = el('form', 'rg-editor');
+    box.addEventListener('submit', function (e) { e.preventDefault(); sparaGrupp(); });
+    var namnRad = el('div', 'rg-rad');
+    namnRad.appendChild(el('label', 'rg-etikett', 'Namn'));
+    namnRad.appendChild(falt('text', g.namn, function (v) { g.namn = v; }, { maxlength: '40', placeholder: 't.ex. Lampor nere' }));
+    box.appendChild(namnRad);
+    var synliga = enheter.filter(function (d) { return !d.hidden || g.enheter.indexOf(d.id) !== -1; });
+    GRUPP_TYPER.forEach(function (t) {
+      var lista = synliga.filter(t[1]).sort(function (a, b) { return a.name.localeCompare(b.name, 'sv'); });
+      if (!lista.length) return;
+      var sek = el('div', 'rg-gsek');
+      var rubrik = el('div', 'rg-grubrik');
+      rubrik.appendChild(el('span', 'rg-etikett', t[0].toUpperCase()));
+      var alla_ = el('button', 'knapp rg-bort', 'Alla'); alla_.type = 'button';
+      alla_.addEventListener('click', function () {
+        var allaValda = lista.every(function (d) { return g.enheter.indexOf(d.id) !== -1; });
+        lista.forEach(function (d) {
+          var i = g.enheter.indexOf(d.id);
+          if (allaValda && i !== -1) g.enheter.splice(i, 1);
+          if (!allaValda && i === -1) g.enheter.push(d.id);
+        });
+        rita();
+      });
+      rubrik.appendChild(alla_);
+      sek.appendChild(rubrik);
+      var rut = el('div', 'rg-gval');
+      lista.forEach(function (d) {
+        var lbl = el('label', 'rg-gruta' + (g.enheter.indexOf(d.id) !== -1 ? ' vald' : ''));
+        var cb = el('input'); cb.type = 'checkbox'; cb.checked = g.enheter.indexOf(d.id) !== -1;
+        cb.addEventListener('change', function () {
+          var i = g.enheter.indexOf(d.id);
+          if (cb.checked && i === -1) g.enheter.push(d.id);
+          if (!cb.checked && i !== -1) g.enheter.splice(i, 1);
+          lbl.classList.toggle('vald', cb.checked);
+        });
+        lbl.appendChild(cb);
+        lbl.appendChild(el('span', null, d.name + (d.online ? '' : ' (offline)')));
+        if (harPaAv(d) && !d.controllable && !arBrand(d)) lbl.title = 'Inte ikryssad under Styr: kan utlösa regler men styrs inte';
+        rut.appendChild(lbl);
+      });
+      sek.appendChild(rut);
+      box.appendChild(sek);
+    });
+    var fot = el('div', 'rg-fot');
+    var sp = el('button', 'knapp prim', sparar ? 'Sparar…' : 'Spara'); sp.type = 'submit'; sp.disabled = sparar;
+    var av = el('button', 'knapp', 'Avbryt'); av.type = 'button';
+    av.addEventListener('click', function () { gredigerar = null; fel = null; rita(); });
+    fot.appendChild(sp); fot.appendChild(av);
+    if (!g.ny) {
+      var anv = anvandI(g);
+      var tb = el('button', 'knapp fara', 'Ta bort gruppen'); tb.type = 'button';
+      if (anv.length) { tb.disabled = true; tb.title = 'Används i ' + anv.map(function (r) { return r.namn; }).join(', ') + '. Ändra reglerna först.'; }
+      tb.addEventListener('click', function () {
+        if (tb.dataset.bekrafta) { sparaGrupper(grupper().filter(function (x) { return x.id !== g.id; }), function () { gredigerar = null; }); return; }
+        tb.dataset.bekrafta = '1'; tb.textContent = 'Klicka igen för att ta bort';
+        setTimeout(function () { delete tb.dataset.bekrafta; tb.textContent = 'Ta bort gruppen'; }, 4000);
+      });
+      fot.appendChild(tb);
+    }
+    box.appendChild(fot);
+    if (fel) { var f = el('p', 'error', fel); f.setAttribute('role', 'alert'); box.appendChild(f); }
+    return box;
+  }
+  function sparaGrupp() {
+    var g = gredigerar;
+    fel = null;
+    if (!g.namn.trim()) { fel = 'Ge gruppen ett namn.'; rita(); return; }
+    if (!g.enheter.length) { fel = 'Välj minst en enhet.'; rita(); return; }
+    var ren = { id: g.id, namn: g.namn.trim().slice(0, 40), enheter: g.enheter.slice() };
+    var lista = grupper().some(function (x) { return x.id === g.id; })
+      ? grupper().map(function (x) { return x.id === g.id ? ren : x; })
+      : grupper().concat([ren]);
+    sparaGrupper(lista, function () { gredigerar = null; });
+  }
+
   /* ---------- Redigera ---------- */
   function tomRegel() {
     var s = styrbara()[0];
@@ -235,11 +376,26 @@
     i.addEventListener('input', function () { onChange(i.value); });
     return i;
   }
-  function enhetsVal(lista, varde, onChange) {
-    var alt = lista.map(function (d) { return [d.id, d.name + (d.online ? '' : ' (offline)')]; });
-    if (varde && varde !== ALLA_LAMPOR && !lista.some(function (d) { return d.id === varde; })) alt.unshift([varde, namn(varde)]);
-    return valj(alt, varde, onChange, 'Välj enhet…');
+  /* Enheter att välja bland, med egna grupper överst. gruppOk(medlemmar) avgör vilka grupper som passar. */
+  function enhetsVal(lista, varde, onChange, gruppOk, tomText) {
+    var s = el('select', 'rg-falt');
+    var o0 = el('option', null, tomText || 'Välj enhet eller grupp…'); o0.value = tomText ? '' : ''; s.appendChild(o0);
+    var opt = function (parent, v, text) { var o = el('option', null, text); o.value = v; if (String(v) === String(varde)) o.selected = true; parent.appendChild(o); };
+    var gr = grupper().filter(function (g) { return !gruppOk || gruppOk(medlemmar(g)); });
+    if (varde && arGrupp(varde) && !gr.some(function (g) { return 'g:' + g.id === varde; })) opt(s, varde, namn(varde));
+    if (varde && varde !== ALLA_LAMPOR && !arGrupp(varde) && !lista.some(function (d) { return d.id === varde; })) opt(s, varde, namn(varde));
+    if (gr.length) {
+      var og = el('optgroup'); og.label = 'Grupper';
+      gr.forEach(function (g) { opt(og, 'g:' + g.id, g.namn + ' (' + g.enheter.length + ')'); });
+      s.appendChild(og);
+    }
+    var oe = el('optgroup'); oe.label = 'Enheter';
+    lista.forEach(function (d) { opt(oe, d.id, d.name + (d.online ? '' : ' (offline)')); });
+    s.appendChild(oe);
+    s.addEventListener('change', function () { onChange(s.value); });
+    return s;
   }
+  function harNagon(f) { return function (m) { return m.some(f); }; }
   function editor() {
     var r = redigerar;
     var box = el('form', 'rg-editor');
@@ -267,10 +423,13 @@
       rita();
     });
     if (n.typ === 'brand') {
-      nar.appendChild(valj([['', 'Vilken brandvarnare som helst']].concat(brandvarnare().map(function (d) { return [d.id, d.name + (d.online ? '' : ' (offline)')]; })),
-        n.enhet || '', function (v) { n.enhet = v; }));
+      nar.appendChild(enhetsVal(brandvarnare(), n.enhet || '', function (v) { n.enhet = v; }, harNagon(arBrand), 'Vilken brandvarnare som helst'));
     }
-    if (enhetsTyp) nar.appendChild(enhetsVal(/^effekt_/.test(n.typ) ? matbara() : alla(), n.enhet, function (v) { n.enhet = v; rita(); }));
+    if (enhetsTyp) {
+      var eff = /^effekt_/.test(n.typ);
+      nar.appendChild(enhetsVal(eff ? matbara() : alla(), n.enhet, function (v) { n.enhet = v; rita(); },
+        harNagon(eff ? function (d) { return typeof d.powerW === 'number'; } : harPaAv)));
+    }
     nar.appendChild(typVal);
     if (/^effekt_/.test(n.typ)) { nar.appendChild(falt('number', n.w, function (v) { n.w = Number(v); }, { min: '0', max: '4000', step: '1' })); nar.appendChild(el('span', 'rg-enhet', 'W')); }
     if (/^pris_/.test(n.typ)) { nar.appendChild(falt('number', n.ore, function (v) { n.ore = Number(v); }, { min: '-500', max: '2000', step: '1' })); nar.appendChild(el('span', 'rg-enhet', 'öre/kWh')); }
@@ -300,7 +459,7 @@
         rad.appendChild(el('span', 'rg-enhet', '–'));
         rad.appendChild(falt('time', o.till, function (v) { o.till = v; }));
       }
-      if (/^enhet_/.test(o.typ)) rad.appendChild(enhetsVal(alla(), o.enhet, function (v) { o.enhet = v; }));
+      if (/^enhet_/.test(o.typ)) rad.appendChild(enhetsVal(alla(), o.enhet, function (v) { o.enhet = v; rita(); }, harNagon(harPaAv)));
       var x = el('button', 'knapp rg-bort', '×'); x.type = 'button'; x.title = 'Ta bort villkoret';
       x.addEventListener('click', function () { r.om.splice(i, 1); rita(); });
       rad.appendChild(x);
@@ -324,7 +483,8 @@
         rita();
       }));
       var mal = g.till === 'blinka' ? styrbara().filter(arLampa) : styrbara();
-      var ev = enhetsVal(mal, g.enhet, function (v) { g.enhet = v; delete g.tillatAv; rita(); });
+      var ev = enhetsVal(mal, g.enhet, function (v) { g.enhet = v; delete g.tillatAv; rita(); },
+        harNagon(function (d) { return d.controllable && harPaAv(d) && (g.till !== 'blinka' || arLampa(d)); }));
       if (g.till !== 'av') {
         var oa = el('option', null, 'Alla styrbara lampor (' + styrbara().filter(arLampa).length + ' st)'); oa.value = ALLA_LAMPOR;
         if (g.enhet === ALLA_LAMPOR) oa.selected = true;
@@ -338,13 +498,20 @@
       }
       box.appendChild(rad);
       var d = enhet(g.enhet);
-      if (arUttag(d) && (g.till === 'av' || r.aterstall)) {
+      var proppar = arGrupp(g.enhet) ? medlemmar(grupp(g.enhet) || {}).filter(function (x) { return x.controllable && arUttag(x); })
+        : arUttag(d) ? [d] : [];
+      if (proppar.length && (g.till === 'av' || r.aterstall)) {
         var lbl = el('label', 'rg-varning');
         var cb = el('input'); cb.type = 'checkbox'; cb.checked = !!g.tillatAv;
         cb.addEventListener('change', function () { g.tillatAv = cb.checked; });
         lbl.appendChild(cb);
-        lbl.appendChild(document.createTextNode(' Regeln får stänga av ' + d.name + '. Kontrollera att den inte sitter på frysar eller värme.'));
+        lbl.appendChild(document.createTextNode(' Regeln får stänga av ' + proppar.map(function (x) { return x.name; }).join(', ') +
+          '. Kontrollera att ' + (proppar.length > 1 ? 'de' : 'den') + ' inte sitter på frysar eller värme.'));
         box.appendChild(lbl);
+      }
+      if (arGrupp(g.enhet)) {
+        var gg = grupp(g.enhet), ej = gg ? medlemmar(gg).filter(function (x) { return harPaAv(x) && !x.controllable; }) : [];
+        if (ej.length) box.appendChild(el('p', 'muted small rg-tips', 'Hoppar över ' + ej.map(function (x) { return x.name; }).join(', ') + ' (inte ikryssade under Styr).'));
       }
     });
     if (r.gor.length < 4) {
@@ -402,7 +569,7 @@
       C = core; vy = v; agareNu = !!agare;
       if (v !== 'regler') { clearInterval(timer); timer = null; return; }
       // Medan en regel redigeras ritas inte formuläret om (då tappar man markören mitt i ett fält)
-      if (!redigerar) rita(); else if (window.HubKort) HubKort.layout('regler');
+      if (!redigerar && !gredigerar) rita(); else if (window.HubKort) HubKort.layout('regler');
       hamta(false);
       if (!timer) timer = setInterval(function () { if (!document.hidden && vy === 'regler' && !redigerar) hamta(true); }, 60000);
     }
