@@ -68,6 +68,7 @@ var OWNER_ACTIONS_ = Object.freeze({
   nedisLoginStart: function (params, session) { requireOwner_(session); return nedisLoginStart_(params.userCode); },
   nedisLoginCheck: function (params, session) { requireOwner_(session); return nedisLoginCheck_(); },
   nedisKameraStream: function (params, session) { requireOwner_(session); return nedisKameraStream_(params, session); },
+  kameraBild: function (params, session) { requireOwner_(session); return apiKameraBild_(params); },
   nedisSattKameror: function (params, session) { requireOwner_(session); return nedisSattKameror_(params, session); },
   // Airthings (Airthings.js, Niklas 2026-12-20): senaste luftvärdena. Bara läsning, alla inloggade.
   airthings: function () { return apiAirthings_(); },
@@ -89,7 +90,8 @@ function doPost(e) {
   try {
     var body = (e && e.postData && e.postData.contents) || '';
     // Bara import av kontoutdrag och reglerlistan får skicka mer (en hel fil med rader)
-    if (body.length > 10000 && !(body.length <= 1500000 && /^\{"action":"eko(Import|SparaRegler|SparaBudget)"/.test(body))) throw httpError_(413, 'För stort anrop');
+    if (body.length > 10000 && !(body.length <= 1500000 && /^\{"action":"eko(Import|SparaRegler|SparaBudget)"/.test(body)) &&
+      !(body.length <= 450000 && /^\{"action":"kameraBildUpp"/.test(body))) throw httpError_(413, 'För stort anrop');
     var req = body ? JSON.parse(body) : {};
     var action = String(req.action || '');
 
@@ -130,6 +132,12 @@ function doPost(e) {
       requireFeedKey_(req.feedKey);
       feedRateLimit_('luft', 120);
       return json_({ ok: true, data: apiAirthingsHistorik_(req.params) });
+    }
+    if (action === 'kameraBildUpp') {
+      // Plattans förhandsbilder för kamerorna (Kamerabild.js). Skriver bara data/kameror/<id>.b64.
+      requireFeedKey_(req.feedKey);
+      feedRateLimit_('kamerabild', 120);
+      return json_({ ok: true, data: feedKameraBildUpp_(req.params) });
     }
     if (action === 'kamera') {
       // Launcherns kamerawidget: tillfällig videoadress för en ikryssad kamera (Nedis.js, feedKamera_).
