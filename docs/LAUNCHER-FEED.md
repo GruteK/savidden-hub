@@ -233,3 +233,7 @@ month: { solar, own, saved, dc }, year: { solar, own, saved, best: { d, solar } 
 Airthings-mätarna (Airthings.js, samma svar som webbens action "airthings", cache 5 min):
 `luft: { konfigurerad, t, gammal?, fel?, enheter: [{ sn, namn, typ, v: { <sensorType>: { v, u } }, matt, batteri }] }`.
 sensorType t.ex. radonShortTermAvg, temp, humidity, co2, voc, pressure, pm1, pm25.
+
+`{ action: "luftHistorik", feedKey, params: { sn, period: dygn|vecka|manad|ar } }` ger
+`{ sn, period, upplosning, t: [ms…], serier: { temp|radonShortTermAvg|humidity|co2: [tal|null…] }, units, hamtad }`.
+Bara läsning, cachas 10 min–6 h per period, högst 120 anrop i timmen.

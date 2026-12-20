@@ -8377,6 +8377,7 @@ function airthingsTesta() {
  *  - "jobb" kräver FEED_KEY och skriver bara rader i arket "Att göra – jobb" (Jobb.js).
  *  - "recept" kräver FEED_KEY och läser/skriver bara arket "Recept" (Recept.js). FEED_RECEPT=0 stänger av.
  *  - "kamera" kräver FEED_KEY och ger bara en tillfällig videoadress för ikryssade kameror. FEED_KAMERA=0 stänger av.
+ *  - "luftHistorik" kräver FEED_KEY och läser bara Airthings-historik (Airthings.js, cachad). Bara läsning.
  *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
  *  - Automationsregler (Regler.js) styr bara via nedisSet_; att stänga av en stickpropp kräver ägarens kryss per regel.
  *  - Endast åtgärderna i OWNER_ACTIONS_ finns. Inget styr Victron eller Tibber.
@@ -8493,6 +8494,12 @@ function doPost(e) {
       requireFeedKey_(req.feedKey);
       feedRateLimit_('paket', 120);
       return json_({ ok: true, data: feedPaketAndra_(req.params) });
+    }
+    if (action === 'luftHistorik') {
+      // Launcherns historikkort för luften (Niklas 2026-12-20): samma cachade Airthings-historik som webben. Bara läsning.
+      requireFeedKey_(req.feedKey);
+      feedRateLimit_('luft', 120);
+      return json_({ ok: true, data: apiAirthingsHistorik_(req.params) });
     }
     if (action === 'kamera') {
       // Launcherns kamerawidget: tillfällig videoadress för en ikryssad kamera (Nedis.js, feedKamera_).
