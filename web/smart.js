@@ -185,6 +185,14 @@
     sl.addEventListener('change', function () { dimma(d, Number(sl.value)); });
     return sl;
   }
+  /** Automation som står still (backend reglerStopp_, Niklas 2026-12-20): t.ex. "Startas inte: elpriset för högt". */
+  function autoRad(host, d) {
+    if (!d.automation || !d.automation.length) return;
+    var a = d.automation[0];
+    var x = el('div', 'smh-auto', a.text);
+    x.title = 'Automation: ' + d.automation.map(function (v) { return v.regel + ' – ' + v.text; }).join('\n');
+    host.appendChild(x);
+  }
   function ruta(d, maxW) {
     var t = typ(d), p = pa(d), e = wNu(d), l = ljus(d), ber = !!bekrafta[d.id];
     var nu = !!(p && d.online), byte = d.id in forra && forra[d.id] !== nu;
@@ -239,6 +247,7 @@
       if (typeof d.monthKwh === 'number') k.push('mån ' + kwh(d.monthKwh));
       r.appendChild(el('div', 'smh-ruta-kwh', k.join(' · ')));
     } else if (extra.length) r.appendChild(el('div', 'smh-ruta-kwh', extra.join(' · ')));
+    autoRad(r, d);
     return r;
   }
   /* ---------- Visningar i kugghjulet (Niklas 2026-12-19: 3–5 visningsalternativ per kort) ---------- */
@@ -256,6 +265,7 @@
       n.appendChild(el('span', 'smh-namn', d.name));
       var lage = !d.online ? 'Offline' : ber ? 'Klicka igen för att stänga av' : (p ? (lj && t === 'lampa' ? procent(lj) + ' %' : 'På') : 'Av') + (e ? ' · ' + tal(e, e < 10 ? 1 : 0) + ' W' : '') + (styrbar(d) ? '' : ' · låst');
       n.appendChild(el('span', 'smh-under', lage));
+      autoRad(n, d);
       r.appendChild(n);
       if (stor) {
         klickbar(r, d);

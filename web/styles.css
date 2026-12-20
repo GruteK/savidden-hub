@@ -1188,3 +1188,5 @@ html[data-tema="dyn"] .rc-dlg { background: rgba(16,16,22,.94); }
 .nyh-nt .nyh-kalla { background: #c8102e; }
 .nyh-titel { font-size: 14px; line-height: 1.25; color: var(--stark); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .nyh-ingress { font-size: 12px; line-height: 1.3; color: var(--meny-text); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+/* Automation som står still (smart.js autoRad) */
+.smh-auto { font-size: .78em; color: #F5A05B; line-height: 1.25; margin-top: 2px; }
