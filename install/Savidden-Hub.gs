@@ -8385,7 +8385,15 @@ function paketFranMejl_() {
     var per = {};
     lista.forEach(function (m) {
       var p;
-      try { p = paketTolka_(paketGmail_('messages/' + m.id + '?format=full')); } catch (e) { p = null; }
+      // Ett mejl ändras aldrig: tolkningen cachas per meddelande-id i 6 h, så bara nya mejl hämtas
+      // i sin helhet (förut upp till 40 Gmail-anrop var 15:e minut).
+      var ck = 'paket:m1:' + m.id, cache = CacheService.getScriptCache(), hit = cache.get(ck);
+      if (hit) { p = JSON.parse(hit); }
+      else {
+        try { p = paketTolka_(paketGmail_('messages/' + m.id + '?format=full')); } catch (e) { p = undefined; }
+        if (p !== undefined) { try { cache.put(ck, JSON.stringify(p), 21600); } catch (e) { /* för stor */ } }
+        else p = null;
+      }
       if (!p) return;
       var g = per[p.id];
       if (!g) { per[p.id] = p; return; }
