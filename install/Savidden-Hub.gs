@@ -1508,7 +1508,7 @@ function feedSummary_(params) {
   if (Number(params.v) !== 1) return apiSummary_();
   var include = Array.isArray(params.include) ? params.include : [];
   var opts = {};
-  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny', 'nedis', 'paket', 'sol'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
+  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny', 'nedis', 'paket', 'sol', 'luft'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
   var data = feedBuildV1_(opts);
   if (params.since && params.since === data.version) return { notModified: true, version: data.version };
   return data;
@@ -1585,6 +1585,10 @@ function feedBuildV1_(opts) {
   // Paket på väg (Paket.js), utplockat ur fraktbolagens mejl och manuella spårningsnummer. FEED_PAKET=0 stänger av.
   if (opts.paket) {
     try { out.paket = feedPaket_(); } catch (e) { out.paket = null; out.errors = Object.assign(out.errors || {}, { paket: { code: 'unavailable', message: 'Paketen svarar inte' } }); }
+  }
+  // Luftkvalitet från Airthings (Airthings.js, cache 5 min). Bara läsning.
+  if (opts.luft) {
+    try { out.luft = apiAirthings_(); } catch (e) { out.luft = null; out.errors = Object.assign(out.errors || {}, { luft: { code: 'unavailable', message: 'Airthings svarar inte' } }); }
   }
   // Plattans flik Sol (Sol.js): bara solcellsinstallationen, aldrig gårdens el.
   if (opts.sol) {

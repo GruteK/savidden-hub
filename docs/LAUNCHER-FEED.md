@@ -227,3 +227,9 @@ Plattans flik Sol, bara solcellsinstallationen (Victron), aldrig gårdens el.
 `sol: { now: { pvW, batteryW, soc, loadW, dcW, dcTodayKwh, at }, days: [{ d, solar, load, own, grid, price, saved, dc, dcMaxW }] (60 dagar),
 month: { solar, own, saved, dc }, year: { solar, own, saved, best: { d, solar } } }`.
 `own` = last från sol + batteri, `saved` = own × timpriset lasten annars hade kostat (kr). Historiken cachas 10 min.
+
+## include "luft" (2026-12-20)
+
+Airthings-mätarna (Airthings.js, samma svar som webbens action "airthings", cache 5 min):
+`luft: { konfigurerad, t, gammal?, fel?, enheter: [{ sn, namn, typ, v: { <sensorType>: { v, u } }, matt, batteri }] }`.
+sensorType t.ex. radonShortTermAvg, temp, humidity, co2, voc, pressure, pm1, pm25.
