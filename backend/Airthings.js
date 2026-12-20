@@ -137,6 +137,44 @@ function apiAirthings_() {
   }
 }
 
+/**
+ * Historik för en mätare (Niklas 2026-12-20: temperatur, radon och fukt, öppnas vid klick på sensorn).
+ * Hämtas direkt från Airthings Sample History (GET /devices/{sn}/samples), samma scope. Upplösning väljs så att
+ * varje period ryms i ett anrop (pageSize 5000) och svaret cachas, så kvoten (~120/h) räcker gott.
+ */
+var AIRTHINGS_PERIODER_ = Object.freeze({
+  dygn: { ms: 86400000, res: null, ttl: 600 },
+  vecka: { ms: 7 * 86400000, res: 'HOUR', ttl: 1800 },
+  manad: { ms: 30 * 86400000, res: 'HOUR', ttl: 3600 },
+  ar: { ms: 365 * 86400000, res: 'DAY', ttl: 21600 }
+});
+var AIRTHINGS_HIST_SENSORER_ = ['temp', 'radonShortTermAvg', 'humidity', 'co2'];
+
+function apiAirthingsHistorik_(params) {
+  if (!airthingsKonfigurerad_()) throw httpError_(400, 'Airthings är inte kopplat');
+  var sn = String(params && params.sn || '');
+  var period = String(params && params.period || 'vecka');
+  var p = AIRTHINGS_PERIODER_[period];
+  if (!p || !/^[0-9A-Za-z]{3,30}$/.test(sn)) throw httpError_(400, 'Fel mätare eller period');
+  var konto = airthingsKonto_();
+  if (!airthingsEnheter_(konto).some(function (d) { return d.sn === sn; })) throw httpError_(404, 'Okänd mätare');
+  return cached_('airthings:hist:' + sn + ':' + period, p.ttl, function () {
+    var slut = new Date(), start = new Date(slut.getTime() - p.ms);
+    var q = '?start=' + encodeURIComponent(start.toISOString().slice(0, 19) + 'Z') + '&end=' + encodeURIComponent(slut.toISOString().slice(0, 19) + 'Z') +
+      '&pageSize=5000&unit=metric' + (p.res ? '&resolution=' + p.res : '');
+    var res = airthingsGet_('/accounts/' + encodeURIComponent(konto) + '/devices/' + sn + '/samples' + q);
+    var data = res && res.data || {};
+    var t = (data.time || []).map(function (x) { return Date.parse(x); });
+    var serier = {};
+    AIRTHINGS_HIST_SENSORER_.forEach(function (k) {
+      var col = data[k];
+      if (!Array.isArray(col) || !col.some(function (v) { return typeof v === 'number'; })) return;
+      serier[k] = col.map(function (v) { return typeof v === 'number' ? Math.round(v * 10) / 10 : null; });
+    });
+    return { sn: sn, period: period, upplosning: p.res || 'raw', t: t, serier: serier, units: res && res.units || {}, hamtad: Date.now() };
+  });
+}
+
 /** Kör i skripteditorn för att testa nycklarna. Loggar aldrig token eller hemlighet. */
 function airthingsTesta() {
   AIRTHINGS_CACHE_NYCKLAR_.forEach(function (k) { CacheService.getScriptCache().remove(k); });

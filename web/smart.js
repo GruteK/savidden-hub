@@ -192,6 +192,11 @@
     var r = el('div', 'smh-ruta typ-' + t + (nu ? ' pa' : '') + (d.online ? '' : ' offline') + (vantar[d.id] ? ' vantar' : '') +
       (ber ? ' bekrafta' : '') + (byte ? (nu ? ' tands' : ' slacks') : '') + (d.betyg ? ' luft-' + d.betyg : ''));
     r.dataset.id = d.id; r.dataset.grupp = t;
+    if (d.airthings && window.HubLuft) {
+      r.classList.add('klickbar'); r.title = 'Visa historik'; r.tabIndex = 0;
+      r.addEventListener('click', function () { HubLuft.historik(d.sn); });
+      r.addEventListener('keydown', function (e) { if (e.key === 'Enter') HubLuft.historik(d.sn); });
+    }
     // Rad 1: ikon, namn och läge, reglage
     var topp = el('div', 'smh-ruta-topp');
     topp.appendChild(ikon(IKON[t]));
