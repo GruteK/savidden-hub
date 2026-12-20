@@ -1158,3 +1158,12 @@ html[data-tema="dyn"] .rc-dlg { background: rgba(16,16,22,.94); }
 .luft-vlin { stroke: rgb(var(--ink) / .3); stroke-width: 1; }
 .luft-mark { fill: var(--stark); }
 .luft-hist-info { font-size: .8rem; color: var(--dov); font-variant-numeric: tabular-nums; min-height: 1.2em; }
+
+/* Smarta hem: förhandsbild på kamerarutan (plattan laddar upp var 10:e minut) */
+.smh-ruta.med-bild { padding-top: 0; }
+.smh-kambild { position: relative; margin: 0 -12px 2px; aspect-ratio: 16 / 9; overflow: hidden; background: #000; border-radius: 14px 14px 0 0; }
+.smh-kambild img { display: block; width: 100%; height: 100%; object-fit: cover; animation: smh-bild-in .6s ease both; }
+.smh-kambild-tid { position: absolute; left: 8px; bottom: 7px; padding: 2px 8px; border-radius: 999px; background: rgb(0 0 0 / .6); color: #fff; font-size: .7rem; font-weight: 600; backdrop-filter: blur(4px); }
+@keyframes smh-bild-in { from { opacity: 0; transform: scale(1.03); } }
+@media (prefers-reduced-motion: reduce) { .smh-kambild img { animation: none; } }
+.smh-kambild.klickbar { cursor: pointer; }
