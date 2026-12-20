@@ -2624,7 +2624,7 @@ function nedisDevices_() {
           online: !!d.online, home: home.name, status: status, controllable: allowed.indexOf(d.id) !== -1 && nedisKanStyras_(d),
           canAllow: nedisKanStyras_(d),
           hidden: dolda.indexOf(d.id) !== -1,
-          camera: d.category === 'sp', cameraAllowed: d.category === 'sp' && nedisKamerorLista_().indexOf(d.id) !== -1
+          camera: nedisArKamera_(d), cameraAllowed: nedisArKamera_(d) && nedisKamerorLista_().indexOf(d.id) !== -1
         };
         if (status.cur_power !== undefined) {
           var sc = {};
@@ -3067,7 +3067,7 @@ function nedisKameraStream_(params, session) {
   if (['hls', 'rtsp', 'flv', 'rtmp'].indexOf(type) === -1) throw httpError_(400, 'Ogiltig videotyp');
   if (nedisKamerorLista_().indexOf(id) === -1) throw httpError_(403, 'Kameran är inte ikryssad (NEDIS_KAMEROR)');
   var dev = nedisDevices_().filter(function (d) { return d.id === id; })[0];
-  if (!dev || dev.category !== 'sp') throw httpError_(404, 'Kameran finns inte');
+  if (!dev || !nedisArKamera_(dev)) throw httpError_(404, 'Kameran finns inte');
   if (!dev.online) throw httpError_(409, dev.name + ' är offline');
   var r = nedisCall_('POST', '/v1.0/m/ipc/' + id + '/stream/actions/allocate', null, { type: type }) || {};
   if (!r.url) throw sourceError_('Nedis', 'bad_response', 'fick ingen videoadress för ' + dev.name);
@@ -3084,7 +3084,7 @@ function nedisSattKameror_(params, session) {
   ids = ids.filter(function (id, i) { return ids.indexOf(id) === i; });
   ids.forEach(function (id) {
     if (!/^[A-Za-z0-9]{6,40}$/.test(id) || !finns[id]) throw httpError_(404, 'Kameran finns inte: ' + id);
-    if (finns[id].category !== 'sp') throw httpError_(400, finns[id].name + ' är ingen kamera');
+    if (!nedisArKamera_(finns[id])) throw httpError_(400, finns[id].name + ' är ingen kamera');
   });
   PropertiesService.getScriptProperties().setProperty('NEDIS_KAMEROR', ids.join(','));
   CacheService.getScriptCache().remove('nedis:devices');
@@ -3098,7 +3098,7 @@ function nedisSattKameror_(params, session) {
  */
 function nedisKameraTest(namn) {
   namn = String(namn || 'Cookiecam').toLowerCase();
-  var cams = nedisDevices_().filter(function (d) { return d.category === 'sp'; });
+  var cams = nedisDevices_().filter(function (d) { return nedisArKamera_(d); });
   cams.forEach(function (c) { console.log('Kamera: ' + c.name + ' | ' + c.id + (c.online ? '' : ' [offline]')); });
   var cam = cams.filter(function (c) { return c.name.toLowerCase().indexOf(namn) !== -1; })[0];
   if (!cam) { console.log('Hittade ingen kamera som heter ' + namn); return; }
@@ -3137,7 +3137,7 @@ function feedKamera_(params) {
  */
 function nedisKameraDiag(namn) {
   namn = String(namn || 'Gurk').toLowerCase();
-  var cam = nedisDevices_().filter(function (d) { return d.category === 'sp' && d.name.toLowerCase().indexOf(namn) !== -1; })[0];
+  var cam = nedisDevices_().filter(function (d) { return nedisArKamera_(d) && d.name.toLowerCase().indexOf(namn) !== -1; })[0];
   if (!cam) { console.log('Hittade ingen kamera som heter ' + namn); return; }
   var r = nedisCall_('POST', '/v1.0/m/ipc/' + cam.id + '/stream/actions/allocate', null, { type: 'hls' }) || {};
   if (!r.url) { console.log('Ingen HLS-adress från Tuya: ' + JSON.stringify(r).slice(0, 200)); return; }
@@ -3183,6 +3183,12 @@ function nedisRooms_(ids) {
   });
   cache.put(key, JSON.stringify(map), 21600);
   return map;
+}
+
+/** Tuya-kategorier för kameror (samma lista som web/smart.js KAMEROR). */
+var NEDIS_KAMERA_CATEGORIES_ = ['sp', 'sp_wnq', 'dghsxj', 'ipc'];
+function nedisArKamera_(d) {
+  return !!d && NEDIS_KAMERA_CATEGORIES_.indexOf(d.category) !== -1;
 }
 
 // ===== Qrcode.js =====
