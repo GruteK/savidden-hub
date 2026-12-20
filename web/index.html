@@ -10,23 +10,23 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=47">
-  <script src="tema.js?v=47"></script>
-  <script src="logga.js?v=47" defer></script>
-  <script src="config.js?v=47"></script>
-  <script src="diagram.js?v=47" defer></script>
-  <script src="visning.js?v=47" defer></script>
-  <script src="kort.js?v=47" defer></script>
-  <script src="analys.js?v=47" defer></script>
-  <script src="oversikt.js?v=47" defer></script>
-  <script src="smart.js?v=47" defer></script>
-  <script src="regler.js?v=47" defer></script>
-  <script src="recept.js?v=47" defer></script>
-  <script src="insikt.js?v=47" defer></script>
-  <script src="admin.js?v=47" defer></script>
-  <script src="svepmeny.js?v=47" defer></script>
-  <script src="avdelningar.js?v=47" defer></script>
-  <script src="app.js?v=47" defer></script>
+  <link rel="stylesheet" href="styles.css?v=48">
+  <script src="tema.js?v=48"></script>
+  <script src="logga.js?v=48" defer></script>
+  <script src="config.js?v=48"></script>
+  <script src="diagram.js?v=48" defer></script>
+  <script src="visning.js?v=48" defer></script>
+  <script src="kort.js?v=48" defer></script>
+  <script src="analys.js?v=48" defer></script>
+  <script src="oversikt.js?v=48" defer></script>
+  <script src="smart.js?v=48" defer></script>
+  <script src="regler.js?v=48" defer></script>
+  <script src="recept.js?v=48" defer></script>
+  <script src="insikt.js?v=48" defer></script>
+  <script src="admin.js?v=48" defer></script>
+  <script src="svepmeny.js?v=48" defer></script>
+  <script src="avdelningar.js?v=48" defer></script>
+  <script src="app.js?v=48" defer></script>
 </head>
 <body>
   <header class="menyrad" id="side" hidden>
@@ -60,8 +60,10 @@
         </div>
         <button type="button" class="ikb" id="mer" title="Fler val" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
       </div>
+      <a class="bygge" id="bygge" target="_blank" rel="noopener" hidden><span class="bygge-spar"><i id="bygge-fyll"></i></span><span class="bygge-txt" id="bygge-txt"></span></a>
     </nav>
   </header>
+  <div class="bygge-linje" id="bygge-linje" hidden><i></i></div>
 
   <section id="login" class="login" hidden>
     <h1 class="login-logga"><img src="icons/logo.svg" alt="Savidden Hub" width="253" height="48"></h1>

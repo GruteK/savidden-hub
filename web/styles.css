@@ -77,6 +77,22 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .menyrad.ikon-ut .dolda::before { content: none !important; }
 @keyframes iv-in { from { opacity: 0; transform: translateX(16px); } }
 .synk { font: 500 11px Inter, sans-serif; color: var(--dov); margin-right: 8px; white-space: nowrap; }
+/* Pågående APK-bygge (Niklas 2026-12-20): tunn förloppslinje längs menyns underkant + liten etikett under,
+   bara ägaren, web/app.js. Ligger utanför menyns flöde så att flikarna aldrig trängs. */
+.bygge { position: absolute; left: 24px; right: 0; bottom: -1px; height: 3px; color: var(--meny-text); text-decoration: none; cursor: pointer; }
+.bygge-spar { position: absolute; inset: 0; border-radius: 2px; background: rgb(var(--ink) / .08); overflow: hidden; }
+.bygge-txt { position: absolute; top: 7px; right: 22px; padding: 4px 10px; border-radius: 999px; background: var(--meny); border: 1px solid var(--meny-kant); box-shadow: var(--skugga); font: 600 10px/1 Inter, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; white-space: nowrap; }
+.bygge:hover .bygge-txt { color: var(--stark); }
+html[data-mode="tablet"] .bygge-txt { top: auto; bottom: 58px; }
+.bygge-spar i, .bygge-linje i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit; background: var(--accent); transition: width 1s linear; }
+.bygge.ko .bygge-spar i, .bygge-linje.ko i { width: 30% !important; animation: bygge-ko 1.4s ease-in-out infinite; }
+.bygge.klar .bygge-spar i, .bygge-linje.klar i { background: var(--good); }
+.bygge.fel .bygge-spar i, .bygge-linje.fel i { background: var(--bad); }
+.bygge.fel .bygge-txt { color: var(--bad); }
+@keyframes bygge-ko { from { left: -30%; } to { left: 100%; } }
+.bygge-linje { display: none; position: fixed; z-index: 70; top: 0; left: 0; right: 0; height: 3px; background: rgb(var(--ink) / .08); overflow: hidden; }
+html[data-mode="mobile"] .bygge-linje:not([hidden]) { display: block; }
+@media (prefers-reduced-motion: reduce) { .bygge-spar i, .bygge-linje i { transition: none; } .bygge.ko .bygge-spar i, .bygge-linje.ko i { animation: none; width: 100% !important; opacity: .5; } }
 /* Avdelning */
 .avdgrupp { position: relative; display: flex; align-items: center; height: 100%; }
 .rull { position: absolute; top: calc(100% + 1px); right: -12px; min-width: 230px; padding: 8px; background: var(--meny); border: 1px solid var(--meny-kant); border-top: 0; border-radius: 0 0 16px 16px; box-shadow: 0 18px 44px rgba(0,0,0,.75); display: none; flex-direction: column; }

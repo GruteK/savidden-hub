@@ -774,6 +774,7 @@
       var flik = document.querySelector('#tabs button[data-view="' + state.view + '"]');
       if (!agare && flik && flik.hidden) visaFlik('now');
       if (byte) renderAll();
+      byggeHamta();
     }).catch(function () {});
   }
   function renderLauncher(b) {
@@ -819,7 +820,69 @@
     var btn = $('launcher-build');
     btn.disabled = true;
     $('launcher-note').textContent = 'Startar bygget…';
-    api('launcherBuild').then(renderLauncher).catch(function (e) { $('launcher-note').textContent = e.message; btn.disabled = false; });
+    api('launcherBuild').then(function (b) { renderLauncher(b); setTimeout(byggeHamta, 3000); }).catch(function (e) { $('launcher-note').textContent = e.message; btn.disabled = false; });
+  });
+
+  /* ---------- Pågående APK-bygge i menyn (Niklas 2026-12-20) ----------
+   * Bara ägaren. Frågar hubben (som frågar launcherns backend) var 60:e sekund när sidan syns, var 15:e under bygget.
+   * Förloppet uppskattas från hur lång tid de senaste lyckade byggena tog (est, sekunder) och rör sig varje sekund.
+   * Klart syns i 2 minuter, misslyckat i 10, sedan försvinner indikatorn.
+   */
+  var bygge = { data: null, hamtad: 0, timer: null, tick: null, sett: {} };
+  function byggeTid(s) {
+    s = Math.max(0, Math.round(s));
+    return s < 60 ? s + ' s' : Math.round(s / 60) + ' min';
+  }
+  function byggeRita() {
+    var a = $('bygge'), linje = $('bygge-linje'), d = bygge.data, r = d && d.run;
+    var visa = false, kl = '', pct = 0, txt = '', tips = '';
+    if (agareNu && r) {
+      var nu = Date.now(), start = Date.parse(r.started || '') || 0, upd = Date.parse(r.updated || '') || 0;
+      if (r.status !== 'completed') {
+        bygge.sett[r.number] = true;
+        visa = true;
+        if (r.status === 'queued' || r.status === 'waiting' || r.status === 'pending' || !start) {
+          kl = 'ko'; txt = 'APK i kö';
+        } else {
+          var gatt = (nu - start) / 1000, est = d.est || 360;
+          pct = Math.min(97, gatt / est * 100);
+          txt = 'APK ' + Math.floor(pct) + ' %' + (gatt < est ? ' · ~' + byggeTid(est - gatt) : '');
+          tips = 'Har byggt i ' + byggeTid(gatt) + (gatt < est ? ', ungefär ' + byggeTid(est - gatt) + ' kvar' : ', snart klar');
+        }
+        if (d.step && d.step.name) tips += (tips ? '\n' : '') + 'Steg ' + (d.step.done + 1) + ' av ' + d.step.total + ': ' + d.step.name;
+      } else if (r.conclusion === 'success' && nu - upd < 120000 && bygge.sett[r.number]) {
+        visa = true; kl = 'klar'; pct = 100; txt = 'APK klar';
+        tips = 'Bygget är klart. APK:n läggs i Drive-mappen, sedan hittar telefonen den själv.';
+      } else if (r.conclusion && r.conclusion !== 'success' && r.conclusion !== 'cancelled' && nu - upd < 600000) {
+        visa = true; kl = 'fel'; pct = 100; txt = 'APK misslyckades';
+        tips = 'Bygget misslyckades. Tryck för att se loggen på GitHub.';
+      }
+      tips = 'Bygg APK #' + r.number + (r.title ? ': ' + r.title : '') + (tips ? '\n' + tips : '');
+    }
+    a.hidden = !visa; linje.hidden = !visa;
+    if (!visa) return;
+    a.className = 'bygge' + (kl ? ' ' + kl : ''); linje.className = 'bygge-linje' + (kl ? ' ' + kl : '');
+    $('bygge-txt').textContent = txt;
+    a.title = tips; linje.title = tips;
+    if (r.url && /^https:\/\/github\.com\//.test(r.url)) a.href = r.url; else a.removeAttribute('href');
+    $('bygge-fyll').style.width = pct + '%'; linje.firstChild.style.width = pct + '%';
+  }
+  function byggeHamta() {
+    clearTimeout(bygge.timer); bygge.timer = null;
+    if (!agareNu || !state.token) { bygge.data = null; byggeRita(); return; }
+    if (document.hidden) return;
+    bygge.hamtad = Date.now();
+    api('launcherBygge').then(function (d) { bygge.data = d && d.configured ? d : null; })
+      .catch(function () { /* nästa försök sköter sig */ })
+      .then(function () {
+        byggeRita();
+        var r = bygge.data && bygge.data.run, igang = r && r.status !== 'completed';
+        clearInterval(bygge.tick); bygge.tick = igang || !$('bygge').hidden ? setInterval(byggeRita, 1000) : null;
+        bygge.timer = setTimeout(byggeHamta, igang ? 15000 : 60000);
+      });
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && Date.now() - bygge.hamtad > 15000) byggeHamta();
   });
 
   /* ---------- Klocka och datum (syns mest i surfplatteläget) ---------- */
