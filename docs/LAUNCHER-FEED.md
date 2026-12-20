@@ -211,3 +211,10 @@ Launcherns receptwidget (surfplattan och telefonen). `{ action: "recept", feedKe
 - `op: "spara", url` hämtar sidan (bara https, högst 3 MB) och läser schema.org Recipe (JSON-LD). Samma url igen = uppdateras. Eget recept: `namn, ingredienser, steg, minuter?, portioner?, taggar?`.
 - `op: "favorit", id, on` och `op: "ta_bort", id`.
 Skriver bara i arket "Recept" (Script Property RECEPT_ARK). Delar feedens takt. `FEED_RECEPT=0` stänger av.
+
+## include "sol" (2026-12-20)
+
+Plattans flik Sol, bara solcellsinstallationen (Victron), aldrig gårdens el.
+`sol: { now: { pvW, batteryW, soc, loadW, dcW, dcTodayKwh, at }, days: [{ d, solar, load, own, grid, price, saved, dc, dcMaxW }] (60 dagar),
+month: { solar, own, saved, dc }, year: { solar, own, saved, best: { d, solar } } }`.
+`own` = last från sol + batteri, `saved` = own × timpriset lasten annars hade kostat (kr). Historiken cachas 10 min.
