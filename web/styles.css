@@ -1114,3 +1114,27 @@ html[data-tema="dyn"] .rc-dlg { background: rgba(16,16,22,.94); }
 .rc-dlg[open]::backdrop { animation: rc-bak .3s ease both; }
 .rc-dlg.rc-ny .rc-anim { animation: rc-rad .36s cubic-bezier(.2, .8, .3, 1) both; animation-delay: calc(90ms + var(--i, 0) * 32ms); }
 @media (prefers-reduced-motion: reduce) { .rc-dlg[open], .rc-dlg[open]::backdrop, .rc-dlg.rc-ny .rc-anim { animation: none; } }
+
+/* Luftkvalitet (Airthings, luft.js) */
+.luft-rutor { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.luft-ruta { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: var(--yta); border: 1px solid var(--meny-kant); }
+.luft-ruta.fair { border-color: color-mix(in srgb, var(--exp) 60%, var(--meny-kant)); }
+.luft-ruta.poor { border-color: var(--rod); background: color-mix(in srgb, var(--rod) 12%, var(--yta)); }
+.luft-topp { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.luft-namn { font-weight: 600; font-size: .9rem; }
+.luft-betyg { font-size: .72rem; padding: 1px 8px; border-radius: 999px; background: var(--yta2); }
+.luft-betyg.good { color: var(--battery); } .luft-betyg.fair { color: var(--exp); } .luft-betyg.poor { color: var(--roda); }
+.luft-varden { display: grid; gap: 4px; }
+.luft-v { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 8px; font-size: .84rem; }
+.luft-v b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.luft-vnamn { color: var(--dov); }
+.luft-prick { width: 8px; height: 8px; border-radius: 50%; background: var(--ljus); }
+.luft-prick.good { background: var(--battery); } .luft-prick.fair { background: var(--exp); } .luft-prick.poor { background: var(--roda); }
+.luft-under { font-size: .72rem; color: var(--dov); } .luft-under.varning { color: var(--exp); }
+.luft-tabell-wrap { overflow-x: auto; }
+.luft-tabell { width: 100%; border-collapse: collapse; font-size: .84rem; font-variant-numeric: tabular-nums; }
+.luft-tabell th, .luft-tabell td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--kant); white-space: nowrap; }
+.luft-tabell th:first-child, .luft-tabell td:first-child { text-align: left; }
+.luft-tabell th { color: var(--dov); font-weight: 500; }
+.luft-c.good { color: var(--battery); } .luft-c.fair { color: var(--exp); } .luft-c.poor { color: var(--roda); }
+.luft-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }

@@ -20,6 +20,8 @@ var ADMIN_KEYS_ = Object.freeze({
   LAUNCHER_BUILD_KEY: { label: 'Byggnyckel till GK Launcher', secret: true, re: /^\S{32,200}$/ },
   NEDIS_USER_CODE: { label: 'Smart Life användarkod (för Nedis-inloggning)', re: /^[A-Za-z0-9]{4,40}$/ },
   NEDIS_TILLATNA: { label: 'Nedis-enheter som får styras (id, kommaseparerade)', re: /^[A-Za-z0-9]{6,40}(,[A-Za-z0-9]{6,40}){0,49}$/ },
+  AIRTHINGS_CLIENT_ID: { label: 'Airthings client id', re: /^[\w-]{8,100}$/ },
+  AIRTHINGS_CLIENT_SECRET: { label: 'Airthings client secret', secret: true, re: /^\S{8,300}$/ },
   NEDIS_KAMEROR: { label: 'Nedis-kameror som får visas (id, kommaseparerade)', re: /^[A-Za-z0-9]{6,40}(,[A-Za-z0-9]{6,40}){0,19}$/ }
 });
 
@@ -115,7 +117,8 @@ function apiAdminSetKey_(session, params) {
     what = 'ändrade ' + key;
   }
   // Rensa cachade svar som byggts med den gamla nyckeln
-  CacheService.getScriptCache().removeAll(['tibber:homeId', 'tibber:prices', 'vrm:diag']);
+  CacheService.getScriptCache().removeAll(['tibber:homeId', 'tibber:prices', 'vrm:diag'].concat(AIRTHINGS_CACHE_NYCKLAR_));
+  if (key === 'AIRTHINGS_CLIENT_ID') props.deleteProperty('AIRTHINGS_ACCOUNT_ID');
   adminAudit_(session, what);
   return apiAdminOverview_(session);
 }

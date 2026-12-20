@@ -68,6 +68,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   nedisLoginCheck: function (params, session) { requireOwner_(session); return nedisLoginCheck_(); },
   nedisKameraStream: function (params, session) { requireOwner_(session); return nedisKameraStream_(params, session); },
   nedisSattKameror: function (params, session) { requireOwner_(session); return nedisSattKameror_(params, session); },
+  // Airthings (Airthings.js, Niklas 2026-12-20): senaste luftvärdena. Bara läsning, alla inloggade.
+  airthings: function () { return apiAirthings_(); },
   // Recept (Niklas 2026-12-19): fliken Recept, samma ark och åtgärder som launcherns receptkort (Recept.js). Alla inloggade.
   recept: function (params, session) { return feedRecept_(params); },
   // Automation (Regler.js, Niklas 2026-12-18): bara ägaren. Reglerna styr bara via nedisSet_ (ikryssade enheter).
