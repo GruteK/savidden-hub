@@ -1924,7 +1924,7 @@ function requireOwner_(session) {
   if (!session || session.user !== hubOwner_()) throw httpError_(403, 'Bara ägaren kan göra det här');
 }
 
-function launcherHook_(op, extra) {
+function launcherHookRaw_(op, extra) {
   var url = prop_('LAUNCHER_ADMIN_URL');
   var key = prop_('LAUNCHER_BUILD_KEY');
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url) || key.length < 32) {
@@ -1936,6 +1936,11 @@ function launcherHook_(op, extra) {
   });
   var body;
   try { body = JSON.parse(res.getContentText()); } catch (e) { throw httpError_(502, 'Launcherns backend svarade inte med JSON (' + res.getResponseCode() + ')'); }
+  return body;
+}
+
+function launcherHook_(op, extra) {
+  var body = launcherHookRaw_(op, extra);
   if (!body.ok) throw httpError_(502, body.error === 'bad key' ? 'Launcherns backend godtog inte nyckeln'
     : body.error === 'unknown op' ? 'Launcherns backend är för gammal: tryck Publicera backend på admin-sidan' : 'Launcherns backend: ' + body.error);
   return op === 'pairHub' ? { paired: !!body.paired } : launcherBuildView_(body.build);
@@ -1946,7 +1951,7 @@ function launcherBuildView_(b) {
   b = b || {};
   return {
     configured: true,
-    run: b.run ? { number: b.run.number, status: b.run.status, conclusion: b.run.conclusion, updated: b.run.updated, url: b.run.url } : null,
+    run: b.run ? { number: b.run.number, status: b.run.status, conclusion: b.run.conclusion, created: b.run.created || null, updated: b.run.updated, url: b.run.url } : null,
     ahead: b.ahead === undefined ? null : b.ahead,
     pending: (b.pending || []).slice(0, 10),
     devVersion: b.devVersion || null,
@@ -1977,7 +1982,35 @@ function apiLauncherPair_(session, params) {
 
 function apiLauncherBuild_(session) {
   requireOwner_(session);
+  CacheService.getScriptCache().remove('launcher:bygge');
   return launcherHook_('build');
+}
+
+/**
+ * Förloppsindikatorn i menyn (Niklas 2026-12-20): pågående APK-bygge, bara ägaren.
+ * Svaret cachas kort så att flera flikar/enheter delar på samma anrop. Är launcherns backend för gammal
+ * för "progress" används "status" (utan steg och uppskattning), tills Publicera backend har tryckts.
+ */
+function apiLauncherBygge_(session) {
+  requireOwner_(session);
+  if (!prop_('LAUNCHER_ADMIN_URL') || !prop_('LAUNCHER_BUILD_KEY')) return { configured: false };
+  var cache = CacheService.getScriptCache(), hit = cache.get('launcher:bygge');
+  if (hit) return JSON.parse(hit);
+  var body = launcherHookRaw_('progress'), out, ttl;
+  if (body.ok && body.progress) {
+    var p = body.progress, r = p.run;
+    out = { configured: true, run: r ? { number: r.number, status: r.status, conclusion: r.conclusion, title: r.title || '',
+      started: r.started, updated: r.updated, url: r.url } : null, est: p.est || null, step: p.step || null };
+  } else if (body.error === 'unknown op') {
+    var b = launcherHook_('status'), rr = b.run;
+    out = { configured: true, old: true, run: rr ? { number: rr.number, status: rr.status, conclusion: rr.conclusion, title: '',
+      started: rr.created, updated: rr.updated, url: rr.url } : null, est: null, step: null };
+  } else {
+    throw httpError_(502, body.error === 'bad key' ? 'Launcherns backend godtog inte nyckeln' : 'Launcherns backend: ' + body.error);
+  }
+  ttl = out.run && out.run.status !== 'completed' ? 15 : 45;
+  cache.put('launcher:bygge', JSON.stringify(out), ttl);
+  return out;
 }
 
 // ===== Alerts.js =====
@@ -8139,6 +8172,7 @@ var OWNER_ACTIONS_ = Object.freeze({
   oversikt: function (params, session) { return apiOversikt_(session); },
   // Bygg APK till GK Launcher (bara ägaren, se Launcher.js). Styr ingen enhet.
   launcherBuildStatus: function (params, session) { return apiLauncherBuildStatus_(session); },
+  launcherBygge: function (params, session) { return apiLauncherBygge_(session); },
   launcherBuild: function (params, session) { return apiLauncherBuild_(session); },
   launcherPair: function (params, session) { return apiLauncherPair_(session, params); },
   // Avdelningen Ekonomi (Ekonomi.js, EkoData.js). Alla inloggade ser allt; flytt och kontroll bara ägaren.
