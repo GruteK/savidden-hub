@@ -7116,7 +7116,8 @@ var REGLER_GRUPP_RE_ = /^g:[a-z0-9]{4,20}$/; // egen grupp (kortet Grupper), t.e
 var REGLER_MAX_GRUPPER_ = 20, REGLER_MAX_I_GRUPP_ = 40;
 var REGLER_BLINK_MAX_MS_ = 30 * 60000; // blinkar högst 30 min per larm, sedan lyser lamporna
 var REGLER_BLINK_KORNING_MS_ = 270000; // en körning blinkar högst 4,5 min (Apps Script stoppar vid 6)
-var REGLER_OM_ = ['pris_under', 'pris_over', 'tid_mellan', 'enhet_pa', 'enhet_av'];
+var REGLER_OM_ = ['pris_under', 'pris_over', 'tid_mellan', 'enhet_pa', 'enhet_av', 'effekt_over', 'effekt_under', 'dagar'];
+var REGLER_DAGNAMN_ = ['', 'mån', 'tis', 'ons', 'tor', 'fre', 'lör', 'sön'];
 var REGLER_ID_RE_ = /^[A-Za-z0-9]{6,40}$/;
 var REGLER_TID_RE_ = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -7287,13 +7288,20 @@ function reglerKontrollera_(r, finns) {
   if (REGLER_NAR_.indexOf(n.typ) === -1) throw httpError_(400, namn + ': okänd utlösare');
   var nar = { typ: n.typ };
   if (/^(pa|av|effekt_over|effekt_under)$/.test(n.typ)) nar.enhet = enhet(n.enhet, false);
-  if (/^effekt_/.test(n.typ)) {
-    var w = Number(n.w);
+  var watt = function (ref, v) {
+    var w = Number(v);
     if (!isFinite(w) || w < 0 || w > 4000) throw httpError_(400, namn + ': effekten ska vara 0–4000 W');
-    if (reglerArGrupp_(nar.enhet)) {
-      if (!reglerMedlemmar_(nar.enhet, finns).some(function (d) { return d.powerW !== undefined; })) throw httpError_(400, namn + ': ingen enhet i gruppen mäter effekt');
-    } else if (finns[nar.enhet].powerW === undefined) throw httpError_(400, namn + ': ' + finns[nar.enhet].name + ' mäter inte effekt');
-    nar.w = Math.round(w);
+    if (reglerArGrupp_(ref)) {
+      if (!reglerMedlemmar_(ref, finns).some(function (d) { return d.powerW !== undefined; })) throw httpError_(400, namn + ': ingen enhet i gruppen mäter effekt');
+    } else if (finns[ref].powerW === undefined) throw httpError_(400, namn + ': ' + finns[ref].name + ' mäter inte effekt');
+    return Math.round(w);
+  };
+  if (/^effekt_/.test(n.typ)) nar.w = watt(nar.enhet, n.w);
+  // "i minst N minuter" (Niklas 2026-12-20: TV-proppen av när den legat under 10 W i 20 min)
+  if (/^(pa|av|effekt_over|effekt_under)$/.test(n.typ) && Number(n.min) > 0) {
+    var min = Math.round(Number(n.min));
+    if (!(min >= 1 && min <= 240)) throw httpError_(400, namn + ': tiden ska vara 1–240 minuter');
+    nar.min = min;
   }
   if (/^pris_/.test(n.typ)) nar.ore = ore(n.ore);
   if (n.typ === 'klockan') nar.tid = tid(n.tid);
@@ -7312,7 +7320,14 @@ function reglerKontrollera_(r, finns) {
     var v = { typ: o.typ };
     if (/^pris_/.test(o.typ)) v.ore = ore(o.ore);
     if (o.typ === 'tid_mellan') { v.fran = tid(o.fran); v.till = tid(o.till); }
-    if (/^enhet_/.test(o.typ)) v.enhet = enhet(o.enhet, false);
+    if (o.typ === 'dagar') { // veckodagar 1 = måndag … 7 = söndag (Niklas 2026-12-20: bara helger)
+      var dg = (Array.isArray(o.dagar) ? o.dagar : []).map(Number)
+        .filter(function (x, i, a) { return x >= 1 && x <= 7 && Math.floor(x) === x && a.indexOf(x) === i; }).sort();
+      if (!dg.length) throw httpError_(400, namn + ': välj minst en veckodag');
+      v.dagar = dg;
+    }
+    if (/^(enhet_|effekt_)/.test(o.typ)) v.enhet = enhet(o.enhet, false);
+    if (/^effekt_/.test(o.typ)) v.w = watt(v.enhet, o.w);
     return v;
   });
 
@@ -7405,6 +7420,15 @@ function reglerMinut_(d) {
   var hm = Utilities.formatDate(d, 'Europe/Stockholm', 'HH:mm').split(':');
   return Number(hm[0]) * 60 + Number(hm[1]);
 }
+/** Veckodag i Sverige, 1 = måndag … 7 = söndag. */
+function reglerVeckodag_(d) { return Number(Utilities.formatDate(d, 'Europe/Stockholm', 'u')); }
+function reglerDagText_(dagar) {
+  var k = dagar.join(',');
+  if (k === '6,7') return 'helger';
+  if (k === '1,2,3,4,5') return 'vardagar';
+  return dagar.map(function (x) { return REGLER_DAGNAMN_[x]; }).join(', ');
+}
+
 function reglerTidTal_(s) { var p = s.split(':'); return Number(p[0]) * 60 + Number(p[1]); }
 
 function reglerPa_(d) {
@@ -7430,7 +7454,8 @@ function reglerNarSant_(nar, ctx) {
   }
   if (reglerArGrupp_(nar.enhet)) return reglerGruppSant_(nar, reglerMedlemmar_(nar.enhet, ctx.enheter));
   var d = ctx.enheter[nar.enhet];
-  if (!d || !d.online) return nar.typ === 'av' || nar.typ === 'effekt_under' ? (d ? true : null) : (d ? false : null);
+  // Avstängd eller offline: "av" stämmer, effekt över/under stämmer inte (då kan "under X W" utlösa igen nästa gång den slås på)
+  if (!d || !d.online) return nar.typ === 'av' ? (d ? true : null) : (d ? false : null);
   if (nar.typ === 'pa' || nar.typ === 'av') {
     var s = reglerPa_(d);
     if (!s) return null;
@@ -7439,7 +7464,7 @@ function reglerNarSant_(nar, ctx) {
   var w = typeof d.powerW === 'number' ? d.powerW : null;
   if (w == null) return null;
   var paAv = reglerPa_(d);
-  if (paAv && !paAv.pa) w = 0;
+  if (paAv && !paAv.pa) return false;
   return nar.typ === 'effekt_over' ? w > nar.w : w < nar.w;
 }
 
@@ -7458,7 +7483,9 @@ function reglerGruppSant_(nar, medl) {
   }
   var matare = medl.filter(function (d) { return typeof d.powerW === 'number'; });
   if (!matare.length) return null;
-  var w = matare.reduce(function (a, d) { var s = reglerPa_(d); return a + (d.online && (!s || s.pa) ? d.powerW : 0); }, 0);
+  var paslagna = matare.filter(function (d) { var s = reglerPa_(d); return d.online && (!s || s.pa); });
+  if (!paslagna.length) return false; // allt avstängt: varken över eller under
+  var w = paslagna.reduce(function (a, d) { return a + d.powerW; }, 0);
   return nar.typ === 'effekt_over' ? w > nar.w : w < nar.w;
 }
 
@@ -7468,10 +7495,12 @@ function reglerOmSant_(om, ctx) {
       if (ctx.pris == null) return false; // okänt pris: gör ingenting
       return o.typ === 'pris_under' ? ctx.pris * 100 < o.ore : ctx.pris * 100 > o.ore;
     }
+    if (o.typ === 'dagar') return o.dagar.indexOf(ctx.veckodag || reglerVeckodag_(new Date())) !== -1;
     if (o.typ === 'tid_mellan') {
       var f = reglerTidTal_(o.fran), t = reglerTidTal_(o.till), m = ctx.minut;
       return f <= t ? m >= f && m < t : m >= f || m < t; // över midnatt
     }
+    if (/^effekt_/.test(o.typ)) return ctx.enheter ? reglerNarSant_({ typ: o.typ, enhet: o.enhet, w: o.w }, ctx) === true : false;
     if (reglerArGrupp_(o.enhet)) {
       var g = ctx.enheter ? reglerGruppSant_({ typ: o.typ === 'enhet_pa' ? 'pa' : 'av' }, reglerMedlemmar_(o.enhet, ctx.enheter)) : null;
       return g === true;
@@ -7484,7 +7513,7 @@ function reglerOmSant_(om, ctx) {
 
 /** Utan enheter: kan villkoren alls bli sanna nu? (Pris och tid går att avgöra utan Tuya.) */
 function reglerOmKanske_(om, ctx) {
-  return om.every(function (o) { return /^enhet_/.test(o.typ) || reglerOmSant_([o], ctx); });
+  return om.every(function (o) { return /^(enhet_|effekt_)/.test(o.typ) || reglerOmSant_([o], ctx); });
 }
 
 function reglerBehoverEnhet_(r) {
@@ -7523,6 +7552,10 @@ function reglerKor_(regler) {
   regler.forEach(function (r) {
     var rs = st.regel[r.id] || (st.regel[r.id] = {});
     var sant = reglerNarSant_(r.nar, ctx);
+    if (r.nar.min) { // utlösaren måste ha stämt hela tiden i minst min minuter
+      if (sant === true) { rs.sedan = rs.sedan || Date.now(); sant = Date.now() - rs.sedan >= r.nar.min * 60000 - 20000; }
+      else rs.sedan = null;
+    }
     if (sant === null) {
       // Okänt läge (enheterna hämtades inte): glöm utgångsläget så att vi inte reagerar på gamla ändringar
       if (reglerBehoverEnhet_(r) && !ctx.enheter) rs.sant = null;
@@ -7723,10 +7756,10 @@ function reglerBlinkSlut_(r, enheter) {
 function reglerNarText_(r, ctx) {
   var n = r.nar, d = ctx.enheter && n.enhet ? ctx.enheter[n.enhet] : null, namn = d ? d.name : 'enheten';
   if (reglerArGrupp_(n.enhet)) namn = (reglerGrupp_(n.enhet) || { namn: 'gruppen' }).namn;
-  if (n.typ === 'pa') return namn + ' slogs på';
-  if (n.typ === 'av') return namn + ' stängdes av';
-  if (n.typ === 'effekt_over') return namn + ' drar över ' + n.w + ' W';
-  if (n.typ === 'effekt_under') return namn + ' drar under ' + n.w + ' W';
+  if (n.typ === 'pa') return namn + ' slogs på' + (n.min ? ' (' + n.min + ' min)' : '');
+  if (n.typ === 'av') return namn + ' stängdes av' + (n.min ? ' (' + n.min + ' min)' : '');
+  if (n.typ === 'effekt_over') return namn + ' drar över ' + n.w + ' W' + (n.min ? ' i ' + n.min + ' min' : '');
+  if (n.typ === 'effekt_under') return namn + ' drar under ' + n.w + ' W' + (n.min ? ' i ' + n.min + ' min' : '');
   if (n.typ === 'brand') return (n.enhet ? namn : 'en brandvarnare') + ' larmar';
   if (n.typ === 'pris_under') return 'elpriset under ' + n.ore + ' öre';
   if (n.typ === 'pris_over') return 'elpriset över ' + n.ore + ' öre';
@@ -7774,6 +7807,11 @@ function reglerOmVarfor_(o, ctx) {
   if (o.typ === 'pris_under') return ore == null ? 'elpriset okänt' : 'elpriset för högt (' + ore + ' öre, gräns ' + o.ore + ')';
   if (o.typ === 'pris_over') return ore == null ? 'elpriset okänt' : 'elpriset för lågt (' + ore + ' öre, gräns ' + o.ore + ')';
   if (o.typ === 'tid_mellan') return 'bara ' + o.fran + '–' + o.till;
+  if (o.typ === 'dagar') return 'bara ' + reglerDagText_(o.dagar);
+  if (/^effekt_/.test(o.typ)) {
+    var en = reglerArGrupp_(o.enhet) ? (reglerGrupp_(o.enhet) || { namn: 'gruppen' }).namn : ((ctx.enheter && ctx.enheter[o.enhet]) || { name: 'enheten' }).name;
+    return en + (o.typ === 'effekt_over' ? ' drar inte över ' : ' drar inte under ') + o.w + ' W';
+  }
   if (reglerArGrupp_(o.enhet)) {
     var gn = (reglerGrupp_(o.enhet) || { namn: 'gruppen' }).namn;
     return o.typ === 'enhet_pa' ? 'allt i ' + gn + ' är av' : 'något i ' + gn + ' är på';
