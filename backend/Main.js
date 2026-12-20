@@ -114,6 +114,12 @@ function doPost(e) {
       return json_({ ok: true, data: feedRecept_(req.params) });
     }
 
+    if (action === 'paket') {
+      // Launcherns paketkort (Niklas 2026-12-20): spårningsnummer för hand och dölja paket (Paket.js).
+      requireFeedKey_(req.feedKey);
+      feedRateLimit_('paket', 120);
+      return json_({ ok: true, data: feedPaketAndra_(req.params) });
+    }
     if (action === 'kamera') {
       // Launcherns kamerawidget: tillfällig videoadress för en ikryssad kamera (Nedis.js, feedKamera_).
       requireFeedKey_(req.feedKey);

@@ -212,6 +212,15 @@ Launcherns receptwidget (surfplattan och telefonen). `{ action: "recept", feedKe
 - `op: "favorit", id, on` och `op: "ta_bort", id`.
 Skriver bara i arket "Recept" (Script Property RECEPT_ARK). Delar feedens takt. `FEED_RECEPT=0` stänger av.
 
+## include "paket" och action "paket" (2026-12-20)
+
+`include: ["paket"]` ger `paket: { lista: [...], fel }` (null om FEED_PAKET=0). Varje paket:
+`id, nr, bolag, lank, handlare, namn, status (idag|hamta|pavag|info|levererad), datum, kod, rubrik, tid, kalla (mejl|manuell), manuell`.
+Utplockat ur fraktbolagens aviseringsmejl (Gmail, bara läsning, cache 15 min). Mejltexten sparas aldrig.
+Levererade visas i två dygn.
+
+`action: "paket"` (FEED_KEY): `params.op` = `lagg` (`nr`, `namn`, `bolag`), `tabort` (`nr`) eller `dolj` (`id`). Svarar med nya `paket`-blocket.
+Kräver att ägaren godkänt Gmail-läsrätten: kör `paketGodkannGmail` i skripteditorn en gång efter uppdateringen.
 ## include "sol" (2026-12-20)
 
 Plattans flik Sol, bara solcellsinstallationen (Victron), aldrig gårdens el.
