@@ -1138,3 +1138,7 @@ html[data-tema="dyn"] .rc-dlg { background: rgba(16,16,22,.94); }
 .luft-tabell th { color: var(--dov); font-weight: 500; }
 .luft-c.good { color: var(--battery); } .luft-c.fair { color: var(--exp); } .luft-c.poor { color: var(--roda); }
 .luft-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+/* Airthings-mätare som rutor i kortet Enheter (smart.js medLuft) */
+.smh-ruta.luft-fair { border-color: color-mix(in srgb, var(--exp) 60%, var(--meny-kant)); }
+.smh-ruta.luft-poor { border-color: var(--rod); background: color-mix(in srgb, var(--rod) 12%, var(--yta)); }
+.smh-ruta.luft-good .smh-ik { color: var(--battery); } .smh-ruta.luft-fair .smh-ik { color: var(--exp); } .smh-ruta.luft-poor .smh-ik { color: var(--roda); }

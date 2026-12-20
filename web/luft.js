@@ -65,7 +65,7 @@
       data = Object.assign({}, d, { t: Date.now() }); fel = d && d.fel ? d.fel : null;
       try { localStorage.setItem(NYCKEL, JSON.stringify(data)); } catch (e) { /* fullt */ }
     }, function (e) { fel = e && e.message || 'Airthings svarar inte'; })
-      .then(function () { hamtar = false; rita(); });
+      .then(function () { hamtar = false; rita(); if (window.HubSmart && HubSmart.ritaOm) HubSmart.ritaOm(); });
   }
 
   function rita() {
@@ -157,7 +157,23 @@
     h.appendChild(g);
   }
 
+  /* Mätarna som rutor i kortet Enheter (Niklas 2026-12-20: "en plats där allt är samlat"). Bara visning. */
+  var KORT = { radonShortTermAvg: 'Radon', co2: 'CO₂', voc: 'VOC', pm25: 'PM2,5', pm1: 'PM1', temp: '', humidity: 'fukt', pressure: '', light: 'ljus' };
+  function somEnheter() {
+    if (!data || !data.enheter) return [];
+    return data.enheter.map(function (d) {
+      var mv = matvarden(d), t = tid(d.matt);
+      return {
+        id: 'airthings:' + d.sn, name: d.namn, category: 'airthings', status: {}, airthings: true,
+        online: !t || Date.now() - t < 6 * 3600000, betyg: samlat(mv),
+        delar: mv.map(function (x, i) { var n = KORT[x.m.k]; return (i && n ? n + ' ' : '') + x.text; }),
+        under: [mv[0] ? mv[0].m.namn : '', BETYG[samlat(mv)], alder(t), typeof d.batteri === 'number' ? 'batteri ' + d.batteri + ' %' : ''].filter(Boolean).join(' · ')
+      };
+    });
+  }
+
   window.HubLuft = {
+    enheter: somEnheter,
     render: function (core, v) {
       C = core; vy = v;
       if (v !== 'smart') { clearInterval(timer); timer = null; return; }
