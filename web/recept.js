@@ -1,12 +1,13 @@
 /* Recept (Niklas 2026-12-19): fliken "Recept". Samma recept som i GK Launchers receptkort (arket "Recept",
- * backend Recept.js via action "recept"). Kortet "Har hemma" söker recept på ICA och Arla med det man har hemma
+ * backend Recept.js via action "recept"). Kortet "Har hemma" söker recept på ICA, Arla, Köket, 56kilo, Tasteline och Zeta med det man har hemma
  * (många basvaror att klicka i), och "Sparade recept" visar alla sparade som små kort efter kategori.
  * Ett recept öppnas i en stor ruta som bara stängs med Stäng. All text sätts med textContent. */
 (function () {
   'use strict';
   var C, vy = null;
   var lista = null, kategorier = [], fel = null, hamtar = false, senast = 0;
-  var sok = { text: '', soker: false, svar: null, fel: null };
+  var sok = { text: '', soker: false, svar: null, fel: null, lchf: false };
+  try { sok.lchf = localStorage.getItem('hub:recept:lchf') === '1'; } catch (e) { /* privat läge */ }
   var filter = '', katFilter = '';
   var LS = 'hub:recept:hemma';
   try { sok.text = localStorage.getItem(LS) || ''; } catch (e) { /* privat läge */ }
@@ -39,7 +40,7 @@
     }
     return b;
   }
-  function kalla(r) { var k = String(r.kalla || '').replace(/^www\./, '').split('.')[0]; return k && k !== 'eget' ? k.toUpperCase() : ''; }
+  function kalla(r) { var k = String(r.kalla || '').replace(/^www\./, '').split('.')[0]; return k && k !== 'eget' ? ({ koket: 'KÖKET' }[k] || k.toUpperCase()) : ''; }
   function api(params) { return C.api('recept', params); }
 
   /* ---------- Data ---------- */
@@ -58,7 +59,7 @@
     var o = ord();
     if (!o.length || sok.soker) return;
     sok.soker = true; sok.fel = null; ritaSok();
-    api({ op: 'sok', ingredienser: o }).then(function (d) { sok.svar = d; }, function (e) { sok.fel = e && e.message || 'Sökningen misslyckades'; })
+    api({ op: 'sok', ingredienser: o, lchf: sok.lchf }).then(function (d) { sok.svar = d; }, function (e) { sok.fel = e && e.message || 'Sökningen misslyckades'; })
       .then(function () { sok.soker = false; ritaSok(); });
   }
   function arSparad(url) { return !!(lista || []).filter(function (r) { return r.url === url; }).length; }
@@ -75,6 +76,17 @@
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') soka(); });
     rad.appendChild(inp);
     rad.appendChild(knapp(sok.soker ? 'Söker …' : 'Sök recept', 'rc-knapp rc-prim', soka));
+    // LCHF (Niklas 2026-12-20): bara recept utan pasta, ris, potatis, bröd, socker och mjöl. Valet sparas i webbläsaren.
+    var lchf = el('label', 'rc-lchf');
+    var kb = el('input'); kb.type = 'checkbox'; kb.checked = !!sok.lchf;
+    kb.addEventListener('change', function () {
+      sok.lchf = kb.checked;
+      try { localStorage.setItem('hub:recept:lchf', sok.lchf ? '1' : ''); } catch (e) { /* privat läge */ }
+      if (sok.svar) soka();
+    });
+    lchf.appendChild(kb); lchf.appendChild(document.createTextNode(' Bara LCHF'));
+    lchf.title = 'Visar bara recept utan pasta, ris, potatis, bröd, socker och mjöl';
+    rad.appendChild(lchf);
     if (sok.text) rad.appendChild(knapp('Rensa', 'rc-knapp', function () { sattText(''); sok.svar = null; ritaSok(); }));
 
     var chips = el('div', 'rc-grupper');
@@ -102,14 +114,14 @@
     ritaChips();
 
     var ut = el('div', 'rc-traffar');
-    if (sok.soker) ut.appendChild(el('p', 'muted small', 'Söker på ICA och Arla och läser recepten …'));
+    if (sok.soker) ut.appendChild(el('p', 'muted small', 'Söker på ICA, Arla, Köket, 56kilo, Tasteline och Zeta och läser recepten …'));
     else if (sok.fel) ut.appendChild(el('p', 'rc-fel', sok.fel));
     else if (sok.svar) {
       var s = sok.svar;
       if (s.fel && s.fel.length) ut.appendChild(el('p', 'muted small', s.fel.join(' · ')));
       if (!s.traffar || !s.traffar.length) ut.appendChild(el('p', 'muted', 'Hittade inget recept med de ingredienserna. Prova färre eller andra ord.'));
       else {
-        ut.appendChild(el('p', 'muted small', s.traffar.length + ' recept. Det du valt av kött och fisk först, recept som kräver annat kött eller fisk sist'));
+        ut.appendChild(el('p', 'muted small', s.traffar.length + (s.lchf ? ' LCHF-recept. ' : ' recept. ') + 'Det du valt av kött och fisk först, recept som kräver annat kött eller fisk sist'));
         var g = el('div', 'rc-rutnat');
         s.traffar.forEach(function (t) {
           var k = receptKort(t, (arSparad(t.url) || t.sparad) ? '✓ Sparat' : '');
@@ -121,7 +133,7 @@
         });
         ut.appendChild(g);
       }
-    } else ut.appendChild(el('p', 'muted small', 'Klicka i det du har hemma eller skriv egna ord med komma emellan. Kött eller fisk du väljer styr sökningen på ICA och Arla.'));
+    } else ut.appendChild(el('p', 'muted small', 'Klicka i det du har hemma eller skriv egna ord med komma emellan. Kött eller fisk du väljer styr sökningen. Kryssa i Bara LCHF för recept utan pasta, ris, potatis, bröd och socker.'));
     host.replaceChildren(rad, chips, ut);
     if (window.HubKort) HubKort.layout('recept');
   }
