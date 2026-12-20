@@ -493,6 +493,16 @@ function feedNedis_() {
       if (s.battery_percentage !== undefined) e.batt = Number(s.battery_percentage);
       else if (s.battery_state) e.batt = { low: 10, middle: 50, high: 100 }[s.battery_state] || null;
     }
+    // Läckage-, rörelse- och dörrsensorer (Niklas 2026-12-20): plattans larmbanner och kamerapopup. Bara läsning.
+    var sensor = null;
+    if (d.category === 'sj' || 'watersensor_state' in s) sensor = { typ: 'lacka', larm: s.watersensor_state === 'alarm' || s.watersensor_state === '1' || s.watersensor_state === true };
+    else if (d.category === 'pir' || 'pir' in s) sensor = { typ: 'rorelse', larm: s.pir === 'pir' || s.pir === true || s.pir === '1' };
+    else if (d.category === 'mcs' || 'doorcontact_state' in s) sensor = { typ: 'dorr', larm: s.doorcontact_state === true || s.doorcontact_state === '1' };
+    if (sensor && e.typ !== 'brand') {
+      e.typ = sensor.typ; e.larm = !!sensor.larm;
+      if (s.battery_percentage !== undefined) e.batt = Number(s.battery_percentage);
+      else if (s.battery_state) e.batt = { low: 10, middle: 50, high: 100 }[s.battery_state] || null;
+    }
     if (d.powerW !== undefined && d.powerW !== null) {
       e.w = d.powerW;
       e.idagKwh = d.todayKwh;
