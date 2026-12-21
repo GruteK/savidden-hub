@@ -321,6 +321,7 @@
     var f = el('div', 'smh-kambild');
     var img = el('img'); img.src = b.url; img.alt = 'Senaste bilden från ' + d.name; img.decoding = 'async';
     f.appendChild(img);
+    if (window.HubKamFolj) HubKamFolj.forhandsbild(d.id, img, b.url);
     f.appendChild(el('span', 'smh-kambild-tid', sedanText(typeof b.at === 'number' ? b.at : Date.parse(b.at))));
     if (d.online && d.cameraAllowed) { f.classList.add('klickbar'); f.title = 'Visa livebild'; f.addEventListener('click', function (e) { e.stopPropagation(); visaKamera(d); }); }
     r.insertBefore(f, r.firstChild);
@@ -348,15 +349,19 @@
     ruta.appendChild(huv);
     var ram = el('div', 'smh-kam-ram');
     var video = el('video', 'smh-kam-video');
-    video.muted = true; video.autoplay = true; video.playsInline = true; video.controls = true;
+    // Inga inbyggda kontroller: de skulle zoomas med bilden. Ljud/helskärm finns i raden under (kamfolj.js).
+    video.muted = true; video.autoplay = true; video.playsInline = true; video.controls = false;
     video.setAttribute('playsinline', '');
     var info = el('div', 'smh-kam-info', 'Ansluter till kameran…');
     ram.append(video, info);
     ruta.appendChild(ram);
-    ruta.appendChild(el('p', 'muted small', 'Livebild via Smart Life. Ljudet är avstängt från början.'));
+    var kamRad = el('div', 'smh-kam-rad');
+    ruta.appendChild(kamRad);
+    ruta.appendChild(el('p', 'muted small', 'Livebild via Smart Life. Zoomen och följningen sker här i webbläsaren och sparas per kamera.'));
     bg.appendChild(ruta);
     document.body.appendChild(bg);
     var hls = null, stangd = false;
+    var slutaFolja = window.HubKamFolj ? HubKamFolj.koppla({ id: d.id, video: video, ram: ram, rad: kamRad }) : null;
     function felVisa(text, orsak) {
       if (stangd) return;
       info.textContent = text; info.hidden = false; ram.classList.add('fel');
@@ -370,6 +375,8 @@
     document.addEventListener('securitypolicyviolation', cspFel);
     function stang() {
       stangd = true;
+      if (slutaFolja) { slutaFolja(); slutaFolja = null; }
+      if (document.fullscreenElement) try { document.exitFullscreen(); } catch (x5) { /* inte helskärm */ }
       if (hls) { try { hls.destroy(); } catch (x3) { /* redan stängd */ } hls = null; }
       video.pause(); video.removeAttribute('src'); video.load();
       document.removeEventListener('securitypolicyviolation', cspFel);
@@ -381,6 +388,8 @@
     bg.addEventListener('click', function (e) { if (e.target === bg) stang(); });
     document.addEventListener('keydown', esc);
     video.addEventListener('playing', function () { info.hidden = true; ram.classList.remove('fel'); });
+    video.addEventListener('pause', function () { if (!stangd) { info.textContent = 'Klicka för att spela'; info.hidden = false; } });
+    ram.addEventListener('click', function () { if (video.paused && video.readyState >= 2) { var pp = video.play(); if (pp && pp.catch) pp.catch(function () { /* nekad */ }); } });
     Promise.all([C.api('nedisKameraStream', { id: d.id, type: 'hls' }), laddaHls().catch(function () { return null; })]).then(function (svar) {
       if (stangd) return;
       var url = svar[0] && svar[0].url, Hls = svar[1];
