@@ -106,3 +106,33 @@ function apiLauncherBygge_(session) {
   cache.put('launcher:bygge', JSON.stringify(out), ttl);
   return out;
 }
+
+/**
+ * Kopierar varje färdigt APK-bygge till Drive av sig självt (Niklas 2026-12-22). Körs av tidstriggern i
+ * jobGithubUpdate, var 5:e minut. Launcherns "progress" är ett lätt anrop; "status", som gör själva kopian,
+ * anropas bara när det senaste bygget är klart och inte redan har bekräftats i Drive. Fel stoppar aldrig triggern.
+ */
+function launcherAutoSync_() {
+  if (!prop_('LAUNCHER_ADMIN_URL') || !prop_('LAUNCHER_BUILD_KEY')) return;
+  var cache = CacheService.getScriptCache();
+  try {
+    var body = launcherHookRaw_('progress');
+    if (!body.ok) throw new Error(body.error || 'okänt fel');
+    var run = body.progress && body.progress.run;
+    if (!run || run.status !== 'completed' || run.conclusion !== 'success') return;
+    if (cache.get('launcher:drive') === String(run.number)) return;
+    var b = launcherHook_('status');
+    if (b.syncError) throw new Error(b.syncError);
+    if (!b.synced) return;
+    if (!b.synced.already) logJob_('launcher', 'OK', b.synced.name + ' kopierad till Drive');
+    // Är releasen inte synlig än fås förra bygget tillbaka: försök då igen vid nästa körning.
+    if (b.synced.name.slice(-('-b' + run.number + '.apk').length) === '-b' + run.number + '.apk') {
+      cache.put('launcher:drive', String(run.number), 21600);
+    }
+  } catch (err) {
+    // Samma fel loggas högst var 6:e timme, annars fylls loggen var 5:e minut.
+    if (cache.get('launcher:drivefel') === err.message) return;
+    cache.put('launcher:drivefel', err.message, 21600);
+    logJob_('launcher', 'FEL', 'Kopia till Drive: ' + err.message);
+  }
+}

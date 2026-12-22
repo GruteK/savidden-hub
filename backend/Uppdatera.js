@@ -30,6 +30,8 @@ function jobGithubUpdate() {
   }
   // Ekonomins automatiska kontroll körs med den kod som redan är installerad (se EkoData.js)
   if (!result) { try { ekoAutoKorning_(); } catch (e) { logJob_('ekonomi', 'FEL', 'Automatisk kontroll: ' + e.message); } }
+  // Färdiga APK-byggen till Drive, där telefonen och plattan hämtar uppdateringar (se Launcher.js)
+  if (!result) launcherAutoSync_();
 }
 
 /** Returnerar en text om något uppdaterades, annars null. */
