@@ -7027,11 +7027,14 @@ function ronnyFamilj_() {
  *
  * Kolumner: ID (unikt), SKAPAD (ÅÅÅÅ-MM-DD TT:MM), TEXT, REGNR (valfri), sedan FEL, LAMPA,
  * MÄTARSTÄLLNING, KLAR (ÅÅÅÅ-MM-DD TT:MM eller tom), STATUS (Öppen/Klar/Borttagen) och ÄNDRAD.
+ * Egen övertid (Niklas 2026-12-23) ligger i samma ark, i fliken "Övertid – jobb" (feedOvertid_ nedan).
  * Arkets id sparas i Script Property JOBB_ARK (letas annars upp via namnet, skapas om det saknas).
  */
 var JOBB_ARK_NAMN_ = 'Att göra – jobb';
 var JOBB_KOLUMNER_ = ['ID', 'SKAPAD', 'TEXT', 'REGNR', 'FEL', 'LAMPA', 'MÄTARSTÄLLNING', 'KLAR', 'STATUS', 'ÄNDRAD'];
 var JOBB_MAX_RADER_ = 40;
+var OVERTID_FLIK_ = 'Övertid – jobb';
+var OVERTID_KOLUMNER_ = ['ID', 'DATUM', 'IN', 'UT', 'LUNCH', 'KOMP', 'TEXT', 'STATUS', 'ÄNDRAD'];
 
 function jobbArkId_() {
   var id = prop_('JOBB_ARK');
@@ -7056,13 +7059,26 @@ function jobbArkId_() {
 
 function jobbBlad_() {
   var ss = SpreadsheetApp.openById(jobbArkId_());
-  var sh = ss.getSheets()[0];
-  var head = sh.getRange(1, 1, 1, JOBB_KOLUMNER_.length).getValues()[0];
+  // Första fliken, men aldrig övertidsfliken (om någon dragit den längst till vänster i arket).
+  var sh = ss.getSheets().filter(function (x) { return x.getName() !== OVERTID_FLIK_; })[0];
+  return jobbRubriker_(sh, JOBB_KOLUMNER_);
+}
+
+function overtidBlad_() {
+  var ss = SpreadsheetApp.openById(jobbArkId_());
+  // Läggs sist: jobbposterna ligger i första fliken och ska ligga kvar där.
+  var sh = ss.getSheetByName(OVERTID_FLIK_) || ss.insertSheet(OVERTID_FLIK_, ss.getSheets().length);
+  return jobbRubriker_(sh, OVERTID_KOLUMNER_);
+}
+
+/** Skriver rubrikraden om den saknas. */
+function jobbRubriker_(sh, kolumner) {
+  var head = sh.getRange(1, 1, 1, kolumner.length).getValues()[0];
   if (String(head[0]) !== 'ID') {
-    sh.getRange(1, 1, 1, JOBB_KOLUMNER_.length).setValues([JOBB_KOLUMNER_]).setFontWeight('bold');
+    sh.getRange(1, 1, 1, kolumner.length).setValues([kolumner]).setFontWeight('bold');
     sh.setFrozenRows(1);
     // Allt som text: datum ska stå exakt ÅÅÅÅ-MM-DD TT:MM och ID/regnr/mätare inte bli tal.
-    sh.getRange(1, 1, sh.getMaxRows(), JOBB_KOLUMNER_.length).setNumberFormat('@');
+    sh.getRange(1, 1, sh.getMaxRows(), kolumner.length).setNumberFormat('@');
   }
   return sh;
 }
@@ -7093,13 +7109,18 @@ function feedJobb_(params) {
       jobbText_(r.lampa, 20), String(r.odo || '').replace(/[^0-9 ]/g, '').trim().slice(0, 12), klar,
       r.borttagen ? 'Borttagen' : (klar ? 'Klar' : 'Öppen'), jobbTid_(Date.now())];
   });
+  return jobbSkriv_(jobbBlad_, rader);
+}
+
+/** Uppdaterar raden med samma ID (första kolumnen), annars läggs den sist. blad = funktion som ger fliken. */
+function jobbSkriv_(blad, rader) {
   // Samma id flera gånger i ett anrop: bara den sista räknas.
   var seen = {};
   rader = rader.reverse().filter(function (r) { if (seen[r[0]]) return false; seen[r[0]] = 1; return true; }).reverse();
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) throw httpError_(503, 'Upptaget, försök igen');
   try {
-    var sh = jobbBlad_();
+    var sh = blad();
     var last = sh.getLastRow();
     var ids = last > 1 ? sh.getRange(2, 1, last - 1, 1).getDisplayValues().map(function (x) { return String(x[0]); }) : [];
     var nya = [];
@@ -7108,11 +7129,49 @@ function feedJobb_(params) {
       if (i >= 0) sh.getRange(i + 2, 1, 1, row.length).setNumberFormat('@').setValues([row]);
       else { nya.push(row); ids.push(row[0]); }
     });
-    if (nya.length) sh.getRange(sh.getLastRow() + 1, 1, nya.length, JOBB_KOLUMNER_.length).setNumberFormat('@').setValues(nya);
+    if (nya.length) sh.getRange(sh.getLastRow() + 1, 1, nya.length, nya[0].length).setNumberFormat('@').setValues(nya);
     return { ark: sh.getParent().getId(), antal: rader.length };
   } finally {
     lock.releaseLock();
   }
+}
+
+/** Tom sträng, eller TT:MM. Något annat stoppas, så att fel tider aldrig hamnar i arket. */
+function overtidTid_(v, falt) {
+  var s = String(v == null ? '' : v).trim();
+  if (s && !/^([01]\d|2[0-3]):[0-5]\d$/.test(s)) throw httpError_(400, 'Ogiltig tid i ' + falt);
+  return s;
+}
+
+function overtidDatum_(v) {
+  var s = String(v || '');
+  var d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(s + 'T00:00:00Z') : null;
+  if (!d || isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s) throw httpError_(400, 'Ogiltigt datum');
+  return s;
+}
+
+/**
+ * Egen övertid från launchern. Tar emot { rader: [{ id, datum, in, ut, lunch, komp, text, status, andrad }] }.
+ * En rad per pass, samma ID uppdaterar raden och borttagna pass ligger kvar med STATUS Borttagen.
+ * Tom LUNCH = vanlig lunch (0 = ingen). Bara KOMP, utan IN och UT = uttagen komp den dagen.
+ */
+function feedOvertid_(params) {
+  params = params && typeof params === 'object' ? params : {};
+  var in_ = Array.isArray(params.rader) ? params.rader : [];
+  if (in_.length > JOBB_MAX_RADER_) throw httpError_(413, 'För många rader');
+  var rader = in_.map(function (r) {
+    r = r && typeof r === 'object' ? r : {};
+    var id = String(r.id || '');
+    if (!/^\d{1,20}$/.test(id)) throw httpError_(400, 'Ogiltigt id');
+    var borttagen = r.status === 'Borttagen';
+    var inn = overtidTid_(r['in'], 'IN'), ut = overtidTid_(r.ut, 'UT'), komp = overtidTid_(r.komp, 'KOMP');
+    if (!borttagen && !(inn && ut) && !(komp && !inn && !ut)) throw httpError_(400, 'Passet saknar in- eller uttid');
+    var lunch = String(r.lunch == null ? '' : r.lunch).trim();
+    if (!/^\d{0,3}$/.test(lunch)) throw httpError_(400, 'Ogiltig lunch');
+    var andrad = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(String(r.andrad || '')) ? String(r.andrad) : jobbTid_(Date.now());
+    return [id, overtidDatum_(r.datum), inn, ut, lunch, komp, jobbText_(r.text, 200), borttagen ? 'Borttagen' : 'Klar', andrad];
+  });
+  return jobbSkriv_(overtidBlad_, rader);
 }
 
 // ===== Regler.js =====
@@ -8867,6 +8926,7 @@ function feedNyheter_() {
  *  - Varje anrop utom "login" och "summary" kräver en giltig enhetsnyckel (se Auth.js).
  *  - "summary" kräver FEED_KEY och returnerar bara en liten sammanfattning.
  *  - "jobb" kräver FEED_KEY och skriver bara rader i arket "Att göra – jobb" (Jobb.js).
+ *  - "overtid" kräver FEED_KEY och skriver bara rader i fliken "Övertid – jobb" i samma ark (Jobb.js).
  *  - "recept" kräver FEED_KEY och läser/skriver bara arket "Recept" (Recept.js). FEED_RECEPT=0 stänger av.
  *  - "kamera" kräver FEED_KEY och ger bara en tillfällig videoadress för ikryssade kameror. FEED_KAMERA=0 stänger av.
  *  - "luftHistorik" kräver FEED_KEY och läser bara Airthings-historik (Airthings.js, cachad). Bara läsning.
@@ -8956,6 +9016,8 @@ function doPost(e) {
     var body = (e && e.postData && e.postData.contents) || '';
     // Bara import av kontoutdrag och reglerlistan får skicka mer (en hel fil med rader)
     if (body.length > 10000 && !(body.length <= 1500000 && /^\{"action":"eko(Import|SparaRegler|SparaBudget)"/.test(body)) &&
+      // 40 övertidspass med text i samma anrop (telefonens kö) blir mer än 10 000 tecken
+      !(body.length <= 60000 && /^\{"action":"overtid"/.test(body)) &&
       !(body.length <= 450000 && /^\{"action":"kameraBildUpp"/.test(body))) throw httpError_(413, 'För stort anrop');
     var req = body ? JSON.parse(body) : {};
     var action = String(req.action || '');
@@ -8973,6 +9035,13 @@ function doPost(e) {
       requireFeedKey_(req.feedKey);
       feedRateLimit_();
       return json_({ ok: true, data: feedJobb_(req.params) });
+    }
+    if (action === 'overtid') {
+      // Egen övertid från launchern till fliken "Övertid – jobb" (Jobb.js). Skriver bara där. Eget tak, så att
+      // flödets uppdateringar inte äter upp det.
+      requireFeedKey_(req.feedKey);
+      feedRateLimit_('overtid', 60);
+      return json_({ ok: true, data: feedOvertid_(req.params) });
     }
     if (action === 'recept' && req.feedKey) {
       // Launcherns receptwidget (Niklas 2026-12-18): sparade recept i arket "Recept" (Recept.js).

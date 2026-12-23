@@ -5,6 +5,7 @@
  *  - Varje anrop utom "login" och "summary" kräver en giltig enhetsnyckel (se Auth.js).
  *  - "summary" kräver FEED_KEY och returnerar bara en liten sammanfattning.
  *  - "jobb" kräver FEED_KEY och skriver bara rader i arket "Att göra – jobb" (Jobb.js).
+ *  - "overtid" kräver FEED_KEY och skriver bara rader i fliken "Övertid – jobb" i samma ark (Jobb.js).
  *  - "recept" kräver FEED_KEY och läser/skriver bara arket "Recept" (Recept.js). FEED_RECEPT=0 stänger av.
  *  - "kamera" kräver FEED_KEY och ger bara en tillfällig videoadress för ikryssade kameror. FEED_KAMERA=0 stänger av.
  *  - "luftHistorik" kräver FEED_KEY och läser bara Airthings-historik (Airthings.js, cachad). Bara läsning.
@@ -94,6 +95,8 @@ function doPost(e) {
     var body = (e && e.postData && e.postData.contents) || '';
     // Bara import av kontoutdrag och reglerlistan får skicka mer (en hel fil med rader)
     if (body.length > 10000 && !(body.length <= 1500000 && /^\{"action":"eko(Import|SparaRegler|SparaBudget)"/.test(body)) &&
+      // 40 övertidspass med text i samma anrop (telefonens kö) blir mer än 10 000 tecken
+      !(body.length <= 60000 && /^\{"action":"overtid"/.test(body)) &&
       !(body.length <= 450000 && /^\{"action":"kameraBildUpp"/.test(body))) throw httpError_(413, 'För stort anrop');
     var req = body ? JSON.parse(body) : {};
     var action = String(req.action || '');
@@ -111,6 +114,13 @@ function doPost(e) {
       requireFeedKey_(req.feedKey);
       feedRateLimit_();
       return json_({ ok: true, data: feedJobb_(req.params) });
+    }
+    if (action === 'overtid') {
+      // Egen övertid från launchern till fliken "Övertid – jobb" (Jobb.js). Skriver bara där. Eget tak, så att
+      // flödets uppdateringar inte äter upp det.
+      requireFeedKey_(req.feedKey);
+      feedRateLimit_('overtid', 60);
+      return json_({ ok: true, data: feedOvertid_(req.params) });
     }
     if (action === 'recept' && req.feedKey) {
       // Launcherns receptwidget (Niklas 2026-12-18): sparade recept i arket "Recept" (Recept.js).
