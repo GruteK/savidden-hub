@@ -187,6 +187,22 @@ Samma FEED_KEY och takt som `summary`. Hubben skriver bara i arket **"Att göra 
 Svar: `{ "ark": "<arkets id>", "antal": 1 }`. Högst 40 rader per anrop; samma id uppdaterar raden.
 Kolumner: ID, SKAPAD (ÅÅÅÅ-MM-DD TT:MM), TEXT, REGNR, FEL, LAMPA, MÄTARSTÄLLNING, KLAR, STATUS (Öppen/Klar/Borttagen), ÄNDRAD.
 
+## Egen övertid: action `overtid` (2026-12-23)
+
+Övertidspass från launcherns att göra-lista (todo/Overtid.kt), som Bonway Fordonshantering läser. FEED_KEY, eget tak på 60 anrop
+i timmen. Hubben skriver bara i fliken **"Övertid – jobb"** i arket "Att göra – jobb"; jobbposterna ligger kvar i första fliken.
+
+```json
+{ "action": "overtid", "feedKey": "…", "params": { "rader": [
+  { "id": "1766500000000", "datum": "2026-12-23", "in": "16:00", "ut": "18:30", "lunch": "", "komp": "",
+    "text": "Jour", "status": "Klar", "andrad": "2026-12-23 18:31" } ] } }
+```
+
+Svar: `{ "ark": "<arkets id>", "antal": 1 }`. Högst 40 rader per anrop; samma id uppdaterar raden.
+Kolumner: ID, DATUM, IN, UT (TT:MM), LUNCH (tagna minuter, tomt = vanlig lunch, 0 = ingen), KOMP (uttagen komp TT:MM),
+TEXT (högst 200 tecken), STATUS (Klar/Borttagen), ÄNDRAD (telefonens tid ÅÅÅÅ-MM-DD TT:MM). Borttagna pass ligger kvar i fliken.
+Bara KOMP, utan IN och UT = uttagen komp den dagen. Ogiltiga datum eller tider ger 400 och inget i anropet skrivs.
+
 ## include "nedis" och action "styr" (2026-12-18)
 
 `include: ["nedis"]` ger `nedis` (eller null om Smart Life inte är inloggat):
