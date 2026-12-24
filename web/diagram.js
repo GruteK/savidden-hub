@@ -2,7 +2,8 @@
  * Samma data kan visas på flera sätt. Kortets kugghjul väljer layout (data-layouter), annars väljer storleken:
  *   liten 1×1 = nyckeltal, bred 2+×1 = nyckeltal med liten kurva, hög 1×2+ = nyckeltal med kurva under, stor = helt diagram.
  * items: [{ v, label, cls, title, sep }]  (cls: lv-cheap/lv-normal/lv-exp, cur = nu, best, buy …)
- * opts:  { fmt(v) axelvärde, stor(v) stort tal, nyckel: 'nu'|'summa'|'snitt'|'sista', typ: standardtyp, title }
+ * opts:  { fmt(v) axelvärde, stor(v) stort tal, nyckel: 'nu'|'summa'|'snitt'|'sista', typ: standardtyp, title,
+ *          hog: helt diagram även i höga smala kort (mobilen), sikte: linje och yta får ett sikte som följer pekaren, och värden som saknas (null) blir luckor }
  */
 (function () {
   'use strict';
@@ -68,7 +69,7 @@
     var v = kort && kort.dataset.vald;
     if (v && v !== 'auto') return v;
     var st = kort && kort.dataset.storlek;
-    if (kort && !kort.classList.contains('folj') && st && st !== 'stor') return 'nyckeltal';
+    if (kort && !kort.classList.contains('folj') && st && st !== 'stor' && !(opts.hog && st === 'hog')) return 'nyckeltal';
     return opts.typ || 'staplar';
   }
 
@@ -186,13 +187,26 @@
       }
     });
     if (form !== 'staplar') {
-      var d = items.map(function (it, i) { return (i ? 'L' : 'M') + px(i).toFixed(1) + ' ' + py(it.v).toFixed(1); }).join(' ');
-      if (form === 'yta') svg.appendChild(s('path', { d: d + ' L' + px(n - 1).toFixed(1) + ' ' + (T + plotH) + ' L' + px(0).toFixed(1) + ' ' + (T + plotH) + ' Z', class: 'yta' }));
-      svg.appendChild(s('path', { d: d, class: 'linje', pathLength: 1 }));
+      // Sammanhängande delar: [första, sista]. Utan sikte ritas allt som en del, som förut.
+      var delar = [];
+      if (!opts.sikte) delar.push([0, n - 1]);
+      else items.forEach(function (it, i) {
+        if (it.v == null) return;
+        if (i && items[i - 1].v != null) delar[delar.length - 1][1] = i; else delar.push([i, i]);
+      });
+      var d = '', ytor = '', botten = T + plotH;
+      delar.forEach(function (del) {
+        var bit = items.slice(del[0], del[1] + 1).map(function (it, j) { return (j ? 'L' : 'M') + px(del[0] + j).toFixed(1) + ' ' + py(it.v).toFixed(1); }).join(' ');
+        d += (d ? ' ' : '') + bit;
+        ytor += (ytor ? ' ' : '') + bit + ' L' + px(del[1]).toFixed(1) + ' ' + botten + ' L' + px(del[0]).toFixed(1) + ' ' + botten + ' Z';
+      });
+      if (form === 'yta') svg.appendChild(s('path', { d: ytor, class: 'yta' }));
+      svg.appendChild(s('path', { d: d, class: 'linje' + (opts.sikte ? ' tat' : ''), pathLength: 1 }));
       // Punkter i nivåns färg (pris) och träffytor för tooltip
       items.forEach(function (it, i) {
         var nu = /\bcur\b/.test(it.cls || '');
         if (nu || (n <= 60 && /lv-/.test(it.cls || ''))) svg.appendChild(s('circle', { cx: px(i), cy: py(it.v), r: nu ? 4.5 : 2.6, class: 'punkt ' + (it.cls || '') }));
+        if (opts.sikte) return;
         var hit = s('rect', { x: L + i * bw, y: T, width: bw, height: plotH, class: 'traff' });
         hit.appendChild(s('title', {}, it.title || ''));
         svg.appendChild(hit);
@@ -200,6 +214,37 @@
     }
     if (nyttInnehall(host, items, form)) animera(svg);
     host.replaceChildren(svg);
+    if (opts.sikte && form !== 'staplar') sikte(host, svg, items, { L: L, T: T, bw: bw, W: W, H: H, plotH: plotH, px: px, py: py });
+  }
+
+  /** Lodrät linje, punkt och text för värdet närmast pekaren. Texten ligger i ett attribut (inte i DOM-innehållet),
+   *  annars skulle kortmotorn räkna om hela layouten vid varje rörelse. */
+  function sikte(host, svg, items, m) {
+    var g = s('g', { class: 'sikte', visibility: 'hidden' });
+    var linje = s('line', { y1: m.T, y2: m.T + m.plotH }), punkt = s('circle', { r: 4 });
+    g.appendChild(linje); g.appendChild(punkt);
+    svg.appendChild(g);
+    var tips = el('div', 'sikte-text');
+    tips.hidden = true;
+    host.classList.add('har-sikte');
+    host.appendChild(tips);
+    function dolj() { g.setAttribute('visibility', 'hidden'); tips.hidden = true; }
+    function visa(e) {
+      var r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * m.W;
+      var i = Math.max(0, Math.min(items.length - 1, Math.floor((x - m.L) / m.bw)));
+      if (items[i].v == null) { dolj(); return; }
+      var cx = m.px(i);
+      linje.setAttribute('x1', cx); linje.setAttribute('x2', cx);
+      punkt.setAttribute('cx', cx); punkt.setAttribute('cy', m.py(items[i].v));
+      g.setAttribute('visibility', 'visible');
+      tips.dataset.text = items[i].title || '';
+      tips.hidden = false;
+      var halv = tips.offsetWidth / 2;
+      tips.style.left = Math.max(halv, Math.min(host.clientWidth - halv, cx / m.W * r.width)) + 'px';
+    }
+    svg.addEventListener('pointermove', visa);
+    svg.addEventListener('pointerdown', visa);
+    svg.addEventListener('pointerleave', dolj);
   }
 
   /* ---------- Fler visningar (Niklas 2026-12-19: 3–5 visningsalternativ per kort) ---------- */

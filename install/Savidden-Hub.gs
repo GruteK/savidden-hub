@@ -1307,6 +1307,7 @@ function apiSync_(params) {
   var have = params.have && typeof params.have === 'object' ? params.have : {};
   var hourlyDays = clampInt_(params.hourlyDays, 1, MAX_HOURLY_DAYS_, 7);
   var dailyMonths = clampInt_(params.dailyMonths, 1, MAX_DAILY_MONTHS_, 13);
+  var qpriceDays = clampInt_(params.qpriceDays, 0, 7, 0); // gårdagens kvartspriser, innan Tibbers timdata hunnit komma
 
   var prices = readPart_('prices');
   if (!prices || !prices.today.length || !isToday_(prices.today[0].t)) importPrices_();
@@ -1316,6 +1317,9 @@ function apiSync_(params) {
   var today = new Date();
   for (var d = 0; d < hourlyDays; d++) {
     wanted.push('hourly/' + Utilities.formatDate(new Date(today.getTime() - d * 86400000), 'Europe/Stockholm', 'yyyy-MM-dd'));
+  }
+  for (var q = 1; q <= qpriceDays; q++) {
+    wanted.push('qprices/' + Utilities.formatDate(new Date(today.getTime() - q * 86400000), 'Europe/Stockholm', 'yyyy-MM-dd'));
   }
   for (var m = 0; m < dailyMonths; m++) {
     var dt = new Date(today.getFullYear(), today.getMonth() - m, 1);

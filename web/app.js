@@ -4,7 +4,9 @@
 
   var CFG = window.HUB_CONFIG || {};
   var LS_PREFIX = 'hub:p:';
-  var HOURLY_DAYS = 14, DAILY_MONTHS = 13;
+  var HOURLY_DAYS = 14, DAILY_MONTHS = 13, QPRICE_DAYS = 3;
+  /** Timdata som hämtas: minst 14 dagar, och alltid hela månaden hittills (månadens elpris). */
+  function synkDagar() { return Math.max(HOURLY_DAYS, new Date().getDate()); }
   var state = { token: null, now: null, view: 'now', historyDays: 7 };
   var $ = function (id) { return document.getElementById(id); };
 
@@ -154,7 +156,7 @@
     var parts = localParts(), have = {};
     Object.keys(parts).forEach(function (k) { have[k] = parts[k].version; });
     setStatus('Synkar…');
-    return api('sync', { have: have, hourlyDays: HOURLY_DAYS, dailyMonths: DAILY_MONTHS, withNow: !!withNow, fmt: 2 }).then(function (res) {
+    return api('sync', { have: have, hourlyDays: synkDagar(), qpriceDays: QPRICE_DAYS, dailyMonths: DAILY_MONTHS, withNow: !!withNow, fmt: 2 }).then(function (res) {
       var changed = Object.keys(res.changed);
       changed.forEach(function (k) {
         parts[k] = decodePart(res.changed[k]);
@@ -241,11 +243,35 @@
       .forEach(function (k) { rows = rows.concat(parts[k].rows); });
     return rows;
   }
-  function hourlyRows() {
+  /** Timdata för de senaste 14 dagarna (insikterna och analysen räknar på två veckor). alla = allt som är synkat. */
+  function hourlyRows(alla) {
     var parts = localParts(), rows = [];
-    Object.keys(parts).filter(function (k) { return k.indexOf('hourly/') === 0; }).sort()
+    var fran = 'hourly/' + new Date(Date.now() - (HOURLY_DAYS - 1) * 86400000).toLocaleDateString('sv-SE');
+    Object.keys(parts).filter(function (k) { return k.indexOf('hourly/') === 0 && (alla === true || k >= fran); }).sort()
       .forEach(function (k) { rows = rows.concat(parts[k].rows); });
     return rows;
+  }
+  /**
+   * Månadens elpris per timme, från den 1:a till sista dagen: [{ t, p }], p = null där priset saknas.
+   * Tibbers timpris från timdatan, dagarna närmast bakåt samt idag och imorgon från kvartspriserna (timmens snitt).
+   */
+  function manadsPriser() {
+    var nu = new Date(), start = new Date(nu.getFullYear(), nu.getMonth(), 1).getTime(), slut = new Date(nu.getFullYear(), nu.getMonth() + 1, 1).getTime();
+    var pris = {}, kvart = {}, parts = localParts(), H = 3600000;
+    hourlyRows(true).forEach(function (r) { if (r.unitPrice != null) pris[Math.floor(Date.parse(r.from) / H)] = r.unitPrice; });
+    var slots = prices();
+    Object.keys(parts).forEach(function (k) { if (k.indexOf('qprices/') === 0) slots = parts[k].rows.concat(slots); });
+    var sedda = {};
+    slots.forEach(function (s) {
+      var t = Date.parse(s.t), h = Math.floor(t / H);
+      if (s.p == null || sedda[t]) return; // samma kvart kan finnas i både prices och qprices
+      sedda[t] = true;
+      (kvart[h] = kvart[h] || []).push(s.p);
+    });
+    Object.keys(kvart).forEach(function (h) { pris[h] = kvart[h].reduce(function (a, b) { return a + b; }, 0) / kvart[h].length; });
+    var ut = [];
+    for (var t = start; t < slut; t += H) { var p = pris[Math.floor(t / H)]; ut.push({ t: t, p: p == null ? null : p }); }
+    return ut;
   }
   function currentSlot(slots) {
     var t = Date.now(), cur = null;
@@ -600,6 +626,45 @@
     w('p-c1', c1); w('p-c3', c3); w('p-e3', e3, true);
     kpi('p-snitt', all.length ? ore(all.reduce(function (a, b) { return a + b; }, 0) / all.length) + ' öre' : '–', slots.length + ' prisperioder', '', null,
       { items: priceItems(slots, null), form: 'linje' });
+    renderManadspris();
+  }
+
+  /** Kortet Elpris hela månaden: yta per timme. Staplar och tabell visar dagssnitt, 744 timmar blir oläsligt där. */
+  function renderManadspris() {
+    var host = $('p-manad-chart'), tim = manadsPriser(), kanda = tim.filter(function (x) { return x.p != null; });
+    var form = window.HubDiagram.typ(host.closest('.kort'), { typ: 'yta', hog: true }), nuH = Math.floor(Date.now() / 3600000), idag = new Date().getDate();
+    var steg = host.clientWidth < 600 ? 5 : 2;
+    var dagText = function (d) { return (d - 1) % steg === 0 ? String(d) : ''; };
+    var info = '';
+    if (kanda.length) {
+      var lag = kanda.reduce(function (a, b) { return b.p < a.p ? b : a; }), hog = kanda.reduce(function (a, b) { return b.p > a.p ? b : a; });
+      var nar = function (x) { return ' (' + dagMan(x.t) + ' kl. ' + hhmm(x.t) + ')'; };
+      var manad = new Date().toLocaleDateString('sv-SE', { month: 'long' });
+      info = manad.charAt(0).toUpperCase() + manad.slice(1) + ': snitt ' + ore(kanda.reduce(function (a, x) { return a + x.p; }, 0) / kanda.length) + ' öre · lägst ' + ore(lag.p) + nar(lag) + ' · högst ' + ore(hog.p) + nar(hog);
+    }
+    $('p-manad-info').textContent = info;
+    var items, perDag = form === 'staplar' || form === 'tabell';
+    if (perDag) {
+      var dagar = {};
+      tim.forEach(function (x) { var d = new Date(x.t).getDate(); (dagar[d] = dagar[d] || { t: x.t, p: [] }); if (x.p != null) dagar[d].p.push(x.p); });
+      items = Object.keys(dagar).map(function (d) {
+        var g = dagar[d], v = g.p.length ? g.p.reduce(function (a, b) { return a + b; }, 0) / g.p.length : null;
+        return { v: v == null ? null : v * 100, cls: 'buy' + (Number(d) === idag ? ' cur' : ''), label: dagText(Number(d)), title: dayName(g.t) + ': ' + (v == null ? '–' : ore(v) + ' öre/kWh') };
+      });
+    } else {
+      items = tim.map(function (x) {
+        var d = new Date(x.t);
+        return {
+          v: x.p == null ? null : x.p * 100, cls: Math.floor(x.t / 3600000) === nuH ? 'cur' : '',
+          sep: d.getHours() === 0 && d.getDay() === 1 && d.getDate() > 1,
+          label: d.getHours() === 12 ? dagText(d.getDate()) : '',
+          title: dayName(x.t) + ' ' + hhmm(x.t) + ': ' + (x.p == null ? 'inget pris ännu' : ore(x.p) + ' öre/kWh')
+        };
+      });
+    }
+    // Bara yta, linje och staplar visar hela månaden med tomma dagar, övriga visningar räknar på kända priser
+    if (!kanda.length || !/^(yta|linje|staplar)$/.test(form)) items = items.filter(function (i) { return i.v != null; });
+    barChart(host, items, { fmt: function (x) { return nf(0).format(x); }, stor: function (x) { return nf(0).format(x) + ' öre'; }, nyckel: perDag ? 'snitt' : 'nu', typ: 'yta', hog: true, title: perDag ? 'Dagssnitt' : 'Elpris öre per kWh', sikte: true });
   }
 
   function renderHistory() {
