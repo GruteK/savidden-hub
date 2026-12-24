@@ -633,8 +633,11 @@
   function renderManadspris() {
     var host = $('p-manad-chart'), tim = manadsPriser(), kanda = tim.filter(function (x) { return x.p != null; });
     var form = window.HubDiagram.typ(host.closest('.kort'), { typ: 'yta', hog: true }), nuH = Math.floor(Date.now() / 3600000), idag = new Date().getDate();
-    var steg = host.clientWidth < 600 ? 5 : 2;
-    var dagText = function (d) { return (d - 1) % steg === 0 ? String(d) : ''; };
+    // Kurvan fyller kortet: från första till sista kända priset, inga tomma dagar i kanterna (Niklas 2026-12-24)
+    if (kanda.length) tim = tim.slice(tim.indexOf(kanda[0]), tim.indexOf(kanda[kanda.length - 1]) + 1);
+    var dag1 = new Date(tim[0].t).getDate(), antalDagar = new Date(tim[tim.length - 1].t).getDate() - dag1 + 1;
+    var steg = Math.ceil(antalDagar / (host.clientWidth < 600 ? 7 : 16));
+    var dagText = function (d) { return (d - dag1) % steg === 0 ? String(d) : ''; };
     var info = '';
     if (kanda.length) {
       var lag = kanda.reduce(function (a, b) { return b.p < a.p ? b : a; }), hog = kanda.reduce(function (a, b) { return b.p > a.p ? b : a; });
@@ -662,7 +665,7 @@
         };
       });
     }
-    // Bara yta, linje och staplar visar hela månaden med tomma dagar, övriga visningar räknar på kända priser
+    // Bara yta, linje och staplar visar luckor där priser saknas, övriga visningar räknar på kända priser
     if (!kanda.length || !/^(yta|linje|staplar)$/.test(form)) items = items.filter(function (i) { return i.v != null; });
     barChart(host, items, { fmt: function (x) { return nf(0).format(x); }, stor: function (x) { return nf(0).format(x) + ' öre'; }, nyckel: perDag ? 'snitt' : 'nu', typ: 'yta', hog: true, title: perDag ? 'Dagssnitt' : 'Elpris öre per kWh', sikte: true });
   }
