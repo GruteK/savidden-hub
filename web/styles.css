@@ -362,6 +362,15 @@ html:not([data-mode="mobile"]) .kort[data-storlek="bred"] .kort-inne:has(> #toda
 .chart .punkt.lv-cheap { fill: var(--cheap); } .chart .punkt.lv-normal { fill: var(--normal); } .chart .punkt.lv-exp { fill: var(--exp); }
 .chart .punkt.cur, .spark .punkt.nu { fill: var(--stark); stroke: none; }
 .chart .traff { fill: transparent; }
+.chart .linje.tat { stroke-width: 1.5; }
+.har-sikte { position: relative; }
+.har-sikte > svg { touch-action: pan-y; }
+.sikte { pointer-events: none; }
+.sikte line { stroke: var(--dov); stroke-width: 1; }
+.sikte circle { fill: var(--grid); stroke: var(--stark); stroke-width: 1.5; }
+.sikte-text { position: absolute; top: 0; transform: translateX(-50%); padding: 4px 10px; border-radius: 8px; background: var(--yta2); border: 1px solid var(--meny-kant); color: var(--text); font-size: .8rem; white-space: nowrap; pointer-events: none; }
+.sikte-text::after { content: attr(data-text); }
+.kort[data-visar="nyckeltal"] #p-manad-info { display: none; }
 
 /* ---------- Liv på sidan: diagram ritas in, tal räknar upp, det som är live pulserar ---------- */
 .anim .bar { transform-box: fill-box; transform-origin: 50% 100%; animation: bar-in .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--f, 0ms); }
