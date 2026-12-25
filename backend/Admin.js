@@ -22,6 +22,7 @@ var ADMIN_KEYS_ = Object.freeze({
   NEDIS_TILLATNA: { label: 'Nedis-enheter som får styras (id, kommaseparerade)', re: /^[A-Za-z0-9]{6,40}(,[A-Za-z0-9]{6,40}){0,49}$/ },
   AIRTHINGS_CLIENT_ID: { label: 'Airthings client id', re: /^[\w-]{8,100}$/ },
   AIRTHINGS_CLIENT_SECRET: { label: 'Airthings client secret', secret: true, re: /^\S{8,300}$/ },
+  KALENDER_ICS: { label: 'Kalender till launchern (hemlig iCal-adress)', secret: true, re: /^https:\/\/calendar\.google\.com\/calendar\/ical\/[^\/\s?#]+\/private-[0-9a-f]+\/basic\.ics$/ },
   NEDIS_KAMEROR: { label: 'Nedis-kameror som får visas (id, kommaseparerade)', re: /^[A-Za-z0-9]{6,40}(,[A-Za-z0-9]{6,40}){0,19}$/ }
 });
 
@@ -117,7 +118,7 @@ function apiAdminSetKey_(session, params) {
     what = 'ändrade ' + key;
   }
   // Rensa cachade svar som byggts med den gamla nyckeln
-  CacheService.getScriptCache().removeAll(['tibber:homeId', 'tibber:prices', 'vrm:diag'].concat(AIRTHINGS_CACHE_NYCKLAR_));
+  CacheService.getScriptCache().removeAll(['tibber:homeId', 'tibber:prices', 'vrm:diag', 'kalender:ics'].concat(AIRTHINGS_CACHE_NYCKLAR_));
   if (key === 'AIRTHINGS_CLIENT_ID') props.deleteProperty('AIRTHINGS_ACCOUNT_ID');
   adminAudit_(session, what);
   return apiAdminOverview_(session);

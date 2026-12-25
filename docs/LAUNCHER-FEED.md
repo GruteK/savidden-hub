@@ -267,3 +267,11 @@ Ronnys lunch och middag på Liljegården, idag och sex dagar framåt (backend/Ma
 öppna menysida (menugo.se) som Ronnys hub använder; Ronnyhub läses aldrig.
 `matlista: { dagar: [{ d: "2026-12-25", ratter: [{ mal: "Lunch"|"Middag"|"", namn }] }], fel }`, äldst dag först, dagar utan
 meny utelämnas. `fel` är en text när menysidan inte svarar (då visas den sparade listan). `FEED_MATLISTA=0` ger `matlista: null`.
+
+## include "kalender" (2026-12-25)
+
+Händelser ur en Google-kalender som telefonen inte får via sin egen synk (backend/Kalender.js, cache 10 min). Läses från
+kalenderns hemliga iCal-adress (`KALENDER_ICS`, Inställningar → Nycklar). Två dagar bakåt och 32 framåt, högst 300.
+`kalender: { kalendrar: [{ namn, handelser: [{ b, e, h, titel, plats }] }], fel }`, eller null när ingen adress är satt.
+`b`/`e` är ms sedan 1970. `h` = heldag, då är `b`/`e` midnatt i UTC som i Androids kalender. Launchern visar bara dessa när
+telefonens egen kalender med samma namn saknar händelser, så inget visas dubbelt.
