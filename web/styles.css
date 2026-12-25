@@ -1311,9 +1311,29 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-kopior .mk-kopia:last-child { border-bottom: 0; }
 .mk-kod { font: 600 1.8em/1.1 Inter, sans-serif; letter-spacing: 3px; color: var(--stark); font-variant-numeric: tabular-nums; }
 .mk-ny input, .mk-kopia input, .mk-kopia select, .mk-visa select { font: inherit; padding: 7px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); max-width: 100%; }
-.mk-enhet { padding: 10px 0 14px 14px; border-left: 2px solid var(--accent); border-bottom: 1px solid var(--kant); }
-.mk-enhet p { margin: 4px 0 6px; }
-.mk-enhet .adm-inst { border-bottom: 0; }
+.mk-enhet { container-type: inline-size; padding: 4px 0 8px 16px; border-left: 2px solid var(--accent); border-bottom: 1px solid var(--kant); }
+.mk-delning { display: grid; }
+.mk-del { min-width: 0; padding: 14px 0; border-top: 1px solid var(--kant); }
+.mk-del:first-child { border-top: 0; }
+.mk-del .adm-grupp { margin: 0 0 10px; }
+.mk-del p { margin: 0 0 8px; } .mk-del p:last-child { margin-bottom: 0; }
+.mk-falt { margin-bottom: 12px; } .mk-falt:last-child { margin-bottom: 0; }
+.mk-etikett { margin-bottom: 5px; }
+.mk-falt select, .mk-falt input { display: block; width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); }
+.mk-falt select + select { margin-top: 6px; } .mk-falt .small { margin-top: 5px; }
+.mk-sida { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.mk-sida > .muted { flex: 1 1 14em; }
+.mk-marken { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.mk-marken > span { padding: 4px 10px; border: 1px dashed var(--meny-kant); border-radius: 999px; font-size: 12px; color: var(--dov); }
+.mk-marken > .pa { border-style: solid; background: var(--falt); color: var(--text); }
+.mk-dold { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.mk-del .warn { color: var(--warn); }
+@container (min-width: 500px) {
+  .mk-delning { grid-template-columns: 1fr 1fr; }
+  .mk-del.hel { grid-column: 1 / -1; }
+  .mk-del:first-child { padding-right: 20px; }
+  .mk-del:nth-child(2) { padding-left: 20px; border-top: 0; border-left: 1px solid var(--kant); }
+}
 .mk-tabell td:last-child { white-space: normal; }
 .mk-lista { margin: 6px 0; padding-left: 18px; } .mk-lista li { margin: 3px 0; }
 .mk-visa { justify-content: flex-start; }
