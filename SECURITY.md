@@ -24,6 +24,8 @@
    och ta token därifrån. Då kan inte ens en läckt token styra anläggningen.
 5. **Launcher-feeden** (`summary`) kräver `FEED_KEY` (minst 32 tecken) och ger bara en liten sammanfattning.
    Den är avstängd tills nyckeln sätts.
+   Med `KALENDER_ICS` satt ingår även den kalenderns händelser (titel, tid, plats) för alla telefoner med `FEED_KEY`.
+   Den hemliga iCal-adressen lämnar aldrig servern och loggas inte. Töm nyckeln för att stänga av.
 6. **Webbsidan** har en strikt Content-Security-Policy och sparar data lokalt bara efter inloggning.
    "Logga ut" rensar den lokala cachen och nyckeln.
 7. **Kodvägen.** Apps Script hämtar ny kod bara från `backend/` på `main` i GruteK/savidden-hub, kontrollerar

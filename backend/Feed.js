@@ -26,7 +26,7 @@ function feedSummary_(params) {
   if (Number(params.v) !== 1) return apiSummary_();
   var include = Array.isArray(params.include) ? params.include : [];
   var opts = {};
-  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny', 'nedis', 'paket', 'sol', 'luft', 'nyheter', 'matlista'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
+  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny', 'nedis', 'paket', 'sol', 'luft', 'nyheter', 'matlista', 'kalender'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
   var data = feedBuildV1_(opts);
   if (params.since && params.since === data.version) return { notModified: true, version: data.version };
   return data;
@@ -115,6 +115,10 @@ function feedBuildV1_(opts) {
   // Ronnys matlista på Liljegården (Matlista.js), sparad i 3 h. FEED_MATLISTA=0 stänger av.
   if (opts.matlista) {
     try { out.matlista = feedMatlista_(); } catch (e) { out.matlista = null; out.errors = Object.assign(out.errors || {}, { matlista: { code: 'unavailable', message: 'Matlistan svarar inte' } }); }
+  }
+  // Kalendern som telefonen inte får via sin egen synk (Kalender.js), cache 10 min. Tom KALENDER_ICS stänger av.
+  if (opts.kalender) {
+    try { out.kalender = feedKalender_(); } catch (e) { out.kalender = null; out.errors = Object.assign(out.errors || {}, { kalender: { code: 'unavailable', message: 'Kalendern svarar inte' } }); }
   }
   // Plattans flik Sol (Sol.js): bara solcellsinstallationen, aldrig gårdens el.
   if (opts.sol) {
