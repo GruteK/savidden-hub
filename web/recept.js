@@ -23,7 +23,7 @@
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function knapp(text, cls, fn) { var b = el('button', cls || 'rc-knapp', text); b.type = 'button'; b.addEventListener('click', fn); return b; }
-  function kort(id) { return document.querySelector('[data-view="recept"] > .kort[data-id="' + id + '"] .rc'); }
+  function kort(id) { return document.querySelector('[data-view="recept"] .kort[data-id="' + id + '"] .rc'); }
   function ord() {
     var ut = [];
     sok.text.split(/[,;\n]+/).forEach(function (s) { s = s.trim(); if (s && ut.map(lc).indexOf(lc(s)) === -1) ut.push(s); });

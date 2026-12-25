@@ -29,7 +29,7 @@
   function mattar(d) { return typeof d.powerW === 'number'; }
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function kort(id) { return document.querySelector('[data-view="regler"] > .kort[data-id="' + id + '"] .rg'); }
+  function kort(id) { return document.querySelector('[data-view="regler"] .kort[data-id="' + id + '"] .rg'); }
   function enhet(id) { return enheter.filter(function (d) { return d.id === id; })[0] || null; }
   function namn(id) {
     if (id === ALLA_LAMPOR) return 'alla lampor';

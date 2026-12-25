@@ -11,7 +11,7 @@
   var C;   // core från app.js
   function el(tag, cls, text) { return C.el(tag, cls, text); }
   function $(id) { return document.getElementById(id); }
-  function host(id) { var k = document.querySelector('[data-view="now"] > .kort[data-id="' + id + '"] .ovs'); return k; }
+  function host(id) { var k = document.querySelector('[data-view="now"] .kort[data-id="' + id + '"] .ovs'); return k; }
   function liten(h) { var k = h && h.closest('.kort'); return k && k.dataset.storlek === 'liten'; }
 
   function tid(ms) {
