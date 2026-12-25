@@ -31,7 +31,7 @@ Sedan finns hubben på <https://grutek.github.io/savidden-hub/>.
 | --- | --- |
 | `ARCHIVE_DAYS` | dagar innan data arkiveras (standard 365) |
 | `FEED_KEY` | minst 32 slumpade tecken, slår på launcher-feeden |
-| `LAUNCHER_ADMIN_URL` | GK Launchers admin-backend (`…/exec`), för knappen Bygg APK |
+| `LAUNCHER_ADMIN_URL` | GK Launchers admin-backend (`…/exec`), för Bygg APK och Mobilkontroll |
 | `LAUNCHER_BUILD_KEY` | samma värde som `BUILD_KEY` i launcherns skript (minst 32 tecken) |
 | `HUB_AGARE` | användaren som får bygga APK (standard: första användaren) |
 | `GITHUB_TOKEN` | läsnyckel om GitHub skulle börja begränsa skriptets anrop |

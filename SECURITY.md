@@ -63,3 +63,12 @@
    - Triggern `jobRegler` finns bara när någon regel är aktiv, och anropar Tuya bara när en regel kan utlösas.
 
 Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRNING-SAKERHET.md) och är inte byggd än.
+
+## Mobilkontroll och nya telefoner (2026-12-25)
+
+- `parkoppla` är öppen utan nyckel men lämnar inget ut förrän ägaren godkänt anmälan. Bara hemlighetens SHA-256 sparas,
+  högst 12 anmälningar, de glöms efter 24 timmar och anropen har ett tak per timme. Godkänn bara när koden stämmer med
+  den på telefonen: `modell` är telefonens egen uppgift och bevisar inget.
+- Launcherns app-nyckel hämtas från launcherns backend när en godkänd telefon frågar och sparas aldrig i hubben.
+- `mobil` kräver ägaren. `LAUNCHER_BUILD_KEY` kan sedan Mobilkontroll även styra uppdateringar, kopior och hämta app-nyckeln.
+- Förhandsvisningen körs i en ram med `sandbox="allow-scripts"` utan egen adress, så den når inte inloggningen.

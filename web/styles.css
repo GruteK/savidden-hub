@@ -1250,3 +1250,24 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .rg-dagar { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 .rg-dag { min-width: 3.1em; padding: 6px 8px; border-radius: 9px; border: 1px solid var(--meny-kant); background: rgb(var(--ink) / .03); color: var(--dov); font: 600 12px Inter, sans-serif; transition: border-color .2s, background .2s, color .2s; }
 .rg-dag.vald { color: var(--stark); border-color: color-mix(in oklab, var(--solar) 60%, var(--meny-kant)); background: color-mix(in oklab, var(--solar) 14%, transparent); }
+
+/* Mobilkontroll (mobil.js) */
+.mk-info { display: block; margin-top: 2px; }
+.mk-ny, .mk-kopia { display: flex; gap: 10px 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--kant); }
+.mk-ny > div:first-child, .mk-kopia > div:first-child { flex: 1 1 15em; min-width: 0; }
+.mk-kod { font: 600 1.8em/1.1 Inter, sans-serif; letter-spacing: 3px; color: var(--stark); font-variant-numeric: tabular-nums; }
+.mk-ny input, .mk-kopia input, .mk-kopia select, .mk-visa select { font: inherit; padding: 7px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); max-width: 100%; }
+.mk-enhet { padding: 12px 0; border-bottom: 1px solid var(--meny-kant); }
+.mk-enhet:first-child { padding-top: 0; } .mk-enhet:last-child { border-bottom: 0; }
+.mk-enhet p { margin: 4px 0 6px; }
+.mk-enhet .adm-inst { border-bottom: 0; }
+.mk-topp { display: flex; gap: 4px 10px; align-items: baseline; flex-wrap: wrap; }
+.mk-topp strong { color: var(--stark); font-size: 1.1em; }
+.mk-tabell td:last-child { white-space: normal; }
+.mk-lista { margin: 6px 0; padding-left: 18px; } .mk-lista li { margin: 3px 0; }
+.mk-visa { justify-content: flex-start; }
+.mk-ram { display: block; width: 100%; height: 800px; margin-bottom: -70px; border: 0; background: transparent; color-scheme: dark; }
+.mk-ram[hidden] { display: none; }
+.mk-ram.platta { height: 560px; margin-bottom: 0; }
+html[data-mode="mobile"] #mk-versioner th:nth-child(2), html[data-mode="mobile"] #mk-versioner td:nth-child(2) { display: none; }
+html[data-mode="mobile"] #mk-versioner td:nth-child(3) { white-space: normal; }

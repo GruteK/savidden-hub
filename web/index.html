@@ -3,35 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; frame-src 'none'; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://*.tuyaeu.com:* https://*.tuyaus.com:* https://*.tuyacn.com:* https://*.tuyain.com:* https://*.tuya.com:*; media-src 'self' blob: https://*.tuyaeu.com:* https://*.tuyaus.com:* https://*.tuyacn.com:* https://*.tuyain.com:* https://*.tuya.com:*; img-src 'self' data: https:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; frame-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://*.tuyaeu.com:* https://*.tuyaus.com:* https://*.tuyacn.com:* https://*.tuyain.com:* https://*.tuya.com:*; media-src 'self' blob: https://*.tuyaeu.com:* https://*.tuyaus.com:* https://*.tuyacn.com:* https://*.tuyain.com:* https://*.tuya.com:*; img-src 'self' data: https:; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#0f0f0f">
   <title>Savidden Hub</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=65">
-  <link rel="stylesheet" href="stapel.css?v=65">
-  <script src="tema.js?v=65"></script>
-  <script src="logga.js?v=65" defer></script>
-  <script src="config.js?v=65"></script>
-  <script src="diagram.js?v=65" defer></script>
-  <script src="visning.js?v=65" defer></script>
-  <script src="stapel.js?v=65" defer></script>
-  <script src="kort.js?v=65" defer></script>
-  <script src="analys.js?v=65" defer></script>
-  <script src="oversikt.js?v=65" defer></script>
-  <script src="kamfolj.js?v=65" defer></script>
-  <script src="smart.js?v=65" defer></script>
-  <script src="luft.js?v=65" defer></script>
-  <script src="nyheter.js?v=65" defer></script>
-  <script src="regler.js?v=65" defer></script>
-  <script src="recept.js?v=65" defer></script>
-  <script src="insikt.js?v=65" defer></script>
-  <script src="admin.js?v=65" defer></script>
-  <script src="svepmeny.js?v=65" defer></script>
-  <script src="avdelningar.js?v=65" defer></script>
-  <script src="app.js?v=65" defer></script>
+  <link rel="stylesheet" href="styles.css?v=66">
+  <link rel="stylesheet" href="stapel.css?v=66">
+  <script src="tema.js?v=66"></script>
+  <script src="logga.js?v=66" defer></script>
+  <script src="config.js?v=66"></script>
+  <script src="diagram.js?v=66" defer></script>
+  <script src="visning.js?v=66" defer></script>
+  <script src="stapel.js?v=66" defer></script>
+  <script src="kort.js?v=66" defer></script>
+  <script src="analys.js?v=66" defer></script>
+  <script src="oversikt.js?v=66" defer></script>
+  <script src="kamfolj.js?v=66" defer></script>
+  <script src="smart.js?v=66" defer></script>
+  <script src="luft.js?v=66" defer></script>
+  <script src="nyheter.js?v=66" defer></script>
+  <script src="regler.js?v=66" defer></script>
+  <script src="mobil.js?v=66" defer></script>
+  <script src="recept.js?v=66" defer></script>
+  <script src="insikt.js?v=66" defer></script>
+  <script src="admin.js?v=66" defer></script>
+  <script src="svepmeny.js?v=66" defer></script>
+  <script src="avdelningar.js?v=66" defer></script>
+  <script src="app.js?v=66" defer></script>
 </head>
 <body>
   <header class="menyrad" id="side" hidden>
@@ -45,7 +46,7 @@
         <button type="button" class="mv" data-view="smart" id="tab-smart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/></svg><span>Smarta hem</span></button>
         <button type="button" class="mv" data-view="recept" id="tab-recept"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 13.9A4 4 0 0 1 7.5 6a5 5 0 0 1 9 0A4 4 0 0 1 18 13.9V20H6z"/><path d="M6 17h12"/></svg><span>Recept</span></button>
         <button type="button" class="mv" data-view="regler" id="tab-regler" title="Automation" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Automation</span></button>
-        <button type="button" class="mv" data-view="launcher" id="tab-launcher" title="Launcher" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg><span>Launcher</span></button>
+        <button type="button" class="mv" data-view="launcher" id="tab-launcher" title="Mobilkontroll" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg><span>Mobilkontroll</span></button>
         <button type="button" class="mv" data-view="installningar" id="tab-installningar" title="Inställningar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Inställningar</span></button>
       </div>
       <div class="sida hoger">
@@ -176,18 +177,47 @@
       <article class="kort" data-id="rlogg" data-w="2" data-w6="2" data-h="a" data-ikon="klocka"><h2>Senaste händelser</h2><div class="rg"></div></article>
       <article class="kort" data-id="grupper" data-w="4" data-w6="4" data-h="a" data-ikon="lista"><h2>Grupper <small>egna grupper av enheter</small></h2><div class="rg"></div></article>
     </section>
+    <p class="error adm-fel" id="mk-fel" role="alert" hidden></p>
     <section data-view="launcher" class="view rut" hidden>
+      <article class="kort" data-id="mk1" data-w="4" data-h="a" data-ikon="telefon">
+        <h2>Nya enheter <span class="muted small">godkänn när koden här är samma som på telefonen</span></h2>
+        <p class="muted small" id="mk-not" role="status"></p>
+        <div id="mk-nya"></div>
+      </article>
       <article class="kort" data-id="gk0" data-w="4" data-h="a" data-ikon="telefon">
         <div class="panel-head">
           <h2>GK Launcher <span class="muted small">bygg en ny APK, telefonen uppdateras som vanligt</span></h2>
           <div>
-            <button id="launcher-pair">Koppla telefonerna</button>
-            <button id="launcher-build" class="btn" disabled>Bygg APK</button>
+            <button id="launcher-pair" class="knapp">Koppla telefonerna</button>
+            <button id="launcher-build" class="knapp prim" disabled>Bygg APK</button>
           </div>
         </div>
         <div class="cards" id="launcher-cards"></div>
         <p class="muted small" id="launcher-note"></p>
-        <ul class="small" id="launcher-pending"></ul>
+        <h3 class="adm-grupp">Launcherns backend</h3>
+        <div id="mk-backend"></div>
+      </article>
+      <article class="kort" data-id="mk2" data-w="2" data-h="a" data-ikon="trend">
+        <h2>Kommande uppdateringar <span class="muted small">vad varje enhet får härnäst och vad som väntar på att byggas</span></h2>
+        <div id="mk-kommande"></div>
+      </article>
+      <article class="kort" data-id="mk3" data-w="2" data-h="a" data-ikon="telefon">
+        <h2>Enheter <span class="muted small">version, egna widgetar och kopia per enhet</span></h2>
+        <div id="mk-enheter" class="mk-enheter"></div>
+      </article>
+      <article class="kort" data-id="mk4" data-w="2" data-h="a" data-ikon="tabell">
+        <h2>Versioner <span class="muted small">bygget enheter på Stabil får</span></h2>
+        <div id="mk-versioner"></div>
+      </article>
+      <article class="kort" data-id="mk5" data-w="2" data-h="a" data-ikon="klocka">
+        <h2>Säkerhetskopior <span class="muted small">appsortering, hemskärmar, widgetar och utseende</span></h2>
+        <div id="mk-kopior"></div>
+      </article>
+      <article class="kort" data-id="mk6" data-w="4" data-h="a" data-ikon="telefon">
+        <h2>Förhandsvisning <span class="muted small">så ser enheten ut enligt senaste kopian</span></h2>
+        <div class="adm-knappar mk-visa" id="mk-visa-val"></div>
+        <p class="muted small" id="mk-visa-not"></p>
+        <iframe id="mk-ram" class="mk-ram" title="Förhandsvisning av launchern" sandbox="allow-scripts" hidden></iframe>
       </article>
     </section>
     <section data-view="installningar" class="view rut" hidden>

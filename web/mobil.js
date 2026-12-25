@@ -1,0 +1,305 @@
+/* Mobilkontroll (Niklas 2026-12-25): uppdateringar, säkerhetskopior, egna widgetar och nya enheter. Bara ägaren,
+ * servern kontrollerar varje anrop (backend/Mobil.js). Utseende, appar och mappar ändras som förut i GK Admin.
+ * Korten ligger i <section data-view="launcher">. I en stapel är de inte direkta barn till sektionen. */
+(function () {
+  'use strict';
+  /* Första bygget där launchern förstår dölj egna widgetar och tar den stora kopian. */
+  var NY_APP = 265;
+  var PLATTA = /pad|tab|platta|surf|\bopd\d{3,4}|\bsm-[tx]\d|\btb-?[a-z]?\d{3}/i;
+  var C = null, D = null, NYA = [], synlig = false, timer = null, upptagen = false;
+  var kopiaEnhet = '', kopiaAntal = 10, visad = null, visning = {}, visningKlar = false;
+
+  function $(id) { return document.getElementById(id); }
+  function fel(t) { $('mk-fel').hidden = !t; $('mk-fel').textContent = t || ''; }
+  function not(t) { $('mk-not').textContent = t || ''; }
+  function nod(tag, cls, barn) {
+    var e = C.el(tag, cls);
+    [].concat(barn || []).forEach(function (b) { if (b != null && b !== false) e.appendChild(typeof b === 'string' ? document.createTextNode(b) : b); });
+    return e;
+  }
+  function knapp(text, cls, fn, av) {
+    var b = C.el('button', 'knapp' + (cls ? ' ' + cls : ''), text);
+    b.type = 'button'; b.disabled = !!av || upptagen;
+    b.addEventListener('click', fn);
+    return b;
+  }
+  function valj(lista, varde, fn, namn) {
+    var s = C.el('select');
+    s.setAttribute('aria-label', namn);
+    lista.forEach(function (v) { var o = C.el('option', null, v[1]); o.value = String(v[0]); s.appendChild(o); });
+    s.value = String(varde); s.disabled = upptagen;
+    s.addEventListener('change', function () { fn(s.value); });
+    return s;
+  }
+  function rad(etikett, ctl, info) {
+    return nod('div', 'adm-inst', [nod('label', null, [etikett, info ? C.el('span', 'muted small mk-info', info) : null]), nod('div', 'adm-knappar', ctl)]);
+  }
+  function tid(iso) { var d = new Date(iso); return isNaN(d) ? '–' : d.toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' }); }
+  function sedan(iso) {
+    if (!iso) return 'aldrig';
+    var m = Math.round((Date.now() - new Date(iso)) / 60000);
+    return m < 2 ? 'nyss' : m < 60 ? m + ' min sedan' : m < 2160 ? Math.round(m / 60) + ' tim sedan' : Math.round(m / 1440) + ' dagar sedan';
+  }
+  function storlek(b) { return b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round((b || 0) / 1024)) + ' kB'; }
+  function enhet(id) { return D.phones.filter(function (p) { return p.id === id; })[0] || null; }
+  function namn(id) { var p = enhet(id); return p ? p.name : 'Okänd enhet'; }
+  function arPlatta(p) { return PLATTA.test(p.model + ' ' + p.name); }
+  function version(kod) { var v = D.versions.filter(function (x) { return x.versionCode === kod; })[0]; return v ? v.versionName + ' (b' + kod + ')' : 'b' + kod; }
+
+  // Två tryck i stället för window.confirm, som i Inställningar.
+  var vantar = null;
+  function bekrafta(msg) {
+    if (vantar === msg) { vantar = null; fel(''); return true; }
+    vantar = msg; fel(msg + ' Tryck igen för att bekräfta.');
+    setTimeout(function () { if (vantar === msg) { vantar = null; fel(''); } }, 8000);
+    return false;
+  }
+
+  function ta(svar) {
+    if (svar && svar.nya) NYA = svar.nya;
+    if (svar && svar.mobil) D = svar.mobil;
+  }
+  function gor(params, klart) {
+    if (upptagen) return Promise.resolve();
+    upptagen = true; fel(''); not('Sparar…'); rita();
+    return C.api('mobil', params).then(function (s) { ta(s); not(klart || ''); return s; })
+      .catch(function (e) { not(''); fel(e.message); })
+      .then(function (s) { upptagen = false; rita(); return s; });
+  }
+
+  /* ---------- Nya enheter ---------- */
+  function ritaNya() {
+    if (!NYA.length) {
+      C.fill('mk-nya', [C.el('p', 'muted small', 'Ingen ny enhet väntar. Installera GK Launcher på en telefon eller platta och öppna den, så syns den här av sig själv inom en minut.')]);
+      return;
+    }
+    C.fill('mk-nya', NYA.map(function (n) {
+      var inp = C.el('input'); inp.type = 'text'; inp.maxLength = 60; inp.placeholder = 'Vems är den? (namn)'; inp.setAttribute('aria-label', 'Namn på enheten');
+      inp.id = 'mk-namn-' + n.ref;
+      var gammal = $(inp.id); if (gammal) inp.value = gammal.value;
+      var ok = n.status === 'godkand';
+      return nod('div', 'mk-ny', [
+        nod('div', null, [C.el('div', 'mk-kod', n.kod), C.el('div', 'muted small', n.modell + (n.platta ? ' · platta' : ' · telefon') + ' · sågs ' + sedan(n.sedd))]),
+        nod('div', 'adm-knappar', ok ? [C.el('span', 'muted', 'Godkänd. Enheten hämtar kopplingen när launchern är öppen.'), knapp('Ångra', 'fara', function () { gor({ gor: 'neka', ref: n.ref }, 'Kopplingen är stoppad.'); })] : [
+          inp,
+          knapp('Synka telefonen', 'prim', function () {
+            if (bekrafta('Står koden ' + n.kod + ' på telefonen just nu? Den får full koppling till launcherns inställningar och hubben.')) gor({ gor: 'godkann', ref: n.ref, name: inp.value }, 'Godkänd. Telefonen kopplas inom en minut när launchern är öppen.');
+          }),
+          knapp('Neka', 'fara', function () { gor({ gor: 'neka', ref: n.ref }, 'Nekad.'); })
+        ])
+      ]);
+    }));
+  }
+
+  /* ---------- Vad enheten får härnäst ---------- */
+  function nasta(p) {
+    var stabil = p.channel === 'stabil', regel = p.update || D.policy, senaste = D.versions[0] && D.versions[0].versionCode;
+    var mal = stabil ? D.stable : senaste, tak = regel.maxVersionCode;
+    if (!p.versionCode) return { text: 'Har inte rapporterat någon version än' };
+    if (!mal) return { text: stabil ? 'Väntar tills ett bygge är godkänt som stabilt' : 'Inget bygge i Drive' };
+    if (p.versionCode === mal) return { text: 'Har senaste ' + (stabil ? 'stabila' : 'bygget'), bra: true };
+    if (p.versionCode > mal) return { text: 'Har nyare än stabil och ligger kvar tills stabil kommer ikapp' };
+    if (tak && mal > tak) return { text: 'Uppdateras inte: låst till högst b' + tak };
+    return { text: 'Får ' + version(mal) + (regel.force ? ', startar installationen själv' : ', frågar först'), mal: mal };
+  }
+
+  function ritaKommande() {
+    var b = D.pending || {}, delar = [];
+    var huvud = nod('tr', null, ['Enhet', 'Har', 'Får härnäst'].map(function (t) { return C.el('th', null, t); }));
+    delar.push(nod('div', 'table-wrap', nod('table', 'mk-tabell', [huvud].concat(D.phones.map(function (p) {
+      var n = nasta(p);
+      return nod('tr', null, [C.el('td', null, p.name), C.el('td', null, p.versionCode ? 'b' + p.versionCode : '–'), C.el('td', n.bra ? 'good' : null, n.text)]);
+    })))));
+    var fran = D.phones.reduce(function (m, p) { var n = nasta(p); return n.mal ? Math.min(m, p.versionCode) : m; }, Infinity);
+    var klara = D.versions.filter(function (v) { return v.versionCode > fran && v.notes; });
+    if (klara.length) {
+      delar.push(C.el('h3', 'adm-grupp', 'Byggt men inte på alla enheter'));
+      delar.push(nod('ul', 'small mk-lista', klara.map(function (v) { return C.el('li', null, 'b' + v.versionCode + ': ' + v.notes); })));
+    }
+    delar.push(C.el('h3', 'adm-grupp', b.ahead ? 'Kommer i nästa bygge (' + b.ahead + ' ändringar' + (b.devVersion ? ', version ' + b.devVersion : '') + ')' : 'Nästa bygge'));
+    delar.push(b.ahead ? nod('ul', 'small mk-lista', (b.pending || []).map(function (c) { return C.el('li', null, c.msg); }))
+      : C.el('p', 'muted small', b.ahead === 0 ? 'Inga ändringar väntar på att byggas.' : 'Kunde inte läsa väntande ändringar från GitHub.'));
+    C.fill('mk-kommande', delar);
+  }
+
+  /* ---------- Enheter ---------- */
+  function takVal(arv) {
+    return (arv ? [['arv', 'Som alla enheter']] : []).concat([['', 'Ingen spärr']], D.versions.map(function (v) { return [v.versionCode, 'Högst b' + v.versionCode]; }));
+  }
+  function ritaEnheter() {
+    if (!D.phones.length) { C.fill('mk-enheter', [C.el('p', 'muted small', 'Ingen enhet har synkat än.')]); return; }
+    C.fill('mk-enheter', D.phones.map(function (p) {
+      var kopior = D.backups.filter(function (b) { return b.deviceId === p.id; }), n = nasta(p), gammal = p.versionCode && p.versionCode < NY_APP;
+      var inp = C.el('input'); inp.type = 'text'; inp.maxLength = 60; inp.value = p.ownName ? p.name : ''; inp.placeholder = p.model; inp.disabled = upptagen;
+      inp.setAttribute('aria-label', 'Namn på ' + p.name);
+      inp.addEventListener('change', function () { gor({ gor: 'enhet', device: p.id, name: inp.value }, 'Namnet är sparat.'); });
+      var regel = p.update, kanal = p.channel === 'stabil' ? 'stabil' : 'beta';
+      return nod('div', 'mk-enhet', [
+        nod('div', 'mk-topp', [C.el('strong', null, p.name), C.el('span', 'muted small', [p.model !== p.name ? p.model : null, p.android ? 'Android ' + p.android : null,
+          p.battery != null ? p.battery + ' %' + (p.charging ? ' laddar' : '') : null, 'hördes av ' + sedan(p.seen)].filter(Boolean).join(' · '))]),
+        C.el('p', 'small' + (n.bra ? ' good' : ''), (p.appVersion ? p.appVersion + ' ' : '') + (p.versionCode ? 'b' + p.versionCode + '. ' : '') + n.text + '.'),
+        rad('Namn', inp),
+        rad('Version att få', valj([['beta', 'Beta, varje nytt bygge'], ['stabil', 'Stabil, bara godkända']], kanal, function (v) { gor({ gor: 'enhet', device: p.id, channel: v }, 'Sparat. Gäller från nästa synk.'); }, 'Version att få för ' + p.name)),
+        rad('Spärr', [
+          valj(takVal(true), regel ? regel.maxVersionCode || '' : 'arv', function (v) {
+            gor({ gor: 'enhet', device: p.id, update: v === 'arv' ? null : { maxVersionCode: v ? Number(v) : null, force: !!(regel && regel.force) } }, 'Sparat. Gäller från nästa synk.');
+          }, 'Högsta version för ' + p.name),
+          regel ? valj([['0', 'Fråga först'], ['1', 'Starta installationen själv']], regel.force ? '1' : '0', function (v) {
+            gor({ gor: 'enhet', device: p.id, update: { maxVersionCode: regel.maxVersionCode, force: v === '1' } }, 'Sparat. Gäller från nästa synk.');
+          }, 'Installation på ' + p.name) : null
+        ]),
+        rad('Våra egna widgetar', valj([['1', 'Syns'], ['0', 'Dolda']], p.ownWidgets ? '1' : '0', function (v) {
+          gor({ gor: 'enhet', device: p.id, ownWidgets: v === '1' }, v === '1' ? 'Widgetarna kommer tillbaka på sina platser vid nästa synk.' : 'Widgetarna döljs vid nästa synk. Platserna sparas.');
+        }, 'Våra egna widgetar på ' + p.name), gammal ? 'Kräver bygge ' + NY_APP + ' eller nyare på enheten.' : 'Klocka och väder syns alltid.'),
+        rad('Säkerhetskopia', p.backupRequested || p.restoring ? [
+          C.el('span', 'muted small', p.restoring ? 'Återställs vid nästa synk' : 'Beställd, tas vid nästa synk'), knapp('Avbryt', null, function () { gor({ gor: 'avbryt', device: p.id }, 'Avbrutet.'); })
+        ] : knapp('Ta kopia nu', null, function () { gor({ gor: 'kopia', device: p.id }, 'Beställd. Enheten laddar upp kopian vid nästa synk.'); }),
+        kopior.length ? kopior.length + ' kopior, senaste ' + sedan(kopior[0].created) : 'Ingen kopia än')
+      ]);
+    }));
+  }
+
+  /* ---------- Versioner ---------- */
+  function ritaVersioner() {
+    var pol = D.policy, delar = [
+      rad('Spärr för alla enheter', [
+        valj(takVal(false), pol.maxVersionCode || '', function (v) { gor({ gor: 'policy', update: { maxVersionCode: v ? Number(v) : null, force: pol.force } }, 'Sparat.'); }, 'Högsta version för alla'),
+        valj([['0', 'Fråga först'], ['1', 'Starta installationen själv']], pol.force ? '1' : '0', function (v) { gor({ gor: 'policy', update: { maxVersionCode: pol.maxVersionCode, force: v === '1' } }, 'Sparat.'); }, 'Installation på alla')
+      ], 'Gäller enheter som står på Som alla enheter.')
+    ];
+    var pa = {};
+    D.phones.forEach(function (p) { if (p.versionCode) (pa[p.versionCode] = pa[p.versionCode] || []).push(p.name); });
+    var huvud = nod('tr', null, ['Bygge', 'Datum', 'På enheter', ''].map(function (t) { return C.el('th', null, t); }));
+    delar.push(nod('div', 'table-wrap', nod('table', 'mk-tabell', [huvud].concat(D.versions.slice(0, 12).map(function (v) {
+      var st = v.versionCode === D.stable;
+      return nod('tr', st ? 'nu' : null, [
+        nod('td', null, ['b' + v.versionCode + ' · ' + v.versionName, st ? C.el('span', 'good small', ' stabil') : null]),
+        C.el('td', null, tid(v.updated)), C.el('td', null, (pa[v.versionCode] || []).join(', ') || '–'),
+        nod('td', null, nod('div', 'adm-knappar', st ? knapp('Ta bort som stabil', 'fara', function () {
+          if (bekrafta('Ta bort den stabila versionen? Enheter på Stabil får då inga uppdateringar.')) gor({ gor: 'stabil', versionCode: 0 }, 'Inget bygge är stabilt.');
+        }) : knapp('Gör stabil', null, function () {
+          var till = D.phones.filter(function (p) { return p.channel === 'stabil'; }).map(function (p) { return p.name; });
+          if (bekrafta('Göra bygge ' + v.versionCode + ' till stabil version? ' + (till.length ? 'Går ut till ' + till.join(', ') + '.' : 'Ingen enhet har valt Stabil än.'))) gor({ gor: 'stabil', versionCode: v.versionCode }, 'Bygge ' + v.versionCode + ' är nu stabilt.');
+        })))
+      ]);
+    })))));
+    C.fill('mk-versioner', delar);
+  }
+
+  /* ---------- Säkerhetskopior ---------- */
+  function innehall(s) {
+    if (!s) return '';
+    var d = [];
+    [['pages', 'sidor'], ['widgets', 'widgetar'], ['folders', 'mappar'], ['sorted', 'sorterade appar'], ['dock', 'i dockan'], ['feedWidgets', 'i flödet']].forEach(function (k) {
+      if (Number(s[k[0]]) > 0) d.push(s[k[0]] + ' ' + k[1]);
+    });
+    if (s.theme) d.push('tema ' + s.theme);
+    d.push(s.omfang >= 2 ? 'widgetarnas inställningar och plattans panel' : 'äldre kopia, utan widgetarnas inställningar');
+    return d.join(', ');
+  }
+  function ritaKopior() {
+    var alla = D.backups.filter(function (b) { return !kopiaEnhet || b.deviceId === kopiaEnhet; });
+    var enheter = [['', 'Alla enheter']].concat(D.phones.map(function (p) { return [p.id, p.name]; }));
+    var delar = [rad('Visa', valj(enheter, kopiaEnhet, function (v) { kopiaEnhet = v; kopiaAntal = 10; ritaKopior(); }, 'Visa kopior för'),
+      'En kopia tas varje dygn. De 30 senaste per enhet sparas, och de du ger ett namn sparas för alltid.')];
+    if (!alla.length) delar.push(C.el('p', 'muted small', 'Inga kopior än. Tryck Ta kopia nu på en enhet.'));
+    alla.slice(0, kopiaAntal).forEach(function (b) {
+      var inp = C.el('input'); inp.type = 'text'; inp.maxLength = 80; inp.value = b.name; inp.placeholder = 'Automatisk, ge den ett namn'; inp.disabled = upptagen;
+      inp.setAttribute('aria-label', 'Namn på kopian från ' + tid(b.created));
+      inp.addEventListener('change', function () { gor({ gor: 'kopiaNamn', id: b.id, name: inp.value }, inp.value.trim() ? 'Kopian sparas för alltid.' : 'Namnet är borttaget.'); });
+      var mal = valj([['', 'Återställ till…']].concat(D.phones.map(function (p) { return [p.id, p.name]; })), '', function (id) {
+        mal.value = '';
+        if (!id) return;
+        if (bekrafta('Ersätta allt på ' + namn(id) + ' med ' + namn(b.deviceId) + ', kopian från ' + tid(b.created) + '? Välj samma enhet en gång till.')) {
+          gor({ gor: 'aterstall', id: b.id, device: id }, 'Återställningen görs när ' + namn(id) + ' synkar nästa gång.');
+        }
+      }, 'Återställ kopian till');
+      delar.push(nod('div', 'mk-kopia', [
+        nod('div', null, [C.el('strong', null, namn(b.deviceId)), C.el('span', 'muted small', ' ' + tid(b.created) + ' · ' + storlek(b.size)), C.el('div', 'muted small', innehall(b.summary))]),
+        nod('div', 'adm-knappar', [inp, mal, knapp('Ta bort', 'fara', function () {
+          if (bekrafta('Ta bort kopian från ' + tid(b.created) + '?')) gor({ gor: 'kopiaTaBort', id: b.id }, 'Kopian är borttagen.');
+        })])
+      ]));
+    });
+    if (alla.length > kopiaAntal) delar.push(knapp('Visa fler (' + (alla.length - kopiaAntal) + ')', null, function () { kopiaAntal += 20; ritaKopior(); }));
+    C.fill('mk-kopior', delar);
+  }
+
+  /* ---------- Förhandsvisning: gk-admins preview i en ram utan tillgång till hubbens inloggning ---------- */
+  function ritaVisning() {
+    if (!D.phones.length) return;
+    if (!visad || !enhet(visad)) visad = D.phones[0].id;
+    C.fill('mk-visa-val', [valj(D.phones.map(function (p) { return [p.id, p.name]; }), visad, function (v) { visad = v; hamtaVisning(); }, 'Enhet att visa'),
+      knapp('Visa', null, function () { delete visning[visad]; hamtaVisning(); })]);
+  }
+  function hamtaVisning() {
+    var id = visad, ram = $('mk-ram');
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=66';
+    ram.hidden = false;
+    if (visning[id]) { skicka(); return; }
+    $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
+    C.api('mobil', { gor: 'visning', device: id }).then(function (s) { ta(s); visning[id] = s.visning; if (visad === id) skicka(); })
+      .catch(function (e) { $('mk-visa-not').textContent = e.message; });
+  }
+  function skicka() {
+    var v = visning[visad];
+    if (!v || !visningKlar) return;
+    $('mk-ram').classList.toggle('platta', arPlatta(v));
+    $('mk-ram').contentWindow.postMessage({ typ: 'visning', data: v, platta: arPlatta(v) }, '*');   // ramen har ingen egen adress (sandbox), innehållet är utan nycklar
+    $('mk-visa-not').textContent = v.backup ? 'Från kopian ' + tid(v.backup.created) + '. Det är en efterbildning av launchern med bokstäver som ikoner, inte en skärmbild.'
+      : 'Enheten har ingen kopia än, så hemskärmen visas tom. Tryck Ta kopia nu under Enheter.';
+  }
+  window.addEventListener('message', function (e) {
+    if (!$('mk-ram') || e.source !== $('mk-ram').contentWindow || !e.data || e.data.typ !== 'visning-klar') return;
+    visningKlar = true; skicka();
+  });
+
+  /* ---------- Launcherns backend ---------- */
+  function ritaBackend(b) {
+    var delar;
+    if (!b) delar = [knapp('Kontrollera', null, function () { backend('backend', 'Kontrollerar…'); })];
+    else {
+      var text = b.error ? b.error : (b.message ? b.message + ' ' : '') + (b.github && b.liveSha === b.github.sha ? 'Backenden är aktuell.' : 'Det finns en nyare backend på GitHub' + (b.github && b.github.msg ? ': ' + b.github.msg : '') + '.');
+      delar = [C.el('span', 'small' + (b.error ? ' bad' : ''), text), knapp('Kontrollera', null, function () { backend('backend', 'Kontrollerar…'); }),
+        knapp('Publicera backend', b.github && b.liveSha !== b.github.sha ? 'prim' : null, function () {
+          if (bekrafta('Publicera launcherns backend från GitHub? Alla telefoner använder den direkt.')) backend('backendPublicera', 'Publicerar, det tar upp till en minut…');
+        })];
+    }
+    C.fill('mk-backend', [nod('div', 'adm-knappar', delar)]);
+  }
+  function backend(g, t) {
+    fel(''); C.fill('mk-backend', [C.el('p', 'muted small', t)]);
+    C.api('mobil', { gor: g }).then(function (s) { ritaBackend(s.backend); }).catch(function (e) { fel(e.message); ritaBackend(null); });
+  }
+
+  function rita() {
+    ritaNya();
+    if (!D) return;
+    ritaKommande(); ritaEnheter(); ritaVersioner(); ritaKopior(); ritaVisning();
+  }
+
+  function kollaNya() {
+    clearTimeout(timer);
+    if (!synlig) return;
+    timer = setTimeout(function () {
+      if (document.hidden || upptagen) { kollaNya(); return; }
+      C.api('mobil', { gor: 'nya' }).then(function (s) {
+        var fore = JSON.stringify(NYA.map(function (n) { return [n.ref, n.status]; }));
+        ta(s);
+        if (JSON.stringify(NYA.map(function (n) { return [n.ref, n.status]; })) !== fore) ritaNya();
+      }).catch(function () {}).then(kollaNya);
+    }, 20000);
+  }
+
+  window.HubMobil = {
+    load: function (core) {
+      C = core; synlig = true; fel(''); not('Hämtar…');
+      if (!$('mk-backend').firstChild) ritaBackend(null);
+      C.api('mobil', { gor: 'las' }).then(function (s) {
+        if (s.configured === false) { not('Inte inställt: LAUNCHER_ADMIN_URL och LAUNCHER_BUILD_KEY saknas i hubben.'); return; }
+        ta(s); not(''); rita();
+      }).catch(function (e) { not(e.message); }).then(kollaNya);
+    },
+    stang: function () { synlig = false; clearTimeout(timer); }
+  };
+})();
