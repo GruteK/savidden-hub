@@ -546,7 +546,7 @@ html[data-mode="mobile"] .logga-svg.mobil-logga { display: block; height: 26px; 
 /* Svepmenyn finns bara på mobilen (all: unset och display: flex ovan får inte visa den på datorn) */
 html:not([data-mode="mobile"]) :is(.svep-handtag, .svep-bak, .svep-panel) { display: none !important; }
 
-/* ---------- Teman (tema.js, Niklas 2026-12-17): Mörk = :root ovan, Ljus, Dynamisk ---------- */
+/* ---------- Teman (tema.js, Niklas 2026-12-17): Mörk = :root ovan, Grafit, Ljus, Dynamisk, Jessis tema ---------- */
 html[data-tema="ljus"] {
   --bg: #eef0f3; --yta: #f6f7f9; --yta2: #eceef1; --kant: #d9dde3; --text: #1d2126; --dov: #5d6570; --ljus: #8a929c;
   --gron: #12884a; --rod: #b3261e; --roda: #b8453b; --gul: #8f6b12; --meny: #ffffff; --meny-kant: #dadfe5;
@@ -562,6 +562,19 @@ html[data-tema="ljus"] :is(.logga img, .logga .logga-svg) { filter: drop-shadow(
 html[data-tema="ljus"] .logga-svg .lkrets { filter: none; } html[data-tema="ljus"] .logga-svg .lpuls { fill: var(--gron); filter: none; }
 html[data-tema="ljus"] :is(.kp-bg, .svep-bak) { background: rgba(31,41,55,.35); }
 html[data-tema="ljus"]:is([data-mode="tablet"], [data-mode="mobile"]) .menyrad { background: linear-gradient(transparent, rgba(238,240,243,.85) 40%); }
+
+/* Grafit (Niklas 2026-12-25): en ljusare mörk, efter temat Grafit i Bonway Fordonshantering. Enfärgad grå bakgrund, ljusare grå kort,
+   lite mörkare toppmeny och en enkel skugga. Färger som betyder något är som vanligt. */
+html[data-tema="grafit"] {
+  --bg: #2f3032; --yta: #424346; --yta2: #4b4c50; --kant: #4b4c50; --meny: #37383a; --meny-kant: #4b4c50;
+  --dov: #b7b8bb; --ljus: #9a9ba0; --meny-text: #a6a7ab; --meny-hover: #e2e2e4; --rubrik: #dcdcde;
+  --normal: #74859c; --roda: #eba39c; --bad: #eba39c;
+  --meny-glas: rgba(38,39,42,.94); --falt: rgba(0,0,0,.2);
+  --skugga: 0 6px 18px rgba(0,0,0,.35);
+  background: var(--bg);
+}
+html[data-tema="grafit"] :is(.menyrad, .svep-panel) { --meny: #26272a; --meny-kant: #44464a; --yta: #37383a; }
+html[data-tema="grafit"]:is([data-mode="tablet"], [data-mode="mobile"]) .menyrad { background: linear-gradient(transparent, rgba(47,48,50,.85) 40%); }
 
 /* Dynamisk: mörka glaskort över en bakgrund som långsamt glider mellan valda färger.
    tema.js byter --dA/--dB/--dC var nionde sekund; @property gör att färgerna tonar över i stället för att hoppa. */
@@ -617,6 +630,7 @@ html[data-tema="jessi"].glimmer .kort::after { background: linear-gradient(107de
 .tema-val .rv:focus-visible { outline: 2px solid var(--gron); outline-offset: 1px; }
 .tema-prov { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgb(var(--ink) / .18); }
 .tema-mork .tema-prov { background: linear-gradient(135deg, #2a2a2a, #0f0f0f); }
+.tema-grafit .tema-prov { background: linear-gradient(135deg, #5a5c60, #2f3032); }
 .tema-ljus .tema-prov { background: linear-gradient(135deg, #ffffff, #e3e6ea); }
 .tema-dyn .tema-prov { background: conic-gradient(#3CC8B4, #6AA6FF, #B06AFF, #F5B83D, #3CC8B4); }
 .tema-jessi .tema-prov { background: conic-gradient(#8B5CF6, #C77DFF, #E08AC8, #6D5AE6, #8B5CF6); }
@@ -639,6 +653,7 @@ html[data-tema="dyn"] :is(.rull, .kp) { background: rgba(14,14,18,.92); }
 html[data-tema="jessi"] :is(.rull, .kp) { background: rgba(28,16,46,.95); }
 html[data-tema="ljus"] :is(.svep-handtag, .svep-panel, .kp, .rull) { box-shadow: 0 10px 30px rgba(31,41,55,.16); }
 .tema-knapp-prov { width: 12px; height: 12px; background: linear-gradient(135deg, #2a2a2a, #0f0f0f); }
+html[data-tema="grafit"] .tema-knapp-prov { background: linear-gradient(135deg, #7a7c81, #4b4c50); }
 html[data-tema="ljus"] .tema-knapp-prov { background: linear-gradient(135deg, #ffffff, #d5d9de); }
 html:is([data-tema="dyn"], [data-tema="jessi"]) .tema-knapp-prov { background: conic-gradient(var(--dA), var(--dB), var(--dC), var(--dA)); }
 /* Tema-knappen visar bara färgprovet; namnet finns för skärmläsare */

@@ -1,12 +1,13 @@
 /* Teman för alla avdelningar (Niklas 2026-12-17): Mörk (som förut), Ljus och Dynamisk, där bakgrunden
- * pendlar mjukt mellan färger man väljer själv. Jessis tema (2026-12-25) är Dynamisk i fasta lila toner. Väljs i menyn bredvid Avdelning (och i svepmenyn på mobilen).
+ * pendlar mjukt mellan färger man väljer själv. Jessis tema (2026-12-25) är Dynamisk i fasta lila toner. Grafit (2026-12-25) är en ljusare mörk, efter Bonway Fordonshanterings Grafit. Väljs i menyn bredvid Avdelning (och i svepmenyn på mobilen).
  * Laddas i <head> utan defer så att rätt tema sitter innan sidan ritas (ingen blinkning).
- * Sparas i localStorage: hub:tema = mork|ljus|dyn|jessi, hub:tema:farger = ["#rrggbb", ...]. */
+ * Sparas i localStorage: hub:tema = mork|grafit|ljus|dyn|jessi, hub:tema:farger = ["#rrggbb", ...]. */
 (function () {
   'use strict';
   var NYCKEL = 'hub:tema', FNYCKEL = 'hub:tema:farger';
   var TEMAN = [
     { id: 'mork', namn: 'Mörk' },
+    { id: 'grafit', namn: 'Grafit' },
     { id: 'ljus', namn: 'Ljus' },
     { id: 'dyn', namn: 'Dynamisk' },
     { id: 'jessi', namn: 'Jessis tema' }
@@ -64,7 +65,7 @@
   function anvand(t) {
     rot.setAttribute('data-tema', t);
     var m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', t === 'ljus' ? '#f2f3f5' : t === 'jessi' ? '#1a1029' : '#0f0f0f');
+    if (m) m.setAttribute('content', t === 'ljus' ? '#f2f3f5' : t === 'jessi' ? '#1a1029' : t === 'grafit' ? '#2f3032' : '#0f0f0f');
     if (rorlig(t)) startaDyn(); else stoppaDyn();
     markera(t);
   }
