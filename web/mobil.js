@@ -16,7 +16,7 @@
   ];
   var PLATTA = /pad|tab|platta|surf|\bopd\d{3,4}|\bsm-[tx]\d|\btb-?[a-z]?\d{3}/i;
   var C = null, D = null, NYA = [], synlig = false, timer = null, upptagen = false;
-  var kopiaEnhet = '', kopiaAntal = 5, utkast = {}, visad = null, visning = {}, visningKlar = false;
+  var oppenEnhet = '', kopiaEnhet = '', kopiaAntal = 5, utkast = {}, visad = null, visning = {}, visningKlar = false;
 
   function $(id) { return document.getElementById(id); }
   function fel(t) { $('mk-fel').hidden = !t; $('mk-fel').textContent = t || ''; }
@@ -182,38 +182,54 @@
   function takVal(arv) {
     return (arv ? [['arv', 'Som alla enheter']] : []).concat([['', 'Ingen spärr']], D.versions.map(function (v) { return [v.versionCode, 'Högst b' + v.versionCode]; }));
   }
+  /* En rad per enhet, en öppen åt gången, så att det alltid syns vems inställningar det är (Niklas 2026-12-25). */
   function ritaEnheter() {
     if (!D.phones.length) { C.fill('mk-enheter', [C.el('p', 'muted small', 'Ingen enhet har synkat än.')]); return; }
-    C.fill('mk-enheter', D.phones.map(function (p) {
-      var kopior = D.backups.filter(function (b) { return b.deviceId === p.id; }), n = nasta(p), gammal = p.versionCode && p.versionCode < NY_APP;
-      var inp = C.el('input'); inp.type = 'text'; inp.maxLength = 60; inp.value = p.ownName ? p.name : ''; inp.placeholder = p.model; inp.disabled = upptagen;
-      inp.setAttribute('aria-label', 'Namn på ' + p.name);
-      inp.addEventListener('change', function () { gor({ gor: 'enhet', device: p.id, name: inp.value }, 'Namnet är sparat.'); });
-      var regel = p.update, kanal = p.channel === 'stabil' ? 'stabil' : 'beta';
-      return nod('div', 'mk-enhet', [
-        nod('div', 'mk-topp', [C.el('strong', null, p.name), C.el('span', 'muted small', [p.model !== p.name ? p.model : null, p.android ? 'Android ' + p.android : null,
-          p.battery != null ? p.battery + ' %' + (p.charging ? ' laddar' : '') : null, 'hördes av ' + sedan(p.seen)].filter(Boolean).join(' · '))]),
-        C.el('p', 'small' + (n.bra ? ' good' : ''), (p.appVersion ? p.appVersion + ' ' : '') + (p.versionCode ? 'b' + p.versionCode + '. ' : '') + n.text + '.'),
-        rad('Namn', inp),
-        rad('Version att få', valj([['beta', 'Beta, varje nytt bygge'], ['stabil', 'Stabil, bara godkända']], kanal, function (v) { gor({ gor: 'enhet', device: p.id, channel: v }, 'Sparat. Gäller från nästa synk.'); }, 'Version att få för ' + p.name)),
-        rad('Spärr', [
-          valj(takVal(true), regel ? regel.maxVersionCode || '' : 'arv', function (v) {
-            gor({ gor: 'enhet', device: p.id, update: v === 'arv' ? null : { maxVersionCode: v ? Number(v) : null, force: !!(regel && regel.force) } }, 'Sparat. Gäller från nästa synk.');
-          }, 'Högsta version för ' + p.name),
-          regel ? valj([['0', 'Fråga först'], ['1', 'Starta installationen själv']], regel.force ? '1' : '0', function (v) {
-            gor({ gor: 'enhet', device: p.id, update: { maxVersionCode: regel.maxVersionCode, force: v === '1' } }, 'Sparat. Gäller från nästa synk.');
-          }, 'Installation på ' + p.name) : null
-        ]),
-        synkRad(p),
-        rad('Våra egna widgetar', valj([['1', 'Syns'], ['0', 'Dolda']], p.ownWidgets ? '1' : '0', function (v) {
-          gor({ gor: 'enhet', device: p.id, ownWidgets: v === '1' }, v === '1' ? 'Widgetarna kommer tillbaka på sina platser vid nästa synk.' : 'Widgetarna döljs vid nästa synk. Platserna sparas.');
-        }, 'Våra egna widgetar på ' + p.name), gammal ? 'Kräver bygge ' + NY_APP + ' eller nyare på enheten.' : 'Klocka och väder syns alltid.'),
-        rad('Säkerhetskopia', p.backupRequested || p.restoring ? [
-          C.el('span', 'muted small', p.restoring ? 'Återställs vid nästa synk' : 'Beställd, tas vid nästa synk'), knapp('Avbryt', null, function () { gor({ gor: 'avbryt', device: p.id }, 'Avbrutet.'); })
-        ] : knapp('Ta kopia nu', null, function () { gor({ gor: 'kopia', device: p.id }, 'Beställd. Enheten laddar upp kopian vid nästa synk.'); }),
-        kopior.length ? kopior.length + ' kopior, senaste ' + sedan(kopior[0].created) : 'Ingen kopia än')
-      ]);
-    }));
+    var delar = [];
+    D.phones.forEach(function (p) {
+      var oppen = oppenEnhet === p.id, n = nasta(p);
+      var b = nod('button', 'mk-grupp', [C.el('strong', null, p.name), C.el('span', 'muted small', [p.model !== p.name ? p.model : null, p.versionCode ? 'b' + p.versionCode : null,
+        'hördes av ' + sedan(p.seen)].filter(Boolean).join(' · ')), n.mal ? C.el('span', 'warn small', 'uppdatering väntar') : null, p.franko ? C.el('span', 'bad small', 'kopplas från') : null]);
+      b.type = 'button'; b.setAttribute('aria-expanded', String(oppen));
+      b.addEventListener('click', function () {
+        delete utkast[oppenEnhet];   // ett val som inte sparats följer inte med till nästa gång
+        oppenEnhet = oppen ? '' : p.id; ritaEnheter();
+        var g = document.querySelectorAll('#mk-enheter .mk-grupp')[D.phones.indexOf(p)];
+        if (g) { g.focus({ preventScroll: true }); if (g.getBoundingClientRect().top < 80) g.scrollIntoView({ block: 'center' }); }
+      });
+      delar.push(b);
+      if (oppen) delar.push(enhetVal(p));
+    });
+    C.fill('mk-enheter', delar);
+  }
+  function enhetVal(p) {
+    var kopior = D.backups.filter(function (b) { return b.deviceId === p.id; }), n = nasta(p), gammal = p.versionCode && p.versionCode < NY_APP;
+    var inp = C.el('input'); inp.type = 'text'; inp.maxLength = 60; inp.value = p.ownName ? p.name : ''; inp.placeholder = p.model; inp.disabled = upptagen;
+    inp.setAttribute('aria-label', 'Namn på ' + p.name);
+    inp.addEventListener('change', function () { gor({ gor: 'enhet', device: p.id, name: inp.value }, 'Namnet är sparat.'); });
+    var regel = p.update, kanal = p.channel === 'stabil' ? 'stabil' : 'beta';
+    return nod('div', 'mk-enhet', [
+      C.el('p', 'muted small', [p.android ? 'Android ' + p.android : null, p.battery != null ? p.battery + ' %' + (p.charging ? ' laddar' : '') : null].filter(Boolean).join(' · ')),
+      C.el('p', 'small' + (n.bra ? ' good' : ''), (p.appVersion ? p.appVersion + ' ' : '') + (p.versionCode ? 'b' + p.versionCode + '. ' : '') + n.text + '.'),
+      rad('Namn', inp),
+      rad('Version att få', valj([['beta', 'Beta, varje nytt bygge'], ['stabil', 'Stabil, bara godkända']], kanal, function (v) { gor({ gor: 'enhet', device: p.id, channel: v }, 'Sparat. Gäller från nästa synk.'); }, 'Version att få för ' + p.name)),
+      rad('Spärr', [
+        valj(takVal(true), regel ? regel.maxVersionCode || '' : 'arv', function (v) {
+          gor({ gor: 'enhet', device: p.id, update: v === 'arv' ? null : { maxVersionCode: v ? Number(v) : null, force: !!(regel && regel.force) } }, 'Sparat. Gäller från nästa synk.');
+        }, 'Högsta version för ' + p.name),
+        regel ? valj([['0', 'Fråga först'], ['1', 'Starta installationen själv']], regel.force ? '1' : '0', function (v) {
+          gor({ gor: 'enhet', device: p.id, update: { maxVersionCode: regel.maxVersionCode, force: v === '1' } }, 'Sparat. Gäller från nästa synk.');
+        }, 'Installation på ' + p.name) : null
+      ]),
+      synkRad(p),
+      rad('Våra egna widgetar', valj([['1', 'Syns'], ['0', 'Dolda']], p.ownWidgets ? '1' : '0', function (v) {
+        gor({ gor: 'enhet', device: p.id, ownWidgets: v === '1' }, v === '1' ? 'Widgetarna kommer tillbaka på sina platser vid nästa synk.' : 'Widgetarna döljs vid nästa synk. Platserna sparas.');
+      }, 'Våra egna widgetar på ' + p.name), gammal ? 'Kräver bygge ' + NY_APP + ' eller nyare på enheten.' : 'Klocka och väder syns alltid.'),
+      rad('Säkerhetskopia', p.backupRequested || p.restoring ? [
+        C.el('span', 'muted small', p.restoring ? 'Återställs vid nästa synk' : 'Beställd, tas vid nästa synk'), knapp('Avbryt', null, function () { gor({ gor: 'avbryt', device: p.id }, 'Avbrutet.'); })
+      ] : knapp('Ta kopia nu', null, function () { gor({ gor: 'kopia', device: p.id }, 'Beställd. Enheten laddar upp kopian vid nästa synk.'); }),
+      kopior.length ? kopior.length + ' kopior, senaste ' + sedan(kopior[0].created) : 'Ingen kopia än')
+    ]);
   }
 
   /* ---------- Versioner ---------- */
@@ -305,7 +321,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=74';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=75';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
