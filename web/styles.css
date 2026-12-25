@@ -1282,6 +1282,7 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-delar input[type=checkbox] { width: 18px; height: 18px; flex: none; margin: 0; padding: 0; accent-color: var(--accent, currentColor); }
 .mk-synk { flex: 1 1 100%; padding: 8px 0; }
 .mk-grupp { display: flex; gap: 2px 10px; align-items: baseline; flex-wrap: wrap; width: 100%; position: relative; padding: 13px 28px 13px 0; font: inherit; text-align: left; color: var(--text); background: none; border: 0; border-bottom: 1px solid var(--kant); cursor: pointer; }
+.mk-grupp .warn { color: var(--warn); }
 .mk-grupp strong { color: var(--stark); }
 .mk-grupp::after { content: ""; position: absolute; right: 6px; top: 50%; width: 7px; height: 7px; margin-top: -6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .mk-grupp[aria-expanded="true"]::after { margin-top: -2px; transform: rotate(225deg); }
@@ -1289,12 +1290,9 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-kopior .mk-kopia:last-child { border-bottom: 0; }
 .mk-kod { font: 600 1.8em/1.1 Inter, sans-serif; letter-spacing: 3px; color: var(--stark); font-variant-numeric: tabular-nums; }
 .mk-ny input, .mk-kopia input, .mk-kopia select, .mk-visa select { font: inherit; padding: 7px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); max-width: 100%; }
-.mk-enhet { padding: 12px 0; border-bottom: 1px solid var(--meny-kant); }
-.mk-enhet:first-child { padding-top: 0; } .mk-enhet:last-child { border-bottom: 0; }
+.mk-enhet { padding: 10px 0 14px 14px; border-left: 2px solid var(--accent); border-bottom: 1px solid var(--kant); }
 .mk-enhet p { margin: 4px 0 6px; }
 .mk-enhet .adm-inst { border-bottom: 0; }
-.mk-topp { display: flex; gap: 4px 10px; align-items: baseline; flex-wrap: wrap; }
-.mk-topp strong { color: var(--stark); font-size: 1.1em; }
 .mk-tabell td:last-child { white-space: normal; }
 .mk-lista { margin: 6px 0; padding-left: 18px; } .mk-lista li { margin: 3px 0; }
 .mk-visa { justify-content: flex-start; }
