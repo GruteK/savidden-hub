@@ -3,7 +3,7 @@ main { overflow-x: clip; }
 .stapel { position: absolute; transition: left .35s cubic-bezier(.2,.8,.2,1), top .35s cubic-bezier(.2,.8,.2,1), width .35s cubic-bezier(.2,.8,.2,1), height .35s cubic-bezier(.2,.8,.2,1); }
 .stapel.ror { z-index: 20; }
 .stapel.flyttas, .stapel.andras { z-index: 30; transition: none; }
-.stapel-scen { position: absolute; inset: 0 0 26px; }
+.stapel-scen { position: absolute; inset: 42px 0 0; z-index: 0; }
 .stapel .kort { position: absolute; left: var(--kv, 0); right: var(--kh, 0); top: 0; bottom: 0; transition: none; animation: none; }
 .stapel .kort > .kort-horn { display: none; }
 .stapel .kort-inne { touch-action: pan-y; overscroll-behavior-x: contain; }
@@ -14,31 +14,28 @@ main { overflow-x: clip; }
 .stapel:is([data-typ="kortlek"], [data-typ="karusell"]) .stapel-scen { cursor: pointer; }
 .stapel:is([data-typ="kortlek"], [data-typ="karusell"]) .kort { cursor: auto; }
 
-/* Pilar och prickar */
-.stapel-fot { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; display: flex; align-items: center; justify-content: center; }
-.stapel-prick, .stapel-pil { all: unset; cursor: pointer; display: grid; place-items: center; height: 26px; }
-.stapel-prick { width: 16px; }
-.stapel-prick::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: rgb(var(--ink) / .25); transition: width .2s, height .2s, background .2s; }
-.stapel-prick:hover::before { background: rgb(var(--ink) / .5); }
-.stapel-prick.aktiv { width: 24px; } .stapel-prick.aktiv::before { width: 16px; background: rgb(var(--ink) / .7); }
-.stapel-pil { width: 30px; color: var(--dov); opacity: .6; transition: opacity .2s, color .15s; }
+/* Raden ovanför kortet: pil, kortens namn, pil (Niklas 2026-12-25) */
+.stapel-rad { position: absolute; left: 0; right: 0; top: 0; height: 34px; z-index: 1; display: flex; align-items: center; box-sizing: border-box; border: 1px solid var(--meny-kant); border-radius: 17px; cursor: grab; user-select: none; background: var(--meny); box-shadow: var(--skugga), inset 0 1px 0 rgb(var(--ink) / .04); }
+html:is([data-tema="dyn"], [data-tema="jessi"]) .stapel-rad { -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
+.stapel-namnlista { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; position: relative; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 12px calc(100% - 12px), transparent); mask: linear-gradient(90deg, transparent, #000 12px calc(100% - 12px), transparent); }
+.stapel-namnlista::-webkit-scrollbar { display: none; }
+.stapel-namn, .stapel-pil { all: unset; box-sizing: border-box; cursor: pointer; height: 100%; display: flex; align-items: center; justify-content: center; }
+.stapel-namn { flex: none; padding: 0 10px; font: 700 10px Inter, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; white-space: nowrap; color: var(--stapel-namn, var(--gul, #d6b47a)); transition: color .2s; }
+.stapel-namn:first-child { margin-left: auto; } .stapel-namn:last-child { margin-right: auto; }
+.stapel-namn:hover, .stapel-namn.aktiv { color: var(--stark); }
+html[data-tema="jessi"] .stapel-rad { --stapel-namn: #c9a6ff; }
+.stapel-pil { flex: none; width: 38px; color: var(--dov); transition: color .15s; }
 .stapel-pil svg { width: 15px; height: 15px; }
-.stapel:hover .stapel-pil { opacity: 1; } .stapel-pil:hover { color: var(--stark); }
-.stapel-prick:focus-visible, .stapel-pil:focus-visible { outline: 2px solid rgb(var(--ink) / .5); outline-offset: -3px; border-radius: 8px; }
-/* Trumman: strecken står i högerkanten */
-.stapel[data-typ="trumma"] .stapel-scen { inset: 0 24px 0 0; }
-.stapel[data-typ="trumma"] .stapel-fot { left: auto; top: 0; width: 24px; height: auto; flex-direction: column; touch-action: none; cursor: grab; }
-.stapel[data-typ="trumma"] :is(.stapel-prick, .stapel-pil) { width: 24px; height: 14px; }
-.stapel[data-typ="trumma"] .stapel-pil { height: 24px; }
-.stapel[data-typ="trumma"] .stapel-prick::before { width: 4px; height: 6px; }
-.stapel[data-typ="trumma"] .stapel-prick.aktiv { height: 22px; } .stapel[data-typ="trumma"] .stapel-prick.aktiv::before { width: 4px; height: 16px; }
+.stapel-pil:hover { color: var(--stark); }
+.stapel-namn:focus-visible, .stapel-pil:focus-visible { outline: 2px solid rgb(var(--ink) / .5); outline-offset: -4px; border-radius: 14px; }
 /* Hopfälld stapel: bara rubriken på kortet som är framme */
-.stapel.ihop .stapel-fot { display: none; }
+.stapel.ihop .stapel-rad { display: none; }
 .stapel.ihop .stapel-scen { inset: 0; }
 
 /* Namnrader */
 .stapel[data-typ="rader"] .stapel-scen { inset: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-width: none; border-radius: 14px; }
-.stapel[data-typ="rader"] .stapel-fot { display: none; }
+.stapel[data-typ="rader"] .stapel-rad { display: none; }
 .stapel[data-typ="rader"] .kort { position: relative; left: auto; right: auto; top: auto; bottom: auto; flex: 0 0 auto; box-shadow: inset 0 1px 0 rgb(var(--ink) / .04); }
 .stapel[data-typ="rader"].fast .kort:not(.ihop) { flex: 1 1 0; min-height: 150px; }
 .stapel[data-typ="rader"] .kort-huv { cursor: pointer; }
@@ -62,4 +59,4 @@ main { overflow-x: clip; }
 .kp-ordning button { border: 0; background: none; color: var(--dov); cursor: pointer; padding: 7px 9px; border-radius: 9px; font: 600 12px Inter, sans-serif; display: grid; place-items: center; }
 .kp-ordning button:hover:not(:disabled) { color: var(--stark); background: rgb(var(--ink) / .07); } .kp-ordning button:disabled { opacity: .3; cursor: default; }
 .kp-ordning button svg { width: 15px; height: 15px; } .kp-ordning .upp svg { transform: rotate(180deg); }
-@media (prefers-reduced-motion: reduce) { .stapel, .stapel-prick::before { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .stapel, .stapel-namn { transition: none; } }

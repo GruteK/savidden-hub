@@ -216,19 +216,19 @@
       st.typ = typ;
     });
   }
-  /** Så många rader som det högsta kortet i stapeln har för sig självt, högst MAXH. */
+  /** Så många rader som det högsta kortet i stapeln har för sig självt, minst 3 (namnraden tar plats) och högst MAXH. */
   function stapelHojd(v, ids) {
     var s = las(v.vy, v.kol);
-    return Math.min(MAXH, Math.max.apply(null, ids.map(function (id) {
+    return Math.min(MAXH, Math.max.apply(null, [3].concat(ids.map(function (id) {
       return hojdRutor(v, { id: id, h: (s[id] || {}).h || standard(v, id).h });
-    })));
+    }))));
   }
   /** Lägger fran (kort eller stapel) i till (kort eller stapel). Ny stapel: fråga hur den ska fungera. */
   function stapla(v, fran, till) {
     var g = gemensamt(v.vy), s = las(v.vy, v.kol), pos = platser(v), p = pos[till], lista = g._staplar = g._staplar || [];
     if (!p || fran === till) return;
     function hitta(id) { return lista.filter(function (x) { return x.id === id; })[0]; }
-    var A = hitta(till), B = hitta(fran), nya = B ? B.kort : [fran], h = Math.max(hojdRutor(v, p), hojdRutor(v, pos[fran] || p)), ny = !A;
+    var A = hitta(till), B = hitta(fran), nya = B ? B.kort : [fran], h = Math.max(3, hojdRutor(v, p), hojdRutor(v, pos[fran] || p)), ny = !A;
     if (B) lista.splice(lista.indexOf(B), 1);
     // Rester av gamla staplar (t.ex. där kort har tagits bort) får inte hålla kvar korten
     lista.forEach(function (x) { if (x !== A) x.kort = x.kort.filter(function (id) { return id !== till && nya.indexOf(id) < 0; }); });
@@ -396,7 +396,7 @@
       var h = p.h, stang = p.min, bredPx = colW * p.w + GAP * (p.w - 1);
       if (st) {
         var kant = window.HubStapel.kanter(st.typ, st.kort.length);
-        bredPx -= kant[0] + kant[1] + (st.typ === 'trumma' ? window.HubStapel.STRECK : 0);
+        bredPx -= kant[0] + kant[1];
         if (rader) {
           stang = st.oppna.indexOf(id) < 0;
           if (h === 'a') h = (sparat[id] || {}).h || standard(v, id).h;
@@ -422,7 +422,7 @@
         var px = Math.max(HDR + 40, k.offsetHeight);
         k.style.height = gammal;
         if (st) { k.style.bottom = ''; k.style.width = ''; }
-        v.auto[st ? st.id : id] = px + (st && st.typ !== 'trumma' ? window.HubStapel.FOT : 0);
+        v.auto[st ? st.id : id] = px + (st ? window.HubStapel.RAD : 0);
       }
     });
     v.st.lista.forEach(function (st) {
@@ -579,7 +579,7 @@
     }
     v.rot.addEventListener('pointerdown', function (e) {
       if (e.button !== 0) return;
-      var horn = e.target.closest('.kort-horn'), huv = e.target.closest('.kort-huv');
+      var horn = e.target.closest('.kort-horn'), huv = e.target.closest('.kort-huv, .stapel-rad');
       if (!horn && (!huv || e.target.closest('button'))) return;
       var k = e.target.closest('.stapel') || e.target.closest('.kort');
       if (!k || v.kol < 1) return;

@@ -2,14 +2,13 @@
  * (gk-launcher: ui/RundStapel.kt, TrumStapel.kt, KortStapel.kt, KarusellStapel.kt, RadStapel.kt).
  * Här finns bara stapelns ram och rörelse. Vilka kort som hör ihop, platsen och storleken sköter kort.js.
  *
- * Ramen: div.stapel > div.stapel-scen (korten) + div.stapel-fot (pilar och prickar) + fyra hörn.
- * Alla sorter utom namnrader går runt utan slut. Pekskärm: svep i sidled. Mus: pilar, prickar, styrplatta i sidled.
- * Trumman har sina streck i högerkanten; de går att dra i och rulla över med mushjulet. */
+ * Ramen: div.stapel > div.stapel-scen (korten) + div.stapel-rad (pilar och kortens namn, Niklas 2026-12-25) + fyra hörn.
+ * Alla sorter utom namnrader går runt utan slut. Pekskärm: svep i sidled. Mus: pilar, namn, styrplatta i sidled. */
 (function () {
   'use strict';
 
   var KANT = 14;        // så mycket av korten under som sticker fram
-  var FOT = 26;         // raden med pilar och prickar
+  var RAD = 42;         // raden med pilar och namn ovanför kortet, med luften under
   var UNDER = 2;        // så många kort syns under det översta i kortleken
   var UT_LEK = 1.02, UT_RING = 0.44;
   var lugn = matchMedia('(prefers-reduced-motion: reduce)');
@@ -88,14 +87,14 @@
     el.setAttribute('role', 'group');
     el.setAttribute('aria-label', 'Stapel med kort');
     var scen = document.createElement('div'); scen.className = 'stapel-scen';
-    var fot = document.createElement('div'); fot.className = 'stapel-fot';
-    el.append(scen, fot);
+    var topp = document.createElement('div'); topp.className = 'stapel-rad';
+    el.append(topp, scen);
     ['nw', 'ne', 'sw', 'se'].forEach(function (h) {
       var d = document.createElement('i');
       d.className = 'kort-horn h-' + h; d.dataset.horn = h;
       el.appendChild(d);
     });
-    var r = { typ: '', ids: [], els: [], n: 0, pos: 0, vila: 0, mal: 0, b: 0, h: 0, raf: 0, sig: '', prickar: [] };
+    var r = { typ: '', ids: [], els: [], n: 0, pos: 0, vila: 0, mal: 0, b: 0, h: 0, raf: 0, sig: '', namnen: [], lista: null };
 
     function aktuell() { return mod(Math.round(r.mal), r.n); }
     function matt() {
@@ -122,10 +121,17 @@
     }
     function markera() {
       var nu = aktuell();
-      r.prickar.forEach(function (p, i) {
+      r.namnen.forEach(function (p, i) {
         p.classList.toggle('aktiv', i === nu);
         if (i === nu) p.setAttribute('aria-current', 'true'); else p.removeAttribute('aria-current');
       });
+      visaNamn(true);
+    }
+    /** Rullar raden så att namnet på kortet som är framme syns, när alla inte får plats. */
+    function visaNamn(mjukt) {
+      var l = r.lista, p = r.namnen[aktuell()];
+      if (!l || !p || l.scrollWidth <= l.clientWidth) return;
+      l.scrollTo({ left: p.offsetLeft - (l.clientWidth - p.offsetWidth) / 2, behavior: mjukt && !lugn.matches ? 'smooth' : 'auto' });
     }
     function stoppa() { cancelAnimationFrame(r.raf); r.raf = 0; }
     /** Glider till läget mal (heltal, får ligga utanför 0..n-1 så att det går runt). */
@@ -158,26 +164,30 @@
       if (d) byt(bas + d);
     }
 
-    /* ---------- Pilar och prickar ---------- */
-    function byggFot(namn) {
+    /* ---------- Raden ovanför: pil, kortens namn, pil ---------- */
+    function byggRad(namn) {
       function pil(d, text, p) {
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'stapel-pil'; b.title = text; b.setAttribute('aria-label', text);
-        b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + p + '"/></svg>';
+        b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + p + '"/></svg>';
         b.addEventListener('click', function () { steg(d); });
         return b;
       }
-      var lod = r.typ === 'trumma';
-      r.prickar = namn.map(function (t, i) {
+      r.namnen = []; r.lista = null;
+      if (r.typ === 'rader') { topp.replaceChildren(); return; }
+      r.lista = document.createElement('div');
+      r.lista.className = 'stapel-namnlista';
+      r.namnen = namn.map(function (t, i) {
         var p = document.createElement('button');
-        p.type = 'button'; p.className = 'stapel-prick'; p.title = t; p.setAttribute('aria-label', 'Visa ' + t);
+        p.type = 'button'; p.className = 'stapel-namn'; p.textContent = t;
         p.addEventListener('click', function () { till(i); });
+        r.lista.appendChild(p);
         return p;
       });
-      fot.replaceChildren.apply(fot, r.typ === 'rader' ? [] : [pil(-1, 'Föregående kort', lod ? 'm6 15 6-6 6 6' : 'm15 6-6 6 6 6')].concat(r.prickar, pil(1, 'Nästa kort', lod ? 'm6 9 6 6 6-6' : 'm9 6 6 6-6 6')));
+      topp.replaceChildren(pil(-1, 'Föregående kort', 'm15 6-6 6 6 6'), r.lista, pil(1, 'Nästa kort', 'm9 6 6 6-6 6'));
     }
 
-    /* ---------- Svep, drag i trummans streck, styrplatta och tryck på kanterna ---------- */
+    /* ---------- Svep, styrplatta och tryck på kanterna ---------- */
     var drag = null, svepte = 0, rullade = 0;
     function egetSvep(m) {
       if (m.closest('input, select, textarea')) return true;
@@ -188,9 +198,8 @@
     }
     el.addEventListener('pointerdown', function (e) {
       if (r.typ === 'rader' || r.n < 2 || e.button > 0 || el.classList.contains('ihop')) return;
-      var streck = r.typ === 'trumma' && e.target.closest('.stapel-fot');
-      if (!streck && (e.pointerType === 'mouse' || egetSvep(e.target))) return;
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lod: !!streck, tag: false, p0: 0, t: 0, fart: 0 };
+      if (e.pointerType === 'mouse' || egetSvep(e.target)) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, tag: false, p0: 0, t: 0, fart: 0 };
       // Lyssnar på dokumentet i stället för att fånga pekaren, så att reglage och listor i kortet inte tappar sin
       document.addEventListener('pointermove', flytta);
       document.addEventListener('pointerup', slapp);
@@ -205,17 +214,17 @@
     function flytta(e) {
       if (!drag || e.pointerId !== drag.id) return;
       if (document.body.classList.contains('kort-drar')) { slutaLyssna(); return; }
-      var dx = e.clientX - drag.x, dy = e.clientY - drag.y, langs = drag.lod ? dy : dx, tvars = drag.lod ? dx : dy;
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (!drag.tag) {
-        if (Math.abs(tvars) > 12 && Math.abs(tvars) > Math.abs(langs)) { slutaLyssna(); return; }
-        if (Math.abs(langs) < 9) return;
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { slutaLyssna(); return; }
+        if (Math.abs(dx) < 9) return;
         drag.tag = true;
         stoppa(); matt();
-        drag.p0 = r.pos; drag.x = e.clientX; drag.y = e.clientY; langs = 0;
+        drag.p0 = r.pos; drag.x = e.clientX; dx = 0;
         r.vila = Math.round(r.pos);
         el.classList.add('ror');
       }
-      var ny = drag.p0 - mellan(langs / ((drag.lod ? Math.min(r.h, 160) : r.b) * STEG[r.typ]), -1, 1);
+      var ny = drag.p0 - mellan(dx / (r.b * STEG[r.typ]), -1, 1);
       var dt = Math.max(1, e.timeStamp - drag.t);
       if (drag.t) drag.fart = 0.6 * (ny - r.pos) / dt + 0.4 * drag.fart;
       drag.t = e.timeStamp;
@@ -248,16 +257,15 @@
     }, true);
     el.addEventListener('wheel', function (e) {
       if (r.typ === 'rader' || r.n < 2) return;
-      var streck = r.typ === 'trumma' && e.target.closest('.stapel-fot');
-      var v = streck ? e.deltaY : Math.abs(e.deltaX) > 1.5 * Math.abs(e.deltaY) ? e.deltaX : 0;
-      if (!v || (!streck && egetSvep(e.target))) return;
+      var v = Math.abs(e.deltaX) > 1.5 * Math.abs(e.deltaY) ? e.deltaX : 0;
+      if (!v || egetSvep(e.target)) return;
       e.preventDefault();
       // Styrplattans efterrull ska inte bläddra förbi flera kort
       var ny = e.timeStamp - rullade > 160;
       rullade = e.timeStamp;
       if (ny && !r.raf) steg(v > 0 ? 1 : -1);
     }, { passive: false });
-    new ResizeObserver(function () { if (r.typ && r.typ !== 'rader' && !r.raf && !drag) { matt(); rita(); } }).observe(scen);
+    new ResizeObserver(function () { if (r.typ && r.typ !== 'rader' && !r.raf && !drag) { matt(); rita(); visaNamn(false); } }).observe(scen);
 
     /** o: { typ, ids, els, namn, nu } */
     function uppdatera(o) {
@@ -278,7 +286,7 @@
         r.namn = '';
       }
       var namn = o.namn.join('|');
-      if (namn !== r.namn) { r.namn = namn; byggFot(o.namn); markera(); }
+      if (namn !== r.namn) { r.namn = namn; byggRad(o.namn); markera(); }
       if (drag && drag.tag) return;
       if (o.typ !== 'rader' && aktuell() !== nu) { r.mal = nu; stoppa(); r.pos = nu; markera(); }
       if (!r.raf) { matt(); vilar(); }
@@ -291,5 +299,5 @@
     k.inert = false;
   }
 
-  window.HubStapel = { TYPER: TYPER, typ: typ, ikon: ikon, skapa: skapa, rensa: rensa, kanter: kanter, FOT: FOT, STRECK: 24 };
+  window.HubStapel = { TYPER: TYPER, typ: typ, ikon: ikon, skapa: skapa, rensa: rensa, kanter: kanter, RAD: RAD };
 })();
