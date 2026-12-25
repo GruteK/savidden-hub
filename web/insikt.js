@@ -1,4 +1,4 @@
-/* Savidden Hub – analyskortet "Insikter" på varje sida.
+/* Savidden Hub – analyskorten "Insikter" på fliken El (läget nu) och dess underflik Analys (elpris, historik, analys).
  * Går igenom sidans data med enkla regler och visar de viktigaste observationerna, ett diagram och en kommentar.
  * Räknar bara på data som redan finns i webbläsaren. Styr ingenting.
  */
@@ -31,8 +31,8 @@
   /** Observation: ton = bra | varning | info, vikt = sortering (högst först). */
   function obs(list, ton, vikt, text, detalj) { list.push({ ton: ton, vikt: vikt, text: text, detalj: detalj || '' }); }
 
-  /* ---------- Översikt ---------- */
-  function oversikt() {
+  /* ---------- Läget nu ---------- */
+  function laget() {
     var list = [], slots = C.prices(), cur = C.currentSlot(slots), today = dayKey(new Date());
     var todaySlots = slots.filter(function (s) { return dayKey(s.t) === today; });
     var todayAvg = avg(todaySlots.map(function (s) { return s.p; }));
@@ -271,14 +271,14 @@
   }
 
   /* ---------- Rita kortet ---------- */
-  var SIDOR = { now: oversikt, prices: elpris, history: historik, analys: analys };
+  var KORT = { 'insikt': laget, 'insikt-pris': elpris, 'insikt-hist': historik, 'insikt-analys': analys };   // data-id på El och El > Analys
   var TON = { bra: 'Bra', varning: 'Obs', info: 'Info' };
 
-  function rita(vy) {
-    var kort = document.querySelector('section[data-view="' + vy + '"] .kort[data-id="insikt"]');
-    if (!kort || !SIDOR[vy]) return;
+  function rita(id) {
+    var kort = document.querySelector('main .view:not([hidden]) .kort[data-id="' + id + '"]');
+    if (!kort) return;
     var host = kort.querySelector('.insikt');
-    var res = SIDOR[vy]();
+    var res = KORT[id]();
     var list = res.list.sort(function (a, b) { return b.vikt - a.vikt; });
     var storlek = kort.dataset.storlek || (kort.classList.contains('liten') ? 'liten' : '');
     var max = storlek === 'liten' ? 1 : storlek === 'bred' ? 3 : 6;
@@ -308,21 +308,22 @@
     if (visaDiagram) {
       nodes.push(C.el('div', 'ins-rub', res.diagram.rubrik));
       var ch = C.el('div', 'chart ins-chart');
-      ch.id = 'insikt-chart-' + vy;
+      ch.id = 'chart-' + id;
       nodes.push(ch);
     }
     if (list.length > max) nodes.push(C.el('p', 'dov small', '+ ' + (list.length - max) + ' till. Gör kortet större för att se alla.'));
     host.replaceChildren.apply(host, nodes);
     if (visaDiagram) {
       var top = Math.max.apply(null, res.diagram.items.map(function (i) { return i.v || 0; }));
-      C.barChart('insikt-chart-' + vy, res.diagram.items, { fmt: function (x) { return C.nf(top < 5 ? 1 : 0).format(x); }, title: res.diagram.rubrik });
+      C.barChart('chart-' + id, res.diagram.items, { fmt: function (x) { return C.nf(top < 5 ? 1 : 0).format(x); }, title: res.diagram.rubrik });
     }
   }
 
   window.HubInsikt = {
     render: function (vy, core) {
       C = core;
-      try { rita(vy); } catch (err) { console.warn('Insikter:', err); }
+      if (vy !== 'el' && vy !== 'elanalys') return;
+      Object.keys(KORT).forEach(function (id) { try { rita(id); } catch (err) { console.warn('Insikter:', err); } });
     }
   };
 })();
