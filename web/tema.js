@@ -42,10 +42,22 @@
     stoppaDyn();
     steg = 0; satsFarger();
     if (lugn.matches) return; // reducerad rörelse: färgerna står still
-    tick = setInterval(function () { if (document.hidden) return; steg++; satsFarger(); }, BYTE_MS);
+    glimma(1200);
+    tick = setInterval(function () { if (document.hidden) return; steg++; satsFarger(); glimma(0); }, BYTE_MS);
+  }
+  /* Jessis tema: färglinje och blänk på korten (Niklas 2026-12-25). Klassen sitter bara medan ljuset går, så att inget ritas om i pausen. */
+  var glimT = null, GLIM_MS = 3600;
+  function glimma(om) {
+    clearTimeout(glimT); rot.classList.remove('glimmer');
+    if (tema() !== 'jessi') return;
+    glimT = setTimeout(function () {
+      rot.classList.add('glimmer');
+      glimT = setTimeout(function () { rot.classList.remove('glimmer'); }, GLIM_MS);
+    }, om);
   }
   function stoppaDyn() {
     if (tick) clearInterval(tick); tick = null;
+    clearTimeout(glimT); rot.classList.remove('glimmer');
     ['--dA', '--dB', '--dC'].forEach(function (p) { rot.style.removeProperty(p); });
   }
 

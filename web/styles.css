@@ -593,6 +593,21 @@ html[data-tema="jessi"] {
 html:is([data-tema="dyn"], [data-tema="jessi"]) :is(.kort, .meny, .rull, .kp, .svep-panel) { -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
 @media (prefers-reduced-motion: reduce) { html:is([data-tema="dyn"], [data-tema="jessi"]) { transition: none; } }
 
+/* Jessis tema: en skarp färglinje åker ett varv runt korten medan ett blänk sveper över, i lila, rosa och vitt (Niklas 2026-12-25).
+   tema.js sätter klassen glimmer medan ljuset går. Korten turas om, så att det vandrar över sidan. */
+html[data-tema="jessi"].glimmer .kort { --gd: 0s; }
+html[data-tema="jessi"].glimmer .kort:nth-child(3n+2) { --gd: .3s; } html[data-tema="jessi"].glimmer .kort:nth-child(3n) { --gd: .6s; } html[data-tema="jessi"].glimmer .kort:nth-child(n+5) { --gd: .9s; }
+html[data-tema="jessi"].glimmer .kort::before, html[data-tema="jessi"].glimmer .kort::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; opacity: 0; }
+html[data-tema="jessi"].glimmer .kort::before { padding: 2px;
+  background: conic-gradient(from var(--vinkel), transparent 0 62%, #8b52ff 74%, #ff85db 88%, #fff 97%, #fff 99.6%, transparent);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: glimmer-linje 2.4s cubic-bezier(.45,.05,.45,.95) var(--gd) both; }
+html[data-tema="jessi"].glimmer .kort::after { background: linear-gradient(107deg, transparent 32%, rgb(139 82 255 / .10) 41%, rgb(255 133 219 / .22) 47%, rgb(255 250 255 / .48) 50%, rgb(255 133 219 / .22) 53%, rgb(201 166 255 / .10) 60%, transparent 68%);
+  animation: glimmer-blank 1.7s cubic-bezier(.45,.05,.45,.95) calc(var(--gd) + .3s) both; }
+@keyframes glimmer-linje { 0% { --vinkel: -40deg; opacity: 0; } 8% { opacity: 1; } 88% { opacity: 1; } 100% { --vinkel: 340deg; opacity: 0; } }
+@keyframes glimmer-blank { 0% { transform: translateX(-70%); opacity: 1; } 100% { transform: translateX(70%); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { html[data-tema="jessi"].glimmer .kort::before, html[data-tema="jessi"].glimmer .kort::after { content: none; } }
+
 /* Temaväljaren i menyn och i svepmenyn */
 .tema-rull { min-width: 250px; }
 .tema-val { display: flex; flex-direction: column; gap: 2px; width: 100%; }
