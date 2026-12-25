@@ -6,7 +6,7 @@
   var AVD = [
     { namn: 'Savidden Hub', href: './', sida: /\/(index\.html)?$/ },
     { namn: 'Ekonomi', href: 'ekonomi.html', sida: /\/ekonomi\.html$/ },
-    { namn: 'Mobil administration', href: 'https://grutek.github.io/gk-admin/', agare: true },
+    { namn: 'GK Launcher', href: 'https://grutek.github.io/gk-admin/', agare: true },
     { namn: 'Ronnys hub', href: 'https://grutek.github.io/gk-admin/ronny.html' }
   ];
   var PIL = 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6';
