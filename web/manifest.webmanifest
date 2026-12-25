@@ -1,10 +1,11 @@
 {
+  "id": "/savidden-hub/",
   "name": "Savidden Hub",
   "short_name": "Savidden",
   "description": "Elpris, sol och förbrukning för Savidden",
   "lang": "sv",
   "start_url": "./",
-  "scope": "./",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
