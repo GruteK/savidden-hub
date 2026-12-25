@@ -703,9 +703,9 @@ html:is([data-tema="dyn"], [data-tema="jessi"]) .tema-knapp-prov { background: c
 .smh-las { margin: 0; font-size: .86em; color: var(--dov); padding: 8px 10px; border-radius: 10px; background: rgb(var(--ink) / .04); }
 .smh-fel { margin: 0; color: var(--roda); font-size: .9em; }
 @media (prefers-reduced-motion: reduce) { .smh-lampa, .smh-ik { transition: none; } }
-/* Ägarens adminflikar (Launcher, Inställningar) blir ikoner på datorn så att Smarta hem får plats */
-html:not([data-mode="tablet"]):not([data-mode="mobile"]) :is(#tab-launcher, #tab-installningar) svg { display: block !important; }
-html:not([data-mode="tablet"]):not([data-mode="mobile"]) :is(#tab-launcher, #tab-installningar) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Inställningar är en ikon på datorn. Mobilkontroll visas med sitt namn (Niklas 2026-12-25). */
+html:not([data-mode="tablet"]):not([data-mode="mobile"]) #tab-installningar svg { display: block !important; }
+html:not([data-mode="tablet"]):not([data-mode="mobile"]) #tab-installningar span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 1520px) { body:has(#tab-smart:not([hidden])) .meny .mv { letter-spacing: .9px; } body:has(#tab-smart:not([hidden])) .meny .sida > * + *::before { margin: 0 10px; } }
 @media (max-width: 1380px) { body:has(#tab-smart:not([hidden])) .meny .mv { font-size: 10.5px; letter-spacing: .5px; } body:has(#tab-smart:not([hidden])) .meny .sida > * + *::before { margin: 0 7px; } }
 @media (max-width: 1250px) { body:has(#tab-smart:not([hidden])) .meny .mv { font-size: 10px; letter-spacing: .3px; } body:has(#tab-smart:not([hidden])) .meny .sida > * + *::before { margin: 0 5px; } }
