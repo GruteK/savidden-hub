@@ -5640,6 +5640,50 @@ function apiKameraBild_(params) {
   return out;
 }
 
+/**
+ * Kortet "Andra kameror" (Niklas 2026-12-25): stillbilder från andra ställen, t.ex. Trafikverkets kamera vid
+ * Bagghusbron. Här sparas bara namn och bildadress (Script Property WEBBKAMEROR); webbläsaren hämtar bilden direkt
+ * från källan. Alla inloggade ser listan, bara ägaren ändrar den.
+ * Utomstående kameror har alltid id "webb:<namn>" (samma som i GK Launcher). De egna kommer från Smart Life (Nedis.js)
+ * och ligger aldrig i den här listan, så att utomstående kan visas på en enhet som inte får se de egna.
+ */
+var WEBBKAMEROR_FORVAL_ = [
+  { id: 'webb:bagghusbron', namn: 'Bagghusbron', url: 'https://api.trafikinfo.trafikverket.se/v2/Images/data/road.infrastructure.camera/TrafficFlowCamera_39635842.jpg?type=fullsize' }
+];
+var WEBBKAMEROR_MAX_ = 12;
+
+function apiWebbkameror_() {
+  var lista = null;
+  try { lista = JSON.parse(prop_('WEBBKAMEROR') || 'null'); } catch (e) { lista = null; }
+  return { lista: Array.isArray(lista) ? lista : WEBBKAMEROR_FORVAL_ };
+}
+
+/** params: { lista: [{ id?, namn, url }] }. Ersätter hela listan. En ny kamera får id efter namnet, som sedan följer med. */
+function apiSattWebbkameror_(params, session) {
+  requireOwner_(session);
+  var inn = params && params.lista;
+  if (!Array.isArray(inn) || inn.length > WEBBKAMEROR_MAX_) throw httpError_(400, 'Ange en lista med högst ' + WEBBKAMEROR_MAX_ + ' kameror');
+  var tagna = {};
+  var lista = inn.map(function (k) {
+    var namn = String(k && k.namn || '').trim(), url = String(k && k.url || '').trim();
+    if (!namn || namn.length > 60) throw httpError_(400, 'Varje kamera behöver ett namn (högst 60 tecken)');
+    if (url.length > 500 || !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(:\d+)?\/[^\s"'<>\\]*$/i.test(url)) throw httpError_(400, namn + ': adressen måste börja med https:// och gå till en bild');
+    var id = String(k.id || '');
+    if (!/^webb:[a-z0-9-]{1,60}$/.test(id) || tagna[id]) {
+      var bas = 'webb:' + (namn.toLowerCase().replace(/[åä]/g, 'a').replace(/ö/g, 'o').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'kamera');
+      id = bas;
+      for (var n = 2; tagna[id] || inn.some(function (x) { return x !== k && x && x.id === id; }); n++) id = bas + '-' + n;
+    }
+    tagna[id] = true;
+    return { id: id, namn: namn, url: url };
+  });
+  var text = JSON.stringify(lista);
+  if (text.length > 8000) throw httpError_(400, 'Listan är för lång');
+  PropertiesService.getScriptProperties().setProperty('WEBBKAMEROR', text);
+  logJob_('kameror', 'ÄNDRING', session.user + ': andra kameror = ' + (lista.map(function (k) { return k.namn; }).join(', ') || 'inga'));
+  return { lista: lista };
+}
+
 // ===== Uppdatera.js =====
 /**
  * Självuppdatering från GitHub, samma princip som Fordonshantering (github.gs):
@@ -9609,6 +9653,9 @@ var OWNER_ACTIONS_ = Object.freeze({
   nedisLoginCheck: function (params, session) { requireOwner_(session); return nedisLoginCheck_(); },
   nedisKameraStream: function (params, session) { requireOwner_(session); return nedisKameraStream_(params, session); },
   kameraBild: function (params, session) { requireOwner_(session); return apiKameraBild_(params); },
+  // Kameror från andra ställen (Kamerabild.js, Niklas 2026-12-25): bara namn och bildadress. Alla inloggade ser, ägaren ändrar.
+  webbkameror: function () { return apiWebbkameror_(); },
+  sattWebbkameror: function (params, session) { return apiSattWebbkameror_(params, session); },
   nedisSattKameror: function (params, session) { requireOwner_(session); return nedisSattKameror_(params, session); },
   // Airthings (Airthings.js, Niklas 2026-12-20): senaste luftvärdena. Bara läsning, alla inloggade.
   airthings: function () { return apiAirthings_(); },

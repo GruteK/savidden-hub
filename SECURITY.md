@@ -47,6 +47,7 @@
      https-adresser.
    - Launcherns widget Styrning (action `styr`, FEED_KEY) går genom samma kontroller: bara ikryssade enheter, bara av/på och ljusstyrka, stickpropp av bara med bekräftelse, högst 60 kommandon per 10 min. `FEED_STYR=0` stänger av den vägen.
    - Launcherns kamerawidget (action `kamera`, FEED_KEY) får bara en tillfällig videoadress för kameror som ägaren kryssat i (`NEDIS_KAMEROR`), högst 40 per 10 min. `FEED_KAMERA=0` stänger av.
+   - Kortet Andra kameror: bara ägaren kan ändra listan (`sattWebbkameror`), bara https-adresser. Webbläsaren hämtar bilderna direkt från källan utan referrer; inget går via backend.
    - Victron och Tibber nås aldrig härifrån.
 9. **Automationsregler** (`Regler.js`, fliken Automation, bara ägaren).
    - Reglerna (`REGLER`) skapas och ändras bara av ägaren. De styr bara genom `nedisSet_`, alltså bara ikryssade
