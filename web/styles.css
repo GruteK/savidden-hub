@@ -1274,6 +1274,12 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-info { display: block; margin-top: 2px; }
 .mk-ny, .mk-kopia { display: flex; gap: 10px 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--kant); }
 .mk-ny > div:first-child, .mk-kopia > div:first-child { flex: 1 1 15em; min-width: 0; }
+.mk-grupp { display: flex; gap: 2px 10px; align-items: baseline; flex-wrap: wrap; width: 100%; position: relative; padding: 13px 28px 13px 0; font: inherit; text-align: left; color: var(--text); background: none; border: 0; border-bottom: 1px solid var(--kant); cursor: pointer; }
+.mk-grupp strong { color: var(--stark); }
+.mk-grupp::after { content: ""; position: absolute; right: 6px; top: 50%; width: 7px; height: 7px; margin-top: -6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.mk-grupp[aria-expanded="true"]::after { margin-top: -2px; transform: rotate(225deg); }
+.mk-kopior { padding: 0 0 8px 14px; }
+.mk-kopior .mk-kopia:last-child { border-bottom: 0; }
 .mk-kod { font: 600 1.8em/1.1 Inter, sans-serif; letter-spacing: 3px; color: var(--stark); font-variant-numeric: tabular-nums; }
 .mk-ny input, .mk-kopia input, .mk-kopia select, .mk-visa select { font: inherit; padding: 7px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); max-width: 100%; }
 .mk-enhet { padding: 12px 0; border-bottom: 1px solid var(--meny-kant); }

@@ -7,7 +7,7 @@
   var NY_APP = 265;
   var PLATTA = /pad|tab|platta|surf|\bopd\d{3,4}|\bsm-[tx]\d|\btb-?[a-z]?\d{3}/i;
   var C = null, D = null, NYA = [], synlig = false, timer = null, upptagen = false;
-  var kopiaEnhet = '', kopiaAntal = 10, visad = null, visning = {}, visningKlar = false;
+  var kopiaEnhet = '', kopiaAntal = 5, visad = null, visning = {}, visningKlar = false;
 
   function $(id) { return document.getElementById(id); }
   function fel(t) { $('mk-fel').hidden = !t; $('mk-fel').textContent = t || ''; }
@@ -197,12 +197,26 @@
     d.push(s.omfang >= 2 ? 'widgetarnas inställningar och plattans panel' : 'äldre kopia, utan widgetarnas inställningar');
     return d.join(', ');
   }
+  /* En rad per enhet. Kopiorna visas när enheten öppnas, en enhet i taget (Niklas 2026-12-25). */
   function ritaKopior() {
-    var alla = D.backups.filter(function (b) { return !kopiaEnhet || b.deviceId === kopiaEnhet; });
-    var enheter = [['', 'Alla enheter']].concat(D.phones.map(function (p) { return [p.id, p.name]; }));
-    var delar = [rad('Visa', valj(enheter, kopiaEnhet, function (v) { kopiaEnhet = v; kopiaAntal = 10; ritaKopior(); }, 'Visa kopior för'),
-      'En kopia tas varje dygn. De 30 senaste per enhet sparas, och de du ger ett namn sparas för alltid.')];
-    if (!alla.length) delar.push(C.el('p', 'muted small', 'Inga kopior än. Tryck Ta kopia nu på en enhet.'));
+    var delar = [C.el('p', 'muted small', 'En kopia tas varje dygn. De 30 senaste per enhet sparas, och de du ger ett namn sparas för alltid.')], per = {}, ordning = [];
+    D.backups.forEach(function (b) { if (!per[b.deviceId]) { per[b.deviceId] = []; ordning.push(b.deviceId); } per[b.deviceId].push(b); });
+    if (!ordning.length) delar.push(C.el('p', 'muted small', 'Inga kopior än. Tryck Ta kopia nu på en enhet.'));
+    ordning.forEach(function (id) {
+      var lista = per[id], oppen = kopiaEnhet === id;
+      var b = nod('button', 'mk-grupp', [C.el('strong', null, namn(id)), C.el('span', 'muted small', lista.length + (lista.length === 1 ? ' kopia' : ' kopior') + ', senaste ' + tid(lista[0].created))]);
+      b.type = 'button'; b.setAttribute('aria-expanded', String(oppen));
+      b.addEventListener('click', function () {
+        kopiaEnhet = oppen ? '' : id; kopiaAntal = 5; ritaKopior();
+        Array.prototype.some.call(document.querySelectorAll('#mk-kopior .mk-grupp'), function (g, i) { if (ordning[i] === id) { g.focus({ preventScroll: true }); return true; } });
+      });
+      delar.push(b);
+      if (oppen) delar.push(nod('div', 'mk-kopior', kopiaRader(lista)));
+    });
+    C.fill('mk-kopior', delar);
+  }
+  function kopiaRader(alla) {
+    var delar = [];
     alla.slice(0, kopiaAntal).forEach(function (b) {
       var inp = C.el('input'); inp.type = 'text'; inp.maxLength = 80; inp.value = b.name; inp.placeholder = 'Automatisk, ge den ett namn'; inp.disabled = upptagen;
       inp.setAttribute('aria-label', 'Namn på kopian från ' + tid(b.created));
@@ -215,14 +229,14 @@
         }
       }, 'Återställ kopian till');
       delar.push(nod('div', 'mk-kopia', [
-        nod('div', null, [C.el('strong', null, namn(b.deviceId)), C.el('span', 'muted small', ' ' + tid(b.created) + ' · ' + storlek(b.size)), C.el('div', 'muted small', innehall(b.summary))]),
+        nod('div', null, [C.el('strong', null, tid(b.created)), C.el('span', 'muted small', ' · ' + storlek(b.size)), C.el('div', 'muted small', innehall(b.summary))]),
         nod('div', 'adm-knappar', [inp, mal, knapp('Ta bort', 'fara', function () {
           if (bekrafta('Ta bort kopian från ' + tid(b.created) + '?')) gor({ gor: 'kopiaTaBort', id: b.id }, 'Kopian är borttagen.');
         })])
       ]));
     });
-    if (alla.length > kopiaAntal) delar.push(knapp('Visa fler (' + (alla.length - kopiaAntal) + ')', null, function () { kopiaAntal += 20; ritaKopior(); }));
-    C.fill('mk-kopior', delar);
+    if (alla.length > kopiaAntal) delar.push(knapp('Visa fler (' + (alla.length - kopiaAntal) + ')', null, function () { kopiaAntal += 10; ritaKopior(); }));
+    return delar;
   }
 
   /* ---------- Förhandsvisning: gk-admins preview i en ram utan tillgång till hubbens inloggning ---------- */
@@ -234,7 +248,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=71';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=72';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
