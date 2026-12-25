@@ -21,7 +21,9 @@
   /* Trafikverkets bild utan type=fullsize är ungefär en tiondel så stor och räcker i de små rutorna */
   function liten(url) { return kalla(url) === 'Trafikverket' ? url.replace(/\?type=fullsize$/, '') : url; }
   function synliga() { return lista.filter(function (k) { return !k.dold; }); }
-  function storaBilder() { var h = kort(); return !!h && (h.closest('.kort').dataset.vald || '') === 'stora bilder'; }
+  function vald() { var h = kort(); return h && h.closest('.kort').dataset.vald || 'karusell'; }
+  function storaBilder() { return vald() === 'stora bilder'; }
+  var karusell = null;
   function under(k) {
     var b = bilder[k.url] || {}, l = bilder[liten(k.url)] || {};
     b = (b.t || 0) > (l.t || 0) ? b : l;
@@ -51,7 +53,7 @@
     f.visa = function () {
       // Den lilla bilden visas tills den stora är hämtad
       var b = full && bilder[k.url] || {}, l = bilder[liten(k.url)] || {};
-      if (!b.src && l.src) b = l; else if (!full) b = l;
+      if (!full || (l.src && (!b.src || b.t < l.t - 1.5 * MINUT))) b = l;
       if (b.src && img.getAttribute('src') !== b.src) img.src = b.src;
       img.hidden = !b.src;
       info.hidden = !!b.src;
@@ -68,8 +70,13 @@
   function hamtaAlla() {
     var full = storaBilder();
     synliga().forEach(function (k) { hamtaBild(full ? k.url : liten(k.url)); });
+    if (!full && vald() === 'karusell' && karusell) hamtaStor(karusell.nu());
     if (lyssnare) hamtaBild(lyssnare.url);
   }
+
+  /** Kameran i mitten av karusellen visas stort och får den stora bilden. */
+  function hamtaStor(id) { synliga().forEach(function (k) { if (nyckel(k) === id) hamtaBild(k.url); }); }
+  function nyckel(k) { return k.id || k.url; }
 
   /* ---------- Listan ---------- */
   function sattLista(ny) {
@@ -92,18 +99,24 @@
     var visas = synliga(), full = storaBilder();
     if (!visas.length) h.appendChild(el('p', 'muted', lista.length ? 'Alla kameror är dolda.' : 'Inga kameror tillagda.'));
     else {
+      var kar = vald() === 'karusell' && !!window.HubKarusell;
       var g = el('div', 'wk-rutor' + (full ? ' stora' : ''));
-      visas.forEach(function (k) {
+      var rutor = visas.map(function (k) {
         var r = el('button', 'wk-ruta'); r.type = 'button'; r.title = 'Visa stort'; r.kamera = k;
-        var f = bildram(k, full), t = el('span', 'wk-text'), u = el('span', 'smh-under');
+        var f = bildram(k, full || kar), t = el('span', 'wk-text'), u = el('span', 'smh-under');
         t.append(el('span', 'smh-namn', k.namn), u);
         r.append(f, t);
         r.visa = function () { f.visa(); u.textContent = under(k); };
         r.visa();
         r.addEventListener('click', function () { visaStor(k); });
-        g.appendChild(r);
+        return r;
       });
-      h.appendChild(g);
+      if (kar) {
+        if (!karusell) karusell = HubKarusell.skapa('Andra kameror', hamtaStor);
+        h.appendChild(karusell.el);
+        karusell.uppdatera(visas.map(function (k, i) { return { id: nyckel(k), namn: k.namn, el: rutor[i] }; }));
+        hamtaStor(karusell.nu());
+      } else { g.append.apply(g, rutor); h.appendChild(g); }
     }
     var fot = el('div', 'wk-fot');
     fot.appendChild(el('p', 'muted small', visas.length ? 'Stillbilder som hämtas varje minut.' : ''));

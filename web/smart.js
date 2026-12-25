@@ -565,19 +565,31 @@
 
   /* ---------- Kortet Kameror: egna kameror i Smart Life (Niklas 2026-12-25: eget kort, inte bland enheterna).
      Finns på fliken Kameror och på Smarta hem. Kameror från andra ställen, t.ex. Bagghusbron, ligger i kortet webbkam (webbkam.js). ---------- */
+  var karusell = null;
   function ritaKameror(h) {
     if (!h) return;
     if (drag && h.contains(drag.r)) { drag.ritaSen = true; return; }
+    var lista = enheter().filter(function (d) { return typ(d) === 'kamera'; });
+    var alt = valdVy(h), kar = data && lista.length && window.HubKarusell && (alt === 'karusell' || (!alt && vy === 'kameror'));
+    var info = agareNu ? 'Stillbilden skickas av plattan eller telefonen när kamerakortet syns där. Visa bild ger livebilden.' : 'Bara ägaren kan se bilderna.';
+    if (kar) {
+      if (!karusell) karusell = HubKarusell.skapa('Kameror hemma', function () { /* inget att hämta */ });
+      // Karusellen ligger kvar i sidan när värdena uppdateras, så att den inte tappar fokus eller hoppar
+      if (karusell.el.parentNode !== h) h.replaceChildren(karusell.el);
+      else while (karusell.el.nextSibling) karusell.el.nextSibling.remove();
+      karusell.uppdatera(lista.map(function (d) { return { id: d.id, namn: d.name, el: ruta(d, 1) }; }));
+      h.appendChild(el('p', 'muted small', info)); feltext(h);
+      return;
+    }
     h.replaceChildren();
     if (!data) { h.appendChild(el('p', 'muted', fel || 'Hämtar kamerorna…')); return; }
-    var lista = enheter().filter(function (d) { return typ(d) === 'kamera'; });
     if (!lista.length) { h.appendChild(el('p', 'muted', 'Inga kameror att visa. Välj vilka som syns under Inställningar.')); feltext(h); return; }
-    if (valdVy(h) === 'lista') { h.appendChild(enhetsLista(lista, true)); feltext(h); return; }
+    if (alt === 'lista') { h.appendChild(enhetsLista(lista, true)); feltext(h); return; }
     var g = el('div', 'smh-rutor' + (vy === 'kameror' ? ' breda' : ''));
     lista.forEach(function (d) { g.appendChild(ruta(d, 1)); });
     sorterbar(g, h);
     h.appendChild(g);
-    h.appendChild(el('p', 'muted small', agareNu ? 'Stillbilden skickas av plattan eller telefonen när kamerakortet syns där. Visa bild ger livebilden.' : 'Bara ägaren kan se bilderna.'));
+    h.appendChild(el('p', 'muted small', info));
     feltext(h);
   }
 
