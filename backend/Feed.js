@@ -26,7 +26,7 @@ function feedSummary_(params) {
   if (Number(params.v) !== 1) return apiSummary_();
   var include = Array.isArray(params.include) ? params.include : [];
   var opts = {};
-  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny', 'nedis', 'paket', 'sol', 'luft', 'nyheter'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
+  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny', 'nedis', 'paket', 'sol', 'luft', 'nyheter', 'matlista'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
   var data = feedBuildV1_(opts);
   if (params.since && params.since === data.version) return { notModified: true, version: data.version };
   return data;
@@ -111,6 +111,10 @@ function feedBuildV1_(opts) {
   // Nyhetskortet (Nyheter.js): rubriker från SVT Nyheter och Norrtelje Tidning, cache 15 min. FEED_NYHETER=0 stänger av.
   if (opts.nyheter) {
     try { out.nyheter = feedNyheter_(); } catch (e) { out.nyheter = null; out.errors = Object.assign(out.errors || {}, { nyheter: { code: 'unavailable', message: 'Nyheterna svarar inte' } }); }
+  }
+  // Ronnys matlista på Liljegården (Matlista.js), sparad i 3 h. FEED_MATLISTA=0 stänger av.
+  if (opts.matlista) {
+    try { out.matlista = feedMatlista_(); } catch (e) { out.matlista = null; out.errors = Object.assign(out.errors || {}, { matlista: { code: 'unavailable', message: 'Matlistan svarar inte' } }); }
   }
   // Plattans flik Sol (Sol.js): bara solcellsinstallationen, aldrig gårdens el.
   if (opts.sol) {

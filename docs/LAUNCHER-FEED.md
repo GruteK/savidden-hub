@@ -260,3 +260,10 @@ Rubriker från SVT Nyheter (`svt`) och Norrtelje Tidning (`nt`) via deras RSS (b
 `nyheter: { t, kallor: [{ id, namn, antal, fel }], lista: [{ id, k, titel, text, lank, bild, t }] }`, nyast först,
 högst 40. `bild` och `lank` är alltid https eller null. `FEED_NYHETER=0` ger `nyheter: null`.
 Webben läser samma data med action `nyheter` (alla inloggade).
+
+## include "matlista" (2026-12-25)
+
+Ronnys lunch och middag på Liljegården, idag och sex dagar framåt (backend/Matlista.js, sparas i 3 h). Hämtas från samma
+öppna menysida (menugo.se) som Ronnys hub använder; Ronnyhub läses aldrig.
+`matlista: { dagar: [{ d: "2026-12-25", ratter: [{ mal: "Lunch"|"Middag"|"", namn }] }], fel }`, äldst dag först, dagar utan
+meny utelämnas. `fel` är en text när menysidan inte svarar (då visas den sparade listan). `FEED_MATLISTA=0` ger `matlista: null`.
