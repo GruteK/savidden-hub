@@ -360,17 +360,21 @@
     ruta.appendChild(el('p', 'muted small', 'Livebild via Smart Life. Zoomen och följningen sker här i webbläsaren och sparas per kamera.'));
     bg.appendChild(ruta);
     document.body.appendChild(bg);
-    var hls = null, stangd = false;
+    var hls = null, stangd = false, stoppad = false;
     var slutaFolja = window.HubKamFolj ? HubKamFolj.koppla({ id: d.id, video: video, ram: ram, rad: kamRad }) : null;
     function felVisa(text, orsak) {
-      if (stangd) return;
+      if (stangd || (stoppad && info.textContent && ram.classList.contains('fel'))) return;
       info.textContent = text; info.hidden = false; ram.classList.add('fel');
       if (orsak) console.error('Kamera ' + d.name + ':', orsak);
     }
     function cspFel(e) {
+      if (!/^(connect|media)-src/.test(e.violatedDirective)) return;
+      var vard = '';
+      try { vard = new URL(e.blockedURI).hostname; } catch (x1) { /* bara schemat */ }
       // Visar vilken värd som saknas i CSP (utan själva adressen, den är hemlig)
       try { console.error('Kamera ' + d.name + ': CSP blockerade ' + e.violatedDirective + ' för ' + new URL(e.blockedURI).host); } catch (x2) { console.error('Kamera: CSP blockerade', e.violatedDirective); }
-      felVisa('Kameran kan inte spelas upp i webbläsaren');
+      stoppad = true;
+      felVisa('Smart Life skickar bilden från en server som hubben inte släpper in' + (vard ? ': ' + vard : ''));
     }
     document.addEventListener('securitypolicyviolation', cspFel);
     function stang() {
@@ -400,7 +404,7 @@
         hls.on(Hls.Events.ERROR, function (ev, fd) {
           if (!fd || !fd.fatal) return;
           var natfel = fd.type === Hls.ErrorTypes.NETWORK_ERROR;
-          felVisa(natfel ? 'Kameran kan inte spelas upp i webbläsaren' : 'Bilden kunde inte visas',
+          felVisa(natfel ? 'Ingen kontakt med kamerans videoserver. Stäng och prova igen.' : 'Webbläsaren klarar inte kamerans videoformat',
             fd.type + ' / ' + fd.details + (fd.response && fd.response.code != null ? ' (HTTP ' + fd.response.code + ')' : ''));
           try { hls.destroy(); } catch (x4) { /* stängd */ } hls = null;
         });
@@ -560,7 +564,7 @@
   }
 
   /* ---------- Kortet Kameror: egna kameror i Smart Life (Niklas 2026-12-25: eget kort, inte bland enheterna).
-     Kameror från andra ställen, t.ex. Bagghusbron, ligger i kortet webbkam (webbkam.js). ---------- */
+     Finns på fliken Kameror och på Smarta hem. Kameror från andra ställen, t.ex. Bagghusbron, ligger i kortet webbkam (webbkam.js). ---------- */
   function ritaKameror(h) {
     if (!h) return;
     if (drag && h.contains(drag.r)) { drag.ritaSen = true; return; }
@@ -569,7 +573,7 @@
     var lista = enheter().filter(function (d) { return typ(d) === 'kamera'; });
     if (!lista.length) { h.appendChild(el('p', 'muted', 'Inga kameror att visa. Välj vilka som syns under Inställningar.')); feltext(h); return; }
     if (valdVy(h) === 'lista') { h.appendChild(enhetsLista(lista, true)); feltext(h); return; }
-    var g = el('div', 'smh-rutor');
+    var g = el('div', 'smh-rutor' + (vy === 'kameror' ? ' breda' : ''));
     lista.forEach(function (d) { g.appendChild(ruta(d, 1)); });
     sorterbar(g, h);
     h.appendChild(g);
@@ -885,7 +889,7 @@
 
   var vy = null;
   function rita() {
-    try { if (vy === 'now') ritaOversikt(); else if (vy === 'smart') ritaFlik(); else if (vy === 'el') ritaEl(); } catch (e) { console.warn('Smarta hem:', e); }
+    try { if (vy === 'now') ritaOversikt(); else if (vy === 'smart') ritaFlik(); else if (vy === 'el') ritaEl(); else if (vy === 'kameror') ritaKameror(kort('kameror', 'egna')); } catch (e) { console.warn('Smarta hem:', e); }
     if (window.HubKort && vy) HubKort.layout(vy);
   }
 
@@ -906,12 +910,13 @@
     render: function (core, v, agare) {
       C = core; vy = v;
       if (!!agare !== agareNu) { agareNu = !!agare; }
-      styrKnapp(v === 'smart' && agare);
-      if (v !== 'now' && v !== 'smart' && v !== 'el') return;
+      styrKnapp((v === 'smart' || v === 'kameror') && agare);
+      if (v !== 'now' && v !== 'smart' && v !== 'el' && v !== 'kameror') return;
       rita();
-      hamta(v === 'smart' ? 60000 : 5 * 60000);
+      var tatt = v === 'smart' || v === 'kameror';
+      hamta(tatt ? 60000 : 5 * 60000);
       clearInterval(timer);
-      if (v === 'smart') timer = setInterval(function () { if (!document.hidden && vy === 'smart') hamta(60000); }, 60000);
+      if (tatt) timer = setInterval(function () { if (!document.hidden && vy === v) hamta(60000); }, 60000);
     }
   };
 })();

@@ -5647,18 +5647,32 @@ function apiKameraBild_(params) {
  * Utomstående kameror har alltid id "webb:<namn>" (samma som i GK Launcher). De egna kommer från Smart Life (Nedis.js)
  * och ligger aldrig i den här listan, så att utomstående kan visas på en enhet som inte får se de egna.
  */
+// Trafikverkets öppna väg- och väglagskameror i Norrtälje kommun (Niklas 2026-12-25)
+var WEBBKAMEROR_BAS_ = 'https://api.trafikinfo.trafikverket.se/v2/Images/data/road.infrastructure.camera/';
 var WEBBKAMEROR_FORVAL_ = [
-  { id: 'webb:bagghusbron', namn: 'Bagghusbron', url: 'https://api.trafikinfo.trafikverket.se/v2/Images/data/road.infrastructure.camera/TrafficFlowCamera_39635842.jpg?type=fullsize' }
-];
-var WEBBKAMEROR_MAX_ = 12;
+  ['bagghusbron', 'Bagghusbron', 'TrafficFlowCamera_39635842'],
+  ['vaddo', 'Väddö', 'RoadConditionCamera_VViS_239_K1'],
+  ['sono', 'Sonö', 'RoadConditionCamera_VViS_238_K1'],
+  ['sattra', 'Sättra', 'RoadConditionCamera_VViS_309_K1'],
+  ['radmanso', 'Rådmansö', 'RoadConditionCamera_VViS_230_K1'],
+  ['ledinge', 'Ledinge', 'RoadConditionCamera_VViS_257_K1']
+].map(function (k) { return { id: 'webb:' + k[0], namn: k[1], url: WEBBKAMEROR_BAS_ + k[2] + '.jpg?type=fullsize' }; });
+var WEBBKAMEROR_MAX_ = 20;
 
 function apiWebbkameror_() {
-  var lista = null;
-  try { lista = JSON.parse(prop_('WEBBKAMEROR') || 'null'); } catch (e) { lista = null; }
-  return { lista: Array.isArray(lista) ? lista : WEBBKAMEROR_FORVAL_ };
+  var sparat = null;
+  try { sparat = JSON.parse(prop_('WEBBKAMEROR') || 'null'); } catch (e) { sparat = null; }
+  // v80 sparade bara listan, och då fanns bara Bagghusbron från början
+  if (Array.isArray(sparat)) sparat = { lista: sparat, kanda: ['webb:bagghusbron'] };
+  if (!sparat || !Array.isArray(sparat.lista)) return { lista: WEBBKAMEROR_FORVAL_ };
+  // Kameror som kommit till i förvalet efter att listan sparades läggs till sist. Borttagna kommer inte tillbaka.
+  var kanda = sparat.kanda || [];
+  return { lista: sparat.lista.concat(WEBBKAMEROR_FORVAL_.filter(function (f) {
+    return kanda.indexOf(f.id) === -1 && !sparat.lista.some(function (k) { return k.id === f.id; });
+  })) };
 }
 
-/** params: { lista: [{ id?, namn, url }] }. Ersätter hela listan. En ny kamera får id efter namnet, som sedan följer med. */
+/** params: { lista: [{ id?, namn, url, dold? }] }. Ersätter hela listan. En ny kamera får id efter namnet, som sedan följer med. */
 function apiSattWebbkameror_(params, session) {
   requireOwner_(session);
   var inn = params && params.lista;
@@ -5675,9 +5689,11 @@ function apiSattWebbkameror_(params, session) {
       for (var n = 2; tagna[id] || inn.some(function (x) { return x !== k && x && x.id === id; }); n++) id = bas + '-' + n;
     }
     tagna[id] = true;
-    return { id: id, namn: namn, url: url };
+    var ut = { id: id, namn: namn, url: url };
+    if (k.dold === true) ut.dold = true;
+    return ut;
   });
-  var text = JSON.stringify(lista);
+  var text = JSON.stringify({ lista: lista, kanda: WEBBKAMEROR_FORVAL_.map(function (f) { return f.id; }) });
   if (text.length > 8000) throw httpError_(400, 'Listan är för lång');
   PropertiesService.getScriptProperties().setProperty('WEBBKAMEROR', text);
   logJob_('kameror', 'ÄNDRING', session.user + ': andra kameror = ' + (lista.map(function (k) { return k.namn; }).join(', ') || 'inga'));
