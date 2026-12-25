@@ -55,11 +55,21 @@
   function arPlatta(p) { return PLATTA.test(p.model + ' ' + modell(p) + ' ' + p.name); }
 
   /* Telefonen anger "OnePlus CPH2653". Namnet slås upp i Googles enhetslista (tools/modellnamn.py), annars visas koden. */
-  var MODELLER = {};
+  var MODELLER = {}, NAMN = {}, sokta = {}, listan = false;
+  /* En modell som varken finns i modeller.json eller i det hubben sparat slås upp av hubben, en gång. */
+  function slaUppModeller() {
+    if (!listan || !D) return;
+    var saknas = D.phones.map(function (p) { return p.model; }).concat(NYA.map(function (n) { return n.modell; })).filter(function (m) {
+      return m && !sokta[m] && !Object.prototype.hasOwnProperty.call(NAMN, m) && !Object.prototype.hasOwnProperty.call(MODELLER, m.replace(/^\S+\s+/, '')) && !/^google pixel/i.test(m);
+    });
+    if (!saknas.length) return;
+    saknas.forEach(function (m) { sokta[m] = true; });
+    C.api('mobil', { gor: 'modeller', modeller: saknas }).then(function (s) { NAMN = s.modeller || {}; ritaNya(); ritaEnheter(); }).catch(function () {});   // utan svar visas koden
+  }
   function modell(p) {
     var hel = String(p.model || ''), kod = hel.replace(/^\S+\s+/, '');
     var namn = Object.prototype.hasOwnProperty.call(MODELLER, kod) ? MODELLER[kod] : Object.prototype.hasOwnProperty.call(MODELLER, hel) ? MODELLER[hel] : '';
-    return namn || hel || 'Okänd modell';
+    return namn || (Object.prototype.hasOwnProperty.call(NAMN, hel) && NAMN[hel]) || hel || 'Okänd modell';
   }
   /* Egna ritade bilder i web/enheter. Alla visas i samma ruta. En modell utan bild får telefon.svg eller platta.svg. */
   var BILDER = [[/pixel 10 pro xl$/i, 'pixel-10-pro-xl'], [/oneplus 13$/i, 'oneplus-13'], [/oneplus pad go$/i, 'oneplus-pad-go']];
@@ -91,6 +101,7 @@
   function ta(svar) {
     if (svar && svar.nya) NYA = svar.nya;
     if (svar && svar.mobil) D = svar.mobil;
+    if (svar && svar.modeller) NAMN = svar.modeller;
   }
   function gor(params, klart) {
     if (upptagen) return Promise.resolve();
@@ -183,7 +194,7 @@
       var ok = n.status === 'godkand', forGammal = !(n.bygge >= HUBB_APP), nyckel = 'ny:' + n.ref;
       if (!utkast[nyckel]) utkast[nyckel] = [];
       return nod('div', 'mk-ny', [
-        nod('div', null, [C.el('div', 'mk-kod', n.kod), C.el('div', 'muted small', n.modell + (n.platta ? ' · platta' : ' · telefon') + ' · sågs ' + sedan(n.sedd))]),
+        nod('div', null, [C.el('div', 'mk-kod', n.kod), C.el('div', 'muted small', modell({ model: n.modell }) + (n.platta ? ' · platta' : ' · telefon') + ' · sågs ' + sedan(n.sedd))]),
         ok || forGammal ? null : nod('div', 'mk-synk', [C.el('div', null, 'Välj vad som ska synkas'), kryss(nyckel, n.modell)]),
         nod('div', 'adm-knappar', ok ? [C.el('span', 'muted', 'Godkänd. Enheten hämtar det du valt när launchern är öppen.')] : [
           forGammal ? C.el('span', 'muted small', 'Behöver bygge ' + HUBB_APP + ' eller nyare') : inp,
@@ -388,7 +399,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=78';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=79';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
@@ -429,6 +440,7 @@
   function rita() {
     ritaNya();
     if (!D) return;
+    slaUppModeller();
     ritaKommande(); ritaEnheter(); ritaVersioner(); ritaKopior(); ritaVisning();
   }
 
@@ -440,7 +452,7 @@
       C.api('mobil', { gor: 'nya' }).then(function (s) {
         var fore = JSON.stringify(NYA.map(function (n) { return [n.ref, n.status]; }));
         ta(s);
-        if (JSON.stringify(NYA.map(function (n) { return [n.ref, n.status]; })) !== fore) ritaNya();
+        if (JSON.stringify(NYA.map(function (n) { return [n.ref, n.status]; })) !== fore) { ritaNya(); slaUppModeller(); }
       }).catch(function () {}).then(kollaNya);
     }, 20000);
   }
@@ -449,7 +461,7 @@
     load: function (core) {
       C = core; synlig = true; fel(''); not('Hämtar…');
       if (!$('mk-backend').firstChild) ritaBackend(null);
-      if (!MODELLER.hamtad) fetch('enheter/modeller.json?v=1').then(function (r) { return r.ok ? r.json() : {}; }).then(function (m) { MODELLER = m; MODELLER.hamtad = true; if (D) ritaEnheter(); }).catch(function () {});
+      if (!listan) fetch('enheter/modeller.json?v=1').then(function (r) { return r.ok ? r.json() : {}; }).then(function (m) { MODELLER = m; }).catch(function () {}).then(function () { listan = true; if (D) rita(); });
       C.api('mobil', { gor: 'las' }).then(function (s) {
         if (s.configured === false) { not('Inte inställt: LAUNCHER_ADMIN_URL och LAUNCHER_BUILD_KEY saknas i hubben.'); return; }
         ta(s); not(''); rita();

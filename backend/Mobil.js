@@ -159,6 +159,7 @@ function apiMobil_(session, params) {
   if (!prop_('LAUNCHER_ADMIN_URL') || !prop_('LAUNCHER_BUILD_KEY')) return { configured: false, nya: [] };
   var gor = String(params.gor || 'las');
   if (gor === 'nya') return { nya: parVy_() };
+  if (gor === 'modeller') return { modeller: modellerSlaUpp_(params.modeller) };
   if (gor === 'godkann' || gor === 'neka') return mobilSvaraNy_(session, gor, params);
   if (gor === 'delar' || gor === 'kopplaFran') {
     var s = gor === 'delar' ? mobilSattDelar_(params.device, params.delar) : mobilKopplaFran_(params.device);
@@ -171,7 +172,58 @@ function apiMobil_(session, params) {
   var svar = mobilHook_(def[0], extra);
   if (gor === 'las' && svar.mobil) feedStada_(svar.mobil.phones || []);
   if (gor !== 'las' && gor !== 'visning' && gor !== 'backend') logJob_('mobil', 'OK', gor + ' (' + session.user + ')');
-  return { configured: true, mobil: svar.mobil || null, visning: svar.preview || null, backend: svar.backend || null, nya: parVy_() };
+  return { configured: true, mobil: svar.mobil || null, visning: svar.preview || null, backend: svar.backend || null, nya: parVy_(), modeller: modellVy_() };
+}
+
+/**
+ * Modellnamn ur Googles öppna enhetslista ("OnePlus CPH2653" -> "OnePlus 13"). Listan hämtas hel, så inget om enheterna skickas
+ * till Google. Svaret sparas i Script Property MODELLNAMN: { modell: [namn, tid] }, tomt namn = finns inte i listan.
+ */
+var MODELLISTA_ = 'https://storage.googleapis.com/play_public/supported_devices.csv';
+function modellerSparade_() {
+  try { return JSON.parse(prop_('MODELLNAMN') || '{}') || {}; } catch (e) { return {}; }
+}
+/** Ett uppslag per modell. En modell som saknades prövas igen efter en vecka, för nya telefoner kommer in i listan efter hand. */
+function modellVy_() {
+  var alla = modellerSparade_(), ut = {}, grans = Date.now() - 7 * 86400000;
+  Object.keys(alla).forEach(function (m) { if (alla[m][0] || alla[m][1] > grans) ut[m] = alla[m][0]; });
+  return ut;
+}
+function modellerSlaUpp_(lista) {
+  var klara = modellVy_(), sok = (Array.isArray(lista) ? lista : []).filter(function (m, i, l) {
+    return typeof m === 'string' && /^[\w .+()\/-]{2,60}$/.test(m) && !Object.prototype.hasOwnProperty.call(klara, m) && l.indexOf(m) === i;
+  }).slice(0, 12);
+  if (!sok.length) return klara;
+  var svar = UrlFetchApp.fetch(MODELLISTA_, { muteHttpExceptions: true });
+  if (svar.getResponseCode() !== 200) throw httpError_(502, 'Enhetslistan svarar inte');
+  var text = svar.getContentText('UTF-16'), nya = {};
+  if (text.indexOf('"Pixel 8"') < 0) throw httpError_(502, 'Enhetslistan gick inte att läsa');   // hellre inget svar än att allt sparas som okänt
+  sok.forEach(function (m) { nya[m] = [modellIListan_(text, m), Date.now()]; });
+  var lock = LockService.getUserLock();
+  if (!lock.tryLock(8000)) throw httpError_(503, 'Upptaget, försök igen');
+  try {
+    var alla = Object.assign(modellerSparade_(), nya);
+    Object.keys(alla).sort(function (a, b) { return alla[b][1] - alla[a][1]; }).slice(60).forEach(function (m) { delete alla[m]; });
+    PropertiesService.getScriptProperties().setProperty('MODELLNAMN', JSON.stringify(alla));
+  } finally { lock.releaseLock(); }
+  return modellVy_();
+}
+/** Raderna är "märke","namn","enhet","modell". Samma modellkod kan finnas hos flera märken, då gäller telefonens eget. */
+function modellIListan_(text, modell) {
+  var delat = modell.indexOf(' '), marke = modell.slice(0, Math.max(0, delat)).toLowerCase(), traff = '';
+  var koder = [modell.slice(delat + 1), modell];
+  for (var k = 0; k < 2 && !traff; k++) {
+    var slut = ',"' + koder[k] + '"', i = -1;
+    while ((i = text.indexOf(slut, i + 1)) >= 0) {
+      var efter = text.charAt(i + slut.length);
+      if (efter && efter !== '\r' && efter !== '\n') continue;
+      var f = text.slice(text.lastIndexOf('\n', i) + 1, i).split('","'), namn = String(f[1] || '').trim().slice(0, 60);
+      if (!namn || namn === koder[k]) continue;
+      if (f[0].replace('"', '').toLowerCase() === marke) return namn;
+      traff = traff || namn;
+    }
+  }
+  return traff;
 }
 
 function parVy_() {
