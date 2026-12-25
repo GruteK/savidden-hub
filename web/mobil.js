@@ -52,7 +52,31 @@
   function storlek(b) { return b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round((b || 0) / 1024)) + ' kB'; }
   function enhet(id) { return D.phones.filter(function (p) { return p.id === id; })[0] || null; }
   function namn(id) { var p = enhet(id); return p ? p.name : 'Okänd enhet'; }
-  function arPlatta(p) { return PLATTA.test(p.model + ' ' + p.name); }
+  function arPlatta(p) { return PLATTA.test(p.model + ' ' + modell(p) + ' ' + p.name); }
+
+  /* Telefonen anger "OnePlus CPH2653". Namnet slås upp i Googles enhetslista (tools/modellnamn.py), annars visas koden. */
+  var MODELLER = {};
+  function modell(p) {
+    var hel = String(p.model || ''), kod = hel.replace(/^\S+\s+/, '');
+    var namn = Object.prototype.hasOwnProperty.call(MODELLER, kod) ? MODELLER[kod] : Object.prototype.hasOwnProperty.call(MODELLER, hel) ? MODELLER[hel] : '';
+    return namn || hel || 'Okänd modell';
+  }
+  /* Egna ritade bilder i web/enheter. Alla visas i samma ruta. En modell utan bild får telefon.svg eller platta.svg. */
+  var BILDER = [[/pixel 10 pro xl$/i, 'pixel-10-pro-xl'], [/oneplus 13$/i, 'oneplus-13'], [/oneplus pad go$/i, 'oneplus-pad-go']];
+  function bild(p) {
+    var m = modell(p), t = BILDER.filter(function (b) { return b[0].test(m); })[0];
+    var i = C.el('img'); i.alt = ''; i.src = 'enheter/' + (t ? t[1] : arPlatta(p) ? 'platta' : 'telefon') + '.svg?v=1';
+    return nod('span', 'mk-bild', i);
+  }
+  function batteri(p) {
+    if (p.battery == null) return C.el('span', null, '–');
+    var niva = Math.max(0, Math.min(100, p.battery)), fyll = C.el('span', niva <= 15 ? 'lag' : niva <= 30 ? 'halv' : null);
+    fyll.style.width = niva + '%';
+    return nod('span', 'mk-batt', [nod('span', 'mk-cell', fyll), p.battery + ' %']);
+  }
+  function fakta(rubrik, varde, under) {
+    return nod('span', 'mk-fakta', [C.el('span', 'mk-rubrik', rubrik), nod('span', 'mk-varde', varde), under || null]);
+  }
   function version(kod) { var v = D.versions.filter(function (x) { return x.versionCode === kod; })[0]; return v ? v.versionName + ' (b' + kod + ')' : 'b' + kod; }
 
   // Två tryck i stället för window.confirm, som i Inställningar.
@@ -188,8 +212,18 @@
     var delar = [];
     D.phones.forEach(function (p) {
       var oppen = oppenEnhet === p.id, n = nasta(p);
-      var b = nod('button', 'mk-grupp', [C.el('strong', null, p.name), C.el('span', 'muted small', [p.model !== p.name ? p.model : null, p.versionCode ? 'b' + p.versionCode : null,
-        'hördes av ' + sedan(p.seen)].filter(Boolean).join(' · ')), n.mal ? C.el('span', 'warn small', 'uppdatering väntar') : null, p.franko ? C.el('span', 'bad small', 'kopplas från') : null]);
+      var kopia = D.backups.filter(function (x) { return x.deviceId === p.id; })[0];
+      var b = nod('button', 'mk-grupp mk-telefon', [
+        bild(p),
+        nod('span', 'mk-vem', [C.el('strong', null, p.name), modell(p) !== p.name ? C.el('span', 'muted small', modell(p)) : null, C.el('span', 'muted small', 'hördes av ' + sedan(p.seen)),
+          p.franko ? C.el('span', 'bad small', 'kopplas från') : null]),
+        nod('span', 'mk-data', [
+          fakta('Batteri', batteri(p), p.charging ? C.el('span', 'good small', 'laddar') : null),
+          fakta('Bygge', p.versionCode ? 'b' + p.versionCode : '–', n.mal ? C.el('span', 'warn small', 'b' + n.mal + ' väntar') : n.bra ? C.el('span', 'good small', 'senaste') : null),
+          fakta('Android', String(p.android || '–').replace(/\s*\(.*/, '')),
+          fakta('Kopia', kopia ? sedan(kopia.created) : 'ingen')
+        ])
+      ]);
       b.type = 'button'; b.setAttribute('aria-expanded', String(oppen));
       b.addEventListener('click', function () {
         delete utkast[oppenEnhet];   // ett val som inte sparats följer inte med till nästa gång
@@ -209,7 +243,6 @@
     inp.addEventListener('change', function () { gor({ gor: 'enhet', device: p.id, name: inp.value }, 'Namnet är sparat.'); });
     var regel = p.update, kanal = p.channel === 'stabil' ? 'stabil' : 'beta';
     return nod('div', 'mk-enhet', [
-      C.el('p', 'muted small', [p.android ? 'Android ' + p.android : null, p.battery != null ? p.battery + ' %' + (p.charging ? ' laddar' : '') : null].filter(Boolean).join(' · ')),
       C.el('p', 'small' + (n.bra ? ' good' : ''), (p.appVersion ? p.appVersion + ' ' : '') + (p.versionCode ? 'b' + p.versionCode + '. ' : '') + n.text + '.'),
       rad('Namn', inp),
       rad('Version att få', valj([['beta', 'Beta, varje nytt bygge'], ['stabil', 'Stabil, bara godkända']], kanal, function (v) { gor({ gor: 'enhet', device: p.id, channel: v }, 'Sparat. Gäller från nästa synk.'); }, 'Version att få för ' + p.name)),
@@ -321,7 +354,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=75';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=76';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
@@ -382,6 +415,7 @@
     load: function (core) {
       C = core; synlig = true; fel(''); not('Hämtar…');
       if (!$('mk-backend').firstChild) ritaBackend(null);
+      if (!MODELLER.hamtad) fetch('enheter/modeller.json?v=1').then(function (r) { return r.ok ? r.json() : {}; }).then(function (m) { MODELLER = m; MODELLER.hamtad = true; if (D) ritaEnheter(); }).catch(function () {});
       C.api('mobil', { gor: 'las' }).then(function (s) {
         if (s.configured === false) { not('Inte inställt: LAUNCHER_ADMIN_URL och LAUNCHER_BUILD_KEY saknas i hubben.'); return; }
         ta(s); not(''); rita();

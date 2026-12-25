@@ -1286,6 +1286,25 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-grupp strong { color: var(--stark); }
 .mk-grupp::after { content: ""; position: absolute; right: 6px; top: 50%; width: 7px; height: 7px; margin-top: -6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .mk-grupp[aria-expanded="true"]::after { margin-top: -2px; transform: rotate(225deg); }
+.mk-telefon { flex-wrap: nowrap; align-items: center; gap: 16px; padding: 14px 34px 14px 0; }
+.mk-bild { flex: none; display: flex; align-items: center; justify-content: center; width: 60px; height: 76px; }
+.mk-bild img { display: block; height: 76px; width: auto; max-width: 60px; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .35)); }
+.mk-vem { flex: 1 1 10em; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mk-vem strong { font-size: 1.15em; overflow-wrap: anywhere; }
+.mk-data { flex: 0 1 25em; display: grid; grid-template-columns: 1.3fr 1fr .8fr 1.2fr; gap: 8px 12px; align-items: start; }
+.mk-fakta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mk-rubrik { font-size: 11px; color: var(--dov); }
+.mk-varde { color: var(--stark); font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; }
+.mk-batt { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.mk-cell { position: relative; width: 22px; height: 11px; padding: 1.5px; box-sizing: border-box; border: 1px solid currentColor; border-radius: 3px; }
+.mk-cell::after { content: ""; position: absolute; right: -3px; top: 2.5px; width: 1.5px; height: 4px; background: currentColor; border-radius: 0 1px 1px 0; }
+.mk-cell span { display: block; height: 100%; background: currentColor; border-radius: 1px; }
+.mk-cell .halv { background: var(--warn); } .mk-cell .lag { background: var(--bad); }
+@media (max-width: 640px) {
+  .mk-telefon { flex-wrap: wrap; }
+  .mk-telefon .mk-data { flex: 1 1 100%; grid-template-columns: repeat(4, auto); justify-content: space-between; margin-right: -24px; gap: 8px; white-space: nowrap; }
+  .mk-telefon::after { top: 52px; }
+}
 .mk-kopior { padding: 0 0 8px 14px; }
 .mk-kopior .mk-kopia:last-child { border-bottom: 0; }
 .mk-kod { font: 600 1.8em/1.1 Inter, sans-serif; letter-spacing: 3px; color: var(--stark); font-variant-numeric: tabular-nums; }
