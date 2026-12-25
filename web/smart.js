@@ -164,7 +164,7 @@
 
   /* ---------- Kortet "Enheter": alla enheter som små rutor (Niklas 2026-12-18: kompakt, reglage) ---------- */
   var filter = 'alla', forraW = {};
-  var FILTER = [['alla', 'Alla'], ['lampa', 'Belysning'], ['uttag', 'Stickproppar'], ['varme', 'Värme'], ['kamera', 'Kameror'], ['sensor', 'Sensorer'], ['ovrigt', 'Övrigt']];
+  var FILTER = [['alla', 'Alla'], ['lampa', 'Belysning'], ['uttag', 'Stickproppar'], ['varme', 'Värme'], ['sensor', 'Sensorer'], ['ovrigt', 'Övrigt']];
   function vaxel(d) {
     var p = !!pa(d), ber = !!bekrafta[d.id];
     var b = el('button', 'smh-vaxel' + (p ? ' pa' : '') + (ber ? ' bekrafta' : ''));
@@ -509,7 +509,7 @@
     if (drag && h.contains(drag.r)) { drag.ritaSen = true; return; }
     h.replaceChildren();
     if (!data) { h.appendChild(el('p', 'muted', fel || 'Hämtar enheterna…')); return; }
-    var lista = medLuft(enheter().filter(function (d) { return typ(d) !== 'brand'; }));
+    var lista = medLuft(enheter().filter(function (d) { return typ(d) !== 'brand' && typ(d) !== 'kamera'; }));
     var huv = el('div', 'smh-enh-huv');
     var sum = el('div', 'smh-info');
     var styrs = lista.filter(function (d) { return styrbar(d); }).length;
@@ -556,6 +556,24 @@
     h.appendChild(g);
     h.appendChild(el('p', 'muted small', (!agareNu ? 'Bara ägaren kan slå på och av. ' : styrs ? 'Använd reglagen för att slå på och av. ' : 'Välj under Inställningar vilka enheter som syns och vilka som får slås på och av. ') +
       'Dra en ruta för att flytta den inom sin kategori (håll in fingret på mobil). Uppdaterat ' + klock(data.t) + '.'));
+    feltext(h);
+  }
+
+  /* ---------- Kortet Kameror: egna kameror i Smart Life (Niklas 2026-12-25: eget kort, inte bland enheterna).
+     Kameror från andra ställen, t.ex. Bagghusbron, ligger i kortet webbkam (webbkam.js). ---------- */
+  function ritaKameror(h) {
+    if (!h) return;
+    if (drag && h.contains(drag.r)) { drag.ritaSen = true; return; }
+    h.replaceChildren();
+    if (!data) { h.appendChild(el('p', 'muted', fel || 'Hämtar kamerorna…')); return; }
+    var lista = enheter().filter(function (d) { return typ(d) === 'kamera'; });
+    if (!lista.length) { h.appendChild(el('p', 'muted', 'Inga kameror att visa. Välj vilka som syns under Inställningar.')); feltext(h); return; }
+    if (valdVy(h) === 'lista') { h.appendChild(enhetsLista(lista, true)); feltext(h); return; }
+    var g = el('div', 'smh-rutor');
+    lista.forEach(function (d) { g.appendChild(ruta(d, 1)); });
+    sorterbar(g, h);
+    h.appendChild(g);
+    h.appendChild(el('p', 'muted small', agareNu ? 'Stillbilden skickas av plattan eller telefonen när kamerakortet syns där. Visa bild ger livebilden.' : 'Bara ägaren kan se bilderna.'));
     feltext(h);
   }
 
@@ -696,6 +714,7 @@
 
   function ritaFlik() {
     ritaEnheter(kort('smart', 'enheter'));
+    ritaKameror(kort('smart', 'kameror'));
     ritaBrand(kort('smart', 'brand'));
     ritaDagManad(kort('smart', 'dag'), kort('smart', 'manad'));
   }

@@ -1,0 +1,169 @@
+/* Andra kameror (Niklas 2026-12-25): kortet "webbkam" på Smarta hem med stillbilder från andra ställen, t.ex.
+ * Trafikverkets kamera vid Bagghusbron (samma bild som i GK Launcher). Egna kameror ligger i kortet kameror (smart.js).
+ * Listan (id "webb:<namn>", namn och bildadress) kommer från backend (webbkameror) och ändras av ägaren (sattWebbkameror).
+ * Webbläsaren hämtar bilderna direkt från källan, en gång i minuten medan fliken syns. */
+(function () {
+  'use strict';
+  var NYCKEL = 'hub:webbkam', MINUT = 60000, MAX = 12;
+  var FORVAL = [{ id: 'webb:bagghusbron', namn: 'Bagghusbron', url: 'https://api.trafikinfo.trafikverket.se/v2/Images/data/road.infrastructure.camera/TrafficFlowCamera_39635842.jpg?type=fullsize' }];
+  var C, lista = null, hamtadLista = 0, vy = null, agare = false, timer = null;
+  var bilder = {};      // url -> { src, t (hämtad), forsok, fel, laddar }
+  var lyssnare = null;  // den öppna stora bilden
+  try { lista = JSON.parse(localStorage.getItem(NYCKEL) || 'null'); } catch (e) { lista = null; }
+  if (!Array.isArray(lista)) lista = FORVAL;
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function kort() { return document.querySelector('[data-view="smart"] .kort[data-id="webbkam"] .smh'); }
+  function klock(ms) { return new Date(ms).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }); }
+  function kalla(url) {
+    try { var h = new URL(url).hostname; return /(^|\.)trafikverket\.se$/.test(h) ? 'Trafikverket' : h.replace(/^www\./, ''); } catch (e) { return ''; }
+  }
+  function under(k) {
+    var b = bilder[k.url];
+    return [kalla(k.url), b && b.t ? 'hämtad ' + klock(b.t) : ''].filter(Boolean).join(' · ');
+  }
+
+  /* ---------- Bilderna ----------
+     Adressen är densamma för varje ny bild, så minuten läggs till för att webbläsaren inte ska visa en sparad kopia.
+     Källor som inte tål det får adressen som den är. Den gamla bilden ligger kvar tills den nya är laddad. */
+  function hamtaBild(k) {
+    var b = bilder[k.url] || (bilder[k.url] = { t: 0, forsok: 0 }), nu = Date.now();
+    if (b.laddar || nu - b.forsok < MINUT - 2000) return;
+    b.laddar = true; b.forsok = nu;
+    function prova(src, reserv) {
+      var img = new Image();
+      img.referrerPolicy = 'no-referrer';
+      img.onload = function () { b.src = src; b.t = Date.now(); b.fel = false; b.laddar = false; uppdatera(k); };
+      img.onerror = function () { if (reserv) return prova(reserv, null); b.fel = true; b.laddar = false; uppdatera(k); };
+      img.src = src;
+    }
+    prova(k.url + (k.url.indexOf('?') === -1 ? '?' : '&') + '_=' + Math.floor(nu / MINUT), k.url);
+  }
+  function bildram(k, stor) {
+    var f = el('div', 'wk-bild' + (stor ? ' stor' : '')), img = el('img'), info = el('div', 'wk-info');
+    img.alt = 'Senaste bilden från ' + k.namn; img.referrerPolicy = 'no-referrer'; img.decoding = 'async';
+    f.append(img, info);
+    f.visa = function () {
+      var b = bilder[k.url] || {};
+      if (b.src && img.getAttribute('src') !== b.src) img.src = b.src;
+      img.hidden = !b.src;
+      info.hidden = !!b.src;
+      info.textContent = b.fel ? 'Bilden gick inte att hämta' : 'Hämtar bilden…';
+    };
+    f.visa();
+    return f;
+  }
+  function uppdatera(k) {
+    var h = kort();
+    if (h) Array.prototype.forEach.call(h.querySelectorAll('.wk-ruta'), function (r) { if (r.kamera.url === k.url) r.visa(); });
+    if (lyssnare && lyssnare.url === k.url) lyssnare.visa();
+  }
+  function hamtaAlla() { lista.forEach(hamtaBild); }
+
+  /* ---------- Listan ---------- */
+  function sattLista(ny) {
+    lista = ny;
+    try { localStorage.setItem(NYCKEL, JSON.stringify(ny)); } catch (e) { /* fullt */ }
+  }
+  function hamtaLista() {
+    if (Date.now() - hamtadLista < 5 * MINUT) return;
+    hamtadLista = Date.now();
+    C.api('webbkameror').then(function (d) {
+      if (!d || !Array.isArray(d.lista) || JSON.stringify(d.lista) === JSON.stringify(lista)) return;
+      sattLista(d.lista); rita(); hamtaAlla();
+    }, function () { /* den sparade listan gäller */ });
+  }
+
+  /* ---------- Kortet ---------- */
+  function rita() {
+    var h = kort(); if (!h || vy !== 'smart') return;
+    h.replaceChildren();
+    if (!lista.length) h.appendChild(el('p', 'muted', 'Inga kameror tillagda.'));
+    else {
+      var g = el('div', 'wk-rutor' + ((h.closest('.kort').dataset.vald || '') === 'stora bilder' ? ' stora' : ''));
+      lista.forEach(function (k) {
+        var r = el('button', 'wk-ruta'); r.type = 'button'; r.title = 'Visa stort'; r.kamera = k;
+        var f = bildram(k), t = el('span', 'wk-text'), u = el('span', 'smh-under');
+        t.append(el('span', 'smh-namn', k.namn), u);
+        r.append(f, t);
+        r.visa = function () { f.visa(); u.textContent = under(k); };
+        r.visa();
+        r.addEventListener('click', function () { visaStor(k); });
+        g.appendChild(r);
+      });
+      h.appendChild(g);
+    }
+    var fot = el('div', 'wk-fot');
+    fot.appendChild(el('p', 'muted small', lista.length ? 'Stillbilder som hämtas varje minut.' : ''));
+    if (agare) {
+      var b = el('button', 'knapp', 'Ändra kameror'); b.type = 'button';
+      b.addEventListener('click', redigera); fot.appendChild(b);
+    }
+    h.appendChild(fot);
+    if (window.HubKort) HubKort.layout('smart');
+  }
+
+  /* ---------- Rutor ovanpå sidan ---------- */
+  function ruta(titel, cls, vidStang) {
+    var bg = el('div', 'kp-bg'), r = el('div', 'kp ' + cls), huv = el('div', 'kp-huv'), x = el('button', 'kp-stang', '×');
+    r.setAttribute('role', 'dialog'); r.setAttribute('aria-label', titel);
+    x.type = 'button'; x.setAttribute('aria-label', 'Stäng');
+    huv.append(el('b', null, titel), x); r.appendChild(huv); bg.appendChild(r);
+    function stang() { bg.remove(); document.removeEventListener('keydown', esc); if (vidStang) vidStang(); }
+    function esc(e) { if (e.key === 'Escape') stang(); }
+    x.addEventListener('click', stang);
+    bg.addEventListener('click', function (e) { if (e.target === bg) stang(); });
+    document.addEventListener('keydown', esc);
+    document.body.appendChild(bg);
+    return { r: r, stang: stang, x: x };
+  }
+  function visaStor(k) {
+    var d = ruta(k.namn, 'smh-kam', function () { lyssnare = null; }), f = bildram(k, true), u = el('p', 'muted small');
+    d.r.append(f, u);
+    lyssnare = { url: k.url, visa: function () { f.visa(); u.textContent = under(k); } };
+    lyssnare.visa();
+    hamtaBild(k);
+    d.x.focus();
+  }
+  function redigera() {
+    var d = ruta('Andra kameror', 'smh-kp'), rader = el('div');
+    d.r.appendChild(el('p', 'muted small', 'Ge kameran ett namn och klistra in adressen till själva bilden. På en webbsida med en kamera: högerklicka på bilden och välj Kopiera bildadress. Adressen måste börja med https://.'));
+    function rad(k) {
+      var r = el('div', 'wk-rad'), n = el('input', 'kp-rub'), a = el('input', 'kp-rub wk-adress'), b = el('button', 'knapp', 'Ta bort');
+      n.placeholder = 'Namn'; n.maxLength = 60; n.value = k.namn; n.setAttribute('aria-label', 'Namn');
+      a.placeholder = 'https://…'; a.type = 'url'; a.maxLength = 500; a.value = k.url; a.setAttribute('aria-label', 'Bildadress');
+      b.type = 'button'; b.addEventListener('click', function () { r.remove(); ny.disabled = false; });
+      r.append(n, a, b); r.las = function () { return { id: k.id, namn: n.value.trim(), url: a.value.trim() }; };
+      rader.appendChild(r); ny.disabled = rader.children.length >= MAX;
+      return n;
+    }
+    var ny = el('button', 'knapp', 'Lägg till kamera'); ny.type = 'button';
+    ny.addEventListener('click', function () { rad({ namn: '', url: '' }).focus(); });
+    lista.forEach(rad);
+    var status = el('p', 'smh-fel'), fot = el('div', 'kp-fot'), spara = el('button', 'knapp prim', 'Spara'), avbryt = el('button', 'knapp', 'Avbryt');
+    status.setAttribute('role', 'alert'); spara.type = 'button'; avbryt.type = 'button';
+    avbryt.addEventListener('click', d.stang);
+    spara.addEventListener('click', function () {
+      var nyLista = Array.prototype.map.call(rader.children, function (r) { return r.las(); }).filter(function (k) { return k.namn || k.url; });
+      var fel = nyLista.filter(function (k) { return !k.namn || !/^https:\/\/\S+$/i.test(k.url); })[0];
+      if (fel) { status.textContent = (fel.namn || 'En kamera') + ' behöver både namn och en adress som börjar med https://.'; return; }
+      spara.disabled = true; status.textContent = '';
+      C.api('sattWebbkameror', { lista: nyLista }).then(function (svar) {
+        sattLista(svar.lista); hamtadLista = Date.now(); d.stang(); rita(); hamtaAlla();
+      }, function (e) { spara.disabled = false; status.textContent = 'Kunde inte spara: ' + (e && e.message || 'okänt fel'); });
+    });
+    fot.append(spara, avbryt);
+    d.r.append(rader, ny, status, fot);
+  }
+
+  window.HubWebbkam = {
+    render: function (core, v, ag) {
+      C = core; vy = v; agare = !!ag;
+      clearInterval(timer);
+      if (v !== 'smart') return;
+      rita(); hamtaLista(); hamtaAlla();
+      timer = setInterval(function () { if (!document.hidden && vy === 'smart') { hamtaLista(); hamtaAlla(); } }, MINUT);
+    }
+  };
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && vy === 'smart') hamtaAlla(); });
+})();

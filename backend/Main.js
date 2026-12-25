@@ -73,6 +73,9 @@ var OWNER_ACTIONS_ = Object.freeze({
   nedisLoginCheck: function (params, session) { requireOwner_(session); return nedisLoginCheck_(); },
   nedisKameraStream: function (params, session) { requireOwner_(session); return nedisKameraStream_(params, session); },
   kameraBild: function (params, session) { requireOwner_(session); return apiKameraBild_(params); },
+  // Kameror från andra ställen (Kamerabild.js, Niklas 2026-12-25): bara namn och bildadress. Alla inloggade ser, ägaren ändrar.
+  webbkameror: function () { return apiWebbkameror_(); },
+  sattWebbkameror: function (params, session) { return apiSattWebbkameror_(params, session); },
   nedisSattKameror: function (params, session) { requireOwner_(session); return nedisSattKameror_(params, session); },
   // Airthings (Airthings.js, Niklas 2026-12-20): senaste luftvärdena. Bara läsning, alla inloggade.
   airthings: function () { return apiAirthings_(); },
