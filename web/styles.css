@@ -986,11 +986,14 @@ html[data-mode="mobile"] .smh-ruta { padding: 10px; }
 .rc-rutnat { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
 .rc-kort { display: flex; flex-direction: column; text-align: left; padding: 0; border: 1px solid var(--meny-kant); border-radius: 14px; background: rgb(var(--ink) / .04); color: var(--text); overflow: hidden; transition: transform .15s, background .15s; }
 .rc-kort:hover { transform: translateY(-2px); background: rgb(var(--ink) / .08); }
-.rc-kort-bild { position: relative; aspect-ratio: 4 / 3; background: rgb(var(--ink) / .06); }
-.rc-kort-bild img, .rc-dlg-bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rc-kort-bild { position: relative; flex: none; aspect-ratio: 4 / 3; min-height: 0; overflow: hidden; background: rgb(var(--ink) / .06); }
+/* Bilden ligger absolut i rutan så att dess egen storlek aldrig ändrar kortets bildhöjd (Niklas 2026-12-25: lika stora kort). */
+.rc-kort-bild img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.rc-dlg-bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .rc-stjarna { position: absolute; top: 6px; right: 8px; color: #FFD166; font-size: 16px; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
 .rc-stampel { position: absolute; left: 8px; bottom: 8px; background: rgba(0,0,0,.65); color: #fff; border-radius: 8px; padding: 2px 8px; font: 600 11px Inter, sans-serif; }
-.rc-kort-text { padding: 9px 11px 11px; display: flex; flex-direction: column; gap: 4px; }
+.rc-kort-text { flex: 1; padding: 9px 11px 11px; display: flex; flex-direction: column; gap: 4px; }
+.rc-kort-text .rc-meta { margin-top: auto; }
 .rc-namn { font: 500 14px/1.3 Inter, sans-serif; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; }
 .rc-match { font: 600 11.5px Inter, sans-serif; color: var(--cheap-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rc-meta { font: 500 11.5px Inter, sans-serif; color: var(--dov); }
