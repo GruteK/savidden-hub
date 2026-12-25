@@ -46,19 +46,38 @@
     glimma(9000);
     tick = setInterval(function () { if (document.hidden) return; steg++; satsFarger(); if (steg % GLIM_VAR === 0) glimma(0); }, BYTE_MS);
   }
-  /* Jessis tema: färglinje och blänk på korten (Niklas 2026-12-25). Klassen sitter bara medan ljuset går, så att inget ritas om i pausen. */
-  var glimT = null, GLIM_MS = 6600, GLIM_VAR = 7; // ungefär en gång i minuten
+  /* Jessis tema: färglinje och blänk på ett kort i taget (Niklas 2026-12-25), slumpat bland dem som syns, helst ett som inte
+   * har lyst på länge. Klassen sitter bara på det kortet och bara medan ljuset går, så att inget ritas om i pausen. */
+  var glimT = null, GLIM_MS = 5000, GLIM_VAR = 7; // ungefär en gång i minuten
+  var glimKort = null, glimSenast = new WeakMap(), glimVarv = 0;
+  function slack() { clearTimeout(glimT); if (glimKort) glimKort.classList.remove('glimmer'); glimKort = null; }
+  /** Minst 60 % av kortet syns, det ligger framme i sin stapel och inget annat (meny, ruta) ligger över mitten. */
+  function kortSyns(k) {
+    var r = k.getBoundingClientRect(), yta = r.width * r.height;
+    if (!yta || k.closest('[inert]') || getComputedStyle(k).visibility === 'hidden') return false;
+    var v = Math.max(0, r.left), h = Math.min(innerWidth, r.right), u = Math.max(0, r.top), n = Math.min(innerHeight, r.bottom);
+    if (h <= v || n <= u || (h - v) * (n - u) < yta * .6) return false;
+    return k.contains(document.elementFromPoint((v + h) / 2, (u + n) / 2));
+  }
+  function valjKort() {
+    var syns = [].filter.call(document.querySelectorAll('.kort'), kortSyns);
+    syns.sort(function (a, b) { return (glimSenast.get(a) || 0) - (glimSenast.get(b) || 0); });
+    return syns[Math.floor(Math.random() * Math.ceil(syns.length / 2))] || null;
+  }
   function glimma(om) {
-    clearTimeout(glimT); rot.classList.remove('glimmer');
+    slack();
     if (tema() !== 'jessi') return;
     glimT = setTimeout(function () {
-      rot.classList.add('glimmer');
-      glimT = setTimeout(function () { rot.classList.remove('glimmer'); }, GLIM_MS);
+      glimKort = valjKort();
+      if (!glimKort) return;
+      glimSenast.set(glimKort, ++glimVarv);
+      glimKort.classList.add('glimmer');
+      glimT = setTimeout(slack, GLIM_MS);
     }, om);
   }
   function stoppaDyn() {
     if (tick) clearInterval(tick); tick = null;
-    clearTimeout(glimT); rot.classList.remove('glimmer');
+    slack();
     ['--dA', '--dB', '--dC'].forEach(function (p) { rot.style.removeProperty(p); });
   }
 
