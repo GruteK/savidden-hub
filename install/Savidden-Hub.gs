@@ -379,11 +379,22 @@ function pruneSessions_() {
   });
 }
 
-/** Launcher-feeden: kräver FEED_KEY (minst 32 tecken). Avstängd om den saknas. */
-function requireFeedKey_(given) {
+/**
+ * Launcher-feeden: kräver FEED_KEY (minst 32 tecken) eller en enhets egen nyckel (Mobil.js, FEED_ENHETER). Avstängd om
+ * FEED_KEY saknas. En enhet med urval nekas allt utom sina delar; del = delen som anropet gäller.
+ * Svarar med { hash, delar } för en enhets egen nyckel (delar null = allt), annars null.
+ */
+function requireFeedKey_(given, del) {
   var expected = prop_('FEED_KEY');
   if (!expected || expected.length < 32) throw httpError_(403, 'Feeden är avstängd');
-  if (typeof given !== 'string' || !constantTimeEquals_(given, expected)) throw httpError_(401, 'Fel nyckel');
+  if (typeof given !== 'string') throw httpError_(401, 'Fel nyckel');
+  if (constantTimeEquals_(given, expected)) return null;
+  var hash = sha256Hex_(given), alla = feedEnheter_();
+  var id = Object.keys(alla).filter(function (k) { return alla[k].h === hash; })[0];
+  if (!id) throw httpError_(401, 'Fel nyckel');
+  var delar = alla[id].d || null;
+  if (del && delar && delar.indexOf(del) < 0) throw httpError_(403, 'Synkas inte till den här enheten');
+  return { hash: hash, delar: delar };
 }
 
 function constantTimeEquals_(a, b) {
@@ -1507,18 +1518,48 @@ function feedRateLimit_(grupp, max) {
 }
 
 /** v saknas = gamla platta formatet (bakåtkompatibelt). */
-function feedSummary_(params) {
+/** Blocken i svaret → delen de hör till (MOBIL_DELAR_ i Mobil.js). cards och alerts filtreras rad för rad. */
+var FEED_DEL_ = Object.freeze({ price: 'el', today: 'el', yesterday: 'el', month: 'el', tibber: 'el', history: 'el', prognos: 'el', hours: 'el',
+  victron: 'sol', vrm: 'sol', sol: 'sol', budget: 'ekonomi', ronny: 'ronny', matlista: 'ronny', paket: 'paket', luft: 'luft',
+  nyheter: 'nyheter', kalender: 'kalender' });
+
+/** Tar bort allt som enheten inte får. Block som inte är med i FEED_DEL_ skickas inte, så nya block är stängda tills de fått en del. */
+function feedFiltrera_(out, delar) {
+  var har = function (d) { return delar.indexOf(d) >= 0; }, ut = { v: out.v, asOf: out.asOf, stale: out.stale };
+  Object.keys(FEED_DEL_).forEach(function (k) { if (out[k] !== undefined && har(FEED_DEL_[k])) ut[k] = out[k]; });
+  if (out.nedis && (har('hemmet') || har('kameror'))) {
+    var n = Object.assign({}, out.nedis);
+    n.enheter = (n.enheter || []).filter(function (e) { return har(e.typ === 'kamera' ? 'kameror' : 'hemmet'); });
+    if (!har('hemmet')) { n.total = { w: 0, idagKwh: 0, manadKwh: 0, arKwh: 0 }; n.dagar = []; n.sedan = null; }
+    ut.nedis = n;
+  }
+  if (out.cards) ut.cards = out.cards.filter(function (c) { return har({ 'hub.price': 'el', 'hub.farm': 'el', 'hub.victron': 'sol' }[c.id]); });
+  ut.alerts = (out.alerts || []).filter(function (a) { return /^victron\./.test(a.id) && har('sol'); });
+  ut.errors = {};
+  Object.keys(out.errors || {}).forEach(function (k) { if (k === 'nedis' ? har('hemmet') || har('kameror') : har(FEED_DEL_[k])) ut.errors[k] = out.errors[k]; });
+  return ut;
+}
+
+/** delar = det som får skickas till enheten, null = allt. */
+function feedSummary_(params, delar) {
   params = params && typeof params === 'object' ? params : {};
-  if (Number(params.v) !== 1) return apiSummary_();
+  if (Number(params.v) !== 1) {
+    if (delar) throw httpError_(400, 'Enheten behöver ett nyare bygge');
+    return apiSummary_();
+  }
   var include = Array.isArray(params.include) ? params.include : [];
   var opts = {};
   ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny', 'nedis', 'paket', 'sol', 'luft', 'nyheter', 'matlista', 'kalender'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
-  var data = feedBuildV1_(opts);
+  // Det som inte får skickas hämtas inte ens.
+  if (delar) Object.keys(opts).forEach(function (k) {
+    if (k === 'nedis' ? delar.indexOf('hemmet') < 0 && delar.indexOf('kameror') < 0 : FEED_DEL_[k] && delar.indexOf(FEED_DEL_[k]) < 0) opts[k] = false;
+  });
+  var data = feedBuildV1_(opts, delar);
   if (params.since && params.since === data.version) return { notModified: true, version: data.version };
   return data;
 }
 
-function feedBuildV1_(opts) {
+function feedBuildV1_(opts, delar) {
   var tz = 'Europe/Stockholm';
   var nowPart = readNow_();
   var prices = readPart_('prices') || { today: [], tomorrow: [] };
@@ -1628,6 +1669,7 @@ function feedBuildV1_(opts) {
       })
     };
   }
+  if (delar) out = feedFiltrera_(out, delar);
   // Hashen tar inte med asOf, så oförändrade siffror ger samma version även när triggern har kört.
   var forHash = Object.assign({}, out); delete forHash.asOf;
   out.version = sha256Hex_(JSON.stringify(forHash)).slice(0, 12);
@@ -9240,8 +9282,15 @@ function feedKalender_() {
  *
  * Ny telefon: launchern anmäler sig (doPost 'parkoppla', utan nyckel) med en egen slumpad hemlighet. Hubben sparar
  * hemlighetens SHA-256, aldrig hemligheten. Samma kod räknas fram ur den här och på telefonen. Först när ägaren
- * godkänt just den raden får den som kan visa hemligheten launcherns adress och app-nyckel.
+ * godkänt just den raden får den som kan visa hemligheten launcherns adress och en app-nyckel som bara gäller den enheten.
+ *
+ * Urval per enhet: en ny enhet får bara det ägaren kryssat i. Den har en egen läsnyckel till hubben, som hubben sparar som
+ * SHA-256 ihop med delarna (FEED_ENHETER), så det bortvalda lämnar aldrig hubben. Nyckeln dras in när enheten kopplas från.
+ * Enheter från före valet använder FEED_KEY och får allt, tills ägaren gör ett urval för dem.
  */
+var MOBIL_DELAR_ = Object.freeze(['el', 'sol', 'ekonomi', 'hemmet', 'kameror', 'kalender', 'paket', 'recept', 'luft', 'nyheter',
+  'ronny', 'jobb', 'installningar', 'kopior']);   // samma som Delar.kt och DELAR i launcherns Code.gs
+var PAR_BYGGE_ = 268;   // första bygget som förstår ett urval
 var PAR_TECKEN_ = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';   // samma alfabet som Parkoppling.kt
 var PAR_MAX_ = 12;
 var PAR_TID_MS_ = 24 * 3600 * 1000;
@@ -9305,10 +9354,58 @@ function feedParkoppla_(req) {
     });
   }
   if (rad.status !== 'godkand') return { status: rad.status };
-  // Nyckeln hämtas först nu och sparas aldrig i hubben.
-  var nyckel = mobilHook_('mobilAppKey').appKey;
+  // Nyckeln hämtas först nu och sparas aldrig i hubben. egen = den gäller bara den här enheten.
+  var svar = mobilHook_('mobilAppKey', { device: rad.id }), nyckel = svar.egen ? svar.appKey : null;
   if (!nyckel) throw httpError_(502, 'Launcherns backend har ingen app-nyckel');
   return { status: 'godkand', adminUrl: prop_('LAUNCHER_ADMIN_URL'), adminKey: nyckel };
+}
+
+/** { enhetens id: { h: läsnyckelns SHA-256, d: valda delar eller null = allt } } */
+function feedEnheter_() {
+  try { return JSON.parse(prop_('FEED_ENHETER') || '{}') || {}; } catch (e) { return {}; }
+}
+function feedEnheterAndra_(fn) {
+  var lock = LockService.getUserLock();
+  if (!lock.tryLock(8000)) throw httpError_(503, 'Upptaget, försök igen');
+  try {
+    var alla = feedEnheter_();
+    fn(alla);
+    var text = JSON.stringify(alla);
+    if (text.length > 8900) throw httpError_(400, 'För många enheter med eget urval');
+    PropertiesService.getScriptProperties().setProperty('FEED_ENHETER', text);
+  } finally { lock.releaseLock(); }
+}
+function mobilDelar_(v) { return Array.isArray(v) ? MOBIL_DELAR_.filter(function (d) { return v.indexOf(d) >= 0; }) : null; }
+function nyLasnyckel_() { return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''); }
+
+/** Ändra vad en enhet får. Hubbens spärr sätts först, sedan får launcherns backend veta det. */
+function mobilSattDelar_(device, delar) {
+  device = String(device || '');
+  delar = mobilDelar_(delar);
+  if (feedEnheter_()[device]) {
+    feedEnheterAndra_(function (alla) { if (alla[device]) alla[device].d = delar; });
+    return mobilHook_('mobilDelar', { device: device, delar: delar });
+  }
+  if (!delar) return mobilHook_('mobilDelar', { device: device, delar: null });
+  // Första urvalet för en äldre enhet: FEED_KEY byts mot en egen nyckel, som enheten hämtar vid nästa synk.
+  var nyckel = nyLasnyckel_(), svar = mobilHook_('mobilDelar', { device: device, delar: delar, hubKey: nyckel });
+  feedEnheterAndra_(function (alla) { alla[device] = { h: sha256Hex_(nyckel), d: delar }; });
+  return svar;
+}
+
+function mobilKopplaFran_(device) {
+  device = String(device || '');
+  var svar = mobilHook_('mobilKopplaFran', { device: device });
+  feedEnheterAndra_(function (alla) { delete alla[device]; });
+  return svar;
+}
+
+/** Nycklar till enheter som inte finns kvar i launcherns lista dras in. */
+function feedStada_(phones) {
+  var kvar = {}, alla = feedEnheter_();
+  phones.forEach(function (p) { kvar[p.id] = true; });
+  if (Object.keys(alla).some(function (id) { return !kvar[id]; }))
+    feedEnheterAndra_(function (l) { Object.keys(l).forEach(function (id) { if (!kvar[id]) delete l[id]; }); });
 }
 
 function mobilHook_(op, extra) {
@@ -9340,10 +9437,16 @@ function apiMobil_(session, params) {
   var gor = String(params.gor || 'las');
   if (gor === 'nya') return { nya: parVy_() };
   if (gor === 'godkann' || gor === 'neka') return mobilSvaraNy_(session, gor, params);
+  if (gor === 'delar' || gor === 'kopplaFran') {
+    var s = gor === 'delar' ? mobilSattDelar_(params.device, params.delar) : mobilKopplaFran_(params.device);
+    logJob_('mobil', 'OK', gor + ' (' + session.user + ')');
+    return { configured: true, mobil: s.mobil, nya: parVy_() };
+  }
   if (!Object.prototype.hasOwnProperty.call(MOBIL_OPS_, gor)) throw httpError_(400, 'Okänd åtgärd');
   var def = MOBIL_OPS_[gor], extra = {};
   def[1].forEach(function (k) { if (params[k] !== undefined) extra[k] = params[k]; });
   var svar = mobilHook_(def[0], extra);
+  if (gor === 'las' && svar.mobil) feedStada_(svar.mobil.phones || []);
   if (gor !== 'las' && gor !== 'visning' && gor !== 'backend') logJob_('mobil', 'OK', gor + ' (' + session.user + ')');
   return { configured: true, mobil: svar.mobil || null, visning: svar.preview || null, backend: svar.backend || null, nya: parVy_() };
 }
@@ -9357,18 +9460,24 @@ function parVy_() {
 function mobilSvaraNy_(session, gor, params) {
   var ref = String(params.ref || '');
   if (!/^[0-9a-f]{16}$/.test(ref)) throw httpError_(400, 'Okänd anmälan');
-  // Är backenden för gammal för att lämna ut nyckeln ska det synas här och inte på telefonen.
-  if (gor === 'godkann') mobilHook_('mobilAppKey');
   var rad = parAndra_(function (l) {
     var r = l.filter(function (x) { return x.hash.slice(0, 16) === ref; })[0];
     if (!r) throw httpError_(404, 'Anmälan finns inte kvar');
     if (gor === 'godkann' && r.status === 'nekad') throw httpError_(400, 'Anmälan är redan nekad');
-    r.status = gor === 'godkann' ? 'godkand' : 'nekad';
+    if (gor === 'godkann' && !(r.bygge >= PAR_BYGGE_)) throw httpError_(400, 'Enheten behöver bygge ' + PAR_BYGGE_ + ' eller nyare');
+    if (gor === 'neka') r.status = 'nekad';
     return r;
   });
+  if (gor === 'godkann') {
+    // Enheten läggs upp med sina egna nycklar och sitt urval innan anmälan räknas som godkänd. En för gammal backend svarar med fel här.
+    var delar = mobilDelar_(params.delar) || [], nyckel = nyLasnyckel_();
+    var svar = mobilHook_('mobilNy', { device: rad.id, modell: rad.modell, name: String(params.name || '').trim().slice(0, 60), delar: delar, hubKey: nyckel });
+    feedEnheterAndra_(function (alla) { alla[rad.id] = { h: sha256Hex_(nyckel), d: delar }; });
+    parAndra_(function (l) { l.forEach(function (x) { if (x.hash === rad.hash) x.status = 'godkand'; }); });
+  }
   logJob_('mobil', 'OK', (gor === 'godkann' ? 'Ny enhet godkänd: ' : 'Ny enhet nekad: ') + rad.modell + ' ' + parKod_(rad.hash) + ' (' + session.user + ')');
-  var namn = String(params.name || '').trim().slice(0, 60), out = { configured: true, nya: parVy_() };
-  if (gor === 'godkann' && namn) out.mobil = mobilHook_('mobilPhone', { device: rad.id, name: namn, create: true }).mobil;
+  var out = { configured: true, nya: parVy_() };
+  if (gor === 'godkann') out.mobil = svar.mobil;
   return out;
 }
 
@@ -9379,6 +9488,7 @@ function mobilSvaraNy_(session, gor, params) {
  * Säkerhetsprinciper:
  *  - Varje anrop utom "login" och "summary" kräver en giltig enhetsnyckel (se Auth.js).
  *  - "summary" kräver FEED_KEY och returnerar bara en liten sammanfattning.
+ *  - En enhets egen nyckel (Mobil.js) gäller i stället för FEED_KEY, men bara för de delar ägaren valt till enheten.
  *  - "jobb" kräver FEED_KEY och skriver bara rader i arket "Att göra – jobb" (Jobb.js).
  *  - "overtid" kräver FEED_KEY och skriver bara rader i fliken "Övertid – jobb" i samma ark (Jobb.js).
  *  - "recept" kräver FEED_KEY och läser/skriver bara arket "Recept" (Recept.js). FEED_RECEPT=0 stänger av.
@@ -9482,9 +9592,10 @@ function doPost(e) {
       return json_({ ok: true, data: login_(req.username, req.password, req.device) });
     }
     if (action === 'summary') {
-      requireFeedKey_(req.feedKey);
-      feedRateLimit_();
-      return json_({ ok: true, data: feedSummary_(req.params) });
+      var enhet = requireFeedKey_(req.feedKey);
+      // En enhet med egen nyckel har ett eget tak, så att en kompis telefon inte äter upp familjens.
+      if (enhet) feedRateLimit_('e:' + enhet.hash.slice(0, 12), feedMaxPerHour_()); else feedRateLimit_();
+      return json_({ ok: true, data: feedSummary_(req.params, enhet && enhet.delar) });
     }
     if (action === 'parkoppla') {
       // Ny telefon utan nyckel anmäler sig till Mobilkontroll (Mobil.js). Får inget tillbaka förrän ägaren godkänt den.
@@ -9493,14 +9604,14 @@ function doPost(e) {
     }
     if (action === 'jobb') {
       // Jobbposter från launcherns att göra-lista till arket "Att göra – jobb" (Jobb.js). Skriver bara där.
-      requireFeedKey_(req.feedKey);
+      requireFeedKey_(req.feedKey, 'jobb');
       feedRateLimit_();
       return json_({ ok: true, data: feedJobb_(req.params) });
     }
     if (action === 'overtid') {
       // Egen övertid från launchern till fliken "Övertid – jobb" (Jobb.js). Skriver bara där. Eget tak, så att
       // flödets uppdateringar inte äter upp det.
-      requireFeedKey_(req.feedKey);
+      requireFeedKey_(req.feedKey, 'jobb');
       feedRateLimit_('overtid', 60);
       return json_({ ok: true, data: feedOvertid_(req.params) });
     }
@@ -9508,7 +9619,7 @@ function doPost(e) {
       // Launcherns receptwidget (Niklas 2026-12-18): sparade recept i arket "Recept" (Recept.js).
       // Bara med feednyckel: webbens flik Recept skickar enhetsnyckeln och går via OWNER_ACTIONS_.recept nedan.
       // (Utan villkoret fick webben 401 "Fel nyckel" här och loggades ut direkt efter inloggningen.)
-      requireFeedKey_(req.feedKey);
+      requireFeedKey_(req.feedKey, 'recept');
       // Eget tak för recepten (inte flödets 60/h): 300 anrop i timmen, varav sökningar högst 60 (de hämtar många sidor).
       feedRateLimit_('recept', 300);
       if (req.params && req.params.op === 'sok') feedRateLimit_('receptsok', 60);
@@ -9518,30 +9629,30 @@ function doPost(e) {
 
     if (action === 'paket') {
       // Launcherns paketkort (Niklas 2026-12-20): spårningsnummer för hand och dölja paket (Paket.js).
-      requireFeedKey_(req.feedKey);
+      requireFeedKey_(req.feedKey, 'paket');
       feedRateLimit_('paket', 120);
       return json_({ ok: true, data: feedPaketAndra_(req.params) });
     }
     if (action === 'luftHistorik') {
       // Launcherns historikkort för luften (Niklas 2026-12-20): samma cachade Airthings-historik som webben. Bara läsning.
-      requireFeedKey_(req.feedKey);
+      requireFeedKey_(req.feedKey, 'luft');
       feedRateLimit_('luft', 120);
       return json_({ ok: true, data: apiAirthingsHistorik_(req.params) });
     }
     if (action === 'kameraBildUpp') {
       // Plattans förhandsbilder för kamerorna (Kamerabild.js). Skriver bara data/kameror/<id>.b64.
-      requireFeedKey_(req.feedKey);
+      requireFeedKey_(req.feedKey, 'kameror');
       feedRateLimit_('kamerabild', 120);
       return json_({ ok: true, data: feedKameraBildUpp_(req.params) });
     }
     if (action === 'kamera') {
       // Launcherns kamerawidget: tillfällig videoadress för en ikryssad kamera (Nedis.js, feedKamera_).
-      requireFeedKey_(req.feedKey);
+      requireFeedKey_(req.feedKey, 'kameror');
       return json_({ ok: true, data: feedKamera_(req.params) });
     }
     if (action === 'styr') {
       // Launcherns Styrning-widget (Niklas 2026-12-18): samma regler som nedisSet, bara ikryssade enheter.
-      requireFeedKey_(req.feedKey);
+      requireFeedKey_(req.feedKey, 'hemmet');
       return json_({ ok: true, data: feedStyr_(req.params) });
     }
 

@@ -282,3 +282,9 @@ Utan nyckel, för en launcher som ännu inte är kopplad. `{action:"parkoppla", 
 `hemlig` är 64 hextecken som telefonen slumpat. Svar: `{status:"vantar"|"nekad"}`, eller efter att ägaren godkänt raden i
 Mobilkontroll `{status:"godkand", adminUrl, adminKey}`. Telefonen kvitterar med `{hemlig, klar:true}`, då glöms anmälan.
 Koden som visas på båda ställena räknas fram ur hemlighetens SHA-256 (`parKod_`, `Parkoppling.kt`).
+
+### Egen nyckel och urval per enhet
+
+En enhet som kopplats så har en egen `feedKey`. Den fungerar som FEED_KEY men bara för delarna ägaren valt (`FEED_DEL_` i
+Feed.js, `MOBIL_DELAR_` i Mobil.js). I `summary` saknas bortvalda block helt, även ur `cards`, `alerts` och `errors`.
+Övriga actions svarar 403 när delen inte är vald. `v: 1` krävs. En indragen nyckel ger 401.

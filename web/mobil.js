@@ -5,9 +5,18 @@
   'use strict';
   /* Första bygget där launchern förstår dölj egna widgetar och tar den stora kopian. */
   var NY_APP = 265;
+  /* Första bygget som förstår ett urval per enhet (PAR_BYGGE_ i Mobil.js). */
+  var HUBB_APP = 268;
+  /* Det en enhet kan få, samma id:n som MOBIL_DELAR_ i Mobil.js. */
+  var DELAR = [
+    ['el', 'El och elpris', 'även vad elen kostar'], ['sol', 'Solceller och batteri', 'även vad solelen är värd'], ['ekonomi', 'Ekonomi och budget'],
+    ['hemmet', 'Lampor och smart hem', 'går att styra'], ['kameror', 'Kameror', 'livebild'], ['kalender', 'Kalendern från hubben'], ['paket', 'Paket'], ['recept', 'Recept'],
+    ['luft', 'Luftkvalitet'], ['nyheter', 'Nyheter'], ['ronny', 'Ronnys dag och mat'], ['jobb', 'Jobb och övertid', 'skickas till hubben'],
+    ['installningar', 'Utseende och appsortering', 'från GK Launcher'], ['kopior', 'Säkerhetskopior', 'en per dygn']
+  ];
   var PLATTA = /pad|tab|platta|surf|\bopd\d{3,4}|\bsm-[tx]\d|\btb-?[a-z]?\d{3}/i;
   var C = null, D = null, NYA = [], synlig = false, timer = null, upptagen = false;
-  var kopiaEnhet = '', kopiaAntal = 5, visad = null, visning = {}, visningKlar = false;
+  var kopiaEnhet = '', kopiaAntal = 5, utkast = {}, visad = null, visning = {}, visningKlar = false;
 
   function $(id) { return document.getElementById(id); }
   function fel(t) { $('mk-fel').hidden = !t; $('mk-fel').textContent = t || ''; }
@@ -67,23 +76,70 @@
       .then(function (s) { upptagen = false; rita(); return s; });
   }
 
+  /* ---------- Vad en enhet får ---------- */
+  /* Kryssrutor för urvalet. Det du kryssar ligger kvar i utkast[nyckel] tills det sparas, även om kortet ritas om. */
+  function kryss(nyckel, vem) {
+    var v = utkast[nyckel];
+    return nod('div', 'mk-delar', DELAR.map(function (d) {
+      var c = C.el('input'); c.type = 'checkbox'; c.checked = v.indexOf(d[0]) >= 0; c.disabled = upptagen;
+      c.addEventListener('change', function () { utkast[nyckel] = DELAR.map(function (x) { return x[0]; }).filter(function (id) { return id === d[0] ? c.checked : utkast[nyckel].indexOf(id) >= 0; }); });
+      var l = nod('label', null, [c, nod('span', null, [d[1], d[2] ? C.el('span', 'muted small', ' ' + d[2]) : null])]);
+      c.setAttribute('aria-label', d[1] + ' till ' + vem);
+      return l;
+    }));
+  }
+  function delText(delar) {
+    if (!delar || delar.length === DELAR.length) return 'Allt';
+    if (!delar.length) return 'Inget, bara uppdateringar av launchern';
+    return DELAR.filter(function (d) { return delar.indexOf(d[0]) >= 0; }).map(function (d) { return d[1]; }).join(', ');
+  }
+  function synkRad(p) {
+    if (p.delar === undefined) return rad('Synkas', C.el('span', 'muted small', 'Allt'), 'Publicera backend först, i kortet Bygge och backend. Sedan går det att välja.');
+    if (p.franko) return rad('Synkas', knapp('Ta bort ur listan', 'fara', function () {
+      if (bekrafta('Ta bort ' + p.name + ' utan att vänta? Den kan inte hämta något mer, men det som redan finns på den raderas först när launchern öppnas.')) gor({ gor: 'kopplaFran', device: p.id }, 'Borttagen.');
+    }), 'Kopplas från. Hubben skickar inget mer, och det hämtade raderas när enheten synkar nästa gång.');
+    var gammal = p.versionCode && p.versionCode < HUBB_APP, alla = DELAR.map(function (d) { return d[0]; });
+    if (!utkast[p.id]) return rad('Synkas', [
+      gammal ? null : knapp('Ändra', null, function () { utkast[p.id] = (p.delar || alla).slice(); ritaEnheter(); }),
+      p.egen ? knapp('Koppla från', 'fara', function () {
+        if (bekrafta('Koppla från ' + p.name + '? Allt från hubben raderas på den och den blir en ren launcher.')) gor({ gor: 'kopplaFran', device: p.id }, 'Hubben skickar inget mer. Det hämtade raderas när enheten synkar nästa gång.');
+      }) : null
+    ], delText(p.delar) + (gammal ? '. Kräver bygge ' + HUBB_APP + ' eller nyare för att ändra.' : ''));
+    function satt(v) { utkast[p.id] = v; ritaEnheter(); }
+    return nod('div', 'mk-synk', [
+      C.el('div', null, 'Det här synkas till ' + p.name),
+      kryss(p.id, p.name),
+      nod('div', 'adm-knappar', [
+        knapp('Spara', 'prim', function () {
+          var v = utkast[p.id]; delete utkast[p.id];
+          gor({ gor: 'delar', device: p.id, delar: v.length === alla.length ? null : v }, 'Sparat. Det bortvalda raderas på enheten vid nästa synk.');
+        }),
+        knapp('Allt', null, function () { satt(alla.slice()); }), knapp('Inget', null, function () { satt([]); }),
+        knapp('Avbryt', null, function () { delete utkast[p.id]; ritaEnheter(); })
+      ])
+    ]);
+  }
+
   /* ---------- Nya enheter ---------- */
   function ritaNya() {
     if (!NYA.length) {
-      C.fill('mk-nya', [C.el('p', 'muted small', 'Ingen ny enhet väntar. Installera GK Launcher på en telefon eller platta och öppna den, så syns den här av sig själv inom en minut.')]);
+      C.fill('mk-nya', [C.el('p', 'muted small', 'Ingen ny enhet väntar. Installera GK Launcher på en telefon eller platta och öppna den, så syns den här av sig själv inom en minut. Den är en ren launcher tills du väljer vad den ska få.')]);
       return;
     }
     C.fill('mk-nya', NYA.map(function (n) {
       var inp = C.el('input'); inp.type = 'text'; inp.maxLength = 60; inp.placeholder = 'Vems är den? (namn)'; inp.setAttribute('aria-label', 'Namn på enheten');
       inp.id = 'mk-namn-' + n.ref;
       var gammal = $(inp.id); if (gammal) inp.value = gammal.value;
-      var ok = n.status === 'godkand';
+      var ok = n.status === 'godkand', forGammal = !(n.bygge >= HUBB_APP), nyckel = 'ny:' + n.ref;
+      if (!utkast[nyckel]) utkast[nyckel] = [];
       return nod('div', 'mk-ny', [
         nod('div', null, [C.el('div', 'mk-kod', n.kod), C.el('div', 'muted small', n.modell + (n.platta ? ' · platta' : ' · telefon') + ' · sågs ' + sedan(n.sedd))]),
-        nod('div', 'adm-knappar', ok ? [C.el('span', 'muted', 'Godkänd. Enheten hämtar kopplingen när launchern är öppen.'), knapp('Ångra', 'fara', function () { gor({ gor: 'neka', ref: n.ref }, 'Kopplingen är stoppad.'); })] : [
-          inp,
-          knapp('Synka telefonen', 'prim', function () {
-            if (bekrafta('Står koden ' + n.kod + ' på telefonen just nu? Den får full koppling till launcherns inställningar och hubben.')) gor({ gor: 'godkann', ref: n.ref, name: inp.value }, 'Godkänd. Telefonen kopplas inom en minut när launchern är öppen.');
+        ok || forGammal ? null : nod('div', 'mk-synk', [C.el('div', null, 'Välj vad som ska synkas'), kryss(nyckel, n.modell)]),
+        nod('div', 'adm-knappar', ok ? [C.el('span', 'muted', 'Godkänd. Enheten hämtar det du valt när launchern är öppen.')] : [
+          forGammal ? C.el('span', 'muted small', 'Behöver bygge ' + HUBB_APP + ' eller nyare') : inp,
+          forGammal ? null : knapp('Synka enheten', 'prim', function () {
+            var v = utkast[nyckel];
+            if (bekrafta('Står koden ' + n.kod + ' på enheten, under Inställningar, System, Synk? Den får: ' + delText(v) + '.')) gor({ gor: 'godkann', ref: n.ref, name: inp.value, delar: v }, 'Godkänd. Enheten kopplas inom en minut när launchern är öppen.');
           }),
           knapp('Neka', 'fara', function () { gor({ gor: 'neka', ref: n.ref }, 'Nekad.'); })
         ])
@@ -148,6 +204,7 @@
             gor({ gor: 'enhet', device: p.id, update: { maxVersionCode: regel.maxVersionCode, force: v === '1' } }, 'Sparat. Gäller från nästa synk.');
           }, 'Installation på ' + p.name) : null
         ]),
+        synkRad(p),
         rad('Våra egna widgetar', valj([['1', 'Syns'], ['0', 'Dolda']], p.ownWidgets ? '1' : '0', function (v) {
           gor({ gor: 'enhet', device: p.id, ownWidgets: v === '1' }, v === '1' ? 'Widgetarna kommer tillbaka på sina platser vid nästa synk.' : 'Widgetarna döljs vid nästa synk. Platserna sparas.');
         }, 'Våra egna widgetar på ' + p.name), gammal ? 'Kräver bygge ' + NY_APP + ' eller nyare på enheten.' : 'Klocka och väder syns alltid.'),
@@ -248,7 +305,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=72';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=73';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
