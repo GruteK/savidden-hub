@@ -69,6 +69,12 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
 - `parkoppla` är öppen utan nyckel men lämnar inget ut förrän ägaren godkänt anmälan. Bara hemlighetens SHA-256 sparas,
   högst 12 anmälningar, de glöms efter 24 timmar och anropen har ett tak per timme. Godkänn bara när koden stämmer med
   den på telefonen: `modell` är telefonens egen uppgift och bevisar inget.
-- Launcherns app-nyckel hämtas från launcherns backend när en godkänd telefon frågar och sparas aldrig i hubben.
+- En ny enhet får en egen app-nyckel och en egen läsnyckel till hubben, inte de gemensamma. App-nyckeln hämtas från
+  launcherns backend när den godkända telefonen frågar och sparas aldrig i hubben. Av läsnyckeln sparas bara SHA-256, i
+  Script Property `FEED_ENHETER` ihop med delarna ägaren valt.
+- Valet spärras i hubben, inte bara i appen: bortvalda block hämtas inte och skickas inte, och deras actions ger 403.
+  Block utan del i `FEED_DEL_` (Feed.js) skickas aldrig till en enhet med urval. Koppla från drar in båda nycklarna.
+- Enheter från före valet delar `FEED_KEY` och app-nyckeln. Ett urval byter deras läsnyckel på enheten, men den som redan
+  känner till `FEED_KEY` kan använda den tills den byts. App-nyckeln byts inte.
 - `mobil` kräver ägaren. `LAUNCHER_BUILD_KEY` kan sedan Mobilkontroll även styra uppdateringar, kopior och hämta app-nyckeln.
 - Förhandsvisningen körs i en ram med `sandbox="allow-scripts"` utan egen adress, så den når inte inloggningen.

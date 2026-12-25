@@ -21,18 +21,48 @@ function feedRateLimit_(grupp, max) {
 }
 
 /** v saknas = gamla platta formatet (bakåtkompatibelt). */
-function feedSummary_(params) {
+/** Blocken i svaret → delen de hör till (MOBIL_DELAR_ i Mobil.js). cards och alerts filtreras rad för rad. */
+var FEED_DEL_ = Object.freeze({ price: 'el', today: 'el', yesterday: 'el', month: 'el', tibber: 'el', history: 'el', prognos: 'el', hours: 'el',
+  victron: 'sol', vrm: 'sol', sol: 'sol', budget: 'ekonomi', ronny: 'ronny', matlista: 'ronny', paket: 'paket', luft: 'luft',
+  nyheter: 'nyheter', kalender: 'kalender' });
+
+/** Tar bort allt som enheten inte får. Block som inte är med i FEED_DEL_ skickas inte, så nya block är stängda tills de fått en del. */
+function feedFiltrera_(out, delar) {
+  var har = function (d) { return delar.indexOf(d) >= 0; }, ut = { v: out.v, asOf: out.asOf, stale: out.stale };
+  Object.keys(FEED_DEL_).forEach(function (k) { if (out[k] !== undefined && har(FEED_DEL_[k])) ut[k] = out[k]; });
+  if (out.nedis && (har('hemmet') || har('kameror'))) {
+    var n = Object.assign({}, out.nedis);
+    n.enheter = (n.enheter || []).filter(function (e) { return har(e.typ === 'kamera' ? 'kameror' : 'hemmet'); });
+    if (!har('hemmet')) { n.total = { w: 0, idagKwh: 0, manadKwh: 0, arKwh: 0 }; n.dagar = []; n.sedan = null; }
+    ut.nedis = n;
+  }
+  if (out.cards) ut.cards = out.cards.filter(function (c) { return har({ 'hub.price': 'el', 'hub.farm': 'el', 'hub.victron': 'sol' }[c.id]); });
+  ut.alerts = (out.alerts || []).filter(function (a) { return /^victron\./.test(a.id) && har('sol'); });
+  ut.errors = {};
+  Object.keys(out.errors || {}).forEach(function (k) { if (k === 'nedis' ? har('hemmet') || har('kameror') : har(FEED_DEL_[k])) ut.errors[k] = out.errors[k]; });
+  return ut;
+}
+
+/** delar = det som får skickas till enheten, null = allt. */
+function feedSummary_(params, delar) {
   params = params && typeof params === 'object' ? params : {};
-  if (Number(params.v) !== 1) return apiSummary_();
+  if (Number(params.v) !== 1) {
+    if (delar) throw httpError_(400, 'Enheten behöver ett nyare bygge');
+    return apiSummary_();
+  }
   var include = Array.isArray(params.include) ? params.include : [];
   var opts = {};
   ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny', 'nedis', 'paket', 'sol', 'luft', 'nyheter', 'matlista', 'kalender'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
-  var data = feedBuildV1_(opts);
+  // Det som inte får skickas hämtas inte ens.
+  if (delar) Object.keys(opts).forEach(function (k) {
+    if (k === 'nedis' ? delar.indexOf('hemmet') < 0 && delar.indexOf('kameror') < 0 : FEED_DEL_[k] && delar.indexOf(FEED_DEL_[k]) < 0) opts[k] = false;
+  });
+  var data = feedBuildV1_(opts, delar);
   if (params.since && params.since === data.version) return { notModified: true, version: data.version };
   return data;
 }
 
-function feedBuildV1_(opts) {
+function feedBuildV1_(opts, delar) {
   var tz = 'Europe/Stockholm';
   var nowPart = readNow_();
   var prices = readPart_('prices') || { today: [], tomorrow: [] };
@@ -142,6 +172,7 @@ function feedBuildV1_(opts) {
       })
     };
   }
+  if (delar) out = feedFiltrera_(out, delar);
   // Hashen tar inte med asOf, så oförändrade siffror ger samma version även när triggern har kört.
   var forHash = Object.assign({}, out); delete forHash.asOf;
   out.version = sha256Hex_(JSON.stringify(forHash)).slice(0, 12);

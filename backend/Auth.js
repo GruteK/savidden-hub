@@ -218,11 +218,22 @@ function pruneSessions_() {
   });
 }
 
-/** Launcher-feeden: kräver FEED_KEY (minst 32 tecken). Avstängd om den saknas. */
-function requireFeedKey_(given) {
+/**
+ * Launcher-feeden: kräver FEED_KEY (minst 32 tecken) eller en enhets egen nyckel (Mobil.js, FEED_ENHETER). Avstängd om
+ * FEED_KEY saknas. En enhet med urval nekas allt utom sina delar; del = delen som anropet gäller.
+ * Svarar med { hash, delar } för en enhets egen nyckel (delar null = allt), annars null.
+ */
+function requireFeedKey_(given, del) {
   var expected = prop_('FEED_KEY');
   if (!expected || expected.length < 32) throw httpError_(403, 'Feeden är avstängd');
-  if (typeof given !== 'string' || !constantTimeEquals_(given, expected)) throw httpError_(401, 'Fel nyckel');
+  if (typeof given !== 'string') throw httpError_(401, 'Fel nyckel');
+  if (constantTimeEquals_(given, expected)) return null;
+  var hash = sha256Hex_(given), alla = feedEnheter_();
+  var id = Object.keys(alla).filter(function (k) { return alla[k].h === hash; })[0];
+  if (!id) throw httpError_(401, 'Fel nyckel');
+  var delar = alla[id].d || null;
+  if (del && delar && delar.indexOf(del) < 0) throw httpError_(403, 'Synkas inte till den här enheten');
+  return { hash: hash, delar: delar };
 }
 
 function constantTimeEquals_(a, b) {

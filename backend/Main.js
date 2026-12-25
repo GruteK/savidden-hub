@@ -4,6 +4,7 @@
  * Säkerhetsprinciper:
  *  - Varje anrop utom "login" och "summary" kräver en giltig enhetsnyckel (se Auth.js).
  *  - "summary" kräver FEED_KEY och returnerar bara en liten sammanfattning.
+ *  - En enhets egen nyckel (Mobil.js) gäller i stället för FEED_KEY, men bara för de delar ägaren valt till enheten.
  *  - "jobb" kräver FEED_KEY och skriver bara rader i arket "Att göra – jobb" (Jobb.js).
  *  - "overtid" kräver FEED_KEY och skriver bara rader i fliken "Övertid – jobb" i samma ark (Jobb.js).
  *  - "recept" kräver FEED_KEY och läser/skriver bara arket "Recept" (Recept.js). FEED_RECEPT=0 stänger av.
@@ -107,9 +108,10 @@ function doPost(e) {
       return json_({ ok: true, data: login_(req.username, req.password, req.device) });
     }
     if (action === 'summary') {
-      requireFeedKey_(req.feedKey);
-      feedRateLimit_();
-      return json_({ ok: true, data: feedSummary_(req.params) });
+      var enhet = requireFeedKey_(req.feedKey);
+      // En enhet med egen nyckel har ett eget tak, så att en kompis telefon inte äter upp familjens.
+      if (enhet) feedRateLimit_('e:' + enhet.hash.slice(0, 12), feedMaxPerHour_()); else feedRateLimit_();
+      return json_({ ok: true, data: feedSummary_(req.params, enhet && enhet.delar) });
     }
     if (action === 'parkoppla') {
       // Ny telefon utan nyckel anmäler sig till Mobilkontroll (Mobil.js). Får inget tillbaka förrän ägaren godkänt den.
@@ -118,14 +120,14 @@ function doPost(e) {
     }
     if (action === 'jobb') {
       // Jobbposter från launcherns att göra-lista till arket "Att göra – jobb" (Jobb.js). Skriver bara där.
-      requireFeedKey_(req.feedKey);
+      requireFeedKey_(req.feedKey, 'jobb');
       feedRateLimit_();
       return json_({ ok: true, data: feedJobb_(req.params) });
     }
     if (action === 'overtid') {
       // Egen övertid från launchern till fliken "Övertid – jobb" (Jobb.js). Skriver bara där. Eget tak, så att
       // flödets uppdateringar inte äter upp det.
-      requireFeedKey_(req.feedKey);
+      requireFeedKey_(req.feedKey, 'jobb');
       feedRateLimit_('overtid', 60);
       return json_({ ok: true, data: feedOvertid_(req.params) });
     }
@@ -133,7 +135,7 @@ function doPost(e) {
       // Launcherns receptwidget (Niklas 2026-12-18): sparade recept i arket "Recept" (Recept.js).
       // Bara med feednyckel: webbens flik Recept skickar enhetsnyckeln och går via OWNER_ACTIONS_.recept nedan.
       // (Utan villkoret fick webben 401 "Fel nyckel" här och loggades ut direkt efter inloggningen.)
-      requireFeedKey_(req.feedKey);
+      requireFeedKey_(req.feedKey, 'recept');
       // Eget tak för recepten (inte flödets 60/h): 300 anrop i timmen, varav sökningar högst 60 (de hämtar många sidor).
       feedRateLimit_('recept', 300);
       if (req.params && req.params.op === 'sok') feedRateLimit_('receptsok', 60);
@@ -143,30 +145,30 @@ function doPost(e) {
 
     if (action === 'paket') {
       // Launcherns paketkort (Niklas 2026-12-20): spårningsnummer för hand och dölja paket (Paket.js).
-      requireFeedKey_(req.feedKey);
+      requireFeedKey_(req.feedKey, 'paket');
       feedRateLimit_('paket', 120);
       return json_({ ok: true, data: feedPaketAndra_(req.params) });
     }
     if (action === 'luftHistorik') {
       // Launcherns historikkort för luften (Niklas 2026-12-20): samma cachade Airthings-historik som webben. Bara läsning.
-      requireFeedKey_(req.feedKey);
+      requireFeedKey_(req.feedKey, 'luft');
       feedRateLimit_('luft', 120);
       return json_({ ok: true, data: apiAirthingsHistorik_(req.params) });
     }
     if (action === 'kameraBildUpp') {
       // Plattans förhandsbilder för kamerorna (Kamerabild.js). Skriver bara data/kameror/<id>.b64.
-      requireFeedKey_(req.feedKey);
+      requireFeedKey_(req.feedKey, 'kameror');
       feedRateLimit_('kamerabild', 120);
       return json_({ ok: true, data: feedKameraBildUpp_(req.params) });
     }
     if (action === 'kamera') {
       // Launcherns kamerawidget: tillfällig videoadress för en ikryssad kamera (Nedis.js, feedKamera_).
-      requireFeedKey_(req.feedKey);
+      requireFeedKey_(req.feedKey, 'kameror');
       return json_({ ok: true, data: feedKamera_(req.params) });
     }
     if (action === 'styr') {
       // Launcherns Styrning-widget (Niklas 2026-12-18): samma regler som nedisSet, bara ikryssade enheter.
-      requireFeedKey_(req.feedKey);
+      requireFeedKey_(req.feedKey, 'hemmet');
       return json_({ ok: true, data: feedStyr_(req.params) });
     }
 
