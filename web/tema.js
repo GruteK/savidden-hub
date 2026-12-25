@@ -1,5 +1,5 @@
 /* Teman för alla avdelningar (Niklas 2026-12-17): Mörk (som förut), Ljus och Dynamisk, där bakgrunden
- * pendlar mjukt mellan färger man väljer själv. Jessis tema (2026-12-25) är Dynamisk i fasta lila toner. Grafit (2026-12-25) är en ljusare mörk, efter Bonway Fordonshanterings Grafit. Väljs i menyn bredvid Avdelning (och i svepmenyn på mobilen).
+ * pendlar mjukt mellan färger man väljer själv. Jessis tema (2026-12-25) är Dynamisk i fasta lila toner. Grafit (2026-12-25) är en ljusare mörk, efter Bonway Fordonshanterings Grafit. Väljs i toppmenyn bakom prickarna (och i svepmenyn på mobilen).
  * Laddas i <head> utan defer så att rätt tema sitter innan sidan ritas (ingen blinkning).
  * Sparas i localStorage: hub:tema = mork|grafit|ljus|dyn|jessi, hub:tema:farger = ["#rrggbb", ...]. */
 (function () {
@@ -147,10 +147,12 @@
     rull.appendChild(valjare('rv'));
     rull.addEventListener('click', function (e) { e.stopPropagation(); });
     g.append(knapp, rull);
-    avd.after(g);
+    // Bakom prickarna (Niklas 2026-12-25). Sidor utan #dolda har väljaren bredvid Avdelning.
+    var dolda = document.getElementById('dolda');
+    if (dolda) dolda.prepend(g); else avd.after(g);
     function satt(ut) { g.classList.toggle('oppen', ut); knapp.setAttribute('aria-expanded', String(ut)); }
-    knapp.addEventListener('click', function (e) { e.stopPropagation(); satt(!g.classList.contains('oppen')); });
-    document.addEventListener('click', function (e) { if (!g.contains(e.target)) satt(false); });
+    knapp.addEventListener('click', function (e) { e.stopPropagation(); avd.classList.remove('oppen'); satt(!g.classList.contains('oppen')); });
+    document.addEventListener('click', function (e) { if (!g.contains(e.target)) satt(false); }, true);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') satt(false); });
     markera(tema());
   }
