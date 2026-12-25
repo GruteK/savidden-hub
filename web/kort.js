@@ -8,6 +8,7 @@
  * Staplar: flera kort på samma plats (stapel.js har sorterna och rörelsen). Dra ett kort mitt på ett annat, eller
  * välj i kugghjulet. Staplarna sparas i hub:kortval:<vy> under _staplar, platsen per kolumnantal som ett eget kort.
  * data-w gäller 4 kolumner, data-w6 (valfri) 6 kolumner, annars 1→1 och övriga ×1,5. data-layouter: valfria layouter (första = standard).
+ * data-stapel: kort på fliken med samma namn ligger i en stapel från början, tills man ändrar någon stapel.
  */
 (function () {
   'use strict';
@@ -83,7 +84,93 @@
     } catch (e) { return {}; }
   }
   function spara(vy, kol, s) { try { localStorage.setItem(nyckel(vy, kol), JSON.stringify(s)); } catch (e) { /* fullt */ } }
-  function gemensamt(vy) { try { return JSON.parse(localStorage.getItem('hub:kortval:' + vy)) || {}; } catch (e) { return {}; } }
+  function gemensamt(vy) {
+    var g;
+    try { g = JSON.parse(localStorage.getItem('hub:kortval:' + vy)) || {}; } catch (e) { g = {}; }
+    if (!g._staplar && vyer[vy]) { var std = standardStaplar(vyer[vy].rot); if (std.length) g._staplar = std; }
+    return g;
+  }
+  /** Staplarna enligt data-stapel i sidan. tagna: kort som redan ligger i en egen stapel. */
+  function standardStaplar(rot, tagna) {
+    var per = {}, ut = [];
+    Array.prototype.forEach.call(rot.querySelectorAll('.kort[data-stapel]'), function (k) {
+      var id = k.dataset.id, n = k.dataset.stapel;
+      if (tagna && tagna[id]) return;
+      if (!per[n]) ut.push(per[n] = { id: 'std-' + n, typ: 'svep', kort: [], oppna: [] });
+      per[n].kort.push(id);
+    });
+    ut = ut.filter(function (st) { return st.kort.length > 1; });
+    ut.forEach(function (st) { st.nu = st.kort[0]; });
+    return ut;
+  }
+  /**
+   * Kort har flyttat till andra flikar: ta med enhetens egna val (rubrik, visning, textstorlek, borttagna), storlekar
+   * och staplar, en gång (namn = flyttens namn). Körs före init. Platserna följer inte med, de gäller en annan sida.
+   * mal: flikarna korten ligger på nu. kallor: [{ vy, lv (sparnyckelns version), kvar: fliken finns kvar med andra kort, id: { gammalt: nytt id } }]
+   */
+  function flyttaVal(namn, mal, kallor) {
+    var FLAGGA = 'hub:kortflytt:' + namn;
+    if (localStorage.getItem(FLAGGA)) return;
+    function json(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }
+    // Läs allt först, skriv sedan
+    var las1 = kallor.map(function (q) {
+      var fore = 'hub:kort2:' + q.vy + (q.lv || '') + ':', platser = {};
+      Object.keys(localStorage).forEach(function (k) { if (k.indexOf(fore) === 0) platser[k.slice(fore.length)] = json(k); });
+      return { q: q, fore: fore, g: json('hub:kortval:' + q.vy), platser: platser };
+    });
+    function nytt(q, id) { return (q.id || {})[id] || id; }
+    var flyttade = {}, skriv = {};
+    mal.forEach(function (till) {
+      var rot = document.querySelector('.view[data-view="' + till + '"]'), finns = {}, ny = {}, staplar = [], tagna = {}, ut = {};
+      Array.prototype.forEach.call(rot.querySelectorAll('.kort'), function (k) { finns[k.dataset.id] = flyttade[k.dataset.id] = true; });
+      las1.forEach(function (x) {
+        var stId = {};
+        function har(id) { var n = nytt(x.q, id); return finns[n] ? n : null; }
+        Object.keys(x.g).forEach(function (id) { var n = id[0] !== '_' && har(id); if (n) ny[n] = x.g[id]; });
+        if (x.g._sida && !ny._sida) ny._sida = x.g._sida;
+        (x.g._staplar || []).forEach(function (st) {
+          var kort = st.kort.map(har).filter(function (id) { return id && !tagna[id]; });
+          if (kort.length < 2) return;
+          kort.forEach(function (id) { tagna[id] = true; });
+          stId[st.id] = true;
+          staplar.push({ id: st.id, typ: st.typ, kort: kort, nu: har(st.nu) || kort[0], oppna: (st.oppna || []).map(har).filter(Boolean) });
+        });
+        Object.keys(x.platser).forEach(function (kol) {
+          var s = x.platser[kol], u = ut[kol] = ut[kol] || {};
+          Object.keys(s).forEach(function (id) { var n = stId[id] ? id : har(id); if (n) u[n] = { w: s[id].w, h: s[id].h, min: s[id].min }; });
+        });
+      });
+      if (staplar.length) ny._staplar = staplar.concat(standardStaplar(rot, tagna));
+      if (Object.keys(ny).length) skriv['hub:kortval:' + till] = ny;
+      Object.keys(ut).forEach(function (kol) { skriv['hub:kort2:' + till + ':' + kol] = ut[kol]; });
+    });
+    // Flikar som finns kvar: ta bort de flyttade korten och dra ihop resten vid nästa utritning, så att det inte blir hål
+    las1.filter(function (x) { return x.q.kvar; }).forEach(function (x) {
+      Object.keys(x.platser).forEach(function (kol) {
+        var s = x.platser[kol];
+        (x.g._staplar || []).forEach(function (st) {
+          var rest = st.kort.filter(function (id) { return !flyttade[nytt(x.q, id)]; });
+          if (rest.length > 1 || !s[st.id]) return;
+          // Ett ensamt kort som blir kvar ur en stapel tar över stapelns plats
+          if (rest.length) s[rest[0]] = { x: s[st.id].x, y: s[st.id].y, w: s[st.id].w, h: (s[rest[0]] || {}).h };
+          delete s[st.id];
+        });
+        Object.keys(s).forEach(function (id) { if (flyttade[nytt(x.q, id)]) delete s[id]; });
+        s._packa = true;
+        skriv[x.fore + kol] = s;
+      });
+    });
+    try {
+      Object.keys(skriv).forEach(function (k) { localStorage.setItem(k, JSON.stringify(skriv[k])); });
+      localStorage.setItem(FLAGGA, '1');
+    } catch (e) { return; /* fullt: försök igen nästa gång */ }
+    kallor.forEach(function (q) { if (!q.kvar) rensaVal(q.vy); });
+  }
+  function rensaVal(vy) {
+    Object.keys(localStorage).forEach(function (k) {
+      if (k.indexOf('hub:kort:' + vy + ':') === 0 || k.indexOf('hub:kort2:' + vy + ':') === 0 || k === 'hub:kortval:' + vy) localStorage.removeItem(k);
+    });
+  }
   function sparaGem(vy, g) { try { localStorage.setItem('hub:kortval:' + vy, JSON.stringify(g)); } catch (e) { /* fullt */ } }
 
   /* ---------- Bygg korten ---------- */
@@ -325,7 +412,7 @@
         if (pos[st.id]) return;
         // Annat kolumnantal än där stapeln skapades: börja på första kortets plats
         c = s[st.id] || { x: (s[st.kort[0]] || {}).x, y: (s[st.kort[0]] || {}).y };
-        d = { w: standard(v, st.kort[0]).w, h: st.typ === 'rader' ? 'a' : 4 };
+        d = { w: standard(v, st.kort[0]).w, h: st.typ === 'rader' || (st.id.indexOf('std-') === 0 && standard(v, st.kort[0]).h === 'a') ? 'a' : 4 };
         id = st.id;
       } else d = standard(v, id);
       var w = Math.min(kol, c.w || d.w), h = c.h || d.h;
@@ -367,6 +454,19 @@
       }
       if (!flytt) break;
     }
+  }
+
+  /** Drar korten uppåt till första lediga rad i sina kolumner och sparar platserna. */
+  function packa(v, pos, s) {
+    var klara = [];
+    Object.keys(pos).map(function (id) { return pos[id]; }).sort(function (a, b) { return a.y - b.y || a.x - b.x; }).forEach(function (p) {
+      function krock() { return klara.some(function (q) { return overlapp(rutor(v, p), rutor(v, q)); }); }
+      while (p.y > 0) { p.y--; if (krock()) { p.y++; break; } }
+      klara.push(p);
+      if (s[p.id] && s[p.id].y != null) s[p.id].y = p.y;
+    });
+    delete s._packa;
+    spara(v.vy, v.kol, s);
   }
 
   /* ---------- Rita ut ---------- */
@@ -436,7 +536,11 @@
       v.auto[st.id] = st.kort.reduce(function (sum, id) { return sum + v.kort[id].offsetHeight + 8; }, -8);
       st.kort.forEach(function (id) { v.kort[id].style.width = ''; });
     });
-    if (!tillfallig) { pos = platser(v); knuffa(v, pos); }
+    if (!tillfallig) {
+      pos = platser(v);
+      knuffa(v, pos);
+      if (sparat._packa) packa(v, pos, sparat);
+    }
     // Effektiv rad: hopfällda kort tar bara rubrikens höjd, korten under i samma kolumner följer med
     var lista = Object.keys(pos).map(function (id) { return pos[id]; });
     lista.forEach(function (p) {
@@ -804,9 +908,7 @@
   }
 
   function aterstall(vy) {
-    Object.keys(localStorage).forEach(function (k) {
-      if (k.indexOf('hub:kort:' + vy + ':') === 0 || k.indexOf('hub:kort2:' + vy + ':') === 0 || k === 'hub:kortval:' + vy) localStorage.removeItem(k);
-    });
+    rensaVal(vy);
     layout(vy);
     onAndrad(vy);
   }
@@ -825,7 +927,7 @@
   function layoutVal(vy, id) { return (gemensamt(vy)[id] || {}).lay || ''; }
 
   window.HubKort = {
-    init: init, lagg: lagg, layout: layout, aterstall: aterstall, laggTill: laggTill, textSida: textSida, textSidaNu: textSidaNu,
+    init: init, flyttaVal: flyttaVal, lagg: lagg, layout: layout, aterstall: aterstall, laggTill: laggTill, textSida: textSida, textSidaNu: textSidaNu,
     layoutVal: layoutVal, ikon: svg,
     onAndrad: function (fn) { onAndrad = fn; },
     reduceraRorelse: function () { return reducera.matches; }

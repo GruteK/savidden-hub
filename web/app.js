@@ -88,6 +88,7 @@
     Object.keys(localStorage).filter(function (k) { return k.indexOf(LS_PREFIX) === 0; })
       .forEach(function (k) { localStorage.removeItem(k); });
     mem = null;
+    if (window.HubEkoflik) window.HubEkoflik.glom();
     clearTimeout(nowTimer); nowTimer = null;
     showLogin(true, message);
   }
@@ -180,7 +181,7 @@
   var NOW_PERIOD = 330000, nowTimer = null;
   function gotNow(now) {
     state.now = now;
-    if (state.view === 'now') renderNow();
+    if (state.view === 'el') renderNow();
     clearTimeout(nowTimer);
     var age = Date.now() - (Date.parse(now && now.version) || Date.now());
     nowTimer = setTimeout(pollNow, Math.max(60000, NOW_PERIOD - age));
@@ -473,7 +474,6 @@
     if (state.now && state.now.vrmError) chips.push(chip('chip-err', 'VRM: ' + state.now.vrmError));
     fill('now-cheapest', chips);
     renderToday(todayRow);
-    renderLast30();
   }
 
   /* Solcellskortets visningar (kugghjulet): Auto | Flöde | Nyckeltal | Staplar | Växlande */
@@ -626,7 +626,6 @@
     w('p-c1', c1); w('p-c3', c3); w('p-e3', e3, true);
     kpi('p-snitt', all.length ? ore(all.reduce(function (a, b) { return a + b; }, 0) / all.length) + ' öre' : '–', slots.length + ' prisperioder', '', null,
       { items: priceItems(slots, null), form: 'linje' });
-    renderManadspris();
   }
 
   /** Kortet Elpris hela månaden: yta per timme. Staplar och tabell visar dagssnitt, 744 timmar blir oläsligt där. */
@@ -739,10 +738,14 @@
     try {
       // Korten läggs ut först så att diagrammen vet sin storlek, sedan igen när innehållet finns (kort som följer innehållet)
       if (window.HubKort) HubKort.layout(state.view);
-      if (state.view === 'now') renderNow();
-      else if (state.view === 'prices') renderPrices();
-      else if (state.view === 'history') renderHistory();
-      else if (state.view === 'analys' && window.HubAnalys) window.HubAnalys.render(core);
+      if (state.view === 'el') {
+        renderNow(); renderPrices();
+        if (window.HubAnalys) window.HubAnalys.render(core, 'nu');
+      } else if (state.view === 'elanalys') {
+        renderManadspris(); renderLast30(); renderHistory();
+        if (window.HubAnalys) window.HubAnalys.render(core, 'analys');
+      }
+      if (window.HubEkoflik) window.HubEkoflik.render(core, state.view);
       if (state.view === 'now' && window.HubOversikt) window.HubOversikt.render(core);
       if (window.HubSmart) window.HubSmart.render(core, state.view, agareNu);
       if (window.HubLuft) window.HubLuft.render(core, state.view);
@@ -764,16 +767,27 @@
   };
 
   /* ---------- Navigering ---------- */
+  // Flikarna som gick upp i El (gamla bokmärken och sparade adresser)
+  var GAMLA_FLIKAR = { prices: 'el', history: 'elanalys', analys: 'elanalys' };
+  /** Fliken i menyn som en vy hör till: underflikar (data-under) hör till sin flik. */
+  function flikFor(vy) { var s = document.querySelector('main .view[data-view="' + vy + '"]'); return s && s.dataset.under || vy; }
   function visaFlik(vy) {
-    var b = document.querySelector('#tabs button[data-view="' + vy + '"]');
+    vy = GAMLA_FLIKAR[vy] || vy;
+    var flik = flikFor(vy), b = document.querySelector('#tabs button[data-view="' + flik + '"]');
     if (!b) return;
     state.view = vy;
     $('page-title').textContent = b.textContent.trim();
+    var under = document.querySelector('main .view[data-under="' + flik + '"]');
+    $('underflikar').hidden = !under;
+    if (under) $('underflikar').querySelectorAll('button').forEach(function (x) {
+      var har = x.dataset.lage === 'topp' ? flik : under.dataset.view;
+      x.dataset.vy = har; x.classList.toggle('active', har === vy); x.classList.toggle('aktiv', har === vy); x.setAttribute('aria-pressed', String(har === vy));
+    });
     document.querySelectorAll('#tabs button[data-view]').forEach(function (x) {
       x.classList.toggle('active', x === b); x.classList.toggle('aktiv', x === b);
     });
     document.querySelectorAll('main .view').forEach(function (v) { v.hidden = v.dataset.view !== state.view; });
-    $('history-range').hidden = vy !== 'history';
+    $('history-range').hidden = vy !== 'elanalys';
     // Fliken sparas i adressen (#smart osv.) så att F5 stannar kvar på samma sida (Niklas 2026-12-18)
     try { history.replaceState(null, '', vy === 'now' ? location.pathname + location.search : '#' + vy); } catch (e) { /* file:// m.m. */ }
     renderAll();
@@ -784,6 +798,7 @@
     var b = e.target.closest('button[data-view]');
     if (b) visaFlik(b.dataset.view);
   });
+  $('underflikar').addEventListener('click', function (e) { var b = e.target.closest('button[data-vy]'); if (b) visaFlik(b.dataset.vy); });
   $('logga').addEventListener('click', function () { visaFlik('now'); });
   (function () {
     var start = decodeURIComponent(location.hash.slice(1));
@@ -811,6 +826,11 @@
   });
 
   /* ---------- Kortsystemet (samma som Fordonshantering) ---------- */
+  // Elkorten från Översikt, Elpris, Historik och Analys ligger i El. Enhetens egna val för dem följer med, en gång.
+  HubKort.flyttaVal('elflik', ['el', 'elanalys'], [
+    { vy: 'now', lv: ':2', kvar: true }, { vy: 'prices', id: { insikt: 'insikt-pris' } },
+    { vy: 'history', id: { insikt: 'insikt-hist' } }, { vy: 'analys', id: { insikt: 'insikt-analys' } }
+  ]);
   document.querySelectorAll('main .view.rut').forEach(function (sek) { HubKort.init(sek.dataset.view, sek); });
   HubKort.onAndrad(function () { renderAll(); });
   $('ts-minus').addEventListener('click', function () { HubKort.textSida(state.view, -1); });
@@ -821,7 +841,7 @@
     if (!b) return;
     state.historyDays = Number(b.dataset.days);
     document.querySelectorAll('#history-range button').forEach(function (x) { x.classList.toggle('active', x === b); x.classList.toggle('aktiv', x === b); });
-    renderHistory();
+    renderAll();
   });
 
   /* ---------- GK Launcher: Bygg APK (bara ägaren; servern kontrollerar också) ---------- */
@@ -841,7 +861,7 @@
       agareNu = agare;
       try { localStorage.setItem('hub:agare', agare ? '1' : '0'); } catch (e) { /* fullt */ }
       visaAgareFlikar(agare);
-      var flik = document.querySelector('#tabs button[data-view="' + state.view + '"]');
+      var flik = document.querySelector('#tabs button[data-view="' + flikFor(state.view) + '"]');
       if (!agare && flik && flik.hidden) visaFlik('now');
       if (byte) renderAll();
       byggeHamta();

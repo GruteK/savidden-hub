@@ -1,4 +1,4 @@
-/* Savidden Hub – analysfliken. Räknar bara på data som redan finns lokalt i webbläsaren. */
+/* Savidden Hub – elanalyserna på fliken El och dess underflik Analys. Räknar bara på data som redan finns lokalt i webbläsaren. */
 (function () {
   'use strict';
 
@@ -426,10 +426,11 @@
   function safe(fn) { try { fn(); } catch (err) { console.warn('Analys:', err); } }
 
   window.HubAnalys = {
-    render: function (core) {
+    /** del: 'nu' = korten på fliken El, 'analys' = korten på underfliken Analys. */
+    render: function (core, del) {
       C = core;
       bind();
-      [renderDay, renderMonth, renderTrend, renderSolar, renderIsland, renderProfile, renderCalc].forEach(safe);
+      (del === 'nu' ? [renderDay, renderCalc] : [renderMonth, renderTrend, renderSolar, renderIsland, renderProfile]).forEach(safe);
     },
     // Exponeras för test
     _usageProfile: usageProfile, _hourlyPrices: hourlyPrices

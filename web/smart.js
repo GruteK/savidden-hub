@@ -687,11 +687,17 @@
     h.appendChild(g);
   }
 
+  function ritaDagManad(dag, manad) {
+    ritaForbrukning(dag, 'todayKwh', 'Räknas från effekten var femte minut sedan midnatt.');
+    ritaForbrukning(manad, 'monthKwh', 'Avslutade dagar ur arket nedis_dag plus idag.');
+  }
+  /** Samma förbrukning visas på fliken El */
+  function ritaEl() { ritaDagManad(kort('el', 'smdag'), kort('el', 'smmanad')); }
+
   function ritaFlik() {
     ritaEnheter(kort('smart', 'enheter'));
     ritaBrand(kort('smart', 'brand'));
-    ritaForbrukning(kort('smart', 'dag'), 'todayKwh', 'Räknas från effekten var femte minut sedan midnatt.');
-    ritaForbrukning(kort('smart', 'manad'), 'monthKwh', 'Avslutade dagar ur arket nedis_dag plus idag.');
+    ritaDagManad(kort('smart', 'dag'), kort('smart', 'manad'));
   }
   function feltext(h) {
     if (!fel) return;
@@ -860,7 +866,7 @@
 
   var vy = null;
   function rita() {
-    try { if (vy === 'now') ritaOversikt(); else if (vy === 'smart') ritaFlik(); } catch (e) { console.warn('Smarta hem:', e); }
+    try { if (vy === 'now') ritaOversikt(); else if (vy === 'smart') ritaFlik(); else if (vy === 'el') ritaEl(); } catch (e) { console.warn('Smarta hem:', e); }
     if (window.HubKort && vy) HubKort.layout(vy);
   }
 
@@ -882,7 +888,7 @@
       C = core; vy = v;
       if (!!agare !== agareNu) { agareNu = !!agare; }
       styrKnapp(v === 'smart' && agare);
-      if (v !== 'now' && v !== 'smart') return;
+      if (v !== 'now' && v !== 'smart' && v !== 'el') return;
       rita();
       hamta(v === 'smart' ? 60000 : 5 * 60000);
       clearInterval(timer);

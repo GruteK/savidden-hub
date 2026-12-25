@@ -34,6 +34,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* Knappar som i Fordonshantering (.knapp) */
 .knapp, .seg button, .calc select, .calc input { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--meny-kant); background: var(--yta); color: var(--text); border-radius: 10px; padding: 8px 13px; font: 600 12px Inter, sans-serif; white-space: nowrap; transition: background .15s, border-color .15s; }
+a.knapp { text-decoration: none; }
 .knapp:hover, .seg button:hover { border-color: rgb(var(--ink) / .22); color: var(--stark); }
 .knapp.prim { background: var(--text); color: var(--bg); border-color: var(--text); }
 .knapp.fara { color: var(--roda); border-color: rgba(224,145,138,.5); background: transparent; }
