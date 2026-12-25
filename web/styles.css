@@ -1393,4 +1393,23 @@ html[data-mode="mobile"] .kar-ram { width: 82%; }
 .kar-ram .smh-kambild img { animation: none; }
 .kar-ram .smh-ruta:not(.med-bild)::before { content: ""; order: -1; display: block; margin: -12px -12px 2px; aspect-ratio: 16 / 9; background: #000; border-radius: 14px 14px 0 0; }
 .kar-ram .smh-ruta-tal { display: none; }
+/* Kort med vald höjd (även i en stapel): bilden krymper till det som får plats och namnet ligger på bilden */
+.kort:not(.folj) .karusell { flex: 1 1 0; min-height: 150px; }
+.kort:not(.folj) .karusell ~ p, .kort:not(.folj) .karusell ~ .wk-fot p { display: none; }
+.kort:not(.folj) .karusell ~ .wk-fot { justify-content: flex-end; }
+.kort:not(.folj) .kar-scen { flex: 1 1 0; min-height: 0; container-type: size; align-items: center; }
+.kort:not(.folj) .kar-ram { width: min(64%, 860px, 177.78cqh); aspect-ratio: 16 / 9; }
+html[data-mode="mobile"] .kort:not(.folj) .kar-ram { width: min(82%, 177.78cqh); }
+.kort:not(.folj) .kar-ram .wk-ruta { position: relative; }
+.kort:not(.folj) .kar-ram .wk-bild { height: 100%; aspect-ratio: auto; }
+.kort:not(.folj) .kar-ram .wk-text { position: absolute; inset: auto 0 0; padding-top: 24px; background: linear-gradient(transparent, rgb(0 0 0 / .75)); color: #fff; }
+.kort:not(.folj) .kar-ram .wk-text * { color: inherit; }
+.kort:not(.folj) .kar-ram .smh-ruta { flex-direction: row; align-items: flex-end; padding: 10px 12px; }
+.kort:not(.folj) .kar-ram .smh-kambild { position: absolute; inset: 0; margin: 0; aspect-ratio: auto; }
+.kort:not(.folj) .kar-ram .smh-kambild::after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, rgb(0 0 0 / .75)); }
+.kort:not(.folj) .kar-ram .smh-kambild-tid { bottom: auto; top: 8px; }
+.kort:not(.folj) .kar-ram .smh-ruta:not(.med-bild)::before { position: absolute; inset: 0; width: auto; margin: 0; aspect-ratio: auto; }
+.kort:not(.folj) .kar-ram .smh-ruta-topp { flex: 1; align-self: flex-end; }
+.kort:not(.folj) .kar-ram .smh-ruta-topp *, .kort:not(.folj) .kar-ram .smh-kamera-knapp { color: #fff; }
+.kort:not(.folj) .kar-ram .smh-kamera-knapp { flex: none; background: rgb(0 0 0 / .45); border-color: rgb(255 255 255 / .25); }
 @media (prefers-reduced-motion: reduce) { .kar-ram .wk-ruta { transition: none; } }
