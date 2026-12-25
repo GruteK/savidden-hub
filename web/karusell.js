@@ -36,8 +36,9 @@
     function nu() { return n ? mod(Math.round(mal), n) : 0; }
 
     function rita() {
-      var bredd = poster.length ? poster[0].ram.offsetWidth : 0, kant = Math.max(0, (scen.clientWidth - bredd) / 2);
-      var syns = n >= 5 ? 2 : 1;
+      var bredd = poster.length ? poster[0].ram.offsetWidth : 0, syns = n >= 5 ? 2 : 1;
+      // I låga kort är bilderna små: då ligger de ändå kvar intill varandra
+      var kant = mellan((scen.clientWidth - bredd) / 2, 0, bredd * 0.6 * syns);
       poster.forEach(function (p, i) {
         var av = avstand(i, pos, n), a = Math.abs(av), s = p.ram.style;
         if (a >= syns + 1) { s.visibility = 'hidden'; return; }
