@@ -42,11 +42,11 @@
     stoppaDyn();
     steg = 0; satsFarger();
     if (lugn.matches) return; // reducerad rörelse: färgerna står still
-    glimma(1200);
-    tick = setInterval(function () { if (document.hidden) return; steg++; satsFarger(); glimma(0); }, BYTE_MS);
+    glimma(9000);
+    tick = setInterval(function () { if (document.hidden) return; steg++; satsFarger(); if (steg % GLIM_VAR === 0) glimma(0); }, BYTE_MS);
   }
   /* Jessis tema: färglinje och blänk på korten (Niklas 2026-12-25). Klassen sitter bara medan ljuset går, så att inget ritas om i pausen. */
-  var glimT = null, GLIM_MS = 3600;
+  var glimT = null, GLIM_MS = 6600, GLIM_VAR = 7; // ungefär en gång i minuten
   function glimma(om) {
     clearTimeout(glimT); rot.classList.remove('glimmer');
     if (tema() !== 'jessi') return;
