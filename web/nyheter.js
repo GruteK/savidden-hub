@@ -12,7 +12,7 @@
   try { data = JSON.parse(localStorage.getItem(NYCKEL) || 'null'); } catch (e) { data = null; }
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function kort() { return document.querySelector('[data-view="now"] > .kort[data-id="nyheter"] .nyh'); }
+  function kort() { return document.querySelector('[data-view="now"] .kort[data-id="nyheter"] .nyh'); }
   function vald(h) { var k = h && h.closest('.kort'); return (k && k.dataset.vald || '').toLowerCase(); }
   function tid(t) {
     if (!t) return '';

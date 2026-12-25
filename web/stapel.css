@@ -1,0 +1,65 @@
+/* Savidden Hub – staplade kort (stapel.js). Egen fil så att Mobil administration (gk-admin) kan ladda samma. */
+main { overflow-x: clip; }
+.stapel { position: absolute; transition: left .35s cubic-bezier(.2,.8,.2,1), top .35s cubic-bezier(.2,.8,.2,1), width .35s cubic-bezier(.2,.8,.2,1), height .35s cubic-bezier(.2,.8,.2,1); }
+.stapel.ror { z-index: 20; }
+.stapel.flyttas, .stapel.andras { z-index: 30; transition: none; }
+.stapel-scen { position: absolute; inset: 0 0 26px; }
+.stapel .kort { position: absolute; left: var(--kv, 0); right: var(--kh, 0); top: 0; bottom: 0; transition: none; animation: none; }
+.stapel .kort > .kort-horn { display: none; }
+.stapel .kort-inne { touch-action: pan-y; overscroll-behavior-x: contain; }
+.stapel:is([data-typ="svep"], [data-typ="trumma"]).ror .stapel-scen { overflow: hidden; border-radius: 14px; }
+.stapel.ror .kort { will-change: transform; }
+/* Kortlek och karusell: korten är genomskinliga och det som ligger under är suddigt, som i launchern */
+.stapel:is([data-typ="kortlek"], [data-typ="karusell"]) .kort { background: color-mix(in srgb, var(--meny) 74%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
+.stapel:is([data-typ="kortlek"], [data-typ="karusell"]) .stapel-scen { cursor: pointer; }
+.stapel:is([data-typ="kortlek"], [data-typ="karusell"]) .kort { cursor: auto; }
+
+/* Pilar och prickar */
+.stapel-fot { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; display: flex; align-items: center; justify-content: center; }
+.stapel-prick, .stapel-pil { all: unset; cursor: pointer; display: grid; place-items: center; height: 26px; }
+.stapel-prick { width: 16px; }
+.stapel-prick::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: rgb(var(--ink) / .25); transition: width .2s, height .2s, background .2s; }
+.stapel-prick:hover::before { background: rgb(var(--ink) / .5); }
+.stapel-prick.aktiv { width: 24px; } .stapel-prick.aktiv::before { width: 16px; background: rgb(var(--ink) / .7); }
+.stapel-pil { width: 30px; color: var(--dov); opacity: .6; transition: opacity .2s, color .15s; }
+.stapel-pil svg { width: 15px; height: 15px; }
+.stapel:hover .stapel-pil { opacity: 1; } .stapel-pil:hover { color: var(--stark); }
+.stapel-prick:focus-visible, .stapel-pil:focus-visible { outline: 2px solid rgb(var(--ink) / .5); outline-offset: -3px; border-radius: 8px; }
+/* Trumman: strecken står i högerkanten */
+.stapel[data-typ="trumma"] .stapel-scen { inset: 0 24px 0 0; }
+.stapel[data-typ="trumma"] .stapel-fot { left: auto; top: 0; width: 24px; height: auto; flex-direction: column; touch-action: none; cursor: grab; }
+.stapel[data-typ="trumma"] :is(.stapel-prick, .stapel-pil) { width: 24px; height: 14px; }
+.stapel[data-typ="trumma"] .stapel-pil { height: 24px; }
+.stapel[data-typ="trumma"] .stapel-prick::before { width: 4px; height: 6px; }
+.stapel[data-typ="trumma"] .stapel-prick.aktiv { height: 22px; } .stapel[data-typ="trumma"] .stapel-prick.aktiv::before { width: 4px; height: 16px; }
+/* Hopfälld stapel: bara rubriken på kortet som är framme */
+.stapel.ihop .stapel-fot { display: none; }
+.stapel.ihop .stapel-scen { inset: 0; }
+
+/* Namnrader */
+.stapel[data-typ="rader"] .stapel-scen { inset: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-width: none; border-radius: 14px; }
+.stapel[data-typ="rader"] .stapel-fot { display: none; }
+.stapel[data-typ="rader"] .kort { position: relative; left: auto; right: auto; top: auto; bottom: auto; flex: 0 0 auto; box-shadow: inset 0 1px 0 rgb(var(--ink) / .04); }
+.stapel[data-typ="rader"].fast .kort:not(.ihop) { flex: 1 1 0; min-height: 150px; }
+.stapel[data-typ="rader"] .kort-huv { cursor: pointer; }
+
+/* När ett kort hålls mitt över ett annat */
+.stapla-mal { outline: 2px solid rgb(var(--ink) / .6); outline-offset: 3px; border-radius: 14px; }
+.flyttas.staplas { opacity: .7; transform: scale(.92); }
+.stapla-tips { position: absolute; z-index: 31; transform: translate(-50%, -50%); pointer-events: none; padding: 9px 14px; border-radius: 999px; background: var(--meny); border: 1px solid rgb(var(--ink) / .3); box-shadow: 0 10px 30px rgba(0,0,0,.5); color: var(--stark); font: 600 12px Inter, sans-serif; white-space: nowrap; }
+
+/* Val av sort, ordning i stapeln */
+.kp-sorter { display: flex; flex-direction: column; gap: 8px; }
+.kp-sort { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--meny-kant); border-radius: 14px; background: rgb(var(--ink) / .03); color: var(--text); text-align: left; cursor: pointer; font: 500 13px Inter, sans-serif; }
+.kp-sort:hover { border-color: rgb(var(--ink) / .3); } .kp-sort.aktiv { border-color: rgb(var(--ink) / .5); }
+.kp-sort svg { flex: none; width: 24px; height: 24px; color: var(--stark); }
+.kp-sort b { display: block; font-weight: 600; color: var(--stark); } .kp-sort small { color: var(--dov); font-size: 12px; }
+.kp-val button.med-ikon { display: inline-flex; align-items: center; gap: 7px; } .kp-val button.med-ikon svg { width: 15px; height: 15px; }
+.kp-del { margin: 12px 0 2px; padding-top: 14px; border-top: 1px solid var(--meny-kant); font: 600 13px Inter, sans-serif; color: var(--stark); }
+.kp-ordning { display: flex; flex-direction: column; gap: 6px; }
+.kp-ordning > div { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 12px; border: 1px solid var(--meny-kant); border-radius: 12px; }
+.kp-ordning span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.kp-ordning button { border: 0; background: none; color: var(--dov); cursor: pointer; padding: 7px 9px; border-radius: 9px; font: 600 12px Inter, sans-serif; display: grid; place-items: center; }
+.kp-ordning button:hover:not(:disabled) { color: var(--stark); background: rgb(var(--ink) / .07); } .kp-ordning button:disabled { opacity: .3; cursor: default; }
+.kp-ordning button svg { width: 15px; height: 15px; } .kp-ordning .upp svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .stapel, .stapel-prick::before { transition: none; } }

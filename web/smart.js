@@ -23,7 +23,7 @@
   var agareNu = false;
   function styrbar(d) { return agareNu && d.controllable; }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function kort(vy, id) { return document.querySelector('[data-view="' + vy + '"] > .kort[data-id="' + id + '"] .smh'); }
+  function kort(vy, id) { return document.querySelector('[data-view="' + vy + '"] .kort[data-id="' + id + '"] .smh'); }
   function storlek(h) { var k = h && h.closest('.kort'); return k ? k.dataset.storlek : ''; }
   function tal(v, dec) { return v.toLocaleString('sv-SE', { maximumFractionDigits: dec }); }
   function klock(ms) { return new Date(ms).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }); }

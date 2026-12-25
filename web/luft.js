@@ -23,7 +23,7 @@
   var BETYG = { good: 'Bra', fair: 'Godtagbart', poor: 'Dåligt' };
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function kort() { return document.querySelector('[data-view="smart"] > .kort[data-id="luft"] .smh'); }
+  function kort() { return document.querySelector('[data-view="smart"] .kort[data-id="luft"] .smh'); }
   function vald(h) { var k = h && h.closest('.kort'); return (k && k.dataset.vald || '').toLowerCase(); }
   function tal(v, dec) { return v.toLocaleString('sv-SE', { maximumFractionDigits: dec, minimumFractionDigits: dec }); }
   function betyg(m, v) {
