@@ -38,6 +38,7 @@
     varme: '<path d="M5 20V8a2 2 0 0 1 4 0v12M10 20V8a2 2 0 0 1 4 0v12M15 20V8a2 2 0 0 1 4 0v12M3 20h18M7 4c0-1 1-1 1-2M12 4c0-1 1-1 1-2M17 4c0-1 1-1 1-2"/>',
     spela: '<path d="M7 4v16l13-8z"/>',
     tidning: '<path d="M4 5h13v13a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2zM17 9h3v9a2 2 0 0 1-4 0M7 9h7M7 13h7M7 16h4"/>',
+    ut: '<rect x="3" y="9" width="12" height="12" rx="2"/><path d="M13 3h8v8M21 3l-9 9"/>',
     pil: '<path d="m6 9 6 6 6-6"/>'
   };
   function svg(namn) {
@@ -135,6 +136,7 @@
     var hv = document.createElement('div');
     hv.className = 'kort-huv';
     hv.innerHTML = '<span class="kort-ik">' + svg(k.dataset.ikon) + '</span><span class="kort-rub"></span><span class="kort-info"></span>' +
+      '<button type="button" class="kort-ut" title="Ta ut ur stapeln" aria-label="Ta ut ur stapeln">' + svg('ut') + '</button>' +
       '<button type="button" class="kort-min" title="Fäll ihop">' + svg('pil') + '</button>' +
       '<button type="button" class="kort-kugg" title="Inställningar för kortet">' + svg('kugg') + '</button>';
     if (h2) {
@@ -166,6 +168,12 @@
       spara(v.vy, v.kol, s);
       layout(v.vy);
       onAndrad(v.vy);
+    });
+    // Syns bara på kort i en stapel (stapel.css)
+    hv.querySelector('.kort-ut').addEventListener('click', function (e) {
+      e.stopPropagation();
+      var st = v.st.av[k.dataset.id];
+      if (st) { taUr(v, st.id, k.dataset.id); visaKort(k); }
     });
     hv.querySelector('.kort-kugg').addEventListener('click', function (e) { e.stopPropagation(); panel(v.vy, k.dataset.id); });
     // I namnrader öppnar ett tryck på hela raden kortet
@@ -270,6 +278,12 @@
       if (sist && p) { var k = s[sist] = s[sist] || {}; k.x = p.x; k.y = p.y; k.w = p.w; }
       delete s[sid];
     });
+  }
+  /** Skrollar fram ett kort som just har tagits ut och ramar in det en kort stund. */
+  function visaKort(k) {
+    k.classList.add('nyss-ute');
+    setTimeout(function () { k.scrollIntoView({ block: 'nearest', behavior: reducera.matches ? 'auto' : 'smooth' }); }, 380);
+    setTimeout(function () { k.classList.remove('nyss-ute'); }, 2200);
   }
   /** Ramarna i sidan följer de sparade staplarna. Korten flyttas bara när de går in i eller ur en stapel. */
   function synkRamar(v, g) {
@@ -476,7 +490,7 @@
 
   /* ---------- Flytta och ändra storlek ---------- */
   function dra(v) {
-    var akt = null, hall = null;
+    var akt = null, hall = null, namnDrag = false;
     function cell(px, py) {
       var x = Math.round(px / (v.colW + GAP)), y = 0, t = 0;
       // närmaste rad utifrån radernas lägen när dragningen började
@@ -577,8 +591,42 @@
       layout(v.vy);
       onAndrad(v.vy);
     }
+    /** Dra i ett korts namn på raden ovanför stapeln: kortet följer med ut och går att släppa var som helst. */
+    function draNamn(e, knapp) {
+      var ram = knapp.closest('.stapel'), st = v.st.lista.filter(function (x) { return x.id === ram.dataset.id; })[0];
+      var id = st && st.kort[Array.prototype.indexOf.call(knapp.parentNode.children, knapp)];
+      if (!id) return;
+      var pek = e.pointerType !== 'mouse', x0 = e.clientX, y0 = e.clientY, lyft = !pek, vanta = 0;
+      function ut(ev) {
+        sluta();
+        taUr(v, st.id, id);
+        start(ev, v.kort[id]);
+        akt.dx = 60; akt.dy = 24;
+        flytta(ev);
+      }
+      function ror(ev) {
+        if (ev.pointerId !== e.pointerId) return;
+        var langd = Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0);
+        if (!lyft) { if (langd > 10) sluta(); return; }
+        if (langd > 10) { ev.preventDefault(); ut(ev); }
+      }
+      function sluta() {
+        clearTimeout(vanta);
+        knapp.classList.remove('lyft');
+        namnDrag = false;
+        document.removeEventListener('pointermove', ror);
+        document.removeEventListener('pointerup', sluta);
+        document.removeEventListener('pointercancel', sluta);
+      }
+      if (pek) vanta = setTimeout(function () { lyft = namnDrag = true; knapp.classList.add('lyft'); }, 450);
+      document.addEventListener('pointermove', ror);
+      document.addEventListener('pointerup', sluta);
+      document.addEventListener('pointercancel', sluta);
+    }
     v.rot.addEventListener('pointerdown', function (e) {
       if (e.button !== 0) return;
+      var namn = e.target.closest('.stapel-namn');
+      if (namn) { draNamn(e, namn); return; }
       var horn = e.target.closest('.kort-horn'), huv = e.target.closest('.kort-huv, .stapel-rad');
       if (!horn && (!huv || e.target.closest('button'))) return;
       var k = e.target.closest('.stapel') || e.target.closest('.kort');
@@ -596,7 +644,7 @@
       e.preventDefault();
       start(e, k, horn && horn.dataset.horn);
     });
-    v.rot.addEventListener('touchmove', function (e) { if (akt) e.preventDefault(); }, { passive: false });
+    v.rot.addEventListener('touchmove', function (e) { if (akt || namnDrag) e.preventDefault(); }, { passive: false });
     document.addEventListener('pointermove', flytta);
     document.addEventListener('pointerup', slut);
     document.addEventListener('pointercancel', slut);
@@ -683,6 +731,12 @@
       if (!st) { kids.push(rad('Textstorlek', ts)); var med = staplaMed(); if (med) kids.push(med); }
       var fot = document.createElement('div');
       fot.className = 'kp-fot';
+      if (st) {
+        var ut = document.createElement('button');
+        ut.type = 'button'; ut.className = 'knapp'; ut.textContent = 'Ta ut ur stapeln';
+        ut.addEventListener('click', function () { stang(); taUr(v, st.id, id); visaKort(k); });
+        fot.appendChild(ut);
+      }
       fot.appendChild(bort);
       kids.push(fot);
       ruta.replaceChildren.apply(ruta, kids);

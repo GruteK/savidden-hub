@@ -30,6 +30,14 @@ html[data-tema="grafit"] .stapel-rad { --meny: #26272a; } /* mörkare än korten
 .stapel-pil svg { width: 15px; height: 15px; }
 .stapel-pil:hover { color: var(--stark); }
 .stapel-namn:focus-visible, .stapel-pil:focus-visible { outline: 2px solid rgb(var(--ink) / .5); outline-offset: -4px; border-radius: 14px; }
+.stapel-namn { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.stapel-namn.lyft { color: var(--stark); background: rgb(var(--ink) / .1); border-radius: 14px; }
+/* Ta ut kortet ur stapeln: knapp i rubriken, bara på kort som ligger i en stapel */
+.kort-ut { all: unset; display: none; cursor: pointer; width: 24px; height: 24px; place-items: center; color: var(--dov); transition: color .15s; }
+.kort-ut svg { width: 16px; height: 16px; }
+.stapel .kort-ut { display: grid; flex: none; } .kort-ut:hover { color: var(--stark); }
+.kort-ut:focus-visible { outline: 2px solid rgb(var(--ink) / .5); outline-offset: 1px; border-radius: 6px; }
+.kort.nyss-ute { outline: 2px solid rgb(var(--ink) / .5); outline-offset: 3px; }
 /* Hopfälld stapel: bara rubriken på kortet som är framme */
 .stapel.ihop .stapel-rad { display: none; }
 .stapel.ihop .stapel-scen { inset: 0; }
