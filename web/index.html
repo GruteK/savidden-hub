@@ -10,32 +10,33 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=82">
-  <link rel="stylesheet" href="stapel.css?v=82">
-  <script src="tema.js?v=82"></script>
-  <script src="logga.js?v=82" defer></script>
-  <script src="config.js?v=82"></script>
-  <script src="diagram.js?v=82" defer></script>
-  <script src="visning.js?v=82" defer></script>
-  <script src="stapel.js?v=82" defer></script>
-  <script src="kort.js?v=82" defer></script>
-  <script src="analys.js?v=82" defer></script>
-  <script src="oversikt.js?v=82" defer></script>
-  <script src="kamfolj.js?v=82" defer></script>
-  <script src="smart.js?v=82" defer></script>
-  <script src="luft.js?v=82" defer></script>
-  <script src="webbkam.js?v=82" defer></script>
-  <script src="nyheter.js?v=82" defer></script>
-  <script src="regler.js?v=82" defer></script>
-  <script src="mobil.js?v=82" defer></script>
-  <script src="recept.js?v=82" defer></script>
-  <script src="ekokort.js?v=82" defer></script>
-  <script src="ekoflik.js?v=82" defer></script>
-  <script src="insikt.js?v=82" defer></script>
-  <script src="admin.js?v=82" defer></script>
-  <script src="svepmeny.js?v=82" defer></script>
-  <script src="avdelningar.js?v=82" defer></script>
-  <script src="app.js?v=82" defer></script>
+  <link rel="stylesheet" href="styles.css?v=83">
+  <link rel="stylesheet" href="stapel.css?v=83">
+  <script src="tema.js?v=83"></script>
+  <script src="logga.js?v=83" defer></script>
+  <script src="config.js?v=83"></script>
+  <script src="diagram.js?v=83" defer></script>
+  <script src="visning.js?v=83" defer></script>
+  <script src="stapel.js?v=83" defer></script>
+  <script src="kort.js?v=83" defer></script>
+  <script src="analys.js?v=83" defer></script>
+  <script src="oversikt.js?v=83" defer></script>
+  <script src="kamfolj.js?v=83" defer></script>
+  <script src="smart.js?v=83" defer></script>
+  <script src="luft.js?v=83" defer></script>
+  <script src="karusell.js?v=83" defer></script>
+  <script src="webbkam.js?v=83" defer></script>
+  <script src="nyheter.js?v=83" defer></script>
+  <script src="regler.js?v=83" defer></script>
+  <script src="mobil.js?v=83" defer></script>
+  <script src="recept.js?v=83" defer></script>
+  <script src="ekokort.js?v=83" defer></script>
+  <script src="ekoflik.js?v=83" defer></script>
+  <script src="insikt.js?v=83" defer></script>
+  <script src="admin.js?v=83" defer></script>
+  <script src="svepmeny.js?v=83" defer></script>
+  <script src="avdelningar.js?v=83" defer></script>
+  <script src="app.js?v=83" defer></script>
 </head>
 <body>
   <header class="menyrad" id="side" hidden>
@@ -263,7 +264,7 @@
 
     <section data-view="smart" class="view rut" hidden data-lv="3">
       <article class="kort" data-id="enheter" data-layouter="Rutor|Stora reglage|Små reglage|Lista" data-w="4" data-w6="6" data-h="a" data-ikon="lampa"><h2>Enheter <small>Smart Life</small></h2><div class="smh"></div></article>
-      <article class="kort" data-id="kameror" data-layouter="Rutor|Lista" data-w="4" data-w6="6" data-h="a" data-ikon="kamera"><h2>Kameror <small>hemma</small></h2><div class="smh"></div></article>
+      <article class="kort" data-id="kameror" data-layouter="Rutor|Karusell|Lista" data-w="4" data-w6="6" data-h="a" data-ikon="kamera"><h2>Kameror <small>hemma</small></h2><div class="smh"></div></article>
       <article class="kort" data-id="brand" data-layouter="Lista|Rutor|Nyckeltal" data-w="2" data-w6="3" data-h="a" data-ikon="brand"><h2>Brandvarnare <small>Smart Life</small></h2><div class="smh"></div></article>
       <article class="kort" data-id="luft" data-layouter="Rutor|Lista|Nyckeltal" data-w="4" data-w6="6" data-h="a" data-ikon="sensor"><h2>Luftkvalitet <small>Airthings</small></h2><div class="smh"></div></article>
       <article class="kort" data-id="dag" data-layouter="Staplar|Ring|Nyckeltal|Tabell|Växlande" data-w="2" data-w6="3" data-h="a" data-ikon="blixt"><h2>Dagens förbrukning <small>mätta enheter</small></h2><div class="smh"></div></article>
@@ -271,8 +272,8 @@
     </section>
     <!-- Egen flik (Niklas 2026-12-25). De egna kamerorna finns även på Smarta hem. -->
     <section data-view="kameror" class="view rut" hidden>
-      <article class="kort" data-id="egna" data-layouter="Rutor|Lista" data-w="4" data-w6="6" data-h="a" data-ikon="kamera"><h2>Kameror <small>hemma</small></h2><div class="smh"></div></article>
-      <article class="kort" data-id="webbkam" data-layouter="Rutor|Stora bilder" data-w="4" data-w6="6" data-h="a" data-ikon="kamera"><h2>Andra kameror <small>från andra ställen</small></h2><div class="smh"></div></article>
+      <article class="kort" data-id="egna" data-layouter="Karusell|Rutor|Lista" data-w="4" data-w6="6" data-h="a" data-ikon="kamera"><h2>Kameror <small>hemma</small></h2><div class="smh"></div></article>
+      <article class="kort" data-id="webbkam" data-layouter="Karusell|Rutor|Stora bilder" data-w="4" data-w6="6" data-h="a" data-ikon="kamera"><h2>Andra kameror <small>från andra ställen</small></h2><div class="smh"></div></article>
     </section>
     <section data-view="recept" class="view rut" hidden>
       <article class="kort" data-id="rsok" data-w="4" data-w6="6" data-h="a" data-ikon="lista"><h2>Har hemma <small>sök recept på ICA, Arla, Köket, 56kilo m.fl.</small></h2><div class="rc"></div></article>

@@ -1233,7 +1233,7 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .luft-hist-info { font-size: .8rem; color: var(--dov); font-variant-numeric: tabular-nums; min-height: 1.2em; }
 
 /* Smarta hem: förhandsbild på kamerarutan (plattan laddar upp var 10:e minut) */
-.smh-ruta.med-bild { padding-top: 0; }
+.smh-ruta.med-bild, html[data-mode="mobile"] .smh-ruta.med-bild { padding-top: 0; }
 .smh-kambild { position: relative; margin: 0 -12px 2px; aspect-ratio: 16 / 9; overflow: hidden; background: #000; border-radius: 14px 14px 0 0; }
 .smh-kambild img { display: block; width: 100%; height: 100%; object-fit: cover; animation: smh-bild-in .6s ease both; }
 .smh-kambild-tid { position: absolute; left: 8px; bottom: 7px; padding: 2px 8px; border-radius: 999px; background: rgb(0 0 0 / .6); color: #fff; font-size: .7rem; font-weight: 600; backdrop-filter: blur(4px); }
@@ -1377,3 +1377,22 @@ html:not([data-mode="tablet"], [data-mode="mobile"]) #side .meny .sida.hoger .av
 .smh-rutor.breda { grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); }
 /* Med fliken Kameror behöver menyn bli tätare på smala fönster */
 @media (max-width: 980px) { html:not([data-mode="tablet"], [data-mode="mobile"]) body:has(#tab-kameror) .meny .mv { font-size: 9.5px; letter-spacing: 0; } html:not([data-mode="tablet"], [data-mode="mobile"]) body:has(#tab-kameror) #tabs > * + *::before { margin: 0 3px; } }
+
+/* Karusellen för kamerorna (karusell.js). Raden med pilar och namn är samma som ovanför staplade kort (stapel.css) */
+.karusell { display: flex; flex-direction: column; gap: 12px; min-width: 0; outline: none; border-radius: 17px; }
+.karusell:focus-visible { outline: 2px solid rgb(var(--ink) / .5); outline-offset: 4px; }
+.karusell .stapel-rad { position: relative; flex: none; cursor: auto; box-shadow: none; }
+.karusell .stapel-rad[hidden] { display: none; }
+.kar-scen { display: grid; justify-items: center; align-items: stretch; overflow: hidden; border-radius: 14px; touch-action: pan-y; overscroll-behavior-x: contain; user-select: none; -webkit-user-select: none; cursor: grab; }
+.karusell.ror .kar-scen { cursor: grabbing; }
+.kar-ram { grid-area: 1 / 1; width: min(64%, 860px); display: flex; min-width: 0; }
+.karusell.ror .kar-ram { will-change: transform; }
+html[data-mode="mobile"] .kar-ram { width: 82%; }
+.kar-ram > * { flex: 1; min-width: 0; }
+.kar-ram .wk-ruta, .kar-ram .smh-ruta { background: var(--meny); cursor: inherit; animation: none; transition: border-color .2s; }
+.kar-ram.fram .wk-ruta, .kar-ram.fram .smh-kambild.klickbar { cursor: pointer; }
+.kar-ram img { pointer-events: none; -webkit-user-drag: none; }
+.kar-ram .smh-kambild img { animation: none; }
+.kar-ram .smh-ruta:not(.med-bild)::before { content: ""; order: -1; display: block; margin: -12px -12px 2px; aspect-ratio: 16 / 9; background: #000; border-radius: 14px 14px 0 0; }
+.kar-ram .smh-ruta-tal { display: none; }
+@media (prefers-reduced-motion: reduce) { .kar-ram .wk-ruta { transition: none; } }
