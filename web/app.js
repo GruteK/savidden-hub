@@ -779,9 +779,10 @@
     state.view = vy;
     $('page-title').textContent = b.textContent.trim();
     var under = document.querySelector('main .view[data-under="' + flik + '"]');
-    $('underflikar').hidden = !under;
+    $('underflikar').hidden = !under || ('agare' in under.dataset && !agareNu);
     if (under) $('underflikar').querySelectorAll('button').forEach(function (x) {
-      var har = x.dataset.lage === 'topp' ? flik : under.dataset.view;
+      var topp = x.dataset.lage === 'topp', har = topp ? flik : under.dataset.view;
+      if (!topp) x.textContent = under.dataset.namn || 'Analys';
       x.dataset.vy = har; x.classList.toggle('active', har === vy); x.classList.toggle('aktiv', har === vy); x.setAttribute('aria-pressed', String(har === vy));
     });
     document.querySelectorAll('#tabs button[data-view]').forEach(function (x) {
@@ -852,7 +853,9 @@
   function visaAgareFlikar(agare) {
     $('tab-launcher').hidden = !agare;
     $('tab-installningar').hidden = !agare;
-    $('tab-regler').hidden = !agare;
+    // Underflikar bara för ägaren (Automation på Smarta hem)
+    var under = document.querySelector('main .view[data-under="' + flikFor(state.view) + '"][data-agare]');
+    if (under) $('underflikar').hidden = !agare;
     document.querySelectorAll('.owner-only').forEach(function (x) { x.hidden = !agare; });
   }
   if (state.token && localStorage.getItem('hub:agare') === '1') { agareNu = true; visaAgareFlikar(true); }
@@ -864,6 +867,7 @@
       visaAgareFlikar(agare);
       var flik = document.querySelector('#tabs button[data-view="' + flikFor(state.view) + '"]');
       if (!agare && flik && flik.hidden) visaFlik('now');
+      else if (!agare && document.querySelector('main .view[data-view="' + state.view + '"][data-agare]')) visaFlik(flikFor(state.view));
       if (byte) renderAll();
       byggeHamta();
     }).catch(function () {});

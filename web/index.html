@@ -10,32 +10,32 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=80">
-  <link rel="stylesheet" href="stapel.css?v=80">
-  <script src="tema.js?v=80"></script>
-  <script src="logga.js?v=80" defer></script>
-  <script src="config.js?v=80"></script>
-  <script src="diagram.js?v=80" defer></script>
-  <script src="visning.js?v=80" defer></script>
-  <script src="stapel.js?v=80" defer></script>
-  <script src="kort.js?v=80" defer></script>
-  <script src="analys.js?v=80" defer></script>
-  <script src="oversikt.js?v=80" defer></script>
-  <script src="kamfolj.js?v=80" defer></script>
-  <script src="smart.js?v=80" defer></script>
-  <script src="luft.js?v=80" defer></script>
-  <script src="webbkam.js?v=80" defer></script>
-  <script src="nyheter.js?v=80" defer></script>
-  <script src="regler.js?v=80" defer></script>
-  <script src="mobil.js?v=80" defer></script>
-  <script src="recept.js?v=80" defer></script>
-  <script src="ekokort.js?v=80" defer></script>
-  <script src="ekoflik.js?v=80" defer></script>
-  <script src="insikt.js?v=80" defer></script>
-  <script src="admin.js?v=80" defer></script>
-  <script src="svepmeny.js?v=80" defer></script>
-  <script src="avdelningar.js?v=80" defer></script>
-  <script src="app.js?v=80" defer></script>
+  <link rel="stylesheet" href="styles.css?v=81">
+  <link rel="stylesheet" href="stapel.css?v=81">
+  <script src="tema.js?v=81"></script>
+  <script src="logga.js?v=81" defer></script>
+  <script src="config.js?v=81"></script>
+  <script src="diagram.js?v=81" defer></script>
+  <script src="visning.js?v=81" defer></script>
+  <script src="stapel.js?v=81" defer></script>
+  <script src="kort.js?v=81" defer></script>
+  <script src="analys.js?v=81" defer></script>
+  <script src="oversikt.js?v=81" defer></script>
+  <script src="kamfolj.js?v=81" defer></script>
+  <script src="smart.js?v=81" defer></script>
+  <script src="luft.js?v=81" defer></script>
+  <script src="webbkam.js?v=81" defer></script>
+  <script src="nyheter.js?v=81" defer></script>
+  <script src="regler.js?v=81" defer></script>
+  <script src="mobil.js?v=81" defer></script>
+  <script src="recept.js?v=81" defer></script>
+  <script src="ekokort.js?v=81" defer></script>
+  <script src="ekoflik.js?v=81" defer></script>
+  <script src="insikt.js?v=81" defer></script>
+  <script src="admin.js?v=81" defer></script>
+  <script src="svepmeny.js?v=81" defer></script>
+  <script src="avdelningar.js?v=81" defer></script>
+  <script src="app.js?v=81" defer></script>
 </head>
 <body>
   <header class="menyrad" id="side" hidden>
@@ -47,7 +47,6 @@
         <button type="button" class="mv" data-view="ekonomi"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/></svg><span>Ekonomi</span></button>
         <button type="button" class="mv" data-view="smart" id="tab-smart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/></svg><span>Smarta hem</span></button>
         <button type="button" class="mv" data-view="recept" id="tab-recept"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 13.9A4 4 0 0 1 7.5 6a5 5 0 0 1 9 0A4 4 0 0 1 18 13.9V20H6z"/><path d="M6 17h12"/></svg><span>Recept</span></button>
-        <button type="button" class="mv" data-view="regler" id="tab-regler" title="Automation" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Automation</span></button>
         <button type="button" class="mv" data-view="launcher" id="tab-launcher" title="Mobilkontroll" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg><span>Mobilkontroll</span></button>
         <button type="button" class="mv" data-view="installningar" id="tab-installningar" title="Inställningar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Inställningar</span></button>
       </div>
@@ -124,7 +123,7 @@
 
     <!-- Allt om el och sol (Niklas 2026-12-25: den enda fliken med elsaker), med underfliken Analys. Kort med samma data-stapel
          ligger staplade från början (kort.js). Smarta hem-förbrukningen finns både här och på fliken Smarta hem.
-         data-under: underflik till den fliken. -->
+         data-under: underflik till den fliken, data-namn: knappens text (annars Analys), data-agare: bara ägaren. -->
     <section data-view="el" class="view rut" hidden>
       <article class="kort" data-id="pris" data-w="1" data-w6="1" data-h="1" data-ikon="blixt" data-layouter="Auto|Nyckeltal|Linje|Staplar|Insikt|Växlande|Mätare|Topplista"><h2>Elpris nu</h2><div class="kpi" id="kpi-pris"></div></article>
       <article class="kort" data-id="kostnad" data-w="1" data-w6="1" data-h="1" data-ikon="plånbok" data-layouter="Auto|Nyckeltal|Linje|Staplar|Insikt|Växlande|Mätare|Topplista"><h2>Kostnad idag <small>gården</small></h2><div class="kpi" id="kpi-kostnad"></div></article>
@@ -274,7 +273,7 @@
       <article class="kort" data-id="rsok" data-w="4" data-w6="6" data-h="a" data-ikon="lista"><h2>Har hemma <small>sök recept på ICA, Arla, Köket, 56kilo m.fl.</small></h2><div class="rc"></div></article>
       <article class="kort" data-id="rsparade" data-w="4" data-w6="6" data-h="a" data-ikon="lista"><h2>Sparade recept <small>samma som i launchern</small></h2><div class="rc"></div></article>
     </section>
-    <section data-view="regler" class="view rut" hidden>
+    <section data-view="regler" data-under="smart" data-namn="Automation" data-agare class="view rut" hidden>
       <article class="kort" data-id="regler" data-w="4" data-w6="4" data-h="a" data-ikon="lista"><h2>Regler <small>om det här, gör det där</small></h2><div class="rg"></div></article>
       <article class="kort" data-id="rlogg" data-w="2" data-w6="2" data-h="a" data-ikon="klocka"><h2>Senaste händelser</h2><div class="rg"></div></article>
       <article class="kort" data-id="grupper" data-w="4" data-w6="4" data-h="a" data-ikon="lista"><h2>Grupper <small>egna grupper av enheter</small></h2><div class="rg"></div></article>

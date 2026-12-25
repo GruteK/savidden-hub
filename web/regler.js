@@ -1,4 +1,4 @@
-/* Automation (Niklas 2026-12-18): fliken "Automation" till höger om Smarta hem. Egna regler av typen
+/* Automation (Niklas 2026-12-18): underfliken "Automation" på Smarta hem (egen flik till 2026-12-25). Egna regler av typen
  * "NÄR det här händer, OM villkoren stämmer, GÖR det här", t.ex. "När TV:n startar och elpriset är under 180 öre:
  * slå på stereon". Reglerna körs i backend (Regler.js) var minut, även när sidan är stängd.
  * Bara ägaren ser fliken. Bara enheter som är ikryssade som styrbara under Smarta hem > Inställningar kan styras,

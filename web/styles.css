@@ -1057,8 +1057,8 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
   .rc-rutnat { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 }
 /* Recept-fliken (2026-12-19): med ägarens flikar behöver menyn bli tätare tidigare */
-@media (max-width: 1560px) { body:has(#tab-regler:not([hidden])) .meny .mv { font-size: 10.5px; letter-spacing: .5px; } body:has(#tab-regler:not([hidden])) .meny .sida > * + *::before { margin: 0 7px; } }
-@media (max-width: 1400px) { body:has(#tab-regler:not([hidden])) .meny .mv { font-size: 10px; letter-spacing: .2px; } body:has(#tab-regler:not([hidden])) .meny .sida > * + *::before { margin: 0 4px; } body:has(#tab-regler:not([hidden])) .meny .mv svg:not(.pil) { display: none; } body:has(#tab-regler:not([hidden])) .meny { padding: 0 14px; } }
+@media (max-width: 1560px) { body:has(#tab-launcher:not([hidden])) .meny .mv { font-size: 10.5px; letter-spacing: .5px; } body:has(#tab-launcher:not([hidden])) .meny .sida > * + *::before { margin: 0 7px; } }
+@media (max-width: 1400px) { body:has(#tab-launcher:not([hidden])) .meny .mv { font-size: 10px; letter-spacing: .2px; } body:has(#tab-launcher:not([hidden])) .meny .sida > * + *::before { margin: 0 4px; } body:has(#tab-launcher:not([hidden])) .meny .mv svg:not(.pil) { display: none; } body:has(#tab-launcher:not([hidden])) .meny { padding: 0 14px; } }
 
 /* ===== Visningar i kugghjulet (Niklas 2026-12-19): insikt, mätare, topplista, växlande, ring, flöde, reglage ===== */
 .vx-insikt { display: flex; flex-direction: column; gap: 12px; }
