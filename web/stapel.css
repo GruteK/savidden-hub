@@ -25,6 +25,7 @@ html:is([data-tema="dyn"], [data-tema="jessi"]) .stapel-rad { -webkit-backdrop-f
 .stapel-namn:first-child { margin-left: auto; } .stapel-namn:last-child { margin-right: auto; }
 .stapel-namn:hover, .stapel-namn.aktiv { color: var(--stark); }
 html[data-tema="jessi"] .stapel-rad { --stapel-namn: #c9a6ff; }
+html[data-tema="grafit"] .stapel-rad { --meny: #26272a; } /* mörkare än korten, som i Bonway */
 .stapel-pil { flex: none; width: 38px; color: var(--dov); transition: color .15s; }
 .stapel-pil svg { width: 15px; height: 15px; }
 .stapel-pil:hover { color: var(--stark); }
