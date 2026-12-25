@@ -1,16 +1,18 @@
 /* Teman för alla avdelningar (Niklas 2026-12-17): Mörk (som förut), Ljus och Dynamisk, där bakgrunden
- * pendlar mjukt mellan färger man väljer själv. Väljs i menyn bredvid Avdelning (och i svepmenyn på mobilen).
+ * pendlar mjukt mellan färger man väljer själv. Jessis tema (2026-12-25) är Dynamisk i fasta lila toner. Väljs i menyn bredvid Avdelning (och i svepmenyn på mobilen).
  * Laddas i <head> utan defer så att rätt tema sitter innan sidan ritas (ingen blinkning).
- * Sparas i localStorage: hub:tema = mork|ljus|dyn, hub:tema:farger = ["#rrggbb", ...]. */
+ * Sparas i localStorage: hub:tema = mork|ljus|dyn|jessi, hub:tema:farger = ["#rrggbb", ...]. */
 (function () {
   'use strict';
   var NYCKEL = 'hub:tema', FNYCKEL = 'hub:tema:farger';
   var TEMAN = [
     { id: 'mork', namn: 'Mörk' },
     { id: 'ljus', namn: 'Ljus' },
-    { id: 'dyn', namn: 'Dynamisk' }
+    { id: 'dyn', namn: 'Dynamisk' },
+    { id: 'jessi', namn: 'Jessis tema' }
   ];
   var STD = ['#3CC8B4', '#6AA6FF', '#B06AFF', '#F5B83D'];
+  var JESSI = ['#8B5CF6', '#C77DFF', '#E08AC8', '#6D5AE6']; // violett, orkidé, rosa, indigo
   var BYTE_MS = 9000;
   var rot = document.documentElement;
   var lugn = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
@@ -26,10 +28,12 @@
     return f.length >= 2 ? f : STD.slice();
   }
 
-  /* ---------- Dynamisk: byt färgpar med jämna mellanrum, CSS gör övergången (@property --dA/--dB/--dC) ---------- */
+  function rorlig(t) { return t === 'dyn' || t === 'jessi'; }
+
+  /* ---------- Dynamisk och Jessis tema: byt färgpar med jämna mellanrum, CSS gör övergången (@property --dA/--dB/--dC) ---------- */
   var tick = null, steg = 0;
   function satsFarger() {
-    var f = farger(), n = f.length;
+    var f = tema() === 'jessi' ? JESSI : farger(), n = f.length;
     rot.style.setProperty('--dA', f[steg % n]);
     rot.style.setProperty('--dB', f[(steg + 1) % n]);
     rot.style.setProperty('--dC', f[(steg + 2) % n]);
@@ -48,8 +52,8 @@
   function anvand(t) {
     rot.setAttribute('data-tema', t);
     var m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', t === 'ljus' ? '#f2f3f5' : '#0f0f0f');
-    if (t === 'dyn') startaDyn(); else stoppaDyn();
+    if (m) m.setAttribute('content', t === 'ljus' ? '#f2f3f5' : t === 'jessi' ? '#1a1029' : '#0f0f0f');
+    if (rorlig(t)) startaDyn(); else stoppaDyn();
     markera(t);
   }
   function markera(t) {
@@ -138,7 +142,7 @@
     markera(tema());
   }
 
-  if (lugn.addEventListener) lugn.addEventListener('change', function () { if (tema() === 'dyn') startaDyn(); });
+  if (lugn.addEventListener) lugn.addEventListener('change', function () { if (rorlig(tema())) startaDyn(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', toppmeny); else toppmeny();
   // Andra flikar/fönster byter med
   window.addEventListener('storage', function (e) { if (e.key === NYCKEL || e.key === FNYCKEL) anvand(tema()); });

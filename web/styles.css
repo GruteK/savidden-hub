@@ -568,7 +568,7 @@ html[data-tema="ljus"]:is([data-mode="tablet"], [data-mode="mobile"]) .menyrad {
 @property --dA { syntax: "<color>"; inherits: true; initial-value: #3CC8B4; }
 @property --dB { syntax: "<color>"; inherits: true; initial-value: #6AA6FF; }
 @property --dC { syntax: "<color>"; inherits: true; initial-value: #B06AFF; }
-html[data-tema="dyn"] {
+html:is([data-tema="dyn"], [data-tema="jessi"]) {
   --meny: rgba(14,14,18,.62); --yta: rgba(26,26,32,.55); --yta2: rgba(40,40,48,.6); --meny-kant: rgb(255 255 255 / .09); --kant: rgb(255 255 255 / .08);
   --meny-glas: rgba(14,14,18,.72);
   background:
@@ -578,8 +578,20 @@ html[data-tema="dyn"] {
     linear-gradient(165deg, color-mix(in oklab, var(--dA) 16%, #0b0b0f), #09090c 55%, color-mix(in oklab, var(--dC) 14%, #09090c)) fixed;
   transition: --dA 7s ease-in-out, --dB 7s ease-in-out, --dC 7s ease-in-out;
 }
-html[data-tema="dyn"] :is(.kort, .meny, .rull, .kp, .svep-panel) { -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
-@media (prefers-reduced-motion: reduce) { html[data-tema="dyn"] { transition: none; } }
+/* Jessis tema (Niklas 2026-12-25): Dynamisk i lila. Lila glas och accent; färger som betyder något (sol, batteri, pris) är som vanligt. */
+html[data-tema="jessi"] {
+  --meny: rgba(28,16,46,.64); --yta: rgba(46,29,72,.55); --yta2: rgba(64,42,98,.6); --meny-kant: rgb(214 188 255 / .16); --kant: rgb(214 188 255 / .13);
+  --meny-glas: rgba(28,16,46,.78); --text: #f1eaf9; --dov: #b9a8cf; --ljus: #9482ad; --meny-text: #ab9ac3; --meny-hover: #e6dcf3; --rubrik: #ddcff0;
+  --gron: #c9a6ff; --accent: #c9a6ff;
+  --normal: #6b5b8a;
+  background:
+    radial-gradient(ellipse 70% 60% at 12% 8%, color-mix(in oklab, var(--dA) 62%, transparent), transparent 72%),
+    radial-gradient(ellipse 62% 60% at 90% 24%, color-mix(in oklab, var(--dB) 52%, transparent), transparent 74%),
+    radial-gradient(ellipse 80% 62% at 50% 102%, color-mix(in oklab, var(--dC) 46%, transparent), transparent 74%),
+    linear-gradient(165deg, #2a1650, #1c0f36 55%, #24123f) fixed;
+}
+html:is([data-tema="dyn"], [data-tema="jessi"]) :is(.kort, .meny, .rull, .kp, .svep-panel) { -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
+@media (prefers-reduced-motion: reduce) { html:is([data-tema="dyn"], [data-tema="jessi"]) { transition: none; } }
 
 /* Temaväljaren i menyn och i svepmenyn */
 .tema-rull { min-width: 250px; }
@@ -592,6 +604,7 @@ html[data-tema="dyn"] :is(.kort, .meny, .rull, .kp, .svep-panel) { -webkit-backd
 .tema-mork .tema-prov { background: linear-gradient(135deg, #2a2a2a, #0f0f0f); }
 .tema-ljus .tema-prov { background: linear-gradient(135deg, #ffffff, #e3e6ea); }
 .tema-dyn .tema-prov { background: conic-gradient(#3CC8B4, #6AA6FF, #B06AFF, #F5B83D, #3CC8B4); }
+.tema-jessi .tema-prov { background: conic-gradient(#8B5CF6, #C77DFF, #E08AC8, #6D5AE6, #8B5CF6); }
 .aktiv > .tema-prov { box-shadow: 0 0 0 2px var(--meny), 0 0 0 3.5px var(--stark); }
 .tema-farger { padding: 8px 12px 6px; border-top: 1px solid var(--meny-kant); margin-top: 6px; }
 .tema-farger-rub { display: block; margin-bottom: 8px; font: 600 10px Inter, sans-serif; letter-spacing: 1.4px; text-transform: uppercase; color: var(--dov); }
@@ -608,10 +621,11 @@ html[data-tema="dyn"] :is(.kort, .meny, .rull, .kp, .svep-panel) { -webkit-backd
 .svep-tema .tema-farger { margin-top: 0; padding: 12px 16px 14px; }
 html:is([data-mode="tablet"], [data-mode="mobile"]) .temagrupp { display: none; }
 html[data-tema="dyn"] :is(.rull, .kp) { background: rgba(14,14,18,.92); }
+html[data-tema="jessi"] :is(.rull, .kp) { background: rgba(28,16,46,.95); }
 html[data-tema="ljus"] :is(.svep-handtag, .svep-panel, .kp, .rull) { box-shadow: 0 10px 30px rgba(31,41,55,.16); }
 .tema-knapp-prov { width: 12px; height: 12px; background: linear-gradient(135deg, #2a2a2a, #0f0f0f); }
 html[data-tema="ljus"] .tema-knapp-prov { background: linear-gradient(135deg, #ffffff, #d5d9de); }
-html[data-tema="dyn"] .tema-knapp-prov { background: conic-gradient(var(--dA), var(--dB), var(--dC), var(--dA)); }
+html:is([data-tema="dyn"], [data-tema="jessi"]) .tema-knapp-prov { background: conic-gradient(var(--dA), var(--dB), var(--dC), var(--dA)); }
 /* Tema-knappen visar bara färgprovet; namnet finns för skärmläsare */
 @media (min-width: 0) { .tema-knapp-namn { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 /* Tätare meny på smalare skärmar så att flikar, avdelning och tema får plats (Ekonomi har många flikar) */
@@ -972,6 +986,7 @@ html[data-mode="mobile"] .smh-ruta { padding: 10px; }
 /* Rutan ska vara lätt att läsa även i Dynamisk (genomskinliga ytor): egen tät bakgrund + oskärpa bakom (Niklas 2026-12-19) */
 .rc-dlg { background: linear-gradient(var(--yta), var(--yta)), var(--bg); -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px); }
 html[data-tema="dyn"] .rc-dlg { background: rgba(16,16,22,.94); }
+html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .rc-dlg-topp { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; padding: 18px 22px 12px; border-bottom: 1px solid var(--meny-kant); flex-wrap: wrap; }
 .rc-dlg-rub h2 { margin: 0 0 4px; font: 300 26px Inter, sans-serif; }
 .rc-dlg-rub p { margin: 0; }
