@@ -275,3 +275,10 @@ kalenderns hemliga iCal-adress (`KALENDER_ICS`, Inställningar → Nycklar). Tv�
 `kalender: { kalendrar: [{ namn, handelser: [{ b, e, h, titel, plats }] }], fel }`, eller null när ingen adress är satt.
 `b`/`e` är ms sedan 1970. `h` = heldag, då är `b`/`e` midnatt i UTC som i Androids kalender. Launchern visar bara dessa när
 telefonens egen kalender med samma namn saknar händelser, så inget visas dubbelt.
+
+## Koppla en ny telefon: action `parkoppla` (2026-12-25)
+
+Utan nyckel, för en launcher som ännu inte är kopplad. `{action:"parkoppla", id, hemlig, modell, platta, bygge}` där
+`hemlig` är 64 hextecken som telefonen slumpat. Svar: `{status:"vantar"|"nekad"}`, eller efter att ägaren godkänt raden i
+Mobilkontroll `{status:"godkand", adminUrl, adminKey}`. Telefonen kvitterar med `{hemlig, klar:true}`, då glöms anmälan.
+Koden som visas på båda ställena räknas fram ur hemlighetens SHA-256 (`parKod_`, `Parkoppling.kt`).

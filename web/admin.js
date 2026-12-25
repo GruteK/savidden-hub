@@ -69,7 +69,7 @@
       }));
       if (k.generate) {
         td.appendChild(knapp('Generera ny', null, function () {
-          if (confirmText('Skapa en ny ' + k.key + '? Tryck sedan Koppla telefonerna under Launcher.')) run('adminSetKey', { key: k.key, generate: true });
+          if (confirmText('Skapa en ny ' + k.key + '? Tryck sedan Koppla telefonerna under Mobilkontroll.')) run('adminSetKey', { key: k.key, generate: true });
         }));
       }
       if (k.set && !k.required) {

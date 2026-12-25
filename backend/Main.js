@@ -33,6 +33,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   launcherBygge: function (params, session) { return apiLauncherBygge_(session); },
   launcherBuild: function (params, session) { return apiLauncherBuild_(session); },
   launcherPair: function (params, session) { return apiLauncherPair_(session, params); },
+  // Mobilkontroll (Niklas 2026-12-25): uppdateringar, kopior och nya telefoner (Mobil.js). Bara ägaren.
+  mobil: function (params, session) { return apiMobil_(session, params); },
   // Avdelningen Ekonomi (Ekonomi.js, EkoData.js). Alla inloggade ser allt; flytt och kontroll bara ägaren.
   ekoStart: function (params, session) { return ekoStart_(session); },
   ekoTransaktioner: function (params) { return ekoTransaktioner_(params); },
@@ -108,6 +110,11 @@ function doPost(e) {
       requireFeedKey_(req.feedKey);
       feedRateLimit_();
       return json_({ ok: true, data: feedSummary_(req.params) });
+    }
+    if (action === 'parkoppla') {
+      // Ny telefon utan nyckel anmäler sig till Mobilkontroll (Mobil.js). Får inget tillbaka förrän ägaren godkänt den.
+      feedRateLimit_('parkoppla', 900);
+      return json_({ ok: true, data: feedParkoppla_(req) });
     }
     if (action === 'jobb') {
       // Jobbposter från launcherns att göra-lista till arket "Att göra – jobb" (Jobb.js). Skriver bara där.

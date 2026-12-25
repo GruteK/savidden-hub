@@ -33,10 +33,14 @@ function launcherHookRaw_(op, extra) {
   return body;
 }
 
+function launcherFel_(fel) {
+  return fel === 'bad key' ? 'Launcherns backend godtog inte nyckeln'
+    : fel === 'unknown op' ? 'Launcherns backend är för gammal: tryck Publicera backend på admin-sidan' : 'Launcherns backend: ' + fel;
+}
+
 function launcherHook_(op, extra) {
   var body = launcherHookRaw_(op, extra);
-  if (!body.ok) throw httpError_(502, body.error === 'bad key' ? 'Launcherns backend godtog inte nyckeln'
-    : body.error === 'unknown op' ? 'Launcherns backend är för gammal: tryck Publicera backend på admin-sidan' : 'Launcherns backend: ' + body.error);
+  if (!body.ok) throw httpError_(502, launcherFel_(body.error));
   return op === 'pairHub' ? { paired: !!body.paired } : launcherBuildView_(body.build);
 }
 

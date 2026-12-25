@@ -777,7 +777,7 @@
     // Fliken sparas i adressen (#smart osv.) så att F5 stannar kvar på samma sida (Niklas 2026-12-18)
     try { history.replaceState(null, '', vy === 'now' ? location.pathname + location.search : '#' + vy); } catch (e) { /* file:// m.m. */ }
     renderAll();
-    if (state.view === 'launcher') loadLauncher();
+    if (state.view === 'launcher') { loadLauncher(); window.HubMobil.load(core); } else window.HubMobil.stang();
     if (state.view === 'installningar' && window.HubAdmin) window.HubAdmin.load(core);
   }
   $('tabs').addEventListener('click', function (e) {
@@ -854,7 +854,6 @@
       btn.disabled = true;
       fill('launcher-cards', []);
       $('launcher-note').textContent = 'Inte inställt: lägg in LAUNCHER_ADMIN_URL och LAUNCHER_BUILD_KEY i hubbens Script Properties, och samma nyckel som BUILD_KEY i launcherns skript.';
-      fill('launcher-pending', []);
       return;
     }
     var run = b.run, busy = run && run.status !== 'completed';
@@ -870,7 +869,6 @@
     btn.disabled = !!busy || !b.ahead;
     $('launcher-note').textContent = busy ? 'Bygget tar några minuter. APK:n läggs i Drive-mappen när det är klart, sedan hittar telefonen den själv.'
       : !b.ahead ? 'Inget nytt att bygga.' : '';
-    fill('launcher-pending', (b.pending || []).map(function (c) { return el('li', null, c.msg); }));
     if (busy && state.view === 'launcher') launcherTimer = setTimeout(loadLauncher, 20000);
   }
   function loadLauncher() {
