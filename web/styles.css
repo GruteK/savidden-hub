@@ -1376,4 +1376,7 @@ html[data-mode="mobile"] .kort:not(.folj) .kar-ram { width: min(82%, 177.78cqh);
 .hj-skarm { display: block; max-width: 100%; max-height: 80vh; margin: 8px 0; border: 1px solid var(--kant); border-radius: 10px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
 .hj-skarm.vantar { opacity: .55; cursor: progress; }
 .hj-svar { max-height: 420px; overflow: auto; margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--falt); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-#hj-enheter .mk-del { padding-left: 0; padding-right: 0; border-left: 0; }
+:is(#hj-enheter, #hj-kopior) .mk-del { padding-left: 0; padding-right: 0; border-left: 0; }
+#hj-enheter .mk-enhet { padding: 0; border-left: 0; }
+.hj-enhet { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding: 12px 0 6px; }
+.hj-enhet strong { color: var(--stark); }
