@@ -133,6 +133,20 @@ function dataFolder_(path) {
   return folder;
 }
 
+/**
+ * Läser en JSON-fil. Drive kan svara med en tom fil precis efter att den skrivits (hände 2026-12-26), så då läses den igen.
+ * Är den fortfarande tom blir det ett fel, aldrig {}: annars skulle nästa sparning skriva över allt som fanns i filen.
+ */
+function driveJson_(file) {
+  if (!file) return {};
+  for (var i = 0; i < 4; i++) {
+    if (i) Utilities.sleep(500 * i);
+    var text = file.getBlob().getDataAsString('UTF-8');
+    if (text.trim()) return JSON.parse(text);
+  }
+  throw httpError_(503, 'Google Drive svarade inte som det skulle, försök igen');
+}
+
 function childFolder_(parent, name) {
   var it = parent.getFoldersByName(name);
   return it.hasNext() ? it.next() : parent.createFolder(name);
