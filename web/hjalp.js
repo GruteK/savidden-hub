@@ -8,13 +8,13 @@
   var VARV = 600000, OPPEN_MS = 12 * 3600000;
   var RONNY = 'se.ronnyhub.launcher', GK = 'se.grutek.launcher', JAG = 'se.grutek.hjalp', GRUPPER = [['ronny', 'Ronny'], ['vara', 'Våra enheter']];
   var C = null, D = null, KOPIOR = null, RAPPORTER = null, timer = null, synlig = false, upptagen = false;
-  var privat = null, oppenTill = 0, kanal = null, lasTimer = null, vald = '', vackt = '', bild = null, svar = '', fraga = '', versioner = null, versionTid = 0, egen = null, korning = 0, sistaN = 0, jobb = null, jobbTimer = null;
+  var privat = null, oppenTill = 0, kanal = null, lasTimer = null, vald = '', vackt = '', bild = null, svar = '', fraga = '', versioner = null, versionTid = 0, egen = null, korning = 0, sistaN = 0, jobb = null, jobbTimer = null, launchern = {}, visaFraga = false;
   var namnPa = {}, kommando = '', grupp = 'ronny', rapport = null, rapportBort = '';
   /* Färdiga kommandon. Rensa cache tar bara bort mellanlagrade filer: inloggningar och inställningar ligger kvar (aldrig hel "pm clear"). */
   function starta(app) { return 'am force-stop ' + app + '; am start -W -a android.intent.action.MAIN -c android.intent.category.HOME'; }
   function cache(app) { return 'pm clear --cache-only ' + app; }
   /* Svaret med Kopiera överst, så att en lång logg inte behöver markeras för hand. */
-  function svarsruta(text) {
+  function svarsruta(text, rubrik) {
     var pre = C.el('pre', 'hj-svar', text);
     var b = knapp('Kopiera', null, function () {
       var klar = function () { b.textContent = 'Kopierat'; setTimeout(function () { b.textContent = 'Kopiera'; }, 2000); };
@@ -26,7 +26,7 @@
       };
       if (navigator.clipboard) navigator.clipboard.writeText(pre.textContent).then(klar, markera); else markera();
     });
-    return nod('div', null, [nod('div', 'adm-knappar hj-rad', [b]), pre]);
+    return nod('div', null, [nod('div', 'adm-knappar hj-rad', [rubrik ? C.el('strong', 'small', rubrik) : null, b]), pre]);
   }
   /* Bara appens egna varningar och fel, och hjälpappens. Äldre Android kan inte filtrera på app, då söks raderna fram. */
   function applogg(app) {
@@ -36,13 +36,21 @@
    * startsidan. Tar inte bort något. Varje rad i svaret säger vad som faktiskt gjordes. Är appen inte enhetens startsida öppnas den direkt. */
   function somVanligt(app, namn) {
     return [
-      "input keyevent 224 && echo 'Skärmen är väckt.'",
-      "V=$(cmd media_session volume --stream 3 --get 2>&1 | sed -n 's/.*volume is \\([0-9]*\\) in range \\[[0-9]*\\.\\.\\([0-9]*\\)\\].*/\\1 \\2/p' | tail -1); N=${V% *}; M=${V#* }",
-      "if [ -z \"$V\" ]; then echo 'Ljudet gick inte att läsa.'; else L=$(((M * 6 + 9) / 10)); if [ $N -ge $L ]; then echo \"Ljudet var redan bra, $N av $M.\"; elif cmd media_session volume --stream 3 --set $L >/dev/null 2>&1; then echo \"Ljudet är höjt från $N till $L av $M.\"; else echo 'Ljudet gick inte att ändra.'; fi; fi",
-      "if cmd display set-brightness 0.4 >/dev/null 2>&1; then echo 'Ljusstyrkan är inställd på en lagom nivå.'; else echo 'Ljusstyrkan gick inte att ändra.'; fi",
-      "if pm path " + app + " >/dev/null 2>&1; then am force-stop " + app + "; sleep 1; H=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -1)",
-      "case \"$H\" in " + app + "/*) am start -W -a android.intent.action.MAIN -c android.intent.category.HOME;; *) am start -W -n \"$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER " + app + " | tail -1)\";; esac 2>&1 | grep -q 'Status: ok' && echo '" + namn + " är omstartad och visar startsidan.' || { echo '" + namn + " startade inte som den ska. Tryck på Visa skärmen och titta.'; exit 1; }",
-      "else echo '" + namn + " finns inte på enheten.'; exit 1; fi"
+      "F=0; U=$(am get-current-user); A=" + app,
+      "ljud() { cmd media_session volume --stream 3 --get 2>&1 | sed -n 's/.*volume is \\([0-9]*\\) in range \\[[0-9]*\\.\\.\\([0-9]*\\)\\].*/\\1 \\2/p' | tail -1; }",
+      "input keyevent 224; sleep 1; if dumpsys power 2>/dev/null | grep -q 'mWakefulness=Awake'; then echo 'Skärmen är tänd.'; else echo 'Skärmen gick inte att tända.'; F=1; fi",
+      "V=$(ljud); N=${V% *}; M=${V#* }",
+      // "cmd media_session volume --set" svarar utan fel men höjer inget på vare sig plattan eller telefonen (provat 2026-12-26). Volymknappen fungerar.
+      "if [ -z \"$V\" ]; then echo 'Medieljudet gick inte att läsa.'; F=1; else L=$(((M * 6 + 9) / 10)); if [ $N -ge $L ]; then echo \"Medieljudet var redan bra, $N av $M.\"; else B=$N; for i in 1 2 3 4; do input keyevent $(yes 24 | head -n $((L - N))); sleep 1; V=$(ljud); V=${V% *}; [ \"${V:-0}\" -gt $N ] || break; N=$V; [ $N -ge $L ] && break; done; if [ $N -ge $L ]; then echo \"Medieljudet är höjt från $B till $N av $M.\"; else echo \"Medieljudet gick inte att höja hela vägen, det är $N av $M.\"; F=1; fi; fi; fi",
+      // OnePlus svarar utan fel men ändrar inget (provat på plattan 2026-12-26)
+      "B=$(settings get system screen_brightness); cmd display set-brightness 0.4 >/dev/null 2>&1; sleep 1; if [ \"$(settings get system screen_brightness)\" != \"$B\" ]; then echo 'Ljusstyrkan är ändrad till en lagom nivå.'; else echo 'Ljusstyrkan är oförändrad. Är skärmen för mörk får den höjas på enheten.'; fi",
+      "if ! pm path --user $U $A >/dev/null 2>&1; then echo '" + namn + " finns inte på enheten.'; exit 1; fi",
+      "nummer() { ps -A -o USER,PID,NAME | grep \"^u${U}_\" | grep \" $A\\$\" | sed 's/^[^ ]* *\\([0-9]*\\) .*/\\1/'; }",   // bara det aktiva kontots, så att Jessis launcher får vara i fred
+      "P=$(nummer); am force-stop --user $U $A; sleep 1; [ -n \"$P\" ] && [ \"$(nummer)\" = \"$P\" ] && { echo '" + namn + " gick inte att stänga.'; F=1; }",
+      "H=$(cmd package resolve-activity --user $U --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -1)",
+      "case \"$H\" in $A/*) am start -W -a android.intent.action.MAIN -c android.intent.category.HOME;; *) am start -W -n \"$(cmd package resolve-activity --user $U --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER $A | tail -1)\";; esac >/dev/null 2>&1",
+      "sleep 2; if [ -n \"$(nummer)\" ] && dumpsys activity activities 2>/dev/null | grep -E 'ResumedActivity' | grep -q \" $A/\"; then echo '" + namn + " är igång och syns på skärmen.'; else echo '" + namn + " syns inte på skärmen. Tryck på Visa skärmen och titta.'; F=1; fi",
+      "exit $F"
     ].join('\n');
   }
   var SNABB = {
@@ -138,13 +146,13 @@
   }
 
   /* ---------- Uppdrag ---------- */
-  function skicka(e, typ, a, minuter) {
+  function skicka(e, typ, a, minuter, start) {
     if (upptagen || !privat) return;
     if (Date.now() > oppenTill) { las(); not('Låst efter tolv timmar.'); rita(); return; }
     var n = sistaN = Math.max(Date.now(), sistaN + 1), min = minuter || 10, denna = ++korning;
     var p = JSON.stringify({ v: 1, e: e.id, n: n, t: n + min * 60000, typ: typ, a: a || {} });
     upptagen = true; svar = '';
-    jobb = { id: e.id, typ: typ, plats: typ === 'uppdatera' ? a.paket : typ === 'adb' ? 'felsok' : 'skarm', steg: 0, start: Date.now(), klar: false, ok: true, text: e.sedd > Date.now() - 20000 ? '' : 'Enheten frågar var tredje minut, så det kan dröja innan den hämtar.' };
+    jobb = { id: e.id, typ: typ, plats: typ === 'uppdatera' ? a.paket : typ === 'adb' ? 'felsok' : 'skarm', steg: start ? 1 : 0, start: start || Date.now(), klar: false, ok: true, text: e.sedd > Date.now() - 20000 ? '' : 'Enheten frågar var tredje minut, så det kan dröja innan den hämtar.' };
     not(''); rita();
     crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privat, utf8(p)).then(function (s) { return C.api('hjalpAgare', { gor: 'skicka', id: e.id, p: p, s: b64(s) }); })
       .then(function () { if (denna !== korning) throw new Error('Avbrutet.'); jobb.steg = 1; rita(); return vanta(e, n, Date.now() + Math.min(min, 6) * 60000, denna); })
@@ -155,10 +163,34 @@
         svar = typ === 'uppdatera' ? '' : r.text || (r.bild ? '' : 'Inget att visa.');
         jobbKlart(r.ok, typ === 'uppdatera' ? r.text : '');
         if (typ === 'uppdatera') { not(''); return C.api('hjalpAgare', { gor: 'las' }).then(ta, function () {}); }   // den nya versionen ska stå på raden
-        not(r.ok ? (r.bild ? 'Skärmen ' + new Date(r.tid).toLocaleTimeString('sv-SE') : 'Klart.') : r.bild || svar.length > 160 ? 'Gick inte.' : 'Gick inte: ' + svar, !r.ok);
+        not(namnet(e) + ': ' + (r.ok ? (r.bild ? 'skärmen ' + new Date(r.tid).toLocaleTimeString('sv-SE') : 'klart.') : r.bild || svar.length > 160 ? 'gick inte.' : 'gick inte: ' + svar), !r.ok);
       })
       .catch(function (x) { if (denna === korning) { jobbKlart(false, x.message); not(x.message, true); } })
       .then(function () { if (denna === korning) { upptagen = false; if (synlig) rita(); } });
+  }
+  /* Länken till launcherns APK gäller bara i fem minuter, så enheten ska vara vaken innan den hämtas. */
+  function installeraLauncher(e, kod) {
+    if (upptagen || !privat) return;
+    var denna = ++korning, start = Date.now();
+    upptagen = true; svar = ''; jobb = { id: e.id, typ: 'uppdatera', plats: GK, steg: 1, start: start, text: 'Enheten frågar var tredje minut när den vilar.' };
+    not(''); rita();
+    (function vakna() {
+      return C.api('hjalpAgare', { gor: 'oppna', id: e.id }).then(function (s) {
+        if (denna !== korning) return null;
+        var nu = s.enheter.filter(function (x) { return x.id === e.id; })[0];
+        if (nu && nu.sedd > start) return C.api('mobil', { gor: 'apk', versionCode: kod });
+        if (Date.now() - start > 6 * 60000) throw new Error('Enheten har inte svarat. Kolla att den är på och har wifi.');
+        return new Promise(function (ok) { setTimeout(ok, 3000); }).then(function () { return denna === korning ? vakna() : null; });
+      });
+    })().then(function (s) {
+      if (!s || denna !== korning) return;
+      upptagen = false; e.sedd = Date.now();
+      skicka(e, 'uppdatera', { paket: GK, url: s.apk.url, sha256: s.apk.sha256 }, 5, start);
+    }).catch(function (x) {
+      if (denna !== korning) return;
+      jobbKlart(false, x.message);
+      upptagen = false; if (synlig) rita();
+    });
   }
   function vanta(e, n, slut, denna) {
     return new Promise(function (ok, fel) {
@@ -201,7 +233,7 @@
   function ritaForlopp(e, plats) {
     if (!jobb || jobb.id !== e.id || jobb.plats !== plats || jobb.klar && jobb.ok && !jobb.text) return null;   // en skärmbild eller ett svar talar för sig självt
     if (jobb.klar) return nod('div', 'hj-forlopp klar', [C.el('span', 'small ' + (jobb.ok ? 'good' : 'bad'), (jobb.ok ? 'Klart efter ' : 'Gick inte efter ') + tidText(jobb.tog) + '. ' + jobb.text)]);
-    var namn = ['Skickar', 'Väntar på att enheten hämtar', jobb.typ === 'uppdatera' ? 'Laddar ner och installerar' : 'Enheten arbetar'];
+    var namn = ['Skickar', 'Väntar på att ' + namnet(e) + ' hämtar', jobb.typ === 'uppdatera' ? 'Laddar ner och installerar' : namnet(e) + ' arbetar'];
     var tid = C.el('span', 'muted small'); tid.id = 'hj-tid';
     var rad = nod('div', 'hj-steg', namn.map(function (t, i) { return C.el('span', i < jobb.steg ? 'gjort' : i === jobb.steg ? 'nu' : '', t); }));
     var stapel = nod('div', 'hj-stapel', namn.map(function (t, i) { return C.el('i', i < jobb.steg ? 'gjort' : i === jobb.steg ? 'nu' : ''); }));
@@ -265,32 +297,34 @@
     return l.remsa ? '' : 'Remsan "Niklas hjälper till" får inte visas på enheten. Rätten ges från datorn.';
   }
 
-  /* Enheterna väljs i samma namnrad som ovanför staplade kort (stapel.css, Niklas 2026-12-26). Medan ett uppdrag pågår går det inte att byta. */
+  function namnet(e) { return e.namn || e.modell; }
   function byt() { jobb = null; bild = null; svar = ''; fraga = ''; kommando = ''; }
-  function ritaNamnrad(alla) {
-    var nu = alla.findIndex(function (e) { return e.id === vald; });
-    function till(i) { var e = alla[(i + alla.length) % alla.length]; if (upptagen || e.id === vald) return; vald = e.id; byt(); not(''); rita(); }
-    function pil(d, text, p) {
-      var b = C.el('button', 'stapel-pil'); b.type = 'button'; b.title = text; b.setAttribute('aria-label', text); b.disabled = upptagen;
-      b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + p + '"/></svg>';
-      b.addEventListener('click', function () { till(nu + d); });
-      return b;
-    }
-    var rad = nod('div', 'stapel-rad hj-namnrad', [pil(-1, 'Föregående enhet', 'm15 6-6 6 6 6'), nod('div', 'stapel-namnlista', alla.map(function (e, i) {
-      var b = C.el('button', 'stapel-namn' + (i === nu ? ' aktiv' : ''), e.namn || e.modell); b.type = 'button'; b.disabled = upptagen;
-      if (i === nu) b.setAttribute('aria-current', 'true');
-      if (e.av) b.appendChild(C.el('span', 'muted', 'av')); else if (brist(e)) b.appendChild(C.el('span', 'warn', 'behöver ses över'));
-      b.addEventListener('click', function () { till(i); });
-      return b;
-    })), pil(1, 'Nästa enhet', 'm9 6 6 6-6 6')]);
-    rad.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });   // kort.js flyttar kort när man drar i en .stapel-rad
-    return rad;
+  /* Enheten väljs överst på sidan, bredvid Översikt och Fjärrhjälp (Niklas 2026-12-26). Medan ett uppdrag pågår går det inte att byta. */
+  function ritaVal() {
+    var ruta = $('hj-val'), rullad = ruta.scrollLeft, aktiv = null;
+    var delar = GRUPPER.map(function (g) {
+      function val(text, id, extra) {
+        var b = C.el('button', null, text), pa = grupp === g[0] && (vald === id || !id); b.type = 'button'; b.disabled = upptagen;
+        b.setAttribute('aria-pressed', String(pa)); if (pa) { b.className = 'aktiv'; aktiv = b; }
+        if (extra) b.appendChild(extra);
+        b.addEventListener('click', function () { if (upptagen || pa) return; grupp = g[0]; vald = id; byt(); not(''); rita(); });
+        return b;
+      }
+      var alla = godkanda(g[0]);
+      return nod('div', 'hj-grupp', [C.el('span', 'filter-rub', g[1])].concat(alla.length ? alla.map(function (e) {
+        return val(namnet(e), e.id, e.av ? C.el('span', 'muted', 'av') : brist(e) ? C.el('span', 'warn', 'se över') : null);
+      }) : val('Ingen enhet', '')));
+    });
+    C.fill('hj-val', delar); ruta.hidden = !synlig;
+    ruta.scrollLeft = rullad;
+    if (aktiv && (aktiv.offsetLeft < rullad || aktiv.offsetLeft + aktiv.offsetWidth > rullad + ruta.clientWidth)) ruta.scrollLeft = aktiv.offsetLeft - (ruta.clientWidth - aktiv.offsetWidth) / 2;
   }
-  function ritaEnhet(e, ensam) {
+  function godkanda(g) { return D.enheter.filter(function (e) { return e.status === 'godkand' && e.grupp === g; }); }
+  function ritaEnhet(e) {
     // Enheten ombeds fråga oftare först när det går att hjälpa
     if (privat && !e.av && vackt !== e.id) { vackt = e.id; C.api('hjalpAgare', { gor: 'oppna', id: e.id }).catch(function () { vackt = ''; }); }
     hamtaVersioner();
-    return [nod('div', 'hj-enhet', [ensam ? C.el('strong', null, e.namn || e.modell) : null, C.el('span', 'muted small', lageText(e))]), nod('div', 'mk-enhet', nod('div', 'mk-delning', ritaPanel(e)))];
+    return [nod('div', 'hj-enhet', [C.el('strong', null, namnet(e)), C.el('span', 'muted small', lageText(e))]), nod('div', 'mk-enhet', nod('div', 'mk-delning', ritaPanel(e)))];
   }
 
   function ritaPanel(e) {
@@ -310,7 +344,7 @@
       ]));
       delar.push(del('Felsök', [
         nod('div', 'adm-knappar hj-rad', SNABB[e.grupp].concat(ALLA).map(function (s, i) { return knapp(s[0], i ? null : 'prim', function () { bild = null; skicka(e, 'adb', { cmd: s[1], sek: 40 }); }); }).concat(omstartKnapp(e))),
-        ritaKommando(e), ritaForlopp(e, 'felsok'), svar && !bild ? svarsruta(svar) : null
+        ritaKommando(e), ritaForlopp(e, 'felsok'), svar && !bild ? svarsruta(svar, 'Svar från ' + namnet(e)) : null
       ]));
       delar.push(ritaVersioner(e));
     } else delar.push(C.el('p', 'muted small hel', D.nyckel ? 'Lås upp med lösenfrasen ovanför för att hjälpa.' : 'Skapa lösenfrasen först.'));
@@ -340,7 +374,7 @@
 
   /* Tryck = tryck, dra = svep, håll inne = långtryck. Punkten räknas om till enhetens egna bildpunkter. */
   function ritaBild(e) {
-    var i = C.el('img', 'hj-skarm'), start = null; i.src = bild.src; i.alt = 'Skärmen på ' + (e.namn || e.modell) + '. Tryck eller svep på bilden.'; i.draggable = false;
+    var i = C.el('img', 'hj-skarm'), start = null; i.src = bild.src; i.alt = 'Skärmen på ' + namnet(e) + '. Tryck eller svep på bilden.'; i.draggable = false;
     function punkt(ev) { var r = i.getBoundingClientRect(); return { x: Math.max(0, Math.min(bild.b - 1, Math.round((ev.clientX - r.left) / r.width * bild.b))), y: Math.max(0, Math.min(bild.h - 1, Math.round((ev.clientY - r.top) / r.height * bild.h))) }; }
     i.addEventListener('pointerdown', function (ev) { if (upptagen) return; start = punkt(ev); start.t = Date.now(); i.setPointerCapture(ev.pointerId); ev.preventDefault(); });
     i.addEventListener('pointercancel', function () { start = null; });
@@ -371,6 +405,11 @@
 
   /* ---------- Versioner: Ronnys Hub från GitHubs releaser, hjälpappen härifrån ---------- */
   function hamtaVersioner() {
+    var e = D.enheter.filter(function (x) { return x.id === vald; })[0];
+    if (e && e.grupp !== 'ronny' && !launchern[e.id]) {
+      launchern[e.id] = {};
+      window.HubMobil.uppdatering(C, e).then(function (u) { launchern[e.id] = u; if (synlig && !upptagen) rita(); }).catch(function () { delete launchern[e.id]; });
+    }
     if (Date.now() - versionTid < 600000) return;   // GitHub tillåter 60 frågor i timmen
     versionTid = Date.now();
     fetch('https://api.github.com/repos/GruteK/Ronnyhub/releases?per_page=20').then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (l) {
@@ -384,7 +423,11 @@
   }
   function ritaVersioner(e) {
     var har = e.lage && e.lage.appar || {}, rader = [];
-    if (e.grupp !== 'ronny' && har[GK]) rader.push(C.el('p', null, 'GK Launcher b' + har[GK] + '. Uppdateras som vanligt från fliken Översikt.'));
+    if (e.grupp !== 'ronny' && har[GK]) {
+      var u = launchern[e.id] || {};
+      rader.push(nod('div', 'mk-sida', [nod('div', null, [C.el('span', null, 'GK Launcher b' + har[GK] + (u.mal > har[GK] ? ', b' + u.mal + ' finns' : u.mal || u.bra ? ', senaste' : '')), !u.mal && !u.bra && u.text ? C.el('div', 'muted small', u.text + '.') : null]),
+        u.mal > har[GK] ? bytKnapp(e, 'gk', 'Installera b' + u.mal, null, function () { installeraLauncher(e, u.mal); }, 'Launchern startar om. Gäller alla konton på enheten.') : null]), ritaForlopp(e, GK));
+    }
     if (har[RONNY]) {
       var nu = har[RONNY], ny = versioner && versioner[0];
       rader.push(nod('div', 'mk-sida', [C.el('span', null, 'Ronnys Hub 1.0.' + nu + (ny ? ny.kod > nu ? ', 1.0.' + ny.kod + ' finns' : ', senaste' : '')),
@@ -394,10 +437,10 @@
       egen.kod > har[JAG] ? bytKnapp(e, 'jag', 'Uppdatera', { paket: JAG, url: new URL('hjalp/Fjarrhjalp.apk', location.href.split('#')[0]).href, sha256: egen.sha256 }) : null]), ritaForlopp(e, JAG));
     return del('Appar', rader);
   }
-  function bytKnapp(e, vad, text, a) {
+  function bytKnapp(e, vad, text, a, fn, info) {
     var id = 'byt' + vad + e.id;
     if (fraga !== id) return knapp(text + '…', null, function () { fraga = id; rita(); });
-    return nod('div', 'adm-knappar', [C.el('span', 'small', 'Skärmen startar om i appen. Fortsätta?'), knapp('Ja', 'prim', function () { fraga = ''; bild = null; skicka(e, 'uppdatera', a, 24 * 60); }), knapp('Avbryt', null, function () { fraga = ''; rita(); })]);
+    return nod('div', 'adm-knappar hj-fraga', [C.el('span', 'small', (info || 'Appen startar om.') + ' Fortsätta?'), knapp('Ja, installera', 'prim', function () { fraga = ''; bild = null; if (fn) fn(); else skicka(e, 'uppdatera', a, 24 * 60); }), knapp('Avbryt', null, function () { fraga = ''; rita(); })]);
   }
 
   /* ---------- Säkerhetskopior av Ronnys data ---------- */
@@ -456,23 +499,21 @@
 
   function rita() {
     if (!D) return;
-    C.fill('hj-val', GRUPPER.map(function (g) {
-      var b = knapp(g[1], null, function () { if (grupp === g[0]) return; grupp = g[0]; byt(); not(''); rita(); });
-      b.setAttribute('aria-pressed', String(grupp === g[0])); return b;
-    }));
     $('hj-rapporter').hidden = $('hj-kopior').hidden = grupp !== 'ronny';   // bara Ronnys
-    var delar = [], nyckel = ritaNyckel(), vantar = D.enheter.filter(function (e) { return e.status === 'vantar'; }), klara = D.enheter.filter(function (e) { return e.status === 'godkand' && e.grupp === grupp; });
+    var delar = [], nyckel = ritaNyckel(), vantar = D.enheter.filter(function (e) { return e.status === 'vantar'; }), klara = godkanda(grupp);
     vantar.forEach(function (e) { delar.push(ritaNy(e)); });
     if (nyckel) delar.push(nyckel);
     var e = klara.filter(function (x) { return x.id === vald; })[0] || klara[0];
-    if (e) { vald = e.id; if (klara.length > 1) delar.push(ritaNamnrad(klara)); delar = delar.concat(ritaEnhet(e, klara.length === 1)); }
+    vald = e ? e.id : '';
+    if (e) delar = delar.concat(ritaEnhet(e));
     if (!klara.length && !vantar.length) delar.push(C.el('p', 'muted small', 'Ingen enhet här än. Installera Fjärrhjälp på enheten och öppna den, så syns den här.'));
     if (privat) delar.push(nod('div', 'adm-knappar hj-rad', [knapp('Lås', null, function () { las(); not('Låst.'); rita(); }), C.el('span', 'muted small', 'Olåst i den här webbläsaren till ' + new Date(oppenTill).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }) + '.')]));
     C.fill('hj-enheter', delar);
-    var lista = $('hj-enheter').querySelector('.stapel-namnlista'), namn = lista && lista.querySelector('.aktiv');
-    if (namn) lista.scrollLeft = namn.offsetLeft - (lista.clientWidth - namn.offsetWidth) / 2;
+    ritaVal();
     ritaRapporter();
     ritaKopior();
+    var ja = visaFraga && $('hj-enheter').querySelector('.hj-fraga');
+    if (ja) { visaFraga = false; ja.scrollIntoView({ block: 'center' }); }
   }
 
   function kolla() {
@@ -493,15 +534,18 @@
   window.HubHjalp = {
     /* Till Mobilkontroll: vad som saknas på enheten, och att öppna fliken på rätt enhet. */
     brist: brist,
-    visa: function (e) { if (e.status === 'godkand') { grupp = e.grupp; vald = e.id; byt(); } location.hash = 'fjarrhjalp'; },
+    visa: function (e, vad) {
+      if (e.status === 'godkand') { grupp = e.grupp; vald = e.id; byt(); launchern = {}; if (vad) { fraga = 'byt' + vad + e.id; visaFraga = true; } }
+      location.hash = 'fjarrhjalp';
+    },
     load: function (core) {
-      C = core; synlig = true;
+      C = core; synlig = true; launchern = {};
       C.api('hjalpAgare', { gor: 'las' }).then(function (s) { ta(s); return minns(); }).then(rita).catch(function (e) { not(e.message, true); }).then(kolla);
       C.api('hjalpAgare', { gor: 'rapporter', hamta: true }).then(function (s) { ta(s); if (!upptagen) rita(); }).catch(function () {});
       C.api('hjalpAgare', { gor: 'kopior' }).then(function (s) { ta(s); if (!upptagen) rita(); }).catch(function () {});
     },
     /* Lämnar man fliken avbryts väntan och skärmbilden glöms. Nyckeln är öppen tills tiden går ut, man låser eller loggar ut. */
-    stang: function () { synlig = false; clearTimeout(timer); korning++; upptagen = false; jobb = null; bild = null; svar = ''; vackt = ''; rapport = null; rapportBort = ''; },
+    stang: function () { synlig = false; $('hj-val').hidden = true; clearTimeout(timer); korning++; upptagen = false; jobb = null; bild = null; svar = ''; vackt = ''; rapport = null; rapportBort = ''; },
     las: las
   };
 })();
