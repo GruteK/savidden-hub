@@ -183,7 +183,10 @@
   function felsokGrupp(p) {
     var f = p.felsok, text, k = null, vantar = false;
     if (f === undefined) text = 'Publicera backend först, i kortet Bygge och backend.';
-    else if (!f) text = 'Inte förberedd. Enheten behöver bygge 278 eller nyare och en behörighet som ges från datorn en gång.';
+    else if (!f && p.sekundar) {
+      var vad = arPlatta(p) ? 'plattan' : 'telefonen';
+      text = 'Det här är ett sekundärt konto. Byt till ägarens konto på ' + vad + ' och slå på felsökningen på raden för det kontot.';
+    } else if (!f) text = 'Inte förberedd. Enheten behöver bygge 278 eller nyare och en behörighet som ges från datorn en gång.';
     else if (f.vantar) {
       vantar = true;
       text = 'Väntar på enheten. Den frågar när hemskärmen visas, annars ungefär var 15:e minut.';
@@ -454,7 +457,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=92';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=93';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
