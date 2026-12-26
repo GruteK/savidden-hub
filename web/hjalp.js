@@ -32,9 +32,22 @@
   function applogg(app) {
     return "U=$(pm list packages -U " + app + " | grep -F 'package:" + app + " ' | sed 's/.*uid://'); { logcat -d -t 300 --uid=$U '*:W' 2>/dev/null || logcat -d -t 5000 '*:W' | grep -F -e " + app + " -e AndroidRuntime -e chromium; logcat -d -t 50 -s Fjarrhjalp; } | grep -v '^--------- '; true";
   }
+  /* Gör som vanligt (Niklas 2026-12-26): väcker skärmen, höjer ljudet till minst 60 %, ställer ljusstyrkan, startar om appen och går till
+   * startsidan. Tar inte bort något. Varje rad i svaret säger vad som faktiskt gjordes. Är appen inte enhetens startsida öppnas den direkt. */
+  function somVanligt(app, namn) {
+    return [
+      "input keyevent 224 && echo 'Skärmen är väckt.'",
+      "V=$(cmd media_session volume --stream 3 --get 2>&1 | sed -n 's/.*volume is \\([0-9]*\\) in range \\[[0-9]*\\.\\.\\([0-9]*\\)\\].*/\\1 \\2/p' | tail -1); N=${V% *}; M=${V#* }",
+      "if [ -z \"$V\" ]; then echo 'Ljudet gick inte att läsa.'; else L=$(((M * 6 + 9) / 10)); if [ $N -ge $L ]; then echo \"Ljudet var redan bra, $N av $M.\"; elif cmd media_session volume --stream 3 --set $L >/dev/null 2>&1; then echo \"Ljudet är höjt från $N till $L av $M.\"; else echo 'Ljudet gick inte att ändra.'; fi; fi",
+      "if cmd display set-brightness 0.4 >/dev/null 2>&1; then echo 'Ljusstyrkan är inställd på en lagom nivå.'; else echo 'Ljusstyrkan gick inte att ändra.'; fi",
+      "if pm path " + app + " >/dev/null 2>&1; then am force-stop " + app + "; sleep 1; H=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -1)",
+      "case \"$H\" in " + app + "/*) am start -W -a android.intent.action.MAIN -c android.intent.category.HOME;; *) am start -W -n \"$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER " + app + " | tail -1)\";; esac 2>&1 | grep -q 'Status: ok' && echo '" + namn + " är omstartad och visar startsidan.' || { echo '" + namn + " startade inte som den ska. Tryck på Visa skärmen och titta.'; exit 1; }",
+      "else echo '" + namn + " finns inte på enheten.'; exit 1; fi"
+    ].join('\n');
+  }
   var SNABB = {
-    ronny: [['Starta om Ronnys sida', starta(RONNY)], ['Rensa cache', cache(RONNY)], ['Appens logg', applogg(RONNY)]],
-    vara: [['Starta om launchern', starta(GK)], ['Rensa cache', cache(GK)], ['Appens logg', applogg(GK)]]
+    ronny: [['Gör som vanligt', somVanligt(RONNY, 'Ronnys sida')], ['Starta om Ronnys sida', starta(RONNY)], ['Rensa cache', cache(RONNY)], ['Appens logg', applogg(RONNY)]],
+    vara: [['Gör som vanligt', somVanligt(GK, 'Launchern')], ['Starta om launchern', starta(GK)], ['Rensa cache', cache(GK)], ['Appens logg', applogg(GK)]]
   };
   var ALLA = [
     ['Senaste krascherna', "logcat -b crash -d -t 200 | grep -v '^--------- '; true"],
@@ -296,7 +309,7 @@
         ]), ritaForlopp(e, 'skarm'), bild && bild.id === e.id ? ritaBild(e) : null, bild && bild.id === e.id ? ritaText(e) : null
       ]));
       delar.push(del('Felsök', [
-        nod('div', 'adm-knappar hj-rad', SNABB[e.grupp].concat(ALLA).map(function (s) { return knapp(s[0], null, function () { bild = null; skicka(e, 'adb', { cmd: s[1], sek: 40 }); }); }).concat(omstartKnapp(e))),
+        nod('div', 'adm-knappar hj-rad', SNABB[e.grupp].concat(ALLA).map(function (s, i) { return knapp(s[0], i ? null : 'prim', function () { bild = null; skicka(e, 'adb', { cmd: s[1], sek: 40 }); }); }).concat(omstartKnapp(e))),
         ritaKommando(e), ritaForlopp(e, 'felsok'), svar && !bild ? svarsruta() : null
       ]));
       delar.push(ritaVersioner(e));
