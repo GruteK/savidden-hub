@@ -222,12 +222,13 @@
     return l.remsa ? '' : 'Remsan "Niklas hjälper till" får inte visas på enheten. Rätten ges från datorn.';
   }
 
-  /* Finns flera enheter i gruppen är de flikar. Den valda enhetens knappar syns alltid (Niklas 2026-12-26). */
+  /* Enheterna är mappflikar: mörk list överst, ljusare yta under som hänger ihop med vald flik (Niklas 2026-12-26). */
   function byt() { bild = null; svar = ''; fraga = ''; kommando = ''; }
   function ritaFlikar(alla) {
-    return nod('div', 'adm-knappar hj-rad hj-flikar', alla.map(function (e) {
-      var b = knapp(e.namn || e.modell, e.id === vald ? 'prim' : null, function () { vald = e.id; byt(); not(''); rita(); });
-      if (brist(e)) b.appendChild(C.el('span', 'small', ' behöver ses över'));
+    return nod('div', 'hj-flikar', alla.map(function (e) {
+      var b = C.el('button', 'hj-flik', e.namn || e.modell); b.type = 'button'; b.disabled = upptagen;
+      b.addEventListener('click', function () { if (vald === e.id) return; vald = e.id; byt(); not(''); rita(); });
+      if (e.av) b.appendChild(C.el('span', 'muted small', 'av')); else if (brist(e)) b.appendChild(C.el('span', 'warn small', 'behöver ses över'));
       b.setAttribute('aria-pressed', String(e.id === vald)); return b;
     }));
   }
@@ -235,7 +236,7 @@
     // Enheten ombeds fråga oftare först när det går att hjälpa
     if (privat && !e.av && vackt !== e.id) { vackt = e.id; C.api('hjalpAgare', { gor: 'oppna', id: e.id }).catch(function () { vackt = ''; }); }
     hamtaVersioner();
-    return [nod('div', 'hj-enhet', [C.el('strong', null, e.namn || e.modell), C.el('span', 'muted small', lageText(e))]), nod('div', 'mk-enhet', nod('div', 'mk-delning', ritaPanel(e)))];
+    return [nod('div', 'hj-enhet', C.el('span', 'muted small', lageText(e))), nod('div', 'mk-enhet', nod('div', 'mk-delning', ritaPanel(e)))];
   }
 
   function ritaPanel(e) {
@@ -365,7 +366,7 @@
   function rita() {
     if (!D) return;
     C.fill('hj-val', GRUPPER.map(function (g) {
-      var b = knapp(g[1], grupp === g[0] ? 'prim' : null, function () { if (grupp === g[0]) return; grupp = g[0]; byt(); not(''); rita(); });
+      var b = knapp(g[1], null, function () { if (grupp === g[0]) return; grupp = g[0]; byt(); not(''); rita(); });
       b.setAttribute('aria-pressed', String(grupp === g[0])); return b;
     }));
     $('hj-kopior').hidden = grupp !== 'ronny';   // bara Ronnys
@@ -373,10 +374,13 @@
     vantar.forEach(function (e) { delar.push(ritaNy(e)); });
     if (nyckel) delar.push(nyckel);
     var e = klara.filter(function (x) { return x.id === vald; })[0] || klara[0];
-    if (e) { vald = e.id; if (klara.length > 1) delar.push(ritaFlikar(klara)); delar = delar.concat(ritaEnhet(e)); }
+    if (e) { vald = e.id; delar.push(nod('div', 'hj-mapp', [ritaFlikar(klara), nod('div', 'hj-yta', ritaEnhet(e))])); }
     if (!klara.length && !vantar.length) delar.push(C.el('p', 'muted small', 'Ingen enhet här än. Installera Fjärrhjälp på enheten och öppna den, så syns den här.'));
     if (privat) delar.push(nod('div', 'adm-knappar hj-rad', [knapp('Lås', null, function () { las(); not('Låst.'); rita(); }), C.el('span', 'muted small', 'Olåst i den här webbläsaren till ' + new Date(oppenTill).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }) + '.')]));
+    var forra = $('hj-enheter').querySelector('.hj-flikar'), rullad = forra ? forra.scrollLeft : 0;
     C.fill('hj-enheter', delar);
+    var lista = $('hj-enheter').querySelector('.hj-flikar'), flik = lista && lista.querySelector('[aria-pressed=true]');
+    if (flik) lista.scrollLeft = Math.min(flik.offsetLeft - 12, Math.max(rullad, flik.offsetLeft + flik.offsetWidth + 12 - lista.clientWidth));
     ritaKopior();
   }
 
