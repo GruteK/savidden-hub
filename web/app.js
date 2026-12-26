@@ -369,26 +369,11 @@
     host.replaceChildren.apply(host, nodes);
   }
 
-  var SVGNS = 'http://www.w3.org/2000/svg';
-  function svgEl(tag, attrs, text) {
-    var e = document.createElementNS(SVGNS, tag);
-    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
-    if (text != null) e.textContent = text;
-    return e;
-  }
-
   /** Diagram i ett kort: staplar, linje, yta, tabell eller nyckeltal efter kortets val och storlek (diagram.js). */
   function barChart(hostId, items, opts) {
     var host = typeof hostId === 'string' ? $(hostId) : hostId;
     window.HubDiagram.rita(host, items, opts);
   }
-  function niceMax(v) {
-    var p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p;
-    var steps = [1, 1.2, 1.6, 2, 2.4, 3, 4, 5, 6, 8, 10];
-    for (var i = 0; i < steps.length; i++) if (n <= steps[i]) return steps[i] * p;
-    return 10 * p;
-  }
-
   function priceItems(slots, highlight) {
     var cur = currentSlot(slots), every = document.documentElement.dataset.mode === 'desktop' ? 3 : 6;
     return slots.map(function (s, i) {

@@ -55,7 +55,6 @@ a.knapp { text-decoration: none; }
 .login-logga { margin: 0 0 22px; text-align: center; } .login-logga img { height: 48px; width: auto; max-width: 100%; }
 @media (max-width: 1150px) { .logga { margin-right: 18px; } .logga img { height: 34px; } }
 @property --vinkel { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-@keyframes logga-varv { to { --vinkel: 360deg; } }
 
 .meny { position: relative; flex: 1; min-width: 0; height: 50px; display: flex; align-items: center; padding: 0 22px; background: var(--meny); border: 1px solid var(--meny-kant); border-right: 0; border-radius: 25px 0 0 25px; box-shadow: var(--skugga); }
 .meny .sida { display: flex; align-items: center; height: 100%; min-width: 0; }
@@ -224,8 +223,6 @@ th, td { text-align: right; padding: 8px 6px; border-bottom: 1px solid var(--men
 th:first-child, td:first-child { text-align: left; }
 th { color: var(--dov); font: 600 10px Inter, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; vertical-align: bottom; }
 tr.nu td { color: var(--stark); font-weight: 700; }
-.level-VERY_CHEAP, .level-CHEAP { color: var(--cheap-ink); }
-.level-EXPENSIVE, .level-VERY_EXPENSIVE { color: var(--exp); }
 
 /* Analys */
 .panel-head { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
@@ -673,17 +670,13 @@ html:is([data-tema="dyn"], [data-tema="jessi"]) .tema-knapp-prov { background: c
 
 /* ---------- Smarta hem (smart.js, Niklas 2026-12-18) ---------- */
 .smh { display: flex; flex-direction: column; gap: 12px; }
-.smh-sum { margin: 0; color: var(--dov); }
 .smh-lampor { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
 .smh-lampor.kompakt { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
-.smh-dimmer { display: flex; flex-direction: column; gap: 0; border-radius: 14px; background: var(--yta); border: 1px solid var(--meny-kant); overflow: hidden; }
-.smh-dimmer .smh-lampa { border: 0; border-radius: 0; background: transparent; }
 .smh-lampa { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 14px; border-radius: 14px; background: var(--yta); border: 1px solid var(--meny-kant); color: var(--text); transition: background .25s, border-color .25s, box-shadow .25s; }
 .smh-lampa.styrbar { cursor: pointer; }
 .smh-lampa.styrbar:hover { border-color: rgb(var(--ink) / .22); }
 .smh-lampa:focus-visible { outline: 2px solid var(--gron); outline-offset: 2px; }
 .smh-lampa.pa { background: color-mix(in oklab, var(--solar) 14%, var(--yta)); border-color: color-mix(in oklab, var(--solar) 45%, transparent); box-shadow: 0 0 22px color-mix(in oklab, var(--solar) 18%, transparent); }
-.smh-dimmer:has(.pa) { background: color-mix(in oklab, var(--solar) 14%, var(--yta)); border-color: color-mix(in oklab, var(--solar) 45%, transparent); }
 .smh-lampa.offline, .smh-rad.offline { opacity: .5; }
 .smh-lampa.vantar { opacity: .7; cursor: progress; }
 .smh-ik { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgb(var(--ink) / .06); color: var(--dov); transition: color .25s, background .25s; }
@@ -692,13 +685,11 @@ html:is([data-tema="dyn"], [data-tema="jessi"]) .tema-knapp-prov { background: c
 .smh-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .smh-namn { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .smh-under { font-size: .86em; color: var(--dov); }
-.smh-slider { margin: 0 14px 12px; accent-color: var(--solar); }
 .smh-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .smh-rad { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--meny-kant); }
 .smh-rad:first-child { border-top: 0; }
 .smh-varde { flex: none; color: var(--dov); font-variant-numeric: tabular-nums; text-align: right; }
 .smh-rad.pa .smh-varde { color: var(--text); }
-.smh-las { margin: 0; font-size: .86em; color: var(--dov); padding: 8px 10px; border-radius: 10px; background: rgb(var(--ink) / .04); }
 .smh-fel { margin: 0; color: var(--roda); font-size: .9em; }
 @media (prefers-reduced-motion: reduce) { .smh-lampa, .smh-ik { transition: none; } }
 /* Inställningar är en ikon på datorn. Mobilkontroll visas med sitt namn (Niklas 2026-12-25). */
@@ -710,50 +701,11 @@ html:not([data-mode="tablet"]):not([data-mode="mobile"]) #tab-installningar span
 
 /* Smarta hem: nyckeltalskort per enhet (Niklas 2026-12-18). Fyller kortet; animeras när läget byts. */
 .smh { flex: 1; min-height: 0; }
-.kort .smh:has(> .smh-enhet) { margin: 0 -20px -18px; }
-.smh-enhet { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-start; gap: 8px; padding: 2px 20px 16px; overflow: hidden; border-radius: 0 0 14px 14px; outline: none; transition: background .4s; }
-.smh-enhet::before { content: ""; position: absolute; inset: -40% -20% auto auto; width: 70%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, color-mix(in oklab, var(--smh-farg, var(--solar)) 40%, transparent), transparent 68%); opacity: 0; transform: scale(.6); transition: opacity .5s, transform .6s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
-.smh-enhet.typ-lampa { --smh-farg: var(--solar); }
-.smh-enhet.typ-uttag { --smh-farg: var(--battery); }
-.smh-enhet.typ-sensor { --smh-farg: var(--grid); }
-.smh-enhet.pa::before { opacity: 1; transform: scale(1); }
-.smh-enhet.styrbar { cursor: pointer; }
-.smh-enhet.styrbar:hover { background: rgb(var(--ink) / .025); }
-.smh-enhet.styrbar:focus-visible { box-shadow: inset 0 0 0 2px var(--gron); }
-.smh-enhet.offline { opacity: .5; }
-.smh-enhet.vantar { cursor: progress; }
-.kort.smh-pa { border-color: color-mix(in oklab, var(--solar) 32%, var(--meny-kant)); }
-.smh-topp { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 18px; }
-.smh-status { display: inline-flex; align-items: center; gap: 7px; font: 600 10.5px Inter, sans-serif; letter-spacing: 1.3px; text-transform: uppercase; color: var(--dov); }
 .smh-prick { width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--ink) / .25); }
-.pa .smh-status { color: var(--stark); }
 .pa .smh-prick { background: var(--smh-farg, var(--solar)); box-shadow: 0 0 0 0 color-mix(in oklab, var(--smh-farg, var(--solar)) 60%, transparent); animation: smh-puls 2.4s ease-out infinite; }
-.smh-hint { font-size: .78em; color: var(--ljus); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .2s; }
-.smh-enhet:hover .smh-hint, .smh-enhet:focus-visible .smh-hint, .smh-hint.varning, .vantar .smh-hint { opacity: 1; }
-.smh-hint.varning { color: var(--exp-ink); font-weight: 600; }
-@media (hover: none) { .smh-hint { opacity: 1; } }
-.smh-mitt { position: relative; margin: auto 0; display: flex; align-items: center; gap: 14px; min-width: 0; }
-.smh-storik { flex: none; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: rgb(var(--ink) / .06); color: var(--dov); transition: background .35s, color .35s, box-shadow .35s; }
-.smh-storik svg { width: 27px; height: 27px; }
-.pa .smh-storik { background: var(--smh-farg, var(--solar)); color: #14110a; box-shadow: 0 0 24px color-mix(in oklab, var(--smh-farg, var(--solar)) 45%, transparent); }
-.smh-varden { min-width: 0; }
-.smh-stort { font: 700 calc(38px * var(--ts, 1))/1.05 Inter, sans-serif; letter-spacing: -.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.smh-stort small { font-size: .42em; font-weight: 600; letter-spacing: .4px; color: var(--dov); }
-.smh-enhet .smh-under { margin-top: 3px; }
-.smh-kwh { position: relative; display: flex; gap: 8px; }
-.smh-kwh > div { flex: 1; min-width: 0; padding: 6px 9px; border-radius: 9px; background: rgb(var(--ink) / .045); }
-.smh-kwh-rub { display: block; font: 600 9.5px Inter, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; color: var(--dov); }
-.smh-kwh b { font-size: .95em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.smh-enhet .smh-slider { position: relative; margin: 0; width: 100%; }
 /* Byter läge: ikonen studsar och en ring sprids ut; vid avstängning tonar glöden ner */
-.smh-enhet.tands .smh-storik { animation: smh-studs .55s cubic-bezier(.2,.8,.2,1.4); }
-.smh-enhet.tands .smh-mitt::after { content: ""; position: absolute; left: 27px; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; border: 2px solid var(--smh-farg, var(--solar)); animation: smh-ring .8s ease-out forwards; pointer-events: none; }
-.smh-enhet.slacks .smh-storik { animation: smh-slack .45s ease-out; }
-.smh-enhet.bekrafta { background: color-mix(in oklab, var(--exp) 9%, transparent); }
-.smh-enhet.bekrafta .smh-storik { animation: smh-skaka .4s ease-in-out; }
 @keyframes smh-puls { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--smh-farg, var(--solar)) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 7px transparent; } }
 @keyframes smh-studs { 0% { transform: scale(.82); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
-@keyframes smh-ring { from { transform: scale(1); opacity: .9; } to { transform: scale(2.6); opacity: 0; } }
 @keyframes smh-slack { 0% { transform: scale(1.06); filter: brightness(1.4); } 100% { transform: scale(1); filter: none; } }
 @keyframes smh-skaka { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 
@@ -783,18 +735,8 @@ html:not([data-mode="tablet"]):not([data-mode="mobile"]) #tab-installningar span
 .smh-kp-namn { flex: 1; min-width: 0; }
 .smh-kp .smh-fel:empty { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .smh-enhet, .smh-enhet::before, .smh-storik { transition: none; }
-  .smh-enhet .smh-storik, .pa .smh-prick, .rita-in .smh-stapel-fyll, .smh-enhet.tands .smh-mitt::after { animation: none !important; }
+  .pa .smh-prick, .rita-in .smh-stapel-fyll { animation: none !important; }
 }
-html[data-mode="mobile"] .smh-enhet { padding: 2px 14px 12px; }
-html[data-mode="mobile"] .kort .smh:has(> .smh-enhet) { margin: 0 -14px -14px; }
-html[data-mode="mobile"] .smh-mitt { gap: 9px; }
-html[data-mode="mobile"] .smh-storik { width: 38px; height: 38px; } html[data-mode="mobile"] .smh-storik svg { width: 20px; height: 20px; }
-html[data-mode="mobile"] .smh-stort { font-size: calc(24px * var(--ts, 1)); }
-html[data-mode="mobile"] .smh-kwh { flex-direction: column; gap: 4px; }
-html[data-mode="mobile"] .smh-kwh > div { padding: 4px 8px; display: flex; justify-content: space-between; align-items: baseline; }
-html[data-mode="mobile"] .smh-hint { display: none; }
-html[data-mode="mobile"] .smh-enhet.tands .smh-mitt::after { left: 19px; width: 38px; height: 38px; margin: -19px 0 0 -19px; }
 
 /* Smarta hem: kortet Enheter med små rutor, reglage och mätare (Niklas 2026-12-18) */
 .smh-enh-huv { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; }
