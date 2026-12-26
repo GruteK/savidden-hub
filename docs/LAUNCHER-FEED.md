@@ -77,7 +77,7 @@ Två skilda anläggningar som **aldrig blandas**:
   },
   "alerts": [           // alltid med (litet). Tom lista = inga larm. Viktigast först.
     { "id": "victron.lowSoc", "level": "bad", "text": "Solcellsbatteriet är 14 % och laddar ur med 200 W", "since": "…" }
-  ],                     // id: victron.lowSoc | victron.offline (fler kan komma), level: bad | warn | info
+  ],                     // id: victron.lowSoc | victron.offline | ronny.rapport (fler kan komma), level: bad | warn | info
   "errors": {            // null = OK. Annars { code, msg }, code: "auth" | "rate_limited" | "unavailable" | "no_data"
     "vrm": null,
     "tibber": { "code": "auth", "msg": "Tibber-token godtas inte" }

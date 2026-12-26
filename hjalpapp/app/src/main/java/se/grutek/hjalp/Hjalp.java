@@ -32,7 +32,7 @@ import java.util.Base64;
 /** Frågar hubben efter uppdrag och kör dem ett i taget. Hubben bestämmer hur ofta: glest i vila, var fjärde sekund under hjälpen. */
 public class Hjalp extends Service {
     private static final String LOGG = "Fjarrhjalp";
-    private static final long REMSA_KVAR = 5 * 60000, ADB_KVAR = 10 * 60000, DYGN = 24 * 3600000L;
+    private static final long REMSA_KVAR = 5 * 60000, ADB_KVAR = 10 * 60000, DYGN = 24 * 3600000L, RAPPORT_GLEST = 3 * 60000;
 
     private final Object vakt = new Object();
     private boolean vackt;
@@ -98,14 +98,15 @@ public class Hjalp extends Service {
         SharedPreferences sp = Plats.sp(this);
         PowerManager.WakeLock vaken = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "hjalp:arbete");
         vaken.setReferenceCounted(false);
-        JSONObject svar = egenUppdateringKlar(sp);
+        JSONObject svar = egenUppdateringKlar(sp), rapport = null;
+        long rapportTid = 0;
         int fel = 0;
         while (!slut) {
             long vanta;
             vaken.acquire(5 * 60000);
             try {
-                JSONObject r = fraga(svar);
-                svar = null;
+                JSONObject r = fraga(svar, rapport);
+                svar = rapport = null;
                 fel = 0;
                 sp.edit().putString("status", r.optString("status")).putLong("kontakt", System.currentTimeMillis()).apply();
                 vanta = Math.max(3, Math.min(3600, r.optInt("nasta", 180))) * 1000L;
@@ -113,6 +114,13 @@ public class Hjalp extends Service {
                 if ("godkand".equals(r.optString("status")) && sp.getString("publik", "").isEmpty() && !r.optString("publik").isEmpty())
                     sp.edit().putString("publik", r.getString("publik")).commit();
                 if (r.has("p") && !sp.getString("publik", "").isEmpty()) { svar = utfor(r.getString("p"), r.getString("s"), sp); vanta = 0; }
+                // Ronny har rapporterat ett fel: samla loggen som Rapport bestämmer. Hubben kan be om den men inte ändra vad som läses.
+                else if (!r.optString("rapport").isEmpty() && (rapportTid == 0 || SystemClock.elapsedRealtime() - rapportTid > RAPPORT_GLEST)) {
+                    rapportTid = SystemClock.elapsedRealtime();
+                    rapport = new JSONObject().put("id", r.getString("rapport")).put("text", Rapport.samla(this, adb));
+                    if (hjalpSenast == 0) adb.stang();
+                    vanta = 0;
+                }
                 else dagligKoll(sp);
             } catch (Exception e) {
                 Log.w(LOGG, "Hubben: " + e);
@@ -201,7 +209,7 @@ public class Hjalp extends Service {
 
     /* ---------------- Hubben ---------------- */
 
-    private JSONObject fraga(JSONObject svar) throws Exception {
+    private JSONObject fraga(JSONObject svar, JSONObject rapport) throws Exception {
         SharedPreferences sp = Plats.sp(this);
         BatteryManager b = getSystemService(BatteryManager.class);
         JSONObject appar = new JSONObject();
@@ -213,6 +221,7 @@ public class Hjalp extends Service {
                 .put("wifi", Lokal.wifi(this)).put("behorig", Lokal.behorig(this)).put("remsa", Settings.canDrawOverlays(this))
                 .put("adbFel", sp.getString("adbFel", "")).put("adbKollad", sp.getLong("adbKollad", 0)).put("appar", appar);
         if (svar != null) q.put("svar", svar);
+        if (rapport != null) q.put("rapport", rapport);
         HttpURLConnection c = (HttpURLConnection) new URL(Plats.HUBB).openConnection();
         c.setConnectTimeout(20000);
         c.setReadTimeout(60000);

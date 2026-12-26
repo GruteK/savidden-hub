@@ -1385,16 +1385,16 @@ html[data-mode="mobile"] .kort:not(.folj) .kar-ram { width: min(82%, 177.78cqh);
 .hj-skarm { display: block; max-width: 100%; max-height: 80vh; margin: 8px 0; border: 1px solid var(--kant); border-radius: 10px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
 .hj-skarm.vantar { opacity: .55; cursor: progress; }
 .hj-svar { max-height: 420px; overflow: auto; margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--falt); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-:is(#hj-enheter, #hj-kopior) .mk-del { padding-left: 0; padding-right: 0; border-left: 0; }
+:is(#hj-rapporter, #hj-enheter, #hj-kopior) .mk-del { padding-left: 0; padding-right: 0; border-left: 0; }
 #hj-enheter .mk-enhet { padding: 0; border-left: 0; }
 #hj-enheter .mk-enhet { border-bottom: 0; }
 #hj-enheter .mk-del > .mk-sida:not(:nth-child(2)), #hj-enheter .mk-del > .mk-sida + p { margin-top: 12px; }
-.hj-enhet { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding: 14px 0 4px; } .hj-enhet strong { color: var(--stark); }
+.hj-rapport p { margin: 2px 0; overflow-wrap: anywhere; } .hj-rapport.ny { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
+/* Namnet på enheten som styrs följer med när man rullar */
+.kort:has(#hj-enheter), .kort:has(#hj-enheter) .kort-inne { overflow: visible; }
+.hj-enhet { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding: 10px 0; position: sticky; top: 62px; z-index: 3; background: var(--meny); } .hj-enhet strong { color: var(--stark); } html[data-mode="mobile"] .hj-enhet { top: 0; }
 /* Ronny eller Våra enheter: en väljare, så att den inte liknar enheternas namnrad under */
-.hj-topp { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 6px 0 14px; } .hj-topp p { margin: 0; flex: 1 1 14em; }
-#hj-val { display: inline-flex; padding: 3px; border: 1px solid var(--meny-kant); border-radius: 999px; background: var(--falt); }
-#hj-val .knapp { border: 0; border-radius: 999px; background: none; color: var(--dov); }
-#hj-val .knapp[aria-pressed=true] { background: rgb(var(--ink) / .12); color: var(--stark); }
-#hj-enheter .hj-namnrad { position: relative; margin: 12px 0 0; cursor: auto; box-shadow: none; }
-.hj-namnrad .stapel-namn { gap: 7px; } .hj-namnrad .stapel-namn span { font-size: 9px; }
-.hj-namnrad button:disabled { cursor: default; opacity: .5; } .hj-namnrad .stapel-namn.aktiv:disabled { opacity: 1; }
+#hj-not:empty { display: none; }
+#hj-val { max-width: 100%; overflow-x: auto; scrollbar-width: none; margin-left: 8px; position: relative; } #hj-val[hidden] { display: none; }
+.hj-grupp { display: flex; align-items: center; gap: 2px; white-space: nowrap; } .hj-grupp + .hj-grupp { margin-left: 6px; padding-left: 4px; border-left: 1px solid var(--meny-kant); }
+#hj-val button.aktiv { background: rgb(var(--ink) / .12); } #hj-val button span { margin-left: 6px; font-size: 9px; } #hj-val button:disabled { cursor: default; opacity: .5; } #hj-val button.aktiv:disabled { opacity: 1; }
