@@ -29,6 +29,29 @@
     return f.length >= 2 ? f : STD.slice();
   }
 
+  /* ---------- Stilmall som inte kom fram hämtas igen ---------- */
+  // Utan den står sidan helt utan utseende tills man laddar om (hände 2026-12-26). Den trasiga tas bort först när en ny är på plats.
+  var VANTA = [300, 1500, 4000, 10000];
+  function tomMall(l) { try { return !l.sheet || !l.sheet.cssRules.length; } catch (e) { return true; } }
+  function hamtaMall(l, varv) {
+    setTimeout(function () {
+      var ny = l.cloneNode(), u = new URL(l.href);
+      u.searchParams.set('om', varv + 1);
+      ny.href = u.href;
+      ny.onload = ny.onerror = function () {
+        if (!tomMall(ny)) { l.remove(); return; }
+        ny.remove();
+        if (varv + 1 < VANTA.length) hamtaMall(l, varv + 1);
+        else window.addEventListener('online', function () { hamtaMall(l, 0); }, { once: true });
+      };
+      l.after(ny);
+    }, VANTA[varv]);
+  }
+  // Skript väntar på stilmallarna före dem i <head>, så här är de redan hämtade eller misslyckade.
+  document.querySelectorAll('link[rel="stylesheet"]').forEach(function (l) {
+    if (new URL(l.href).origin === location.origin && tomMall(l)) hamtaMall(l, 0);
+  });
+
   function rorlig(t) { return t === 'dyn' || t === 'jessi'; }
 
   /* ---------- Dynamisk och Jessis tema: byt färgpar med jämna mellanrum, CSS gör övergången (@property --dA/--dB/--dC) ---------- */
