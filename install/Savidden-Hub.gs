@@ -1758,10 +1758,10 @@ function feedAlerts_() {
   var levels = { kritiskt: 'bad', varning: 'warn' };
   var rank = { bad: 0, warn: 1, info: 2 };
   try {
-    var nya = rapportLage_().nya || 0;
+    var nya = rapportLage_().nya || 0, appar = apparNya_();
     return activeAlerts_().map(function (a) {
       return { id: ids[a.id] || String(a.id || ''), level: levels[a.level] || 'info', text: String(a.msg || '').slice(0, 200), since: a.since || null };
-    }).concat(nya ? [{ id: 'ronny.rapport', level: 'info', text: 'Ronny har rapporterat ' + (nya > 1 ? nya + ' fel' : 'ett fel') + '. Se Fjärrhjälp i hubben.', since: null }] : []).filter(function (a) { return a.text; }).sort(function (x, y) { return rank[x.level] - rank[y.level]; });
+    }).concat(nya ? [{ id: 'ronny.rapport', level: 'info', text: 'Ronny har rapporterat ' + (nya > 1 ? nya + ' fel' : 'ett fel') + '. Se Fjärrhjälp i hubben.', since: null }] : []).concat(appar ? [{ id: 'ronny.appar', level: 'warn', text: (appar > 1 ? appar + ' appar' : 'En app') + ' att se över på Ronnys platta. Se Fjärrhjälp i hubben.', since: null }] : []).filter(function (a) { return a.text; }).sort(function (x, y) { return rank[x.level] - rank[y.level]; });
   } catch (e) { return []; }
 }
 
@@ -8688,6 +8688,89 @@ function paketGodkannGmail() {
   Logger.log('Gmail ok: ' + (r.messagesTotal || 0) + ' mejl');
 }
 
+// ===== Ronnyappar.js =====
+/**
+ * Appar på Ronnys platta (Niklas 2026-12-26): Fjärrhjälp håller reda på vilka appar som är installerade och hubben säger till när en ny
+ * dyker upp eller en gammal får en känslig rätt. Bara namn, datum, varifrån appen kom och vilka rätter den har, aldrig vad som görs i den.
+ *
+ * Hubben frågar bara enheter i gruppen ronny. Appen skickar listan när den skiljer sig från den hubben har. Första listan räknas som känd.
+ * Listan ligger i data/ronny-appar.json i Drive: { enhet: { d, tid, appar: [{ p, n, t, v, r }], ok: { paket: rätter }, borta: [{ p, n, tid }] } }.
+ * Script Property APPAR_LAGE: { enhet: { d, nya } }, så att varken appens frågor eller launcherns feed behöver läsa filen.
+ */
+var APPAR_FIL_ = 'ronny-appar.json', APPAR_MAX_ = 400, APPAR_RATT_ = ['over', 'admin', 'tillg', 'notis', 'inst'];
+var APPAR_VARA_ = ['se.ronnyhub.launcher', 'se.grutek.launcher', 'se.grutek.hjalp'];
+
+function apparLage_() { return hjalpLas_('APPAR_LAGE', {}); }
+function apparNya_() { var l = apparLage_(); return Object.keys(l).reduce(function (s, id) { return s + (l[id].nya || 0); }, 0); }
+
+function apparFil_() { var it = dataFolder_('').getFilesByName(APPAR_FIL_); return it.hasNext() ? it.next() : null; }
+function apparLas_() { var f = apparFil_(); return f ? JSON.parse(f.getBlob().getDataAsString('UTF-8')) : {}; }
+function apparAndra_(id, fn) {
+  var lock = LockService.getUserLock();
+  if (!lock.tryLock(15000)) throw httpError_(503, 'Upptaget, försök igen');
+  try {
+    var alla = apparLas_(), e = alla[id] || null, lage = apparLage_(), godkanda = hjalpLas_('HJALP_ENHETER', {});
+    alla[id] = e = fn(e);
+    // En enhet som kopplats från ska inte fortsätta varna
+    Object.keys(alla).forEach(function (k) { if (!godkanda[k]) { delete alla[k]; delete lage[k]; } });
+    lage[id] = { d: e.d, nya: e.appar.filter(function (a) { return apparNy_(e, a); }).length };
+    var text = JSON.stringify(alla), f = apparFil_();
+    if (f) f.setContent(text); else dataFolder_('').createFile(APPAR_FIL_, text, 'application/json');
+    PropertiesService.getScriptProperties().setProperty('APPAR_LAGE', JSON.stringify(lage));
+    return e;
+  } finally { lock.releaseLock(); }
+}
+
+/** Ny: inte godkänd, eller har fått en rätt som den inte hade när den godkändes. */
+function apparNy_(e, a) {
+  if (APPAR_VARA_.indexOf(a.p) >= 0) return false;
+  var ok = e.ok[a.p];
+  return !ok || a.r.some(function (r) { return ok.indexOf(r) < 0; });
+}
+
+/** Till appen (fjarrhjalp_): avtrycket av listan som hubben har. */
+function apparHar_(id) { return (apparLage_()[id] || {}).d || ''; }
+
+/** Listan från appen. */
+function apparTa_(id, x) {
+  var d = String(x.d || ''), sett = {};
+  if (!/^[0-9a-f]{16}$/.test(d) || !Array.isArray(x.appar) || x.appar.length > APPAR_MAX_) return;
+  var appar = x.appar.map(function (a) {
+    return { p: String(a.p || ''), n: hjalpText_(a.n, 60), t: Number(a.t) || 0, v: hjalpText_(a.v, 80), r: APPAR_RATT_.filter(function (r) { return (a.r || []).indexOf(r) >= 0; }) };
+  }).filter(function (a) { return /^[A-Za-z][\w.]{2,150}$/.test(a.p) && !sett[a.p] && (sett[a.p] = true); });
+  var fore = 0, e = apparAndra_(id, function (g) {
+    var ny = { d: d, tid: Date.now(), appar: appar, ok: {}, borta: [] };
+    if (!g) { appar.forEach(function (a) { ny.ok[a.p] = a.r; }); return ny; }
+    fore = g.appar.filter(function (a) { return apparNy_(g, a); }).length;
+    // En borttagen app som kommer tillbaka ska varna igen
+    appar.forEach(function (a) { if (g.ok[a.p]) ny.ok[a.p] = g.ok[a.p]; });
+    ny.borta = g.appar.filter(function (a) { return !sett[a.p]; }).map(function (a) { return { p: a.p, n: a.n, tid: Date.now() }; })
+      .concat(g.borta.filter(function (b) { return !sett[b.p]; })).slice(0, 20);
+    return ny;
+  });
+  var nya = e.appar.filter(function (a) { return apparNy_(e, a); }).length;
+  if (nya > fore) logJob_('ronnyappar', 'VARNING', (nya - fore) + ' att se över på ' + id);   // namnen står bara i hubben
+}
+
+/** Till webben. */
+function apparVy_(id) {
+  var e = apparLas_()[id];
+  if (!e) return { id: id, tid: 0, appar: [], borta: [] };
+  return { id: id, tid: e.tid, borta: e.borta, appar: e.appar.map(function (a) {
+    return { p: a.p, n: a.n, t: a.t, v: a.v, r: a.r, ny: apparNy_(e, a), vara: APPAR_VARA_.indexOf(a.p) >= 0 };
+  }).sort(function (a, b) { return b.ny - a.ny || b.t - a.t; }) };
+}
+
+function apiAppar_(gor, id, params) {
+  if ((hjalpLas_('HJALP_ENHETER', {})[id] || {}).grupp !== 'ronny') throw httpError_(400, 'Appar visas bara för Ronnys enheter');
+  if (gor === 'apparOk') {
+    var vilka = [].concat(params.paket || []).map(String);
+    if (!apparLas_()[id]) throw httpError_(404, 'Ingen applista än');
+    apparAndra_(id, function (e) { e.appar.forEach(function (a) { if (vilka.indexOf(a.p) >= 0) e.ok[a.p] = a.r; }); return e; });
+  }
+  return { applista: apparVy_(id) };
+}
+
 // ===== Sol.js =====
 /**
  * Plattans flik Sol (Niklas 2026-12-20): allt om solcellsinstallationen (Victron) i ett feedblock, include "sol".
@@ -9654,16 +9737,20 @@ function fjarrhjalp_(req) {
   feedRateLimit_('hjalp:' + id, 1500);
   var ok = e.status === 'godkand', appar = {};
   Object.keys(req.appar || {}).slice(0, 8).forEach(function (a) { if (/^[\w.]{3,80}$/.test(a)) appar[a] = Number(req.appar[a]) || 0; });
-  cache.put('hj:s:' + id, JSON.stringify({ tid: nu, android: hjalpText_(req.android, 10), batteri: Number(req.batteri), laddar: !!req.laddar, wifi: !!req.wifi,
-    behorig: !!req.behorig, remsa: !!req.remsa, adbFel: hjalpText_(req.adbFel, 200), adbKollad: Number(req.adbKollad) || 0, appar: appar }), 21600);
-  if (!ok) return { status: e.status, nasta: 20 };
+  // Hur snart appen ska fråga igen: under hjälpen, när skärmen är tänd (från 1.8) och i vila
+  var nasta = !ok ? 20 : e.av ? 900 : cache.get('hj:a:' + id) ? 4 : req.skarm === true ? 60 : 180;
+  cache.put('hj:s:' + id, JSON.stringify({ tid: nu, nasta: nasta, android: hjalpText_(req.android, 10), batteri: Number(req.batteri), laddar: !!req.laddar, wifi: !!req.wifi,
+    behorig: !!req.behorig, remsa: !!req.remsa, batteriUndantag: req.batteriUndantag !== false, adbFel: hjalpText_(req.adbFel, 200), adbKollad: Number(req.adbKollad) || 0, appar: appar }), 21600);
+  if (!ok) return { status: e.status, nasta: nasta };
   if (req.svar) hjalpTaSvar_(id, req.svar, cache);
   if (req.rapport) rapportTaLogg_(id, req.rapport);
-  var ut = { status: 'godkand', publik: hjalpLas_('HJALP_NYCKEL', {}).publik || '', nasta: cache.get('hj:a:' + id) ? 4 : 180 };
-  if (e.av) { ut.nasta = 900; return ut; }   // avstängd i hubben: inga uppdrag, och enheten frågar bara en gång i kvarten
+  if (req.applista && e.grupp === 'ronny' && !e.av) apparTa_(id, req.applista);
+  var ut = { status: 'godkand', publik: hjalpLas_('HJALP_NYCKEL', {}).publik || '', nasta: nasta };
+  if (e.av) return ut;   // avstängd i hubben: inga uppdrag, och enheten frågar bara en gång i kvarten
   var jobb = hjalpLas_('HJALP_KO', []).filter(function (j) { return j.id === id && j.t > nu; })[0];
   var be = rapportBe_(id);
   if (be) ut.rapport = be;   // Ronny har rapporterat ett fel (Felrapport.js)
+  if (e.grupp === 'ronny') ut.applista = apparHar_(id);   // appen svarar med listan om den har ändrats (Ronnyappar.js)
   if (jobb) { ut.p = jobb.p; ut.s = jobb.s; cache.put('hj:h:' + id + ':' + jobb.n, '1', 3600); }
   return ut;
 }
@@ -9698,14 +9785,15 @@ function hjalpSvar_(id, n) {
 }
 
 function hjalpVy_() {
-  var alla = hjalpLas_('HJALP_ENHETER', {}), cache = CacheService.getScriptCache(), ko = hjalpLas_('HJALP_KO', []), nu = Date.now();
+  var alla = hjalpLas_('HJALP_ENHETER', {}), cache = CacheService.getScriptCache(), ko = hjalpLas_('HJALP_KO', []), appar = apparLage_(), nu = Date.now();
   return {
     nyckel: hjalpLas_('HJALP_NYCKEL', null), nya: rapportLage_().nya || 0,
     enheter: Object.keys(alla).map(function (id) {
       var e = alla[id], s = null;
       try { s = JSON.parse(cache.get('hj:s:' + id) || 'null'); } catch (x) { /* visas som okänt */ }
       return { id: id, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, lage: s,
-        ko: ko.filter(function (j) { return j.id === id && j.t > nu; }).map(function (j) { return { n: j.n, typ: j.typ, t: j.t }; }) };
+        ko: ko.filter(function (j) { return j.id === id && j.t > nu; }).map(function (j) { return { n: j.n, typ: j.typ, t: j.t }; }),
+        applista: e.grupp === 'ronny' ? appar[id] || null : null };
     })
   };
 }
@@ -9720,6 +9808,7 @@ function apiHjalp_(session, params) {
     return { svar: svar, hamtad: !!svar || !!CacheService.getScriptCache().get('hj:h:' + id + ':' + Number(params.n)) };
   }
   if (/^rapport/.test(gor)) return apiRapport_(gor, params);
+  if (/^appar/.test(gor)) return apiAppar_(gor, id, params);
   if (gor === 'kopior') return { kopior: ronnyKopior_() };
   if (gor === 'kopiera') { ronnyKopia_('hand'); logg('säkerhetskopia av Ronnys data'); return { kopior: ronnyKopior_() }; }
   if (gor === 'aterstall') { var t = ronnyAterstall_(String(params.kopia || '')); logg('återställde Ronnys data: ' + t); return { text: t, kopior: ronnyKopior_() }; }

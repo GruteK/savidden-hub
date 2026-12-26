@@ -52,7 +52,9 @@ final class Uppdrag {
     /** Någon annans konto används på skärmen. */
     private final boolean annatKonto;
 
-    Uppdrag(Context c, Lokal adb, boolean annatKonto) { this.c = c; this.adb = adb; this.annatKonto = annatKonto; }
+    private final Appstopp appstopp;
+
+    Uppdrag(Context c, Lokal adb, boolean annatKonto, Appstopp appstopp) { this.c = c; this.adb = adb; this.annatKonto = annatKonto; this.appstopp = appstopp; }
 
     Svar kor(Brev u) throws Exception {
         switch (u.typ) {
@@ -63,6 +65,8 @@ final class Uppdrag {
             case "knapp": return ror("input keyevent " + tal(u.a, "k"));
             case "text": return skriv(u.a);
             case "uppdatera": return uppdatera(u);
+            case "taBort": return Appar.taBort(c, adb, u.a.getJSONArray("paket"));
+            case "play": return play(u.a.getBoolean("pa"));
             default: throw new IOException("Okänt uppdrag, uppdatera hjälpappen");
         }
     }
@@ -132,6 +136,14 @@ final class Uppdrag {
         return skarm();
     }
 
+    /** Släpper fram Play Butik förbi spärren i Ronnys Hub. Stängs med "pa": false, när hjälpen avslutas eller av sig själv efter tio minuter. */
+    private Svar play(boolean pa) throws Exception {
+        if (!pa) appstopp.stang(adb);
+        else if (!appstopp.oppnaPlay(adb)) throw new IOException("Ronnys Hub öppnade inte Play Butik. Den måste ha appspärren på enheten");
+        Thread.sleep(2000);
+        return skarm();
+    }
+
     /* ---- Uppdatera en app ---- */
     private Svar uppdatera(Brev u) throws Exception {
         String paket = u.a.getString("paket"), url = u.a.getString("url"), summa = u.a.getString("sha256");
@@ -151,14 +163,16 @@ final class Uppdrag {
             if (till == fran && !u.a.optBoolean("om")) { s.text = "Har redan version " + ny.versionName; return s; }
             // cat … | : installationen läser filen som shell, och systemet behöver inte komma åt appens mapp
             String cmd = "cat '" + f.getPath() + "' | pm install -r --user " + android.os.Process.myUid() / 100000 + " " + (till < fran ? "-d " : "") + "-S " + f.length();
+            appstopp.forInstallation(adb);
             if (paket.equals(c.getPackageName())) {
                 Plats.sp(c).edit().putLong("nyN", u.n).putLong("nyKod", till).commit();
                 // Appen dör när den byts ut, så installationen måste leva utan förbindelsen
-                adb.kor("cp '" + f.getPath() + "' /data/local/tmp/hjalp-ny.apk && (nohup sh -c 'sleep 2; pm install -r --user 0 /data/local/tmp/hjalp-ny.apk; rm -f /data/local/tmp/hjalp-ny.apk' >/dev/null 2>&1 &)", 2000, 30000);
+                adb.kor("cp '" + f.getPath() + "' /data/local/tmp/hjalp-ny.apk && (nohup sh -c 'sleep 2; pm install -r --user 0 /data/local/tmp/hjalp-ny.apk; rm -f /data/local/tmp/hjalp-ny.apk; " + Appstopp.kommando(0, false) + "' >/dev/null 2>&1 &)", 2000, 30000);
                 s.senare = true;
                 return s;
             }
-            Adb.Svar r = adb.kor(cmd, 4000, 120000);
+            Adb.Svar r;
+            try { r = adb.kor(cmd, 4000, 120000); } finally { appstopp.efterInstallation(adb); }
             long nu = pm.getPackageInfo(paket, 0).getLongVersionCode();
             s.ok = nu == till;
             s.text = s.ok ? "Bytte version " + fran + " till " + till : "Version " + nu + " är kvar. " + (new String(r.ut) + new String(r.fel)).trim();

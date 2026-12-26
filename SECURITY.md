@@ -107,6 +107,9 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
   lagts till den senaste månaden. Andra appars loggar läses inte. Adressernas frågedel, e-post och långa koder tas bort innan loggen skickas.
   Den som kommer åt hubben kan alltså be om den loggen, men inte om något annat. Högst var tredje minut, och inte alls när enheten är avstängd i hubben.
 - Rapporterna (vad Ronny skrev, felkoder och logg) ligger i `data/ronny-rapporter.json` i Drive, högst 30 stycken, tills ägaren tar bort dem.
+- Fjärrhjälp 1.8 skickar listan över tillagda appar när hubben frågar, och hubben frågar bara enheter under Ronny (`backend/Ronnyappar.js`): namn,
+  datum, varifrån appen kom och känsliga rätter. Aldrig vad som görs i dem. Listan ligger i `data/ronny-appar.json` i Drive. Att ta bort appar är ett
+  signerat uppdrag. Appen nekar systemappar och våra egna tre.
 - `ronnyrapport` är öppen utan nyckel: den får bara hubben att läsa fliken Felrapporter i Ronnyhubs ark. Högst 30 gånger i timmen.
 - `fjarrhjalp` är öppen utan nyckel men lämnar inget ut förrän ägaren godkänt koden. Bara hemlighetens SHA-256 sparas.
 - Appar uppdateras bara om paketet finns i en fast lista, kontrollsumman i det signerade uppdraget stämmer och signaturen är

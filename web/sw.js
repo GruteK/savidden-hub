@@ -1,6 +1,6 @@
 // Cachar bara appens egna filer. API-svar cachas aldrig här (de sparas per partition i appen).
-var CACHE = 'savidden-shell-v111';
-var SHELL = ['./', 'index.html', 'styles.css?v=111', 'app.js?v=111', 'diagram.js?v=111', 'visning.js?v=111', 'stapel.js?v=111', 'stapel.css?v=111', 'kort.js?v=111', 'analys.js?v=111', 'oversikt.js?v=111', 'smart.js?v=111', 'kamfolj.js?v=111', 'luft.js?v=111', 'karusell.js?v=111', 'webbkam.js?v=111', 'nyheter.js?v=111', 'regler.js?v=111', 'recept.js?v=111', 'insikt.js?v=111', 'ekokort.js?v=111', 'ekoflik.js?v=111', 'logga.js?v=111', 'tema.js?v=111', 'icons/logo-anim.svg?v=2', 'admin.js?v=111', 'mobil.js?v=111', 'hjalp.js?v=111', 'mobil-visning.html', 'mobil-visning.js?v=111', 'mobil-visning.css?v=111', 'ekonomi.html', 'svepmeny.js?v=111', 'avdelningar.js?v=111', 'ekonomi.js?v=111', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2', 'config.js?v=111', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.svg', 'icons/icon-192.png'];
+var CACHE = 'savidden-shell-v112';
+var SHELL = ['./', 'index.html', 'styles.css?v=112', 'app.js?v=112', 'diagram.js?v=112', 'visning.js?v=112', 'stapel.js?v=112', 'stapel.css?v=112', 'kort.js?v=112', 'analys.js?v=112', 'oversikt.js?v=112', 'smart.js?v=112', 'kamfolj.js?v=112', 'luft.js?v=112', 'karusell.js?v=112', 'webbkam.js?v=112', 'nyheter.js?v=112', 'regler.js?v=112', 'recept.js?v=112', 'insikt.js?v=112', 'ekokort.js?v=112', 'ekoflik.js?v=112', 'logga.js?v=112', 'tema.js?v=112', 'icons/logo-anim.svg?v=2', 'admin.js?v=112', 'mobil.js?v=112', 'hjalp.js?v=112', 'mobil-visning.html', 'mobil-visning.js?v=112', 'mobil-visning.css?v=112', 'ekonomi.html', 'svepmeny.js?v=112', 'avdelningar.js?v=112', 'ekonomi.js?v=112', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2', 'config.js?v=112', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { 
@@ -16,7 +16,7 @@ self.addEventListener('activate', function (e) {
 });
 
 // Nätet först så att en ny version alltid syns direkt; sparad kopia när nätet saknas eller servern svarar med fel.
-// Filerna laddas med ?v=111 i index.html, så en gammal kopia kan aldrig blandas med ny HTML. Undantaget är stilmallen:
+// Filerna laddas med ?v=112 i index.html, så en gammal kopia kan aldrig blandas med ny HTML. Undantaget är stilmallen:
 // hellre förra versionens utseende än inget alls (2026-12-26 stod hubben helt utan stil).
 self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);
