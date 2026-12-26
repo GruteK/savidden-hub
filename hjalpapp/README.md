@@ -5,7 +5,8 @@ på familjens egna enheter. Webbdelen är fliken **Mobilkontroll → Fjärrhjäl
 
 ## Så fungerar det
 
-1. Uppdraget signeras i Niklas webbläsare. Nyckeln öppnas med en lösenfras som aldrig skickas till hubben.
+1. Uppdraget signeras i Niklas webbläsare. Nyckeln öppnas med en lösenfras som aldrig skickas till hubben. Den är
+   sedan öppen i tolv timmar i den webbläsaren, eller tills man trycker Lås.
 2. Appen frågar hubben var tredje minut, och var fjärde sekund medan någon hjälper till. Den kontrollerar signaturen, att uppdraget
    gäller just den här enheten, att det inte är för gammalt och att det inte redan har körts.
 3. Appen slår på trådlös felsökning, ansluter till plattans egen adbd på 127.0.0.1, kör uppdraget och svarar. Efter tio minuter utan
