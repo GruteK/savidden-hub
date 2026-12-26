@@ -37,7 +37,7 @@ import java.util.Base64;
 /** Frågar hubben efter uppdrag och kör dem ett i taget. Hubben bestämmer hur ofta: glest i vila, var fjärde sekund under hjälpen. */
 public class Hjalp extends Service {
     private static final String LOGG = "Fjarrhjalp";
-    private static final long REMSA_KVAR = 3 * 60000, ADB_KVAR = 10 * 60000, DYGN = 24 * 3600000L;
+    private static final long REMSA_KVAR = 5 * 60000, ADB_KVAR = 10 * 60000, DYGN = 24 * 3600000L;
 
     private final Object vakt = new Object();
     private boolean vackt;
@@ -45,6 +45,7 @@ public class Hjalp extends Service {
     private Lokal adb;
     private Thread trad;
     private TextView remsa;
+    /** Senaste uppdraget medan någon hjälper till på skärmen, 0 när ingen gör det. */
     private long hjalpSenast;
     private final Handler h = new Handler(Looper.getMainLooper());
 
@@ -137,7 +138,8 @@ public class Hjalp extends Service {
                 vanta = Math.min(300, 10L << Math.min(5, fel++)) * 1000;
             }
             long nu = System.currentTimeMillis();
-            if (nu - hjalpSenast > REMSA_KVAR) { remsa(false); Lugn.satt(this, false); }
+            if (nu - hjalpSenast >= REMSA_KVAR) avslutaHjalp();
+            else vanta = Math.min(vanta, hjalpSenast + REMSA_KVAR - nu);   // skärmen ska bli som vanligt i tid även när hubben frågas glest
             if (nu - adb.anvand > ADB_KVAR) adb.stang();
             vaken.release();
             if (vanta > 0) vila(vanta);
@@ -158,13 +160,22 @@ public class Hjalp extends Service {
         }
     }
 
+    private void avslutaHjalp() {
+        hjalpSenast = 0;
+        remsa(false);
+        Lugn.satt(this, false);
+    }
+
     private JSONObject utfor(String p, String s, SharedPreferences sp) throws Exception {
         long n = new JSONObject(p).optLong("n");
         JSONObject ut = new JSONObject().put("n", n);
         try {
             Brev u = Brev.oppna(p, s, sp.getString("publik", ""), Plats.hash(this).substring(0, 16), sp.getLong("n", 0), System.currentTimeMillis());
             sp.edit().putLong("n", u.n).commit();   // sparas först: ett uppdrag körs aldrig två gånger
-            if (!"adb".equals(u.typ) && !"uppdatera".equals(u.typ)) { hjalpSenast = System.currentTimeMillis(); remsa(true); Lugn.satt(this, true); }
+            if ("slut".equals(u.typ)) { avslutaHjalp(); adb.stang(); return ut.put("ok", true).put("text", "Hjälpen är avslutad. Skärmen är som vanligt igen."); }
+            boolean skarmen = !"adb".equals(u.typ) && !"uppdatera".equals(u.typ);
+            if (skarmen || hjalpSenast > 0) hjalpSenast = System.currentTimeMillis();
+            if (skarmen) { remsa(true); Lugn.satt(this, true); }
             Uppdrag.Svar r = new Uppdrag(this, adb).kor(u);
             if (r.senare) { Thread.sleep(60000); throw new java.io.IOException("Hjälpappen byttes inte ut"); }
             ut.put("ok", r.ok).put("text", r.text);
@@ -182,7 +193,7 @@ public class Hjalp extends Service {
         try {
             long kod = getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
             boolean ok = kod == sp.getLong("nyKod", -1);
-            return new JSONObject().put("n", n).put("ok", ok).put("text", ok ? "Hjälpappen är uppdaterad till " + kod : "Hjälpappen har kvar version " + kod);
+            return new JSONObject().put("n", n).put("ok", ok).put("text", ok ? "Hjälpappen är uppdaterad till 1." + kod : "Hjälpappen har kvar version 1." + kod);
         } catch (Exception e) { return null; } finally { sp.edit().remove("nyN").remove("nyKod").commit(); }
     }
 

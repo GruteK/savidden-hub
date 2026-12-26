@@ -243,7 +243,8 @@
         nod('div', 'adm-knappar hj-rad', [
           knapp(bild ? 'Uppdatera' : 'Visa skärmen', 'prim', function () { skicka(e, 'skarm'); }),
           knapp('Väck', null, function () { skicka(e, 'knapp', { k: 224 }); }), knapp('Hem', null, function () { skicka(e, 'knapp', { k: 3 }); }),
-          knapp('Tillbaka', null, function () { skicka(e, 'knapp', { k: 4 }); }), knapp('Enter', null, function () { skicka(e, 'knapp', { k: 66 }); }), knapp('Radera tecken', null, function () { skicka(e, 'knapp', { k: 67 }); })
+          knapp('Tillbaka', null, function () { skicka(e, 'knapp', { k: 4 }); }), knapp('Enter', null, function () { skicka(e, 'knapp', { k: 66 }); }), knapp('Radera tecken', null, function () { skicka(e, 'knapp', { k: 67 }); }),
+          (e.lage && e.lage.appar || {})[JAG] >= 3 ? knapp('Avsluta hjälpen', null, function () { bild = null; skicka(e, 'slut'); }) : null   // finns från Fjärrhjälp 1.3
         ]), vantar, bild && bild.id === e.id ? ritaBild(e) : null, bild && bild.id === e.id ? ritaText(e) : null
       ]));
       delar.push(del('Felsök', [
