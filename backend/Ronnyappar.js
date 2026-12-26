@@ -43,10 +43,10 @@ function apparNy_(e, a) {
 }
 
 /** Till appen (fjarrhjalp_): avtrycket av listan som hubben har. */
-function apparHar_(id) { return (apparLage_()[id] || {}).d || ''; }
-function apparHarAndra_(id) {
-  var l = apparLage_(), ut = {};
-  Object.keys(l).forEach(function (k) { if (k.indexOf(id + '.') === 0) ut[k.split('.')[1]] = l[k].d; });
+function apparHar_(id, lage) { return (lage[id] || {}).d || ''; }
+function apparHarAndra_(id, lage) {
+  var ut = {};
+  Object.keys(lage).forEach(function (k) { if (k.indexOf(id + '.') === 0) ut[k.split('.')[1]] = lage[k].d; });
   return ut;
 }
 /** Listorna från enhetens andra konton. */

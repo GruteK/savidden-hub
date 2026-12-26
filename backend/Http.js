@@ -110,11 +110,11 @@ function sourceHealth_(source) {
 }
 
 function cached_(key, ttlSec, fn) {
-  var cache = CacheService.getScriptCache();
-  var hit = cache.get(key);
+  var hit = cacheText_(key);
   if (hit) return JSON.parse(hit);
   var value = fn();
   var str = JSON.stringify(value);
-  if (str.length < 90000) cache.put(key, str, ttlSec);
+  if (str.length < 90000) CacheService.getScriptCache().put(key, str, ttlSec);
+  delaText_(key, str);
   return value;
 }

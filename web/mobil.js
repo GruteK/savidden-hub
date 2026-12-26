@@ -269,12 +269,13 @@
       .catch(function (x) { not(''); fel(x.message); }).then(function () { upptagen = false; rita(); });
   }
   function hamtaHjalp() {
-    return C.api('hjalpAgare', { gor: 'las' }).then(function (s) {
-      if (upptagen || !synlig) return;
-      var fore = JSON.stringify(HJ); HJ = s.enheter || [];
-      var skriver = $('mk-enheter').contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName);
-      if (D && !skriver && !fraga && JSON.stringify(HJ) !== fore) ritaEnheter();
-    }).catch(function () {});
+    return C.api('hjalpAgare', { gor: 'las' }).then(function (s) { taHjalp(s.enheter); }).catch(function () {});
+  }
+  function taHjalp(enheter) {
+    if (upptagen || !synlig) return;
+    var fore = JSON.stringify(HJ); HJ = enheter || [];
+    var skriver = $('mk-enheter').contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName);
+    if (D && !skriver && !fraga && JSON.stringify(HJ) !== fore) ritaEnheter();
   }
   function paKnappar(p, fore) {
     return adbTider(p).map(function (t) { return knapp(fore + t[1], null, function () { gor({ gor: 'felsok', device: p.id, pa: true, min: t[0] }, begard(p)); }); });
@@ -559,7 +560,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=121';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=122';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
@@ -609,10 +610,11 @@
     if (!synlig) return;
     timer = setTimeout(function () {
       if (document.hidden || upptagen) { kollaNya(); return; }
-      hamtaHjalp();   // ringen ska följa med
       // Medan felsökningen är på väg på eller av läses allt, så att raden ändras av sig själv. Annars bara nya enheter.
       var vantarAdb = D && D.phones.some(function (p) { return /vantar|stoppas/.test(felsokLage(p)); });
-      C.api('mobil', { gor: vantarAdb ? 'las' : 'nya' }).then(function (s) {
+      if (vantarAdb) hamtaHjalp();   // ringen ska följa med, och listan hämtas från launcherns backend som svarar långsammare
+      C.api('mobil', { gor: vantarAdb ? 'las' : 'nya', medHjalp: !vantarAdb }).then(function (s) {
+        if (s.hjalp) taHjalp(s.hjalp); else if (!vantarAdb) hamtaHjalp();   // en äldre backend svarar utan
         var fore = JSON.stringify(NYA.map(function (n) { return [n.ref, n.status]; })), foreAdb = D && JSON.stringify(D.phones.map(function (p) { return p.felsok; }));
         if (upptagen) return;   // ett tryck under tiden har ett nyare svar på väg
         var skriver = $('mk-enheter').contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName);

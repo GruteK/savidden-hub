@@ -57,10 +57,29 @@ function feedSummary_(params, delar) {
   if (delar) Object.keys(opts).forEach(function (k) {
     if (k === 'nedis' ? delar.indexOf('hemmet') < 0 && delar.indexOf('kameror') < 0 : FEED_DEL_[k] && delar.indexOf(FEED_DEL_[k]) < 0) opts[k] = false;
   });
-  var data = feedBuildV1_(opts, delar);
+  var data = medForhamtat_(feedNycklar_(opts), function () { return feedBuildV1_(opts, delar); });
   if (params.since && params.since === data.version) return { notModified: true, version: data.version };
   return data;
 }
+
+/** Det feedBuildV1_ läser ur cachen. En nyckel som glöms här läses som vanligt, en och en. */
+function feedNycklar_(opts) {
+  var dag = function (n) { return Utilities.formatDate(new Date(Date.now() - n * 86400000), 'Europe/Stockholm', 'yyyy-MM-dd'); };
+  var idag = dag(0), delar = ['prices', 'daily/' + idag.slice(0, 7), 'daily/' + dag(1).slice(0, 7)], ut = ['now'];
+  if (opts.hours || opts.vrm || opts.tibber) delar.push('hourly/' + idag);
+  if (opts.tibber) delar.push('hourly/' + dag(1));
+  if (opts.vrm) { delar.push('daily/' + dag(7).slice(0, 7)); ut.push('feed:diag'); }
+  if (opts.history) for (var d = 14; d >= 0; d--) delar.push('hourly/' + dag(d));
+  if (opts.prognos) ut.push(feedFjolNyckel_(idag));
+  if (opts.ronny) ut.push('feed:ronny');
+  if (opts.budget) ut.push('feed:budget3');
+  if (opts.nedis) ut.push('nedis:devices', 'nedis:feedhist:' + idag);
+  if (opts.nyheter) ut.push('nyheter1');
+  if (opts.sol) ut.push('feed:sol1');
+  return ut.concat(partNycklar_(delar));
+}
+
+function feedFjolNyckel_(todayStr) { return 'feed:fjol:' + (todayStr.slice(0, 4) - 1) + '-' + todayStr.slice(5, 7); }
 
 function feedBuildV1_(opts, delar) {
   var tz = 'Europe/Stockholm';
@@ -312,7 +331,7 @@ function feedStoreDiag_() {
 }
 
 function feedReadDiag_() {
-  var raw = CacheService.getScriptCache().get('feed:diag') || PropertiesService.getScriptProperties().getProperty('FEED_DIAG');
+  var raw = cacheText_('feed:diag') || PropertiesService.getScriptProperties().getProperty('FEED_DIAG');
   return raw ? JSON.parse(raw) : null;
 }
 
@@ -472,8 +491,9 @@ function feedPrognos_(todayStr, month) {
   var prognosKr = snittKr === null ? null : sum(hela, function (r) { return r.cost; }) + snittKr * rest;
   var prognosKwh = snittKwh === null ? null : sum(hela, function (r) { return r.kwh; }) + snittKwh * rest;
   // Samma månad i fjol (ligger i arkivet när den är äldre än ARCHIVE_DAYS).
+  // Sparas en timme, även när månaden saknas: annars letas filen upp på Drive i varje anrop.
   var fKey = 'daily/' + (y - 1) + '-' + todayStr.slice(5, 7);
-  var fjol = readPart_(fKey) || readPart_(fKey, true);
+  var fjol = cached_(feedFjolNyckel_(todayStr), 3600, function () { return readPart_(fKey) || readPart_(fKey, true); });
   var fRows = fjol && fjol.rows ? fjol.rows.filter(function (r) { return r.kwh !== undefined && r.kwh !== null; }) : [];
   var ifjol = null;
   if (fRows.length >= 20) {
@@ -496,9 +516,9 @@ function feedPrognos_(todayStr, month) {
 
 /* Budgetblocket räknas om högst en gång i kvarten (ekonomin ändras bara vid import). */
 function feedBudget_() {
-  var c = CacheService.getScriptCache(), hit = c.get('feed:budget3');
+  var hit = cacheText_('feed:budget3');
   if (hit) return JSON.parse(hit);
   var b = ekoBudgetFeed_();
-  c.put('feed:budget3', JSON.stringify(b), 900);
+  CacheService.getScriptCache().put('feed:budget3', JSON.stringify(b), 900);
   return b;
 }

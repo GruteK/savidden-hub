@@ -159,7 +159,8 @@ function apiMobil_(session, params) {
   params = params || {};
   if (!prop_('LAUNCHER_ADMIN_URL') || !prop_('LAUNCHER_BUILD_KEY')) return { configured: false, nya: [] };
   var gor = String(params.gor || 'las');
-  if (gor === 'nya') return { nya: parVy_() };
+  // Mobilkontroll frågar var tjugonde sekund: ringarna runt enheterna följer med i samma svar
+  if (gor === 'nya') return params.medHjalp ? { nya: parVy_(), hjalp: hjalpVy_().enheter } : { nya: parVy_() };
   if (gor === 'modeller') return { modeller: modellerSlaUpp_(params.modeller) };
   if (gor === 'godkann' || gor === 'neka') return mobilSvaraNy_(session, gor, params);
   if (gor === 'delar' || gor === 'kopplaFran') {

@@ -32,12 +32,13 @@ function apiSync_(params) {
   }
 
   var changed = {};
-  wanted.forEach(function (key) {
-    var version = index.parts[key];
-    if (!version || have[key] === version) return;
-    // fmt 2: webbappen förstår kolumnformatet och får filen som den är (mindre svar)
-    var part = params.fmt === 2 ? readPartRaw_(key) : readPart_(key);
-    if (part) changed[key] = part;
+  var nya = wanted.filter(function (key) { return index.parts[key] && have[key] !== index.parts[key]; });
+  medForhamtat_(partNycklar_(nya), function () {
+    nya.forEach(function (key) {
+      // fmt 2: webbappen förstår kolumnformatet och får filen som den är (mindre svar)
+      var part = params.fmt === 2 ? readPartRaw_(key) : readPart_(key);
+      if (part) changed[key] = part;
+    });
   });
   var res = { indexVersion: index.version || null, keys: wanted.filter(function (k) { return index.parts[k]; }), changed: changed };
   if (params.withNow) res.now = apiNow_(); // startanrop: nu-läget i samma svar

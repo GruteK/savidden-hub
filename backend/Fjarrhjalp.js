@@ -23,6 +23,11 @@ function hjalpAndra_(nyckel, dflt, fn) {
     return ut;
   } finally { lock.releaseLock(); }
 }
+/** Flera av fjärrhjälpens värden i ett enda anrop till Script Properties. */
+function hjalpLasAlla_() {
+  var alla = PropertiesService.getScriptProperties().getProperties();
+  return function (nyckel, dflt) { try { return JSON.parse(alla[nyckel] || '') || dflt; } catch (e) { return dflt; } };
+}
 function hjalpText_(v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').slice(0, n); }
 
 /** Appens fråga. En okänd enhet får bara vänta tills ägaren godkänt den. */
@@ -59,13 +64,13 @@ function fjarrhjalp_(req) {
   if (req.rapport) rapportTaLogg_(id, req.rapport);
   if (req.applista && ok && !e.av) apparTa_(id, req.applista);
   if (req.andra && !e.av) apparTaAndra_(id, req.andra);   // från 1.10
-  var ut = { status: 'godkand', publik: hjalpLas_('HJALP_NYCKEL', {}).publik || '', nasta: nasta };
+  var las = hjalpLasAlla_(), ut = { status: 'godkand', publik: las('HJALP_NYCKEL', {}).publik || '', nasta: nasta };   // efter det som sparats ovan
   if (e.av) return ut;   // avstängd i hubben: inga uppdrag, och enheten frågar bara en gång i kvarten
-  var jobb = hjalpLas_('HJALP_KO', []).filter(function (j) { return j.id === id && j.t > nu; })[0];
-  var be = rapportBe_(id);
+  var appar = las('APPAR_LAGE', {}), jobb = las('HJALP_KO', []).filter(function (j) { return j.id === id && j.t > nu; })[0];
+  var be = rapportBe_(id, las('RAPPORT_LAGE', {}));
   if (be) ut.rapport = be;   // Ronny har rapporterat ett fel (Felrapport.js)
-  ut.applista = apparHar_(id);   // appen svarar med listan om den har ändrats (Ronnyappar.js)
-  ut.andra = apparHarAndra_(id);
+  ut.applista = apparHar_(id, appar);   // appen svarar med listan om den har ändrats (Ronnyappar.js)
+  ut.andra = apparHarAndra_(id, appar);
   if (jobb) { ut.p = jobb.p; ut.s = jobb.s; cache.put('hj:h:' + id + ':' + jobb.n, '1', 3600); }
   return ut;
 }
@@ -100,13 +105,15 @@ function hjalpSvar_(id, n) {
 }
 
 function hjalpVy_() {
-  var alla = hjalpLas_('HJALP_ENHETER', {}), cache = CacheService.getScriptCache(), ko = hjalpLas_('HJALP_KO', []), appar = apparLage_(), nu = Date.now();
+  var las = hjalpLasAlla_(), alla = las('HJALP_ENHETER', {}), ko = las('HJALP_KO', []), appar = las('APPAR_LAGE', {}), nu = Date.now(), nycklar = [];
+  Object.keys(alla).forEach(function (id) { nycklar.push('hj:s:' + id, 'hj:y:' + id); });
+  var cachat = nycklar.length ? CacheService.getScriptCache().getAll(nycklar) : {};
   return {
-    nyckel: hjalpLas_('HJALP_NYCKEL', null), nya: rapportLage_().nya || 0,
+    nyckel: las('HJALP_NYCKEL', null), nya: las('RAPPORT_LAGE', {}).nya || 0,
     enheter: Object.keys(alla).map(function (id) {
       var e = alla[id], s = null;
-      try { s = JSON.parse(cache.get('hj:s:' + id) || 'null'); } catch (x) { /* visas som okänt */ }
-      return { id: id, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, lage: s, styr: cache.get('hj:y:' + id) ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
+      try { s = JSON.parse(cachat['hj:s:' + id] || 'null'); } catch (x) { /* visas som okänt */ }
+      return { id: id, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, lage: s, styr: cachat['hj:y:' + id] ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
         ko: ko.filter(function (j) { return j.id === id && j.t > nu; }).map(function (j) { return { n: j.n, typ: j.typ, t: j.t }; }),
         applista: Object.keys(appar).filter(function (k) { return k.split('.')[0] === id; }).sort().map(function (k) { return appar[k].d; }).join() };
     })

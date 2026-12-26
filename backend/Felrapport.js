@@ -68,8 +68,8 @@ function rapportHamta_() {
 }
 
 /** Till appen (fjarrhjalp_): rapporten som väntar på logg från enheten, eller ''. */
-function rapportBe_(enhet) {
-  var b = (rapportLage_().be || {})[enhet];
+function rapportBe_(enhet, lage) {
+  var b = ((lage || rapportLage_()).be || {})[enhet];
   return b && Date.now() - b.tid < RAPPORT_VANTA_ ? b.id : '';
 }
 /** Appens logg. Alla rapporter från enheten som väntar får samma. */
