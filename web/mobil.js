@@ -308,7 +308,7 @@
       var kopia = D.backups.filter(function (x) { return x.deviceId === p.id; })[0];
       var b = nod('button', 'mk-grupp mk-telefon', [
         bild(p),
-        nod('span', 'mk-vem', [nod('span', 'mk-namn', [C.el('strong', null, p.name), p.channel !== 'stabil' ? C.el('span', 'mk-beta', 'Beta') : null]), modell(p) !== p.name ? C.el('span', 'muted small', modell(p)) : null, C.el('span', 'muted small', 'hördes av ' + sedan(p.seen)),
+        nod('span', 'mk-vem', [nod('span', 'mk-namn', [C.el('strong', null, p.name), p.channel === 'stabil' ? C.el('span', 'mk-beta mk-stabil', 'Stabil') : C.el('span', 'mk-beta', 'Beta')]), modell(p) !== p.name ? C.el('span', 'muted small', modell(p)) : null, C.el('span', 'muted small', 'hördes av ' + sedan(p.seen)),
           p.franko ? C.el('span', 'bad small', 'kopplas från') : null]),
         nod('span', 'mk-data', [
           fakta('Batteri', batteri(p), p.charging ? C.el('span', 'good small', 'laddar') : null),
@@ -457,7 +457,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=93';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=94';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
