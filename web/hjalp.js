@@ -233,7 +233,7 @@
   }
   function ritaEnhet(e) {
     // Enheten ombeds fråga oftare först när det går att hjälpa
-    if (privat && vackt !== e.id) { vackt = e.id; C.api('hjalpAgare', { gor: 'oppna', id: e.id }).catch(function () { vackt = ''; }); }
+    if (privat && !e.av && vackt !== e.id) { vackt = e.id; C.api('hjalpAgare', { gor: 'oppna', id: e.id }).catch(function () { vackt = ''; }); }
     hamtaVersioner();
     return [nod('div', 'hj-enhet', [C.el('strong', null, e.namn || e.modell), C.el('span', 'muted small', lageText(e))]), nod('div', 'mk-enhet', nod('div', 'mk-delning', ritaPanel(e)))];
   }
@@ -241,7 +241,10 @@
   function ritaPanel(e) {
     var delar = [], b = brist(e);
     if (b) delar.push(C.el('p', 'warn small hel', b));
-    if (privat) {
+    if (e.av) {
+      delar.push(del('Avstängd', [nod('div', 'mk-sida', [C.el('span', 'muted small', 'Enheten får inga uppdrag. När du slår på igen kan det dröja en kvart innan den svarar.'),
+        knapp('Slå på', 'prim', function () { gor({ gor: 'av', id: e.id, av: false }, 'Påslagen.'); })])]));
+    } else if (privat) {
       var vantar = upptagen ? nod('div', 'hj-vantar', [C.el('span', 'muted small', status), nod('span', null, avbrytKnapp(e))]) : null;
       delar.push(del('Skärmen', [
         nod('div', 'adm-knappar hj-rad', [
@@ -393,6 +396,9 @@
   }
 
   window.HubHjalp = {
+    /* Till Mobilkontroll: vad som saknas på enheten, och att öppna fliken på rätt enhet. */
+    brist: brist,
+    visa: function (e) { if (e.status === 'godkand') { grupp = e.grupp; vald = e.id; byt(); } location.hash = 'fjarrhjalp'; },
     load: function (core) {
       C = core; synlig = true;
       C.api('hjalpAgare', { gor: 'las' }).then(function (s) { ta(s); return minns(); }).then(rita).catch(function (e) { not(e.message, true); }).then(kolla);

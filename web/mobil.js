@@ -15,7 +15,7 @@
     ['installningar', 'Utseende och appsortering', 'från GK Launcher'], ['kopior', 'Säkerhetskopior', 'en per dygn']
   ];
   var PLATTA = /pad|tab|platta|surf|\bopd\d{3,4}|\bsm-[tx]\d|\btb-?[a-z]?\d{3}/i;
-  var C = null, D = null, NYA = [], synlig = false, timer = null, upptagen = false;
+  var C = null, D = null, HJ = null, NYA = [], synlig = false, timer = null, upptagen = false;
   var oppenEnhet = '', kopiaEnhet = '', kopiaAntal = 5, utkast = {}, namnPa = {}, fraga = '', visad = null, visning = {}, visningKlar = false;
 
   function $(id) { return document.getElementById(id); }
@@ -205,6 +205,59 @@
     }
     return grupp('Trådlös felsökning', [nod('div', 'mk-sida', [C.el('span', vantar ? 'mk-vantar small' : 'muted small', text), k])], 'hel');
   }
+  /* Fjärrhjälp är en egen app med eget id. Den hör till enheten med samma modell. Finns två av samma modell gissas inget. */
+  function hjalpEnhet(p) {
+    if (!HJ) return null;
+    var m = String(p.model || '').trim().toLowerCase(), lika = m ? HJ.filter(function (e) { return e.modell.trim().toLowerCase() === m; }) : [];
+    var vara = lika.filter(function (e) { return e.status === 'godkand' && e.grupp !== 'ronny'; });
+    if (vara.length) lika = vara;
+    return lika.length > 1 ? 'flera' : lika[0] || null;
+  }
+  /* [text, klass] */
+  function hjalpLage(e) {
+    if (e.status !== 'godkand') return ['Väntar på att godkännas', 'warn'];
+    if (e.av) return ['Av', 'muted'];
+    if (!e.lage || Date.now() - e.lage.tid > 3600000) return ['Svarar inte', 'warn'];
+    return window.HubHjalp.brist(e) ? ['Behöver ses över', 'warn'] : ['På', 'good'];
+  }
+  function hjalpRad(p) {
+    var e = hjalpEnhet(p);
+    if (!e || e === 'flera') return null;
+    var l = hjalpLage(e);
+    return C.el('span', l[1] + ' small', 'Fjärrhjälp: ' + l[0].toLowerCase());
+  }
+  function hjalpGrupp(p) {
+    var e = hjalpEnhet(p), rubrik = 'Fjärrhjälp';
+    function text(t) { return grupp(rubrik, [C.el('p', 'muted small', t)], 'hel'); }
+    if (!HJ) return text('Hämtar läget…');
+    if (!e) return text('Inte installerad. Installeras från datorn en gång.');
+    if (e === 'flera') return text('Flera enheter av samma modell har Fjärrhjälp. Se fliken Fjärrhjälp.');
+    var l = hjalpLage(e), v = (e.lage && e.lage.appar || {})['se.grutek.hjalp'], ok = e.status === 'godkand';
+    var info = [v ? 'version 1.' + v : '', e.sedd ? 'hördes av ' + sedan(new Date(e.sedd).toISOString()) : '', ok && e.grupp === 'ronny' ? 'ligger under Ronny' : '', p.sekundar ? 'gäller hela enheten, alla konton' : ''].filter(Boolean).join(' · ');
+    var brist = ok && !e.av ? window.HubHjalp.brist(e) : '';
+    return grupp(rubrik, [nod('div', 'mk-sida', [
+      nod('div', 'mk-plats', [C.el('div', 'mk-varde' + (l[1] === 'muted' ? '' : ' ' + l[1]), l[0]), C.el('div', 'muted small', info), brist ? C.el('div', 'warn small', brist) : null,
+        e.av ? C.el('div', 'muted small', 'Enheten får inga uppdrag. När du slår på kan det dröja en kvart innan den svarar.') : null]),
+      nod('div', 'adm-knappar', [
+        knapp(ok ? 'Öppna Fjärrhjälp' : 'Godkänn i Fjärrhjälp', ok ? null : 'prim', function () { window.HubHjalp.visa(e); }),
+        ok ? knapp(e.av ? 'Slå på' : 'Stäng av', null, function () { hjalpAv(e, !e.av, p.name); }) : null
+      ])
+    ])], 'hel');
+  }
+  function hjalpAv(e, av, namnet) {
+    if (upptagen) return;
+    upptagen = true; fel(''); not('Sparar…'); rita();
+    C.api('hjalpAgare', { gor: 'av', id: e.id, av: av }).then(function (s) { HJ = s.enheter; not('Fjärrhjälp är ' + (av ? 'avstängd' : 'påslagen') + ' för ' + namnet + '.'); })
+      .catch(function (x) { not(''); fel(x.message); }).then(function () { upptagen = false; rita(); });
+  }
+  function hamtaHjalp() {
+    return C.api('hjalpAgare', { gor: 'las' }).then(function (s) {
+      if (upptagen || !synlig) return;
+      var fore = JSON.stringify(HJ); HJ = s.enheter || [];
+      var skriver = $('mk-enheter').contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName);
+      if (D && !skriver && !fraga && JSON.stringify(HJ) !== fore) ritaEnheter();
+    }).catch(function () {});
+  }
   function paKnappar(p, fore) {
     return adbTider(p).map(function (t) { return knapp(fore + t[1], null, function () { gor({ gor: 'felsok', device: p.id, pa: true, min: t[0] }, begard(p)); }); });
   }
@@ -335,7 +388,7 @@
       var kopia = D.backups.filter(function (x) { return x.deviceId === p.id; })[0];
       var b = nod('button', 'mk-grupp mk-telefon', [
         bild(p),
-        nod('span', 'mk-vem', [nod('span', 'mk-namn', [C.el('strong', null, p.name), p.channel === 'stabil' ? C.el('span', 'mk-beta mk-stabil', 'Stabil') : C.el('span', 'mk-beta', 'Beta')]), modell(p) !== p.name ? C.el('span', 'muted small', modell(p)) : null, C.el('span', 'muted small', 'hördes av ' + sedan(p.seen)),
+        nod('span', 'mk-vem', [nod('span', 'mk-namn', [C.el('strong', null, p.name), p.channel === 'stabil' ? C.el('span', 'mk-beta mk-stabil', 'Stabil') : C.el('span', 'mk-beta', 'Beta')]), modell(p) !== p.name ? C.el('span', 'muted small', modell(p)) : null, C.el('span', 'muted small', 'hördes av ' + sedan(p.seen)), hjalpRad(p),
           p.franko ? C.el('span', 'bad small', 'kopplas från') : null]),
         nod('span', 'mk-data', [
           fakta('Batteri', batteri(p), p.charging ? C.el('span', 'good small', 'laddar') : null),
@@ -384,6 +437,7 @@
       ]),
       platsGrupp(p),
       felsokGrupp(p),
+      hjalpGrupp(p),
       synkGrupp(p),
       grupp('Säkerhetskopia', [nod('div', 'mk-sida', [
         C.el('span', 'mk-varde', kopior.length ? kopior.length + (kopior.length === 1 ? ' kopia' : ' kopior') + ', senaste ' + sedan(kopior[0].created) : 'Ingen kopia än'),
@@ -484,7 +538,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=102';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=103';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
@@ -534,6 +588,7 @@
     if (!synlig) return;
     timer = setTimeout(function () {
       if (document.hidden || upptagen) { kollaNya(); return; }
+      if (oppenEnhet) hamtaHjalp();
       // Medan felsökningen är på väg på eller av läses allt, så att raden ändras av sig själv. Annars bara nya enheter.
       var vantarAdb = D && D.phones.some(function (p) { return /vantar|stoppas/.test(felsokLage(p)); });
       C.api('mobil', { gor: vantarAdb ? 'las' : 'nya' }).then(function (s) {
@@ -553,6 +608,7 @@
       C = core; synlig = true; fel(''); not('Hämtar…');
       if (!$('mk-backend').firstChild) ritaBackend(null);
       if (!listan) fetch('enheter/modeller.json?v=1').then(function (r) { return r.ok ? r.json() : {}; }).then(function (m) { MODELLER = m; }).catch(function () {}).then(function () { listan = true; if (D) rita(); });
+      hamtaHjalp();
       C.api('mobil', { gor: 'las' }).then(function (s) {
         if (s.configured === false) { not('Inte inställt: LAUNCHER_ADMIN_URL och LAUNCHER_BUILD_KEY saknas i hubben.'); return; }
         ta(s); not(''); rita();

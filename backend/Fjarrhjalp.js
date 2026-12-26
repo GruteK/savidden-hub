@@ -53,6 +53,7 @@ function fjarrhjalp_(req) {
   if (!ok) return { status: e.status, nasta: 20 };
   if (req.svar) hjalpTaSvar_(id, req.svar, cache);
   var ut = { status: 'godkand', publik: hjalpLas_('HJALP_NYCKEL', {}).publik || '', nasta: cache.get('hj:a:' + id) ? 4 : 180 };
+  if (e.av) { ut.nasta = 900; return ut; }   // avstängd i hubben: inga uppdrag, och enheten frågar bara en gång i kvarten
   var jobb = hjalpLas_('HJALP_KO', []).filter(function (j) { return j.id === id && j.t > nu; })[0];
   if (jobb) { ut.p = jobb.p; ut.s = jobb.s; }
   return ut;
@@ -94,7 +95,7 @@ function hjalpVy_() {
     enheter: Object.keys(alla).map(function (id) {
       var e = alla[id], s = null;
       try { s = JSON.parse(cache.get('hj:s:' + id) || 'null'); } catch (x) { /* visas som okänt */ }
-      return { id: id, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', modell: e.modell, status: e.status, rsa: e.rsa, sedd: s ? s.tid : e.sedd, lage: s,
+      return { id: id, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, lage: s,
         ko: ko.filter(function (j) { return j.id === id && j.t > nu; }).map(function (j) { return { n: j.n, typ: j.typ, t: j.t }; }) };
     })
   };
@@ -128,10 +129,20 @@ function apiHjalp_(session, params) {
       if (gor === 'godkann') { alla[id].status = 'godkand'; alla[id].grupp = params.grupp === 'ronny' ? 'ronny' : 'vara'; }
     });
     logg(gor + ' ' + id);
+  } else if (gor === 'av') {
+    var av = params.av === true;
+    hjalpAndra_('HJALP_ENHETER', {}, function (alla) {
+      if (!alla[id] || alla[id].status !== 'godkand') throw httpError_(404, 'Enheten är inte godkänd');
+      if (av) alla[id].av = true; else delete alla[id].av;
+    });
+    if (av) hjalpAndra_('HJALP_KO', [], function (ko) { for (var i = ko.length - 1; i >= 0; i--) if (ko[i].id === id) ko.splice(i, 1); });
+    logg((av ? 'av för ' : 'på för ') + id);
   } else if (gor === 'skicka') {
     var p = String(params.p || ''), s = String(params.s || ''), o = JSON.parse(p), nu = Date.now();
     if (p.length > 3000 || !/^[A-Za-z0-9+\/=]{80,100}$/.test(s) || o.e !== id || !(o.n > 0) || !(o.t > nu && o.t < nu + 25 * 3600000)) throw httpError_(400, 'Ogiltigt uppdrag');
-    if ((hjalpLas_('HJALP_ENHETER', {})[id] || {}).status !== 'godkand') throw httpError_(400, 'Enheten är inte godkänd');
+    var mal = hjalpLas_('HJALP_ENHETER', {})[id] || {};
+    if (mal.status !== 'godkand') throw httpError_(400, 'Enheten är inte godkänd');
+    if (mal.av) throw httpError_(400, 'Fjärrhjälp är avstängd för enheten');
     hjalpAndra_('HJALP_KO', [], function (ko) {
       for (var i = ko.length - 1; i >= 0; i--) if (ko[i].t < nu) ko.splice(i, 1);
       ko.push({ id: id, n: o.n, t: o.t, typ: hjalpText_(o.typ, 12), p: p, s: s });
