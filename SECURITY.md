@@ -81,4 +81,8 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
 - Senaste position (2026-12-26): slås bara på av den som har enheten, i launcherns inställningar, aldrig från hubben. Launcherns
   backend sparar bara den senaste i Script Property `PLATSER`, ingen historik, och lämnar den bara via `mobil` (ägaren).
   Avstängning, frånkoppling och borttagning raderar den. Den som har `LAUNCHER_BUILD_KEY` kan läsa den.
+- Trådlös felsökning (2026-12-26): ägaren kan be en enhet slå på Androids trådlösa felsökning i 30 minuter (`mobil`, åtgärden `felsok`).
+  Det fungerar bara på en enhet som fått `WRITE_SECURE_SETTINGS` med kabel från en dator, och kan stängas av i launcherns
+  inställningar. Enheten hämtar begäran själv, den gäller en gång och högst en timme, och bara datorer som är godkända på
+  enheten kan ansluta. Den som har `LAUNCHER_BUILD_KEY` kan också begära den. Ta tillbaka: `adb shell pm revoke`.
 - Förhandsvisningen körs i en ram med `sandbox="allow-scripts"` utan egen adress, så den når inte inloggningen.
