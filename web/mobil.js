@@ -206,6 +206,27 @@
     }
     return grupp('Trådlös felsökning', [nod('div', 'mk-sida', [C.el('span', vantar ? 'mk-vantar small' : 'muted small', text), k])], 'hel');
   }
+  /* Snabbknappen på raden, till höger om Kopia (Niklas 2026-12-26). Samma sak som i den utfällda raden, ett tryck. */
+  function felsokLage(p) {
+    var f = p.felsok;
+    if (!f) return '';
+    if (f.vantar) return 'vantar';
+    if (!(f.till > Date.now())) return 'av';
+    return f.stoppas ? 'stoppas' : f.pa ? 'pa' : 'vantar';
+  }
+  function adbKnapp(p) {
+    var lage = felsokLage(p);
+    if (!lage) return null;
+    var text = { av: 'Av', vantar: 'Väntar', pa: 'På', stoppas: 'Stängs av' }[lage], start = lage === 'av' || lage === 'stoppas';
+    var gorText = start ? 'slå på i 30 minuter' : lage === 'pa' ? 'stäng av' : 'avbryt';
+    var b = nod('button', 'mk-adb ' + lage, [C.el('span', 'mk-rubrik', 'ADB'), C.el('span', 'mk-adb-lage', text)]);
+    b.type = 'button'; b.disabled = upptagen; b.title = 'Trådlös felsökning: ' + gorText;
+    b.setAttribute('aria-label', 'Trådlös felsökning på ' + p.name + ': ' + text.toLowerCase() + '. Tryck för att ' + gorText.replace('stäng', 'stänga').replace('avbryt', 'avbryta') + '.');
+    b.addEventListener('click', function () {
+      gor({ gor: 'felsok', device: p.id, pa: start }, start ? 'Begärd för ' + p.name + '. Gå till hemskärmen på enheten om det ska gå fort.' : lage === 'pa' ? 'Stängs av när ' + p.name + ' hör av sig.' : 'Avbrutet.');
+    });
+    return b;
+  }
   /* Koppla från frågar på plats, och svaret ligger inte där knappen låg, så att ett dubbeltryck inte räcker. */
   function franGrupp(p) {
     if (!p.egen) return null;
@@ -324,7 +345,7 @@
         var g = document.querySelectorAll('#mk-enheter .mk-grupp')[D.phones.indexOf(p)];
         if (g) { g.focus({ preventScroll: true }); if (g.getBoundingClientRect().top < 80) g.scrollIntoView({ block: 'center' }); }
       });
-      delar.push(b);
+      delar.push(nod('div', 'mk-enhetsrad', [b, adbKnapp(p)]));
       if (oppen) delar.push(enhetVal(p));
     });
     C.fill('mk-enheter', delar);
@@ -457,7 +478,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=94';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=95';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
@@ -507,9 +528,15 @@
     if (!synlig) return;
     timer = setTimeout(function () {
       if (document.hidden || upptagen) { kollaNya(); return; }
-      C.api('mobil', { gor: 'nya' }).then(function (s) {
-        var fore = JSON.stringify(NYA.map(function (n) { return [n.ref, n.status]; }));
+      // Medan felsökningen är på väg på eller av läses allt, så att raden ändras av sig själv. Annars bara nya enheter.
+      var vantarAdb = D && D.phones.some(function (p) { return /vantar|stoppas/.test(felsokLage(p)); });
+      C.api('mobil', { gor: vantarAdb ? 'las' : 'nya' }).then(function (s) {
+        var fore = JSON.stringify(NYA.map(function (n) { return [n.ref, n.status]; })), foreAdb = D && JSON.stringify(D.phones.map(function (p) { return p.felsok; }));
+        if (upptagen) return;   // ett tryck under tiden har ett nyare svar på väg
+        var skriver = $('mk-enheter').contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName);
+        if (skriver) delete s.mobil;
         ta(s);
+        if (s.mobil && JSON.stringify(D.phones.map(function (p) { return p.felsok; })) !== foreAdb) ritaEnheter();
         if (JSON.stringify(NYA.map(function (n) { return [n.ref, n.status]; })) !== fore) { ritaNya(); slaUppModeller(); }
       }).catch(function () {}).then(kollaNya);
     }, 20000);
