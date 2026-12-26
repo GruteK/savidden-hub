@@ -239,6 +239,11 @@
     var l = hjalpLage(e);
     return C.el('span', l[1] + ' small', 'Fjärrhjälp: ' + l[0].toLowerCase());
   }
+  /* Ringen runt enhetens ruta: röd när någon styr den, orange när ADB är på. Launchern och Fjärrhjälp vet var för sig om ADB är på. */
+  function ring(p) {
+    var e = hjalpEnhet(p), r = e && e !== 'flera' ? window.HubHjalp.ring(e) : null;
+    return r || (/^(pa|stoppas)$/.test(felsokLage(p)) ? ['adb', 'ADB är på'] : null);
+  }
   function hjalpGrupp(p) {
     var e = hjalpEnhet(p), rubrik = 'Fjärrhjälp';
     function text(t) { return grupp(rubrik, [C.el('p', 'muted small', t)], 'hel'); }
@@ -397,11 +402,11 @@
     if (!D.phones.length) { C.fill('mk-enheter', [C.el('p', 'muted small', 'Ingen enhet har synkat än.')]); return; }
     var delar = [];
     D.phones.forEach(function (p) {
-      var oppen = oppenEnhet === p.id, n = nasta(p);
+      var oppen = oppenEnhet === p.id, n = nasta(p), r = ring(p);
       var kopia = D.backups.filter(function (x) { return x.deviceId === p.id; })[0];
       var b = nod('button', 'mk-grupp mk-telefon', [
         bild(p),
-        nod('span', 'mk-vem', [nod('span', 'mk-namn', [C.el('strong', null, p.name), p.channel === 'stabil' ? C.el('span', 'mk-beta mk-stabil', 'Stabil') : C.el('span', 'mk-beta', 'Beta')]), modell(p) !== p.name ? C.el('span', 'muted small', modell(p)) : null, C.el('span', 'muted small', 'hördes av ' + sedan(p.seen)), hjalpRad(p),
+        nod('span', 'mk-vem', [nod('span', 'mk-namn', [C.el('strong', null, p.name), p.channel === 'stabil' ? C.el('span', 'mk-beta mk-stabil', 'Stabil') : C.el('span', 'mk-beta', 'Beta')]), modell(p) !== p.name ? C.el('span', 'muted small', modell(p)) : null, C.el('span', 'muted small', 'hördes av ' + sedan(p.seen)), hjalpRad(p), r ? C.el('span', 'small mk-ringtext ' + r[0], r[1]) : null,
           p.franko ? C.el('span', 'bad small', 'kopplas från') : null]),
         nod('span', 'mk-data', [
           fakta('Batteri', batteri(p), p.charging ? C.el('span', 'good small', 'laddar') : null),
@@ -417,7 +422,7 @@
         var g = document.querySelectorAll('#mk-enheter .mk-grupp')[D.phones.indexOf(p)];
         if (g) { g.focus({ preventScroll: true }); if (g.getBoundingClientRect().top < 80) g.scrollIntoView({ block: 'center' }); }
       });
-      delar.push(nod('div', 'mk-enhetsrad', [b, adbKnapp(p)]));
+      delar.push(nod('div', 'mk-enhetsrad' + (r ? ' ring-' + r[0] : ''), [b, adbKnapp(p)]));
       if (oppen) delar.push(enhetVal(p));
     });
     C.fill('mk-enheter', delar);
@@ -552,7 +557,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=114';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=115';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
@@ -602,7 +607,7 @@
     if (!synlig) return;
     timer = setTimeout(function () {
       if (document.hidden || upptagen) { kollaNya(); return; }
-      if (oppenEnhet) hamtaHjalp();
+      hamtaHjalp();   // ringen ska följa med
       // Medan felsökningen är på väg på eller av läses allt, så att raden ändras av sig själv. Annars bara nya enheter.
       var vantarAdb = D && D.phones.some(function (p) { return /vantar|stoppas/.test(felsokLage(p)); });
       C.api('mobil', { gor: vantarAdb ? 'las' : 'nya' }).then(function (s) {

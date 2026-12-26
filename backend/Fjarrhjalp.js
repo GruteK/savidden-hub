@@ -51,7 +51,9 @@ function fjarrhjalp_(req) {
   // Hur snart appen ska fråga igen: under hjälpen, när skärmen är tänd (från 1.8) och i vila
   var nasta = !ok ? 20 : e.av ? 900 : cache.get('hj:a:' + id) ? 4 : req.skarm === true ? 60 : 180;
   cache.put('hj:s:' + id, JSON.stringify({ tid: nu, nasta: nasta, android: hjalpText_(req.android, 10), batteri: Number(req.batteri), laddar: !!req.laddar, wifi: !!req.wifi,
-    behorig: !!req.behorig, remsa: !!req.remsa, batteriUndantag: req.batteriUndantag !== false, adbFel: hjalpText_(req.adbFel, 200), adbKollad: Number(req.adbKollad) || 0, appar: appar }), 21600);
+    behorig: !!req.behorig, remsa: !!req.remsa, batteriUndantag: req.batteriUndantag !== false,
+    adb: req.adb === true, styr: req.styr === 'hjalp' || req.styr === 'dator' ? req.styr : '',   // från 1.9
+    adbFel: hjalpText_(req.adbFel, 200), adbKollad: Number(req.adbKollad) || 0, appar: appar }), 21600);
   if (!ok) return { status: e.status, nasta: nasta };
   if (req.svar) hjalpTaSvar_(id, req.svar, cache);
   if (req.rapport) rapportTaLogg_(id, req.rapport);
@@ -102,7 +104,7 @@ function hjalpVy_() {
     enheter: Object.keys(alla).map(function (id) {
       var e = alla[id], s = null;
       try { s = JSON.parse(cache.get('hj:s:' + id) || 'null'); } catch (x) { /* visas som okänt */ }
-      return { id: id, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, lage: s,
+      return { id: id, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, lage: s, styr: cache.get('hj:y:' + id) ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
         ko: ko.filter(function (j) { return j.id === id && j.t > nu; }).map(function (j) { return { n: j.n, typ: j.typ, t: j.t }; }),
         applista: e.grupp === 'ronny' ? appar[id] || null : null };
     })
@@ -159,6 +161,9 @@ function apiHjalp_(session, params) {
       ko.push({ id: id, n: o.n, t: o.t, typ: hjalpText_(o.typ, 12), p: p, s: s });
     });
     CacheService.getScriptCache().put('hj:a:' + id, '1', 600);
+    // Skärmen styrs i fem minuter efter senaste uppdraget (REMSA_KVAR i appen)
+    if (/^(skarm|tryck|svep|knapp|text|play)$/.test(o.typ)) CacheService.getScriptCache().put('hj:y:' + id, '1', 300);
+    else if (o.typ === 'slut') CacheService.getScriptCache().remove('hj:y:' + id);
     logg('uppdrag ' + hjalpText_(o.typ, 12) + ' till ' + id);   // aldrig innehållet
     return { n: o.n };
   } else if (gor === 'avbryt') {

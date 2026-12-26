@@ -338,12 +338,20 @@
       }
       var alla = godkanda(g[0]);
       return nod('div', 'hj-grupp', [C.el('span', 'filter-rub', g[1])].concat(alla.length ? alla.map(function (e) {
-        return val(namnet(e), e.id, e.av ? C.el('span', 'muted', 'av') : brist(e) ? C.el('span', 'warn', 'se över') : null);
+        var r = ring(e), b = val(namnet(e), e.id, e.av ? C.el('span', 'muted', 'av') : brist(e) ? C.el('span', 'warn', 'se över') : null);
+        if (r) { b.classList.add('ring-' + r[0]); b.title = r[1]; }
+        return b;
       }) : val('Ingen enhet', '')));
     });
     C.fill('hj-val', delar); ruta.hidden = !synlig;
     ruta.scrollLeft = rullad;
     if (aktiv && (aktiv.offsetLeft < rullad || aktiv.offsetLeft + aktiv.offsetWidth > rullad + ruta.clientWidth)) ruta.scrollLeft = aktiv.offsetLeft - (ruta.clientWidth - aktiv.offsetWidth) / 2;
+  }
+  /* Orange ring när trådlös felsökning är på, röd när någon styr enheten (Niklas 2026-12-26). */
+  function ring(e) {
+    if (e.styr) return ['styrs', e.styr === 'dator' ? 'Datorn arbetar på enheten' : 'Fjärrstyrs från hubben'];
+    var l = e.lage;
+    return l && l.adb && Date.now() - l.tid < (l.nasta || 180) * 1000 + 180000 ? ['adb', 'ADB är på'] : null;
   }
   function godkanda(g) { return D.enheter.filter(function (e) { return e.status === 'godkand' && e.grupp === g; }); }
   function ritaEnhet(e) {
@@ -669,7 +677,7 @@
 
   window.HubHjalp = {
     /* Till Mobilkontroll: vad som saknas på enheten, och att öppna fliken på rätt enhet. */
-    brist: brist,
+    brist: brist, ring: ring,
     visa: function (e, vad) {
       if (e.status === 'godkand') { grupp = e.grupp; vald = e.id; byt(); launchern = {}; if (vad) { fraga = 'byt' + vad + e.id; visaFraga = true; } }
       location.hash = 'fjarrhjalp';

@@ -13,6 +13,7 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.database.ContentObserver;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
@@ -64,30 +65,56 @@ public class Hjalp extends Service {
         startaSlingan();
         Livlina.satt(this);
         registerReceiver(tand, new IntentFilter(Intent.ACTION_SCREEN_ON));
+        getContentResolver().registerContentObserver(Settings.Global.getUriFor("adb_wifi_enabled"), false, adbByte);
     }
 
     /** Tänds skärmen är det ofta någon som väntar på hjälp: fråga hubben direkt, men högst en gång i minuten. */
     private final BroadcastReceiver tand = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
-            if (System.currentTimeMillis() - Plats.sp(c).getLong("kontakt", 0) < 60000) return;
-            synchronized (vakt) { vackt = true; vakt.notifyAll(); }
+            if (System.currentTimeMillis() - Plats.sp(c).getLong("kontakt", 0) >= 60000) vack();
         }
     };
+
+    /** Hubben visar en ring runt enheten när trådlös felsökning är på, så den får veta det direkt. */
+    private final ContentObserver adbByte = new ContentObserver(h) {
+        @Override public void onChange(boolean egen) { adbSokt = 0; vack(); }
+    };
+
+    private volatile long adbSokt;
+    private boolean adbSyns;
+
+    /** Är trådlös felsökning på av någon annan anledning än att appen själv arbetar? Visar eller tar bort den orange ringen. */
+    private boolean kollaAdb() {
+        boolean pa = Settings.Global.getInt(getContentResolver(), "adb_wifi_enabled", 0) == 1;
+        if (!pa && Build.VERSION.SDK_INT >= 37) {
+            long nu = SystemClock.elapsedRealtime();
+            // Letar på nätet högst var tredje minut, och bara när någon kan se ringen
+            if ((adbSokt == 0 || nu - adbSokt > 170000) && getSystemService(PowerManager.class).isInteractive()) { adbSokt = nu; adbSyns = Lokal.wifi(this) && adb.syns(); }
+            pa = adbSyns;
+        }
+        boolean visa = pa && !adb.egen();
+        h.post(() -> Remsa.adb(this, visa));
+        return visa;
+    }
+
+    private void vack() { synchronized (vakt) { vackt = true; vakt.notifyAll(); } }
 
     private void startaSlingan() { trad = new Thread(this::slinga, "hjalp"); trad.start(); }
 
     @Override public int onStartCommand(Intent i, int f, int id) {
         visaNotis(remsa);
         if (!trad.isAlive()) startaSlingan();   // t.ex. slut på minne mitt i en skärmbild
-        synchronized (vakt) { vackt = true; vakt.notifyAll(); }
+        vack();
         return START_STICKY;
     }
 
     @Override public void onDestroy() {
         slut = true;
         unregisterReceiver(tand);
+        getContentResolver().unregisterContentObserver(adbByte);
         trad.interrupt();
         remsa(false);
+        h.post(() -> Remsa.adb(this, false));
         super.onDestroy();
     }
 
@@ -254,7 +281,8 @@ public class Hjalp extends Service {
                 .put("rsa", Base64.getEncoder().encodeToString(Nyckel.las(this).publik.getEncoded()))
                 .put("batteri", b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)).put("laddar", b.isCharging())
                 .put("wifi", Lokal.wifi(this)).put("behorig", Lokal.behorig(this)).put("remsa", Settings.canDrawOverlays(this))
-                .put("skarm", getSystemService(PowerManager.class).isInteractive()).put("batteriUndantag", getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()))
+                .put("skarm", getSystemService(PowerManager.class).isInteractive()).put("adb", kollaAdb())
+                .put("styr", hjalpSenast > 0 ? "hjalp" : Remsa.dator() ? "dator" : "").put("batteriUndantag", getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()))
                 .put("adbFel", sp.getString("adbFel", "")).put("adbKollad", sp.getLong("adbKollad", 0)).put("appar", appar);
         if (svar != null) q.put("svar", svar);
         if (rapport != null) q.put("rapport", rapport);

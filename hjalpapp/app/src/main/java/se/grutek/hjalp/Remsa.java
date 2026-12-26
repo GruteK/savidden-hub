@@ -34,6 +34,10 @@ public class Remsa extends BroadcastReceiver {
     private static final Runnable BORT = Remsa::rita;
     /** Hur länge remsan ska visas (elapsedRealtime), för hjälp från hubben och för datorn var för sig. */
     private static long hjalpTill, datorTill;
+    /** Trådlös felsökning är på, utan att appen själv behöver den: orange ring som påminner om att stänga av. */
+    private static boolean adbPa;
+    /** Färgen på det som visas nu, 0 när inget visas. */
+    private static int farg;
     private static Context app;
     private static WindowManager fonster;
     private static final List<View> VYER = new ArrayList<>();
@@ -44,28 +48,41 @@ public class Remsa extends BroadcastReceiver {
     /** I ägarens konto, från huvudtråden. Hjalp håller reda på tiden. */
     static void visa(Context c) { app = c.getApplicationContext(); hjalpTill = Long.MAX_VALUE; rita(); }
     static void dolj() { hjalpTill = 0; rita(); }
+    static void adb(Context c, boolean pa) { app = c.getApplicationContext(); if (adbPa != pa) { adbPa = pa; rita(); } }
+
+    static boolean dator() { return datorTill > SystemClock.elapsedRealtime(); }
 
     private static boolean rita() {
         long nu = SystemClock.elapsedRealtime(), slut = Math.max(hjalpTill, datorTill);
         H.removeCallbacks(BORT);
-        if (slut <= nu) { bort(); return true; }
+        int ny = slut > nu ? Ram.ROD : adbPa ? Ram.ORANGE : 0;
+        if (ny != farg) bort();
+        if (ny == 0) return true;
+        if (ny == Ram.ORANGE) return !VYER.isEmpty() || oppna(ny, null);
         String text = hjalpTill > nu ? "Niklas hjälper till" : "Datorn arbetar på enheten";
         // Nästa ändring: det som tar slut först av det som visas
         long nasta = hjalpTill > nu && datorTill > nu ? Math.min(hjalpTill, datorTill) : slut;
         if (nasta != Long.MAX_VALUE) H.postDelayed(BORT, nasta - nu + 50);
         if (!VYER.isEmpty()) { ((TextView) VYER.get(0)).setText(text); return true; }
-        if (!Settings.canDrawOverlays(app)) return false;
         TextView v = new TextView(app);
         v.setText(text);
         v.setTextColor(Color.WHITE);
         v.setTextSize(16);
         v.setPadding(48, 10, 48, 10);
         v.setBackgroundColor(Color.parseColor("#24405A"));
+        return oppna(ny, v);
+    }
+
+    private static boolean oppna(int ny, TextView text) {
+        if (!Settings.canDrawOverlays(app)) return false;
         fonster = app.getSystemService(WindowManager.class);
+        farg = ny;
         try {
-            fonster.addView(v, fonster(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
-            VYER.add(v);
-            Ram.visa(app, fonster, VYER);
+            if (text != null) {
+                fonster.addView(text, fonster(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+                VYER.add(text);
+            }
+            Ram.visa(app, fonster, VYER, ny);
         } catch (Exception e) { Log.w("Fjarrhjalp", "Remsan: " + e); }   // går bara ringen inte att visa räcker texten
         return !VYER.isEmpty();
     }
@@ -82,6 +99,7 @@ public class Remsa extends BroadcastReceiver {
     private static void bort() {
         for (View v : VYER) try { fonster.removeView(v); } catch (Exception e) { Log.w("Fjarrhjalp", "Remsan: " + e); }
         VYER.clear();
+        farg = 0;
     }
 
     /** Bara ADB kan skicka hit (android.permission.DUMP i manifestet). */
@@ -89,7 +107,11 @@ public class Remsa extends BroadcastReceiver {
         app = c.getApplicationContext();
         int sek = Math.max(0, Math.min(600, i.getIntExtra("sek", 0)));
         long till = sek == 0 ? 0 : SystemClock.elapsedRealtime() + sek * 1000L;
-        if (i.getBooleanExtra("dator", false)) datorTill = till;
+        if (i.getBooleanExtra("dator", false)) {
+            boolean fore = dator();
+            datorTill = till;
+            if (fore != dator()) try { Hjalp.starta(c); } catch (Exception e) { Log.w("Fjarrhjalp", "Remsan: " + e); }   // hubben får veta det direkt
+        }
         else if (konto() != 0) hjalpTill = till;
         else return;   // i ägarens konto bestämmer Hjalp
         if (rita() && sek > 0 && isOrderedBroadcast()) setResultCode(VISAS);

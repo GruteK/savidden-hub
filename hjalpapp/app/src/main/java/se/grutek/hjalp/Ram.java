@@ -16,7 +16,7 @@ import android.view.WindowManager;
 import java.util.List;
 
 /**
- * Den röda ringen runt hela skärmen medan någon hjälper till (Niklas 2026-12-26). Åtta små fönster längs kanterna i stället för ett
+ * Ringen runt hela skärmen (Niklas 2026-12-26): röd medan någon hjälper till, orange medan trådlös felsökning är på. Åtta små fönster längs kanterna i stället för ett
  * stort: appar som bank-id tar inte emot tryck där en annan apps fönster ligger över, även om fönstret är genomskinligt.
  */
 final class Ram extends View {
@@ -25,15 +25,17 @@ final class Ram extends View {
     private final int del, tjock, rund;
     private final Paint penna = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    private Ram(Context c, int del, int tjock, int rund) {
+    private Ram(Context c, int del, int tjock, int rund, int farg) {
         super(c);
         this.del = del; this.tjock = tjock; this.rund = rund;
-        penna.setColor(Color.parseColor("#FF3B30"));
+        penna.setColor(farg);
         penna.setStyle(Paint.Style.STROKE);
         penna.setStrokeWidth(tjock);
     }
 
-    static void visa(Context c, WindowManager w, List<View> vyer) {
+    static final int ROD = Color.parseColor("#FF3B30"), ORANGE = Color.parseColor("#F2853A");
+
+    static void visa(Context c, WindowManager w, List<View> vyer, int farg) {
         int tjock = Math.round(5 * c.getResources().getDisplayMetrics().density), rund = rundning(c);
         for (int del : DELAR) {
             boolean vagrat = (del & Gravity.VERTICAL_GRAVITY_MASK) != 0, horn = vagrat && (del & Gravity.HORIZONTAL_GRAVITY_MASK) != 0;
@@ -42,7 +44,7 @@ final class Ram extends View {
             p.flags |= WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
             p.setFitInsetsTypes(0);   // ända ut, även bakom statusraden och kameran
             p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-            View v = new Ram(c, del, tjock, rund);
+            View v = new Ram(c, del, tjock, rund, farg);
             w.addView(v, p);
             vyer.add(v);
         }
