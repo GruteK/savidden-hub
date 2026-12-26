@@ -38,16 +38,18 @@
     return [
       "F=0; U=$(am get-current-user); A=" + app,
       "ljud() { cmd media_session volume --stream 3 --get 2>&1 | sed -n 's/.*volume is \\([0-9]*\\) in range \\[[0-9]*\\.\\.\\([0-9]*\\)\\].*/\\1 \\2/p' | tail -1; }",
-      "input keyevent 224; sleep 1; if dumpsys power | grep -q 'mWakefulness=Awake'; then echo 'Skärmen är tänd.'; else echo 'Skärmen gick inte att tända.'; F=1; fi",
+      "input keyevent 224; sleep 1; if dumpsys power 2>/dev/null | grep -q 'mWakefulness=Awake'; then echo 'Skärmen är tänd.'; else echo 'Skärmen gick inte att tända.'; F=1; fi",
       "V=$(ljud); N=${V% *}; M=${V#* }",
       // "cmd media_session volume --set" svarar utan fel men höjer inget på vare sig plattan eller telefonen (provat 2026-12-26). Volymknappen fungerar.
       "if [ -z \"$V\" ]; then echo 'Medieljudet gick inte att läsa.'; F=1; else L=$(((M * 6 + 9) / 10)); if [ $N -ge $L ]; then echo \"Medieljudet var redan bra, $N av $M.\"; else B=$N; for i in 1 2 3 4; do input keyevent $(yes 24 | head -n $((L - N))); sleep 1; V=$(ljud); V=${V% *}; [ \"${V:-0}\" -gt $N ] || break; N=$V; [ $N -ge $L ] && break; done; if [ $N -ge $L ]; then echo \"Medieljudet är höjt från $B till $N av $M.\"; else echo \"Medieljudet gick inte att höja hela vägen, det är $N av $M.\"; F=1; fi; fi; fi",
-      "if cmd display set-brightness 0.4 >/dev/null 2>&1; then echo 'Ljusstyrkan är inställd på en lagom nivå.'; else echo 'Ljusstyrkan gick inte att ändra.'; F=1; fi",
+      // OnePlus svarar utan fel men ändrar inget (provat på plattan 2026-12-26)
+      "B=$(settings get system screen_brightness); cmd display set-brightness 0.4 >/dev/null 2>&1; sleep 1; if [ \"$(settings get system screen_brightness)\" != \"$B\" ]; then echo 'Ljusstyrkan är ändrad till en lagom nivå.'; else echo 'Ljusstyrkan är oförändrad. Är skärmen för mörk får den höjas på enheten.'; fi",
       "if ! pm path --user $U $A >/dev/null 2>&1; then echo '" + namn + " finns inte på enheten.'; exit 1; fi",
-      "P=$(pidof $A); am force-stop $A; sleep 1; for p in $P; do [ -d /proc/$p ] && { echo '" + namn + " gick inte att stänga.'; F=1; break; }; done",
+      "nummer() { ps -A -o USER,PID,NAME | grep \"^u${U}_\" | grep \" $A\\$\" | sed 's/^[^ ]* *\\([0-9]*\\) .*/\\1/'; }",   // bara det aktiva kontots, så att Jessis launcher får vara i fred
+      "P=$(nummer); am force-stop --user $U $A; sleep 1; [ -n \"$P\" ] && [ \"$(nummer)\" = \"$P\" ] && { echo '" + namn + " gick inte att stänga.'; F=1; }",
       "H=$(cmd package resolve-activity --user $U --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -1)",
       "case \"$H\" in $A/*) am start -W -a android.intent.action.MAIN -c android.intent.category.HOME;; *) am start -W -n \"$(cmd package resolve-activity --user $U --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER $A | tail -1)\";; esac >/dev/null 2>&1",
-      "sleep 2; if [ -n \"$(pidof $A)\" ] && dumpsys activity activities | grep -E 'ResumedActivity' | grep -q \" $A/\"; then echo '" + namn + " är igång och syns på skärmen.'; else echo '" + namn + " syns inte på skärmen. Tryck på Visa skärmen och titta.'; F=1; fi",
+      "sleep 2; if [ -n \"$(nummer)\" ] && dumpsys activity activities 2>/dev/null | grep -E 'ResumedActivity' | grep -q \" $A/\"; then echo '" + namn + " är igång och syns på skärmen.'; else echo '" + namn + " syns inte på skärmen. Tryck på Visa skärmen och titta.'; F=1; fi",
       "exit $F"
     ].join('\n');
   }
