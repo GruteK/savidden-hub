@@ -1,9 +1,12 @@
 // Cachar bara appens egna filer. API-svar cachas aldrig här (de sparas per partition i appen).
-var CACHE = 'savidden-shell-v88';
-var SHELL = ['./', 'index.html', 'styles.css?v=88', 'app.js?v=88', 'diagram.js?v=88', 'visning.js?v=88', 'stapel.js?v=88', 'stapel.css?v=88', 'kort.js?v=88', 'analys.js?v=88', 'oversikt.js?v=88', 'smart.js?v=88', 'kamfolj.js?v=88', 'luft.js?v=88', 'karusell.js?v=88', 'webbkam.js?v=88', 'nyheter.js?v=88', 'regler.js?v=88', 'recept.js?v=88', 'insikt.js?v=88', 'ekokort.js?v=88', 'ekoflik.js?v=88', 'logga.js?v=88', 'tema.js?v=88', 'icons/logo-anim.svg?v=2', 'admin.js?v=88', 'mobil.js?v=88', 'mobil-visning.html', 'mobil-visning.js?v=88', 'mobil-visning.css?v=88', 'ekonomi.html', 'svepmeny.js?v=88', 'avdelningar.js?v=88', 'ekonomi.js?v=88', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2', 'config.js?v=88', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.svg', 'icons/icon-192.png'];
+var CACHE = 'savidden-shell-v89';
+var SHELL = ['./', 'index.html', 'styles.css?v=89', 'app.js?v=89', 'diagram.js?v=89', 'visning.js?v=89', 'stapel.js?v=89', 'stapel.css?v=89', 'kort.js?v=89', 'analys.js?v=89', 'oversikt.js?v=89', 'smart.js?v=89', 'kamfolj.js?v=89', 'luft.js?v=89', 'karusell.js?v=89', 'webbkam.js?v=89', 'nyheter.js?v=89', 'regler.js?v=89', 'recept.js?v=89', 'insikt.js?v=89', 'ekokort.js?v=89', 'ekoflik.js?v=89', 'logga.js?v=89', 'tema.js?v=89', 'icons/logo-anim.svg?v=2', 'admin.js?v=89', 'mobil.js?v=89', 'mobil-visning.html', 'mobil-visning.js?v=89', 'mobil-visning.css?v=89', 'ekonomi.html', 'svepmeny.js?v=89', 'avdelningar.js?v=89', 'ekonomi.js?v=89', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2', 'config.js?v=89', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) { 
+    // Förbi webbläsarens egen cache, annars kan en gammal index.html sparas ihop med de nya filerna.
+    return c.addAll(SHELL.map(function (u) { return new Request(u, { cache: 'reload' }); }));
+  }).then(function () { return self.skipWaiting(); }));
 });
 
 self.addEventListener('activate', function (e) {
@@ -12,17 +15,44 @@ self.addEventListener('activate', function (e) {
   }).then(function () { return self.clients.claim(); }));
 });
 
-// Nätet först så att en ny version alltid syns direkt; sparad kopia bara när nätet saknas (offline).
-// Filerna laddas med ?v=N i index.html, så en gammal kopia kan aldrig blandas med ny HTML.
+// Nätet först så att en ny version alltid syns direkt; sparad kopia när nätet saknas eller servern svarar med fel.
+// Filerna laddas med ?v=N i index.html, så en gammal kopia kan aldrig blandas med ny HTML. Undantaget är stilmallen:
+// hellre förra versionens utseende än inget alls (2026-12-26 stod hubben helt utan stil).
 self.addEventListener('fetch', function (e) {
-  var url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
-  e.respondWith(caches.open(CACHE).then(function (c) {
-    return fetch(e.request, { cache: 'no-cache' }).then(function (res) {
-      if (res.ok) c.put(e.request, res.clone());
-      return res;
-    }).catch(function () {
-      return c.match(e.request).then(function (hit) { return hit || c.match('index.html'); });
-    });
-  }));
+  var req = e.request, url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  e.respondWith(hamta(req, url));
 });
+
+function franNatet(req) {
+  return fetch(req, { cache: 'no-cache' }).then(function (res) {
+    if (res.ok) {
+      var kopia = res.clone();
+      caches.open(CACHE).then(function (c) { return c.put(req, kopia); }).catch(function () { /* fullt lager: visa ändå */ });
+    }
+    return res;
+  });
+}
+
+function sparad(req, url) {
+  return caches.match(req).then(function (hit) {
+    if (hit) return hit;
+    if (/\.css$/.test(url.pathname)) return caches.match(req, { ignoreSearch: true });
+    // Startsidan ersätter bara sidor, aldrig stilmallar, skript eller bilder.
+    if (req.mode === 'navigate') return caches.match('index.html');
+  }).catch(function () { /* lagret går inte att läsa */ });
+}
+
+function hamta(req, url) {
+  var fel = function () { return null; };
+  return franNatet(req).catch(fel).then(function (res) {
+    if (res && (res.ok || res.type === 'opaqueredirect')) return res;
+    return sparad(req, url).then(function (hit) {
+      if (hit) return hit;
+      if (res && res.status < 500 && res.status !== 429) return res; // finns verkligen inte
+      return new Promise(function (klar) { setTimeout(klar, 600); })
+        .then(function () { return franNatet(req).catch(fel); })
+        .then(function (igen) { return igen || res || Response.error(); });
+    });
+  });
+}
