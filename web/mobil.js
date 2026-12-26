@@ -16,10 +16,14 @@
   ];
   var PLATTA = /pad|tab|platta|surf|\bopd\d{3,4}|\bsm-[tx]\d|\btb-?[a-z]?\d{3}/i;
   var C = null, D = null, NYA = [], synlig = false, timer = null, upptagen = false;
-  var oppenEnhet = '', kopiaEnhet = '', kopiaAntal = 5, utkast = {}, fraga = '', visad = null, visning = {}, visningKlar = false;
+  var oppenEnhet = '', kopiaEnhet = '', kopiaAntal = 5, utkast = {}, namnPa = {}, fraga = '', visad = null, visning = {}, visningKlar = false;
 
   function $(id) { return document.getElementById(id); }
-  function fel(t) { $('mk-fel').hidden = !t; $('mk-fel').textContent = t || ''; }
+  /* Raden ligger högst upp: rulla fram den, annars syns varken fel eller frågor från korten längre ner. */
+  function fel(t) {
+    var f = $('mk-fel'); f.hidden = !t; f.textContent = t || '';
+    if (t) f.scrollIntoView({ block: 'center' });
+  }
   function not(t) { $('mk-not').textContent = t || ''; }
   function nod(tag, cls, barn) {
     var e = C.el(tag, cls);
@@ -228,17 +232,28 @@
     C.fill('mk-nya', NYA.map(function (n) {
       var inp = C.el('input'); inp.type = 'text'; inp.maxLength = 60; inp.placeholder = 'Vems är den? (namn)'; inp.setAttribute('aria-label', 'Namn på enheten');
       inp.id = 'mk-namn-' + n.ref;
-      var gammal = $(inp.id); if (gammal) inp.value = gammal.value;
-      var ok = n.status === 'godkand', forGammal = !(n.bygge >= HUBB_APP), nyckel = 'ny:' + n.ref;
+      var nyckel = 'ny:' + n.ref;
+      inp.value = namnPa[nyckel] || ''; inp.addEventListener('input', function () { namnPa[nyckel] = inp.value; });
+      var ok = n.status === 'godkand', forGammal = !(n.bygge >= HUBB_APP);
       if (!utkast[nyckel]) utkast[nyckel] = [];
+      // Frågan kommer på plats, där knappen låg. Högst upp på sidan missades den, och då godkändes inget.
+      if (fraga === nyckel && !ok) return nod('div', 'mk-ny', [
+        nod('div', null, [C.el('div', 'mk-kod', n.kod), C.el('div', null, 'Står samma kod på enheten, under Inställningar, System, Synk?'),
+          C.el('div', 'muted small', (inp.value ? inp.value + ' får: ' : 'Enheten får: ') + delText(utkast[nyckel]) + '.')]),
+        nod('div', 'adm-knappar', [
+          knapp('Ja, synka enheten', 'prim', function () {
+            fraga = ''; gor({ gor: 'godkann', ref: n.ref, name: namnPa[nyckel] || '', delar: utkast[nyckel] }, 'Godkänd. Enheten kopplas inom en minut när launchern är öppen.');
+          }),
+          knapp('Avbryt', null, function () { fraga = ''; ritaNya(); })
+        ])
+      ]);
       return nod('div', 'mk-ny', [
         nod('div', null, [C.el('div', 'mk-kod', n.kod), C.el('div', 'muted small', modell({ model: n.modell }) + (n.platta ? ' · platta' : ' · telefon') + ' · sågs ' + sedan(n.sedd))]),
         ok || forGammal ? null : nod('div', 'mk-synk', [C.el('div', null, 'Välj vad som ska synkas'), kryss(nyckel, n.modell)]),
         nod('div', 'adm-knappar', ok ? [C.el('span', 'muted', 'Godkänd. Enheten hämtar det du valt när launchern är öppen.')] : [
           forGammal ? C.el('span', 'muted small', 'Behöver bygge ' + HUBB_APP + ' eller nyare') : inp,
           forGammal ? null : knapp('Synka enheten', 'prim', function () {
-            var v = utkast[nyckel];
-            if (bekrafta('Står koden ' + n.kod + ' på enheten, under Inställningar, System, Synk? Den får: ' + delText(v) + '.')) gor({ gor: 'godkann', ref: n.ref, name: inp.value, delar: v }, 'Godkänd. Enheten kopplas inom en minut när launchern är öppen.');
+            fraga = nyckel; ritaNya();
           }),
           knapp('Neka', 'fara', function () { gor({ gor: 'neka', ref: n.ref }, 'Nekad.'); })
         ])
@@ -439,7 +454,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=91';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=92';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
