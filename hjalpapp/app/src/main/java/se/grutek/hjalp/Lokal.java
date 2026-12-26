@@ -60,27 +60,32 @@ final class Lokal {
         ContentResolver r = c.getContentResolver();
         Settings.Global.putInt(r, "development_settings_enabled", 1);
         Settings.Global.putLong(r, "adb_allowed_connection_time", 0);   // annars glöms godkännandet efter sju dagar
-        if (Settings.Global.getInt(r, "adb_wifi_enabled", 0) != 1) {
-            Settings.Global.putInt(r, "adb_wifi_enabled", 1);
-            viSlogPa = true;
-        }
         Exception sist = null;
         BlockingQueue<Integer> portar = new LinkedBlockingQueue<>();
         NsdManager nsd = c.getSystemService(NsdManager.class);
         NsdManager.DiscoveryListener l = lyssnare(nsd, portar);
         nsd.discoverServices("_adb-tls-connect._tcp", NsdManager.PROTOCOL_DNS_SD, l);
         try {
+            // Android 17 kan svara 0 fast felsökningen är på. Syns enhetens egen ADB redan på nätet var den på, och då ska den vara det efteråt också.
+            Integer p = null;
+            if (Settings.Global.getInt(r, "adb_wifi_enabled", 0) != 1 && (p = portar.poll(4, TimeUnit.SECONDS)) == null) slaPa(r);
             long slut = System.currentTimeMillis() + 25000;
-            while (System.currentTimeMillis() < slut) {
-                Integer p = portar.poll(1, TimeUnit.SECONDS);
+            for (; System.currentTimeMillis() < slut; p = null) {
+                if (p == null) p = portar.poll(1, TimeUnit.SECONDS);
                 if (p == null) continue;
                 try { return new Adb(p, Nyckel.las(c), 5000); } catch (Exception e) { sist = e; }
+                if (sist instanceof java.net.ConnectException && !viSlogPa && Settings.Global.getInt(r, "adb_wifi_enabled", 0) != 1) slaPa(r);   // porten var ett gammalt svar
             }
         } finally { try { nsd.stopServiceDiscovery(l); } catch (Exception ignored) { } }
-        if (Settings.Global.getInt(r, "adb_wifi_enabled", 0) != 1)
-            throw new IOException("Android stängde av trådlös felsökning. Wifi-nätet behöver godkännas en gång på skärmen");
+        if (sist == null && Settings.Global.getInt(r, "adb_wifi_enabled", 0) != 1)
+            throw new IOException("Trådlös felsökning kom inte igång. Wifi-nätet kan behöva godkännas en gång på skärmen");
         if (sist instanceof javax.net.ssl.SSLException) throw new IOException("Appens nyckel är inte godkänd. Öppna appen och godkänn ADB igen");
         throw new IOException(sist == null ? "Hittar inte plattans ADB" : "ADB svarar inte: " + sist.getMessage());
+    }
+
+    private void slaPa(ContentResolver r) {
+        Settings.Global.putInt(r, "adb_wifi_enabled", 1);
+        viSlogPa = true;
     }
 
     private static NsdManager.DiscoveryListener lyssnare(NsdManager nsd, BlockingQueue<Integer> portar) {
