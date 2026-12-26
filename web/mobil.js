@@ -179,7 +179,7 @@
       ]), a
     ])], 'hel');
   }
-  /* Trådlös felsökning, så att enheten kan uppdateras från datorn utan kabel. Launchern stänger av den efter två timmar. */
+  /* Trådlös felsökning, så att enheten kan uppdateras från datorn utan kabel. Launchern stänger av den efter den valda tiden. */
   function felsokGrupp(p) {
     var f = p.felsok, text, k = null, vantar = false;
     if (f === undefined) text = 'Publicera backend först, i kortet Bygge och backend.';
@@ -196,17 +196,19 @@
       text = f.stoppas ? 'Stängs av när enheten hör av sig, senast ' + kl + '.' : f.pa ? 'På. Stängs av ' + kl + '.' : 'Väntar på svar på enheten. Tryck Tillåt i rutan på skärmen och kolla att den har wifi. Raden uppdateras när enheten hör av sig nästa gång.';
       vantar = !f.stoppas && !f.pa;
       // Kan ha stängts av för hand på enheten utan att hubben vet om det, så det går alltid att slå på igen.
-      k = nod('div', 'adm-knappar', [
-        knapp('Slå på igen', null, function () { gor({ gor: 'felsok', device: p.id, pa: true }, 'Begärd. Gå till hemskärmen på enheten om det ska gå fort.'); }),
+      k = nod('div', 'adm-knappar', paKnappar(p, 'Slå på igen i ').concat([
         f.stoppas ? null : knapp('Stäng av', null, function () { gor({ gor: 'felsok', device: p.id, pa: false }, 'Stängs av när enheten hör av sig, senast ' + kl + '.'); })
-      ].filter(Boolean));
+      ]).filter(Boolean));
     } else {
-      text = 'Av. Stängs av igen efter 2 timmar. Bara datorer som är godkända på enheten kan ansluta.';
-      k = knapp('Slå på i 2 timmar', null, function () { gor({ gor: 'felsok', device: p.id, pa: true }, 'Begärd. Gå till hemskärmen på enheten om det ska gå fort.'); });
+      text = 'Av. Stängs av igen när tiden är ute. Bara datorer som är godkända på enheten kan ansluta.';
+      k = nod('div', 'adm-knappar', paKnappar(p, 'Slå på i '));
     }
     return grupp('Trådlös felsökning', [nod('div', 'mk-sida', [C.el('span', vantar ? 'mk-vantar small' : 'muted small', text), k])], 'hel');
   }
-  /* Snabbknappen på raden, till höger om Kopia (Niklas 2026-12-26). Samma sak som i den utfällda raden, ett tryck. */
+  function paKnappar(p, fore) {
+    return adbTider(p).map(function (t) { return knapp(fore + t[1], null, function () { gor({ gor: 'felsok', device: p.id, pa: true, min: t[0] }, begard(p)); }); });
+  }
+  /* Snabbknappen på raden, till höger om Kopia (Niklas 2026-12-26): alltid den korta tiden. Längre tider finns i den utfällda raden. */
   function felsokLage(p) {
     var f = p.felsok;
     if (!f) return '';
@@ -217,16 +219,20 @@
   function adbKnapp(p) {
     var lage = felsokLage(p);
     if (!lage) return null;
-    var text = { av: 'Av', vantar: 'Väntar', pa: 'På', stoppas: 'Stängs av' }[lage], start = lage === 'av' || lage === 'stoppas';
-    var gorText = start ? 'slå på i 2 timmar' : lage === 'pa' ? 'stäng av' : 'avbryt';
-    var b = nod('button', 'mk-adb ' + lage, [C.el('span', 'mk-rubrik', 'ADB'), C.el('span', 'mk-adb-lage', text)]);
-    b.type = 'button'; b.disabled = upptagen; b.title = 'Trådlös felsökning: ' + gorText;
-    b.setAttribute('aria-label', 'Trådlös felsökning på ' + p.name + ': ' + text.toLowerCase() + '. Tryck för att ' + gorText.replace('stäng', 'stänga').replace('avbryt', 'avbryta') + '.');
+    var start = lage === 'av' || lage === 'stoppas', pa = lage === 'pa';
+    var text = { av: 'Av', vantar: 'Väntar', stoppas: 'Stängs av' }[lage] || 'till ' + new Date(p.felsok.till).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+    var gorText = start ? 'slå på i 30 minuter' : pa ? 'stäng av' : 'avbryt';
+    var b = nod('button', 'mk-adb ' + lage, [C.el('span', 'mk-rubrik', pa ? 'ADB på' : 'ADB'), C.el('span', 'mk-adb-lage', text)]);
+    b.type = 'button'; b.disabled = upptagen; b.title = 'Trådlös felsökning: ' + gorText + (start ? '. Längre tid finns om du öppnar enheten.' : '');
+    b.setAttribute('aria-label', 'Trådlös felsökning på ' + p.name + ': ' + (pa ? 'på ' : '') + text.toLowerCase() + '. Tryck för att ' + gorText.replace('stäng', 'stänga').replace('avbryt', 'avbryta') + '.');
     b.addEventListener('click', function () {
-      gor({ gor: 'felsok', device: p.id, pa: start }, start ? 'Begärd för ' + p.name + '. Gå till hemskärmen på enheten om det ska gå fort.' : lage === 'pa' ? 'Stängs av när ' + p.name + ' hör av sig.' : 'Avbrutet.');
+      gor({ gor: 'felsok', device: p.id, pa: start, min: start ? 30 : undefined }, start ? begard(p) : pa ? 'Stängs av när ' + p.name + ' hör av sig.' : 'Avbrutet.');
     });
     return b;
   }
+  /* Äldre byggen kan bara 30 minuter. */
+  function adbTider(p) { return [[30, '30 minuter'], [120, '2 timmar'], [480, '8 timmar']].slice(0, p.versionCode >= 295 ? 3 : 1); }
+  function begard(p) { return 'Begärd för ' + p.name + '. Gå till hemskärmen på enheten om det ska gå fort.'; }
   /* Koppla från frågar på plats, och svaret ligger inte där knappen låg, så att ett dubbeltryck inte räcker. */
   function franGrupp(p) {
     if (!p.egen) return null;
@@ -478,7 +484,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=96';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=97';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
