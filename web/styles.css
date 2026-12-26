@@ -1387,6 +1387,7 @@ html[data-mode="mobile"] .kort:not(.folj) .kar-ram { width: min(82%, 177.78cqh);
 :is(#hj-enheter, #hj-kopior) .mk-del { padding-left: 0; padding-right: 0; border-left: 0; }
 #hj-enheter .mk-enhet { padding: 0; border-left: 0; }
 #hj-enheter .mk-enhet { border-bottom: 0; }
+#hj-enheter .mk-del > .mk-sida:not(:nth-child(2)), #hj-enheter .mk-del > .mk-sida + p { margin-top: 12px; }
 .hj-enhet { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding: 14px 0 4px; } .hj-enhet strong { color: var(--stark); }
 /* Ronny eller Våra enheter: en väljare, så att den inte liknar enheternas namnrad under */
 .hj-topp { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 6px 0 14px; } .hj-topp p { margin: 0; flex: 1 1 14em; }
