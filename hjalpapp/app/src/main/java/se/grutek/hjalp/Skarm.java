@@ -61,7 +61,13 @@ public class Skarm extends Activity {
             h.postDelayed(this, 2000);
         }
     };
-    @Override protected void onResume() { super.onResume(); rita.run(); }
+    @Override protected void onResume() {
+        super.onResume();
+        SharedPreferences sp = Plats.sp(this);
+        // Ett gammalt fel provas om när appen öppnas. Hubben svarar annars först om några minuter.
+        if (!sp.getString("adbFel", "").isEmpty()) { sp.edit().remove("adbProvad").apply(); Hjalp.starta(this); }
+        rita.run();
+    }
     @Override protected void onPause() { super.onPause(); h.removeCallbacks(rita); }
 
     /** Datorn har öppnat port 5555 en kort stund. Då frågar Android på skärmen, och nyckeln gäller sedan även trådlöst. */
@@ -73,7 +79,8 @@ public class Skarm extends Activity {
             String t;
             try (Adb a = new Adb(5555, Nyckel.las(this), 240000)) {
                 t = a.kor("echo hej", 100, 10000).kod == 0 ? "Godkänd." : "ADB svarar fel.";
-                Plats.sp(this).edit().remove("adbProvad").apply();   // provas trådlöst vid nästa fråga till hubben
+                Plats.sp(this).edit().remove("adbProvad").putLong("adbGodkand", System.currentTimeMillis()).apply();
+                Hjalp.starta(this);   // provas trådlöst nu
             } catch (java.net.ConnectException e) { t = "Datorn har inte öppnat port 5555 än."; }
             catch (Exception e) { t = "Gick inte: " + e.getMessage(); }
             String ut = t;
