@@ -179,7 +179,7 @@
       ]), a
     ])], 'hel');
   }
-  /* Trådlös felsökning, så att enheten kan uppdateras från datorn utan kabel. Launchern stänger av den efter 30 minuter. */
+  /* Trådlös felsökning, så att enheten kan uppdateras från datorn utan kabel. Launchern stänger av den efter två timmar. */
   function felsokGrupp(p) {
     var f = p.felsok, text, k = null, vantar = false;
     if (f === undefined) text = 'Publicera backend först, i kortet Bygge och backend.';
@@ -201,8 +201,8 @@
         f.stoppas ? null : knapp('Stäng av', null, function () { gor({ gor: 'felsok', device: p.id, pa: false }, 'Stängs av när enheten hör av sig, senast ' + kl + '.'); })
       ].filter(Boolean));
     } else {
-      text = 'Av. Stängs av igen efter 30 minuter. Bara datorer som är godkända på enheten kan ansluta.';
-      k = knapp('Slå på i 30 min', null, function () { gor({ gor: 'felsok', device: p.id, pa: true }, 'Begärd. Gå till hemskärmen på enheten om det ska gå fort.'); });
+      text = 'Av. Stängs av igen efter 2 timmar. Bara datorer som är godkända på enheten kan ansluta.';
+      k = knapp('Slå på i 2 timmar', null, function () { gor({ gor: 'felsok', device: p.id, pa: true }, 'Begärd. Gå till hemskärmen på enheten om det ska gå fort.'); });
     }
     return grupp('Trådlös felsökning', [nod('div', 'mk-sida', [C.el('span', vantar ? 'mk-vantar small' : 'muted small', text), k])], 'hel');
   }
@@ -218,7 +218,7 @@
     var lage = felsokLage(p);
     if (!lage) return null;
     var text = { av: 'Av', vantar: 'Väntar', pa: 'På', stoppas: 'Stängs av' }[lage], start = lage === 'av' || lage === 'stoppas';
-    var gorText = start ? 'slå på i 30 minuter' : lage === 'pa' ? 'stäng av' : 'avbryt';
+    var gorText = start ? 'slå på i 2 timmar' : lage === 'pa' ? 'stäng av' : 'avbryt';
     var b = nod('button', 'mk-adb ' + lage, [C.el('span', 'mk-rubrik', 'ADB'), C.el('span', 'mk-adb-lage', text)]);
     b.type = 'button'; b.disabled = upptagen; b.title = 'Trådlös felsökning: ' + gorText;
     b.setAttribute('aria-label', 'Trådlös felsökning på ' + p.name + ': ' + text.toLowerCase() + '. Tryck för att ' + gorText.replace('stäng', 'stänga').replace('avbryt', 'avbryta') + '.');
@@ -478,7 +478,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=95';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=96';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';

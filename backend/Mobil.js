@@ -146,7 +146,7 @@ var MOBIL_OPS_ = Object.freeze({
   kopia: ['mobilBackup', ['device']],
   aterstall: ['mobilRestore', ['device', 'id']],
   avbryt: ['mobilCancel', ['device']],
-  felsok: ['mobilFelsok', ['device', 'pa']],   // trådlös felsökning i 30 minuter, bara på en enhet som fått behörigheten med kabel
+  felsok: ['mobilFelsok', ['device', 'pa']],   // trådlös felsökning i två timmar, bara på en enhet som fått behörigheten med kabel
   kopiaNamn: ['mobilBackupName', ['id', 'name']],
   kopiaTaBort: ['mobilBackupDelete', ['id']],
   visning: ['mobilPreview', ['device']],
