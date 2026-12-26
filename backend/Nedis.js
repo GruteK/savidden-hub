@@ -227,7 +227,7 @@ function nedisEnergyState_() {
  */
 function nedisSample_() {
   if (!PropertiesService.getScriptProperties().getProperty('NEDIS_AUTH')) return;
-  CacheService.getScriptCache().remove('nedis:devices');
+  // Listan är högst en minut gammal. Reglerna och launcherna har ofta just hämtat den, så Tuya behöver inte frågas igen.
   var devices = nedisDevices_().filter(function (d) { return d.powerW !== undefined && d.powerW !== null; });
   if (!devices.length) return;
   var st = nedisEnergyState_();

@@ -35,7 +35,11 @@ final class Nyckel {
         cert = skapaCert();
     }
 
+    private static Nyckel last;
+
+    /** Läses och räknas fram en gång per start: hubben frågas var tredje minut dygnet runt, och certifikatet kostar en signatur. */
     static synchronized Nyckel las(Context c) throws Exception {
+        if (last != null) return last;
         File f = new File(c.getNoBackupFilesDir(), "adb.key");
         if (!f.exists()) {
             KeyPairGenerator g = KeyPairGenerator.getInstance("RSA");
@@ -45,7 +49,7 @@ final class Nyckel {
             try (FileOutputStream o = new FileOutputStream(t)) { o.write(ut); o.getFD().sync(); }
             if (!t.renameTo(f)) throw new java.io.IOException("Nyckeln gick inte att spara");
         }
-        return new Nyckel((RSAPrivateCrtKey) KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(Files.readAllBytes(f.toPath()))));
+        return last = new Nyckel((RSAPrivateCrtKey) KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(Files.readAllBytes(f.toPath()))));
     }
 
     /** adb:s eget format för en publik nyckel (android_pubkey_encode), base64 plus namn. */

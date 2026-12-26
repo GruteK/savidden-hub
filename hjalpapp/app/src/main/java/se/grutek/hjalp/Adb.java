@@ -105,9 +105,11 @@ final class Adb implements Closeable {
         int id = nasta++;
         long slut = System.nanoTime() + tidMs * 1_000_000L;
         skicka(OPEN, id, 0, ("shell,v2,raw:" + kommando + "\0").getBytes("UTF-8"));
-        ByteArrayOutputStream buf = new ByteArrayOutputStream(), o = new ByteArrayOutputStream(), f = new ByteArrayOutputStream();
+        ByteArrayOutputStream o = new ByteArrayOutputStream(), f = new ByteArrayOutputStream();
         Svar r = new Svar();
         boolean startat = false;
+        byte[] huvud = new byte[5];
+        int h = 0, delKvar = 0;
         while (true) {
             long kvar = (slut - System.nanoTime()) / 1_000_000L;
             if (kvar <= 0) throw new ForLang();
@@ -121,24 +123,27 @@ final class Adb implements Closeable {
             if (p.typ == CLSE) { skicka(CLSE, id, p.a, null); break; }
             if (p.typ != WRTE) continue;
             skicka(OKAY, id, p.a, null);
-            buf.write(p.data);
-            // shell v2: 1 byte sort, 4 byte längd, data
-            byte[] b = buf.toByteArray();
-            int i = 0;
-            while (b.length - i >= 5) {
-                int n = ByteBuffer.wrap(b, i + 1, 4).order(ByteOrder.LITTLE_ENDIAN).getInt();
-                if (n < 0 || b.length - i - 5 < n) break;
-                if (b[i] == 3) r.kod = b[i + 5] & 255;
+            // shell v2: 1 byte sort, 4 byte längd, data. Paketen delar var som helst, så läget följer med till nästa.
+            for (int i = 0; i < p.data.length; ) {
+                if (h < 5) {
+                    huvud[h++] = p.data[i++];
+                    if (h < 5) continue;
+                    delKvar = ByteBuffer.wrap(huvud, 1, 4).order(ByteOrder.LITTLE_ENDIAN).getInt();
+                    if (delKvar < 0) throw new Startat(new IOException("Fel svar från adb"));
+                    if (delKvar == 0) h = 0;
+                    continue;
+                }
+                int n = Math.min(delKvar, p.data.length - i);
+                if (huvud[0] == 3) r.kod = p.data[i] & 255;
                 else {
-                    ByteArrayOutputStream mal = b[i] == 1 ? o : f;
                     int far = Math.min(n, maxByte - o.size() - f.size());
                     if (far < n) r.avkortat = true;
-                    if (far > 0) mal.write(b, i + 5, far);
+                    if (far > 0) (huvud[0] == 1 ? o : f).write(p.data, i, far);
                 }
-                i += 5 + n;
+                i += n;
+                delKvar -= n;
+                if (delKvar == 0) h = 0;
             }
-            buf.reset();
-            buf.write(b, i, b.length - i);
         }
         r.ut = o.toByteArray();
         r.fel = f.toByteArray();

@@ -172,6 +172,36 @@ function splitKey_(key, archived) {
   return { dir: dir, name: name, cacheKey: 'json:' + dir + '/' + name };
 }
 
+/* ---------- Förhämtning ----------
+ * Feeden och webbens synk läser många cachenycklar i samma anrop, och samma partition flera gånger. Inom medForhamtat_ hämtas
+ * nycklarna med ett enda getAll och texterna delas. Texterna, inte objekten: läsarna får ändra i det de får tillbaka.
+ * Gäller bara det som läses. Det som skrivs under tiden går igenom writePart_, som uppdaterar den delade texten.
+ */
+var FORHAMTAT_ = null;
+
+function medForhamtat_(nycklar, fn) {
+  if (FORHAMTAT_) return fn();
+  var unika = nycklar.filter(function (k, i) { return nycklar.indexOf(k) === i; });
+  FORHAMTAT_ = {};
+  try {
+    // En nyckel som saknas i svaret blir null: då vet läsaren det utan att fråga igen.
+    var svar = unika.length ? CacheService.getScriptCache().getAll(unika) : {};
+    unika.forEach(function (k) { FORHAMTAT_[k] = svar[k] || null; });
+    return fn();
+  } finally { FORHAMTAT_ = null; }
+}
+
+/** Texten i CacheService, ur det förhämtade när nyckeln finns där. */
+function cacheText_(nyckel) {
+  if (FORHAMTAT_ && FORHAMTAT_[nyckel] !== undefined) return FORHAMTAT_[nyckel];
+  return CacheService.getScriptCache().get(nyckel);
+}
+
+function delaText_(nyckel, text) { if (FORHAMTAT_) FORHAMTAT_[nyckel] = text; }
+
+/** Partitionernas cachenycklar, för medForhamtat_. */
+function partNycklar_(keys) { return keys.map(function (k) { return splitKey_(k).cacheKey; }); }
+
 /** Läser en partition som vanliga objekt (kolumnformatet avkodas). */
 function readPart_(key, archived) {
   return decodePart_(readPartRaw_(key, archived));
@@ -180,13 +210,13 @@ function readPart_(key, archived) {
 /** Läser en partition precis som den är sparad (kolumnformat), för att skicka vidare till webbappen. */
 function readPartRaw_(key, archived) {
   var f = splitKey_(key, archived);
-  var cache = CacheService.getScriptCache();
-  var hit = cache.get(f.cacheKey);
+  var hit = cacheText_(f.cacheKey);
   if (hit) return JSON.parse(hit);
   var file = partFile_(f);
   if (!file) return null;
   var text = file.getBlob().getDataAsString('UTF-8');
-  if (text.length < 95000) cache.put(f.cacheKey, text, 21600);
+  if (text.length < 95000) CacheService.getScriptCache().put(f.cacheKey, text, 21600);
+  delaText_(f.cacheKey, text);
   return JSON.parse(text);
 }
 
@@ -198,6 +228,7 @@ function writePart_(key, obj, archived) {
   if (file) file.setContent(text);
   else cache.put('id:' + f.cacheKey, dataFolder_(f.dir).createFile(f.name, text, 'application/json').getId(), ID_TTL_);
   if (text.length < 95000) cache.put(f.cacheKey, text, 21600); else cache.remove(f.cacheKey);
+  delaText_(f.cacheKey, text);
 }
 
 function deletePart_(key, archived) {
@@ -205,6 +236,7 @@ function deletePart_(key, archived) {
   var it = dataFolder_(f.dir).getFilesByName(f.name);
   while (it.hasNext()) it.next().setTrashed(true);
   CacheService.getScriptCache().removeAll([f.cacheKey, 'id:' + f.cacheKey]);
+  delaText_(f.cacheKey, null);
 }
 
 /**
@@ -256,13 +288,14 @@ function mergeRows_(existing, incoming, key) {
  * i stället för som Drive-fil (sparar en Drive-skrivning per körning).
  */
 function readNow_() {
-  var raw = CacheService.getScriptCache().get('now') || PropertiesService.getScriptProperties().getProperty('NOW_JSON');
+  var raw = cacheText_('now') || PropertiesService.getScriptProperties().getProperty('NOW_JSON');
   return raw ? JSON.parse(raw) : null;
 }
 
 function writeNow_(obj) {
   var text = JSON.stringify(obj);
   CacheService.getScriptCache().put('now', text, 21600);
+  delaText_('now', text);
   if (text.length < 8000) PropertiesService.getScriptProperties().setProperty('NOW_JSON', text);
 }
 

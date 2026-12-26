@@ -149,12 +149,12 @@ function sourceHealth_(source) {
 }
 
 function cached_(key, ttlSec, fn) {
-  var cache = CacheService.getScriptCache();
-  var hit = cache.get(key);
+  var hit = cacheText_(key);
   if (hit) return JSON.parse(hit);
   var value = fn();
   var str = JSON.stringify(value);
-  if (str.length < 90000) cache.put(key, str, ttlSec);
+  if (str.length < 90000) CacheService.getScriptCache().put(key, str, ttlSec);
+  delaText_(key, str);
   return value;
 }
 
@@ -584,6 +584,36 @@ function splitKey_(key, archived) {
   return { dir: dir, name: name, cacheKey: 'json:' + dir + '/' + name };
 }
 
+/* ---------- Förhämtning ----------
+ * Feeden och webbens synk läser många cachenycklar i samma anrop, och samma partition flera gånger. Inom medForhamtat_ hämtas
+ * nycklarna med ett enda getAll och texterna delas. Texterna, inte objekten: läsarna får ändra i det de får tillbaka.
+ * Gäller bara det som läses. Det som skrivs under tiden går igenom writePart_, som uppdaterar den delade texten.
+ */
+var FORHAMTAT_ = null;
+
+function medForhamtat_(nycklar, fn) {
+  if (FORHAMTAT_) return fn();
+  var unika = nycklar.filter(function (k, i) { return nycklar.indexOf(k) === i; });
+  FORHAMTAT_ = {};
+  try {
+    // En nyckel som saknas i svaret blir null: då vet läsaren det utan att fråga igen.
+    var svar = unika.length ? CacheService.getScriptCache().getAll(unika) : {};
+    unika.forEach(function (k) { FORHAMTAT_[k] = svar[k] || null; });
+    return fn();
+  } finally { FORHAMTAT_ = null; }
+}
+
+/** Texten i CacheService, ur det förhämtade när nyckeln finns där. */
+function cacheText_(nyckel) {
+  if (FORHAMTAT_ && FORHAMTAT_[nyckel] !== undefined) return FORHAMTAT_[nyckel];
+  return CacheService.getScriptCache().get(nyckel);
+}
+
+function delaText_(nyckel, text) { if (FORHAMTAT_) FORHAMTAT_[nyckel] = text; }
+
+/** Partitionernas cachenycklar, för medForhamtat_. */
+function partNycklar_(keys) { return keys.map(function (k) { return splitKey_(k).cacheKey; }); }
+
 /** Läser en partition som vanliga objekt (kolumnformatet avkodas). */
 function readPart_(key, archived) {
   return decodePart_(readPartRaw_(key, archived));
@@ -592,13 +622,13 @@ function readPart_(key, archived) {
 /** Läser en partition precis som den är sparad (kolumnformat), för att skicka vidare till webbappen. */
 function readPartRaw_(key, archived) {
   var f = splitKey_(key, archived);
-  var cache = CacheService.getScriptCache();
-  var hit = cache.get(f.cacheKey);
+  var hit = cacheText_(f.cacheKey);
   if (hit) return JSON.parse(hit);
   var file = partFile_(f);
   if (!file) return null;
   var text = file.getBlob().getDataAsString('UTF-8');
-  if (text.length < 95000) cache.put(f.cacheKey, text, 21600);
+  if (text.length < 95000) CacheService.getScriptCache().put(f.cacheKey, text, 21600);
+  delaText_(f.cacheKey, text);
   return JSON.parse(text);
 }
 
@@ -610,6 +640,7 @@ function writePart_(key, obj, archived) {
   if (file) file.setContent(text);
   else cache.put('id:' + f.cacheKey, dataFolder_(f.dir).createFile(f.name, text, 'application/json').getId(), ID_TTL_);
   if (text.length < 95000) cache.put(f.cacheKey, text, 21600); else cache.remove(f.cacheKey);
+  delaText_(f.cacheKey, text);
 }
 
 function deletePart_(key, archived) {
@@ -617,6 +648,7 @@ function deletePart_(key, archived) {
   var it = dataFolder_(f.dir).getFilesByName(f.name);
   while (it.hasNext()) it.next().setTrashed(true);
   CacheService.getScriptCache().removeAll([f.cacheKey, 'id:' + f.cacheKey]);
+  delaText_(f.cacheKey, null);
 }
 
 /**
@@ -668,13 +700,14 @@ function mergeRows_(existing, incoming, key) {
  * i stället för som Drive-fil (sparar en Drive-skrivning per körning).
  */
 function readNow_() {
-  var raw = CacheService.getScriptCache().get('now') || PropertiesService.getScriptProperties().getProperty('NOW_JSON');
+  var raw = cacheText_('now') || PropertiesService.getScriptProperties().getProperty('NOW_JSON');
   return raw ? JSON.parse(raw) : null;
 }
 
 function writeNow_(obj) {
   var text = JSON.stringify(obj);
   CacheService.getScriptCache().put('now', text, 21600);
+  delaText_('now', text);
   if (text.length < 8000) PropertiesService.getScriptProperties().setProperty('NOW_JSON', text);
 }
 
@@ -1354,12 +1387,13 @@ function apiSync_(params) {
   }
 
   var changed = {};
-  wanted.forEach(function (key) {
-    var version = index.parts[key];
-    if (!version || have[key] === version) return;
-    // fmt 2: webbappen förstår kolumnformatet och får filen som den är (mindre svar)
-    var part = params.fmt === 2 ? readPartRaw_(key) : readPart_(key);
-    if (part) changed[key] = part;
+  var nya = wanted.filter(function (key) { return index.parts[key] && have[key] !== index.parts[key]; });
+  medForhamtat_(partNycklar_(nya), function () {
+    nya.forEach(function (key) {
+      // fmt 2: webbappen förstår kolumnformatet och får filen som den är (mindre svar)
+      var part = params.fmt === 2 ? readPartRaw_(key) : readPart_(key);
+      if (part) changed[key] = part;
+    });
   });
   var res = { indexVersion: index.version || null, keys: wanted.filter(function (k) { return index.parts[k]; }), changed: changed };
   if (params.withNow) res.now = apiNow_(); // startanrop: nu-läget i samma svar
@@ -1570,10 +1604,29 @@ function feedSummary_(params, delar) {
   if (delar) Object.keys(opts).forEach(function (k) {
     if (k === 'nedis' ? delar.indexOf('hemmet') < 0 && delar.indexOf('kameror') < 0 : FEED_DEL_[k] && delar.indexOf(FEED_DEL_[k]) < 0) opts[k] = false;
   });
-  var data = feedBuildV1_(opts, delar);
+  var data = medForhamtat_(feedNycklar_(opts), function () { return feedBuildV1_(opts, delar); });
   if (params.since && params.since === data.version) return { notModified: true, version: data.version };
   return data;
 }
+
+/** Det feedBuildV1_ läser ur cachen. En nyckel som glöms här läses som vanligt, en och en. */
+function feedNycklar_(opts) {
+  var dag = function (n) { return Utilities.formatDate(new Date(Date.now() - n * 86400000), 'Europe/Stockholm', 'yyyy-MM-dd'); };
+  var idag = dag(0), delar = ['prices', 'daily/' + idag.slice(0, 7), 'daily/' + dag(1).slice(0, 7)], ut = ['now'];
+  if (opts.hours || opts.vrm || opts.tibber) delar.push('hourly/' + idag);
+  if (opts.tibber) delar.push('hourly/' + dag(1));
+  if (opts.vrm) { delar.push('daily/' + dag(7).slice(0, 7)); ut.push('feed:diag'); }
+  if (opts.history) for (var d = 14; d >= 0; d--) delar.push('hourly/' + dag(d));
+  if (opts.prognos) ut.push(feedFjolNyckel_(idag));
+  if (opts.ronny) ut.push('feed:ronny');
+  if (opts.budget) ut.push('feed:budget3');
+  if (opts.nedis) ut.push('nedis:devices', 'nedis:feedhist:' + idag);
+  if (opts.nyheter) ut.push('nyheter1');
+  if (opts.sol) ut.push('feed:sol1');
+  return ut.concat(partNycklar_(delar));
+}
+
+function feedFjolNyckel_(todayStr) { return 'feed:fjol:' + (todayStr.slice(0, 4) - 1) + '-' + todayStr.slice(5, 7); }
 
 function feedBuildV1_(opts, delar) {
   var tz = 'Europe/Stockholm';
@@ -1825,7 +1878,7 @@ function feedStoreDiag_() {
 }
 
 function feedReadDiag_() {
-  var raw = CacheService.getScriptCache().get('feed:diag') || PropertiesService.getScriptProperties().getProperty('FEED_DIAG');
+  var raw = cacheText_('feed:diag') || PropertiesService.getScriptProperties().getProperty('FEED_DIAG');
   return raw ? JSON.parse(raw) : null;
 }
 
@@ -1985,8 +2038,9 @@ function feedPrognos_(todayStr, month) {
   var prognosKr = snittKr === null ? null : sum(hela, function (r) { return r.cost; }) + snittKr * rest;
   var prognosKwh = snittKwh === null ? null : sum(hela, function (r) { return r.kwh; }) + snittKwh * rest;
   // Samma månad i fjol (ligger i arkivet när den är äldre än ARCHIVE_DAYS).
+  // Sparas en timme, även när månaden saknas: annars letas filen upp på Drive i varje anrop.
   var fKey = 'daily/' + (y - 1) + '-' + todayStr.slice(5, 7);
-  var fjol = readPart_(fKey) || readPart_(fKey, true);
+  var fjol = cached_(feedFjolNyckel_(todayStr), 3600, function () { return readPart_(fKey) || readPart_(fKey, true); });
   var fRows = fjol && fjol.rows ? fjol.rows.filter(function (r) { return r.kwh !== undefined && r.kwh !== null; }) : [];
   var ifjol = null;
   if (fRows.length >= 20) {
@@ -2009,10 +2063,10 @@ function feedPrognos_(todayStr, month) {
 
 /* Budgetblocket räknas om högst en gång i kvarten (ekonomin ändras bara vid import). */
 function feedBudget_() {
-  var c = CacheService.getScriptCache(), hit = c.get('feed:budget3');
+  var hit = cacheText_('feed:budget3');
   if (hit) return JSON.parse(hit);
   var b = ekoBudgetFeed_();
-  c.put('feed:budget3', JSON.stringify(b), 900);
+  CacheService.getScriptCache().put('feed:budget3', JSON.stringify(b), 900);
   return b;
 }
 
@@ -2820,7 +2874,7 @@ function nedisEnergyState_() {
  */
 function nedisSample_() {
   if (!PropertiesService.getScriptProperties().getProperty('NEDIS_AUTH')) return;
-  CacheService.getScriptCache().remove('nedis:devices');
+  // Listan är högst en minut gammal. Reglerna och launcherna har ofta just hämtat den, så Tuya behöver inte frågas igen.
   var devices = nedisDevices_().filter(function (d) { return d.powerW !== undefined && d.powerW !== null; });
   if (!devices.length) return;
   var st = nedisEnergyState_();
@@ -8748,10 +8802,10 @@ function apparNy_(e, a) {
 }
 
 /** Till appen (fjarrhjalp_): avtrycket av listan som hubben har. */
-function apparHar_(id) { return (apparLage_()[id] || {}).d || ''; }
-function apparHarAndra_(id) {
-  var l = apparLage_(), ut = {};
-  Object.keys(l).forEach(function (k) { if (k.indexOf(id + '.') === 0) ut[k.split('.')[1]] = l[k].d; });
+function apparHar_(id, lage) { return (lage[id] || {}).d || ''; }
+function apparHarAndra_(id, lage) {
+  var ut = {};
+  Object.keys(lage).forEach(function (k) { if (k.indexOf(id + '.') === 0) ut[k.split('.')[1]] = lage[k].d; });
   return ut;
 }
 /** Listorna från enhetens andra konton. */
@@ -9622,7 +9676,8 @@ function apiMobil_(session, params) {
   params = params || {};
   if (!prop_('LAUNCHER_ADMIN_URL') || !prop_('LAUNCHER_BUILD_KEY')) return { configured: false, nya: [] };
   var gor = String(params.gor || 'las');
-  if (gor === 'nya') return { nya: parVy_() };
+  // Mobilkontroll frågar var tjugonde sekund: ringarna runt enheterna följer med i samma svar
+  if (gor === 'nya') return params.medHjalp ? { nya: parVy_(), hjalp: hjalpVy_().enheter } : { nya: parVy_() };
   if (gor === 'modeller') return { modeller: modellerSlaUpp_(params.modeller) };
   if (gor === 'godkann' || gor === 'neka') return mobilSvaraNy_(session, gor, params);
   if (gor === 'delar' || gor === 'kopplaFran') {
@@ -9752,6 +9807,11 @@ function hjalpAndra_(nyckel, dflt, fn) {
     return ut;
   } finally { lock.releaseLock(); }
 }
+/** Flera av fjärrhjälpens värden i ett enda anrop till Script Properties. */
+function hjalpLasAlla_() {
+  var alla = PropertiesService.getScriptProperties().getProperties();
+  return function (nyckel, dflt) { try { return JSON.parse(alla[nyckel] || '') || dflt; } catch (e) { return dflt; } };
+}
 function hjalpText_(v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').slice(0, n); }
 
 /** Appens fråga. En okänd enhet får bara vänta tills ägaren godkänt den. */
@@ -9788,13 +9848,13 @@ function fjarrhjalp_(req) {
   if (req.rapport) rapportTaLogg_(id, req.rapport);
   if (req.applista && ok && !e.av) apparTa_(id, req.applista);
   if (req.andra && !e.av) apparTaAndra_(id, req.andra);   // från 1.10
-  var ut = { status: 'godkand', publik: hjalpLas_('HJALP_NYCKEL', {}).publik || '', nasta: nasta };
+  var las = hjalpLasAlla_(), ut = { status: 'godkand', publik: las('HJALP_NYCKEL', {}).publik || '', nasta: nasta };   // efter det som sparats ovan
   if (e.av) return ut;   // avstängd i hubben: inga uppdrag, och enheten frågar bara en gång i kvarten
-  var jobb = hjalpLas_('HJALP_KO', []).filter(function (j) { return j.id === id && j.t > nu; })[0];
-  var be = rapportBe_(id);
+  var appar = las('APPAR_LAGE', {}), jobb = las('HJALP_KO', []).filter(function (j) { return j.id === id && j.t > nu; })[0];
+  var be = rapportBe_(id, las('RAPPORT_LAGE', {}));
   if (be) ut.rapport = be;   // Ronny har rapporterat ett fel (Felrapport.js)
-  ut.applista = apparHar_(id);   // appen svarar med listan om den har ändrats (Ronnyappar.js)
-  ut.andra = apparHarAndra_(id);
+  ut.applista = apparHar_(id, appar);   // appen svarar med listan om den har ändrats (Ronnyappar.js)
+  ut.andra = apparHarAndra_(id, appar);
   if (jobb) { ut.p = jobb.p; ut.s = jobb.s; cache.put('hj:h:' + id + ':' + jobb.n, '1', 3600); }
   return ut;
 }
@@ -9829,13 +9889,15 @@ function hjalpSvar_(id, n) {
 }
 
 function hjalpVy_() {
-  var alla = hjalpLas_('HJALP_ENHETER', {}), cache = CacheService.getScriptCache(), ko = hjalpLas_('HJALP_KO', []), appar = apparLage_(), nu = Date.now();
+  var las = hjalpLasAlla_(), alla = las('HJALP_ENHETER', {}), ko = las('HJALP_KO', []), appar = las('APPAR_LAGE', {}), nu = Date.now(), nycklar = [];
+  Object.keys(alla).forEach(function (id) { nycklar.push('hj:s:' + id, 'hj:y:' + id); });
+  var cachat = nycklar.length ? CacheService.getScriptCache().getAll(nycklar) : {};
   return {
-    nyckel: hjalpLas_('HJALP_NYCKEL', null), nya: rapportLage_().nya || 0,
+    nyckel: las('HJALP_NYCKEL', null), nya: las('RAPPORT_LAGE', {}).nya || 0,
     enheter: Object.keys(alla).map(function (id) {
       var e = alla[id], s = null;
-      try { s = JSON.parse(cache.get('hj:s:' + id) || 'null'); } catch (x) { /* visas som okänt */ }
-      return { id: id, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, lage: s, styr: cache.get('hj:y:' + id) ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
+      try { s = JSON.parse(cachat['hj:s:' + id] || 'null'); } catch (x) { /* visas som okänt */ }
+      return { id: id, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, lage: s, styr: cachat['hj:y:' + id] ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
         ko: ko.filter(function (j) { return j.id === id && j.t > nu; }).map(function (j) { return { n: j.n, typ: j.typ, t: j.t }; }),
         applista: Object.keys(appar).filter(function (k) { return k.split('.')[0] === id; }).sort().map(function (k) { return appar[k].d; }).join() };
     })
@@ -10037,8 +10099,8 @@ function rapportHamta_() {
 }
 
 /** Till appen (fjarrhjalp_): rapporten som väntar på logg från enheten, eller ''. */
-function rapportBe_(enhet) {
-  var b = (rapportLage_().be || {})[enhet];
+function rapportBe_(enhet, lage) {
+  var b = ((lage || rapportLage_()).be || {})[enhet];
   return b && Date.now() - b.tid < RAPPORT_VANTA_ ? b.id : '';
 }
 /** Appens logg. Alla rapporter från enheten som väntar får samma. */
