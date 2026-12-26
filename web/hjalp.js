@@ -12,13 +12,32 @@
   /* Färdiga kommandon. Rensa cache tar bara bort mellanlagrade filer: inloggningar och inställningar ligger kvar (aldrig hel "pm clear"). */
   function starta(app) { return 'am force-stop ' + app + '; am start -W -a android.intent.action.MAIN -c android.intent.category.HOME'; }
   function cache(app) { return 'pm clear --cache-only ' + app; }
+  /* Svaret med Kopiera överst, så att en lång logg inte behöver markeras för hand. */
+  function svarsruta() {
+    var pre = C.el('pre', 'hj-svar', svar);
+    var b = knapp('Kopiera', null, function () {
+      var klar = function () { b.textContent = 'Kopierat'; setTimeout(function () { b.textContent = 'Kopiera'; }, 2000); };
+      var markera = function () {
+        var val = window.getSelection(), r = document.createRange();
+        r.selectNodeContents(pre); val.removeAllRanges(); val.addRange(r);
+        var gick = false; try { gick = document.execCommand('copy'); } catch (e) { }
+        if (gick) { val.removeAllRanges(); klar(); } else not('Texten är markerad. Kopiera den med Ctrl+C eller Dela.', true);
+      };
+      if (navigator.clipboard) navigator.clipboard.writeText(pre.textContent).then(klar, markera); else markera();
+    });
+    return nod('div', null, [nod('div', 'adm-knappar hj-rad', [b]), pre]);
+  }
+  /* Bara appens egna varningar och fel, och hjälpappens. Äldre Android kan inte filtrera på app, då söks raderna fram. */
+  function applogg(app) {
+    return "U=$(pm list packages -U " + app + " | grep -F 'package:" + app + " ' | sed 's/.*uid://'); { logcat -d -t 300 --uid=$U '*:W' 2>/dev/null || logcat -d -t 5000 '*:W' | grep -F -e " + app + " -e AndroidRuntime -e chromium; logcat -d -t 50 -s Fjarrhjalp; } | grep -v '^--------- '; true";
+  }
   var SNABB = {
-    ronny: [['Starta om Ronnys sida', starta(RONNY)], ['Rensa cache', cache(RONNY)]],
-    vara: [['Starta om launchern', starta(GK)], ['Rensa cache', cache(GK)]]
+    ronny: [['Starta om Ronnys sida', starta(RONNY)], ['Rensa cache', cache(RONNY)], ['Appens logg', applogg(RONNY)]],
+    vara: [['Starta om launchern', starta(GK)], ['Rensa cache', cache(GK)], ['Appens logg', applogg(GK)]]
   };
   var ALLA = [
-    ['Senaste krascherna', 'logcat -b crash -d -t 200'],
-    ['Loggen', 'logcat -d -t 400 *:W'],
+    ['Senaste krascherna', "logcat -b crash -d -t 200 | grep -v '^--------- '; true"],
+    ['Hela loggen', 'logcat -d -t 400 *:W'],
     ['Minne och lagring', 'grep Mem /proc/meminfo; df -h /data; uptime']
   ];
   /* Svaret hinner fram innan enheten startar om. */
@@ -91,7 +110,7 @@
         if (denna !== korning) return;
         e.sedd = Date.now();
         if (r.bild) bild = { id: e.id, src: 'data:image/jpeg;base64,' + r.bild, b: r.b, h: r.h };
-        svar = r.text || '';
+        svar = r.text || (r.bild ? '' : 'Inget att visa.');
         not(r.ok ? (r.bild ? 'Skärmen ' + new Date(r.tid).toLocaleTimeString('sv-SE') : 'Klart.') : r.bild || svar.length > 160 ? 'Gick inte.' : 'Gick inte: ' + svar, !r.ok);
       })
       .catch(function (x) { if (denna === korning) not(x.message, true); })
@@ -201,7 +220,7 @@
       ]));
       delar.push(del('Felsök', [
         nod('div', 'adm-knappar hj-rad', SNABB[e.grupp].concat(ALLA).map(function (s) { return knapp(s[0], null, function () { bild = null; skicka(e, 'adb', { cmd: s[1], sek: 40 }); }); }).concat(omstartKnapp(e))),
-        ritaKommando(e), svar && !bild ? C.el('pre', 'hj-svar', svar) : null
+        ritaKommando(e), svar && !bild ? svarsruta() : null
       ]));
       delar.push(ritaVersioner(e));
     } else delar.push(C.el('p', 'muted small hel', D.nyckel ? 'Lås upp med lösenfrasen ovanför för att hjälpa.' : 'Skapa lösenfrasen först.'));
