@@ -21,10 +21,11 @@ html:is([data-tema="dyn"], [data-tema="jessi"]) .stapel-rad { -webkit-backdrop-f
   -webkit-mask: linear-gradient(90deg, transparent, #000 12px calc(100% - 12px), transparent); mask: linear-gradient(90deg, transparent, #000 12px calc(100% - 12px), transparent); }
 .stapel-namnlista::-webkit-scrollbar { display: none; }
 .stapel-namn, .stapel-pil { all: unset; box-sizing: border-box; cursor: pointer; height: 100%; display: flex; align-items: center; justify-content: center; }
-.stapel-namn { flex: none; padding: 0 10px; font: 700 10px Inter, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; white-space: nowrap; color: var(--stapel-namn, var(--gul, #d6b47a)); transition: color .2s; }
+.stapel-namn { flex: none; padding: 0 10px; font: 700 10px Inter, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; white-space: nowrap; color: var(--stapel-namn, var(--dov, #a0a0a0)); transition: color .2s; }
 .stapel-namn:first-child { margin-left: auto; } .stapel-namn:last-child { margin-right: auto; }
-.stapel-namn:hover, .stapel-namn.aktiv { color: var(--stark); }
-html[data-tema="jessi"] .stapel-rad { --stapel-namn: #c9a6ff; }
+.stapel-namn:hover { color: var(--stark); }
+.stapel-namn.aktiv { color: var(--stapel-vald, var(--gul, #d6b47a)); } /* det valda är beige, de andra grå (Niklas 2026-12-27) */
+html[data-tema="jessi"] .stapel-rad { --stapel-namn: #c9a6ff; --stapel-vald: var(--stark); } /* Jessis färger ändras inte utan att fråga */
 html[data-tema="grafit"] .stapel-rad { --meny: #26272a; } /* mörkare än korten, som i Bonway */
 .stapel-pil { flex: none; width: 38px; color: var(--dov); transition: color .15s; }
 .stapel-pil svg { width: 15px; height: 15px; }
