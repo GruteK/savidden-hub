@@ -161,6 +161,20 @@
       ])
     ], 'hel');
   }
+  /* Senaste position, om enheten tappas bort. Slås bara på på enheten. Kartan öppnas först när man trycker, så inget skickas till Google innan dess. */
+  function platsGrupp(p) {
+    var l = p.plats;
+    if (l === undefined) return grupp('Senaste position', [C.el('p', 'muted small', 'Publicera backend först, i kortet Bygge och backend.')], 'hel');
+    if (!l) return grupp('Senaste position', [C.el('p', 'muted small', 'Delas inte. Slås på på enheten, under Inställningar, System, Senaste position.')], 'hel');
+    var punkt = l.lat.toFixed(5) + ',' + l.lon.toFixed(5), a = C.el('a', 'knapp', 'Visa på karta');
+    a.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(punkt); a.target = '_blank'; a.rel = 'noopener noreferrer';
+    return grupp('Senaste position', [nod('div', 'mk-sida', [
+      nod('div', 'mk-plats', [
+        C.el('div', 'mk-varde', l.adress || punkt.replace(',', ', ')),
+        C.el('div', 'muted small', sedan(l.t) + ', ' + tid(l.t) + (l.n ? ' · inom ' + (l.n < 1000 ? l.n + ' m' : (l.n / 1000).toFixed(1).replace('.', ',') + ' km') : ''))
+      ]), a
+    ])], 'hel');
+  }
   /* Koppla från frågar på plats, och svaret ligger inte där knappen låg, så att ett dubbeltryck inte räcker. */
   function franGrupp(p) {
     if (!p.egen) return null;
@@ -299,6 +313,7 @@
         ], null),
         C.el('p', 'small' + (n.bra ? ' good' : n.mal ? ' warn' : ' muted'), (p.appVersion ? p.appVersion + ' ' : '') + (p.versionCode ? 'b' + p.versionCode + '. ' : '') + n.text + '.')
       ]),
+      platsGrupp(p),
       synkGrupp(p),
       grupp('Säkerhetskopia', [nod('div', 'mk-sida', [
         C.el('span', 'mk-varde', kopior.length ? kopior.length + (kopior.length === 1 ? ' kopia' : ' kopior') + ', senaste ' + sedan(kopior[0].created) : 'Ingen kopia än'),
@@ -399,7 +414,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=86';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=87';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';

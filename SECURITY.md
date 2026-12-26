@@ -78,4 +78,7 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
 - Enheter från före valet delar `FEED_KEY` och app-nyckeln. Ett urval byter deras läsnyckel på enheten, men den som redan
   känner till `FEED_KEY` kan använda den tills den byts. App-nyckeln byts inte.
 - `mobil` kräver ägaren. `LAUNCHER_BUILD_KEY` kan sedan Mobilkontroll även styra uppdateringar, kopior och hämta app-nyckeln.
+- Senaste position (2026-12-26): slås bara på av den som har enheten, i launcherns inställningar, aldrig från hubben. Launcherns
+  backend sparar bara den senaste i Script Property `PLATSER`, ingen historik, och lämnar den bara via `mobil` (ägaren).
+  Avstängning, frånkoppling och borttagning raderar den. Den som har `LAUNCHER_BUILD_KEY` kan läsa den.
 - Förhandsvisningen körs i en ram med `sandbox="allow-scripts"` utan egen adress, så den når inte inloggningen.
