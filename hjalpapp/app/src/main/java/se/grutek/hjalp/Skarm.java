@@ -24,6 +24,12 @@ public class Skarm extends Activity {
         l.setOrientation(LinearLayout.VERTICAL);
         l.setPadding(72, 120, 72, 72);
         text(l, "Fjärrhjälp", 28);
+        if (Remsa.konto() != 0) {
+            text(l, "Sköts från ägarens konto. Här visar appen bara remsan \"Niklas hjälper till\" när någon ser skärmen.", 18);
+            l.setBackgroundColor(Color.parseColor("#24405A"));
+            setContentView(l);
+            return;
+        }
         text(l, "Kod i hubben", 16);
         kod = text(l, Plats.kod(Plats.hash(this)), 40);
         lage = text(l, "", 18);
@@ -40,7 +46,7 @@ public class Skarm extends Activity {
         if (getIntent().getBooleanExtra("godkann", false)) godkann();
     }
 
-    @Override protected void onNewIntent(android.content.Intent i) { super.onNewIntent(i); if (i.getBooleanExtra("godkann", false)) godkann(); }
+    @Override protected void onNewIntent(android.content.Intent i) { super.onNewIntent(i); if (adb != null && i.getBooleanExtra("godkann", false)) godkann(); }
 
     private TextView text(LinearLayout l, String t, int sp) {
         TextView v = new TextView(this);
@@ -63,6 +69,7 @@ public class Skarm extends Activity {
     };
     @Override protected void onResume() {
         super.onResume();
+        if (adb == null) return;
         SharedPreferences sp = Plats.sp(this);
         // Ett gammalt fel provas om när appen öppnas. Hubben svarar annars först om några minuter.
         if (!sp.getString("adbFel", "").isEmpty()) { sp.edit().remove("adbProvad").apply(); Hjalp.starta(this); }

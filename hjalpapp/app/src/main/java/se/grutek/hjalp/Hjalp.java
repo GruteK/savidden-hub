@@ -11,8 +11,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
-import android.graphics.Color;
-import android.graphics.PixelFormat;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
@@ -22,9 +20,6 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
-import android.view.Gravity;
-import android.view.WindowManager;
-import android.widget.TextView;
 
 import org.json.JSONObject;
 
@@ -44,12 +39,15 @@ public class Hjalp extends Service {
     private volatile boolean slut;
     private Lokal adb;
     private Thread trad;
-    private TextView remsa;
+    private boolean remsa;
+    /** Kontot som hjälpen gäller, om det är ett annat än ägarens. 0 annars. */
+    private int annatKonto;
     /** Senaste uppdraget medan någon hjälper till på skärmen, 0 när ingen gör det. */
     private long hjalpSenast;
     private final Handler h = new Handler(Looper.getMainLooper());
 
-    static void starta(Context c) { c.startForegroundService(new Intent(c, Hjalp.class)); }
+    /** I andra konton än ägarens visar appen bara remsan. */
+    static void starta(Context c) { if (Remsa.konto() == 0) c.startForegroundService(new Intent(c, Hjalp.class)); }
 
     @Override public IBinder onBind(Intent i) { return null; }
 
@@ -65,7 +63,7 @@ public class Hjalp extends Service {
     }
 
     @Override public int onStartCommand(Intent i, int f, int id) {
-        visaNotis(remsa != null);
+        visaNotis(remsa);
         synchronized (vakt) { vackt = true; vakt.notifyAll(); }
         return START_STICKY;
     }
@@ -85,28 +83,12 @@ public class Hjalp extends Service {
         else startForeground(1, n);
     }
 
-    /** En remsa överst som inte går att trycka på. Den syns även i kioskläget, där notiser är dolda. */
     private void remsa(boolean pa) {
         h.post(() -> {
-            if (pa == (remsa != null)) return;
-            WindowManager w = getSystemService(WindowManager.class);
-            try {
-                if (!pa) { TextView v = remsa; remsa = null; w.removeView(v); visaNotis(false); return; }
-                visaNotis(true);
-                if (!Settings.canDrawOverlays(this)) return;
-                TextView v = new TextView(this);
-                v.setText("Niklas hjälper till");
-                v.setTextColor(Color.WHITE);
-                v.setTextSize(16);
-                v.setPadding(48, 10, 48, 10);
-                v.setBackgroundColor(Color.parseColor("#CC24405A"));
-                WindowManager.LayoutParams p = new WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
-                p.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-                p.alpha = 0.8f;   // över 0,8 stoppar Android tryck som går igenom rutan
-                w.addView(v, p);
-                remsa = v;
-            } catch (Exception e) { Log.w(LOGG, "Remsan: " + e); }
+            if (pa == remsa) return;
+            remsa = pa;
+            visaNotis(pa);
+            if (pa) Remsa.visa(this); else Remsa.dolj();
         });
     }
 
@@ -162,6 +144,7 @@ public class Hjalp extends Service {
 
     private void avslutaHjalp() {
         hjalpSenast = 0;
+        annatKonto = 0;
         remsa(false);
         Lugn.satt(this, false);
     }
@@ -172,11 +155,17 @@ public class Hjalp extends Service {
         try {
             Brev u = Brev.oppna(p, s, sp.getString("publik", ""), Plats.hash(this).substring(0, 16), sp.getLong("n", 0), System.currentTimeMillis());
             sp.edit().putLong("n", u.n).commit();   // sparas först: ett uppdrag körs aldrig två gånger
-            if ("slut".equals(u.typ)) { avslutaHjalp(); adb.stang(); return ut.put("ok", true).put("text", "Hjälpen är avslutad. Skärmen är som vanligt igen."); }
+            if ("slut".equals(u.typ)) {
+                if (annatKonto > 0) try { Remsa.bortHos(adb, annatKonto); } catch (Exception e) { Log.w(LOGG, "Remsan: " + e); }   // försvinner annars själv inom fem minuter
+                avslutaHjalp();
+                adb.stang();
+                return ut.put("ok", true).put("text", "Hjälpen är avslutad. Skärmen är som vanligt igen.");
+            }
             boolean skarmen = !"adb".equals(u.typ) && !"uppdatera".equals(u.typ);
             if (skarmen || hjalpSenast > 0) hjalpSenast = System.currentTimeMillis();
             if (skarmen) { remsa(true); Lugn.satt(this, true); }
-            Uppdrag.Svar r = new Uppdrag(this, adb).kor(u);
+            if (skarmen) annatKonto = Remsa.hosDenSomAnvander(adb, (int) (REMSA_KVAR / 1000));
+            Uppdrag.Svar r = new Uppdrag(this, adb, annatKonto > 0).kor(u);
             if (r.senare) { Thread.sleep(60000); throw new java.io.IOException("Hjälpappen byttes inte ut"); }
             ut.put("ok", r.ok).put("text", r.text);
             if (r.bild != null) ut.put("bild", r.bild).put("b", r.b).put("h", r.h);

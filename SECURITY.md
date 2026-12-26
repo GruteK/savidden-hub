@@ -101,6 +101,7 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
 - Text till enheten, till exempel ett lösenord, krypteras i webbläsaren med enhetens egen nyckel (RSA-OAEP). Skärmbilder ligger i
   cachen i 15 minuter och text i en timme. Loggen får bara uppdragets sort.
 - Av/på per enhet (`hjalpAgare` gor=av) sitter i hubben, inte på enheten: avstängd töms kön, nya uppdrag nekas och enheten frågar var 15:e minut. Att slå på kräver bara ägarens inloggning, men uppdragen kräver fortfarande lösenfrasen.
+- Ingen skärmbild utan att det syns på enheten: remsan och en röd ring visas i kontot som används. Är det ett annat konto än ägarens (Jessis på plattan) läggs appen till där via ADB och visar bara remsan. Går det inte avbryts uppdraget. Mottagaren kräver behörigheten DUMP, som vanliga appar inte kan få.
 - `fjarrhjalp` är öppen utan nyckel men lämnar inget ut förrän ägaren godkänt koden. Bara hemlighetens SHA-256 sparas.
 - Appar uppdateras bara om paketet finns i en fast lista, kontrollsumman i det signerade uppdraget stämmer och signaturen är
   samma som på den installerade appen.

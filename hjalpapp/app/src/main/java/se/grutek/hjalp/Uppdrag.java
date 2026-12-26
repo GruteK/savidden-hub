@@ -49,7 +49,10 @@ final class Uppdrag {
     private final Context c;
     private final Lokal adb;
 
-    Uppdrag(Context c, Lokal adb) { this.c = c; this.adb = adb; }
+    /** Någon annans konto används på skärmen. */
+    private final boolean annatKonto;
+
+    Uppdrag(Context c, Lokal adb, boolean annatKonto) { this.c = c; this.adb = adb; this.annatKonto = annatKonto; }
 
     Svar kor(Brev u) throws Exception {
         switch (u.typ) {
@@ -116,6 +119,7 @@ final class Uppdrag {
             }
         } else {
             // å, ä och ö klarar "input text" inte: klistra in i stället och töm urklippet direkt
+            if (annatKonto) throw new IOException("å, ä och ö går bara att skriva i ägarens konto");   // urklippet där är ett annat, och det skulle klistras in
             ClipboardManager m = c.getSystemService(ClipboardManager.class);
             ClipData d = ClipData.newPlainText("", t);
             PersistableBundle x = new PersistableBundle();
@@ -150,7 +154,7 @@ final class Uppdrag {
             if (paket.equals(c.getPackageName())) {
                 Plats.sp(c).edit().putLong("nyN", u.n).putLong("nyKod", till).commit();
                 // Appen dör när den byts ut, så installationen måste leva utan förbindelsen
-                adb.kor("cp '" + f.getPath() + "' /data/local/tmp/hjalp-ny.apk && (nohup sh -c 'sleep 2; pm install -r /data/local/tmp/hjalp-ny.apk; rm -f /data/local/tmp/hjalp-ny.apk' >/dev/null 2>&1 &)", 2000, 30000);
+                adb.kor("cp '" + f.getPath() + "' /data/local/tmp/hjalp-ny.apk && (nohup sh -c 'sleep 2; pm install -r --user 0 /data/local/tmp/hjalp-ny.apk; rm -f /data/local/tmp/hjalp-ny.apk' >/dev/null 2>&1 &)", 2000, 30000);
                 s.senare = true;
                 return s;
             }
