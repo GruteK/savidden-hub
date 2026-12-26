@@ -175,6 +175,24 @@
       ]), a
     ])], 'hel');
   }
+  /* Trådlös felsökning, så att enheten kan uppdateras från datorn utan kabel. Launchern stänger av den efter 30 minuter. */
+  function felsokGrupp(p) {
+    var f = p.felsok, text, k = null;
+    if (f === undefined) text = 'Publicera backend först, i kortet Bygge och backend.';
+    else if (!f) text = 'Inte förberedd. Enheten behöver bygge 278 eller nyare och en behörighet som ges från datorn en gång.';
+    else if (f.till) {
+      var kl = new Date(f.till).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+      text = f.stoppas ? 'Stängs av när enheten hör av sig, senast ' + kl + '.' : f.pa ? 'På. Stängs av ' + kl + '.' : 'Begärd, men Android har inte slagit på den. Kolla att enheten har wifi och svara på frågan på skärmen.';
+      if (!f.stoppas) k = knapp('Stäng av', null, function () { gor({ gor: 'felsok', device: p.id, pa: false }, 'Stängs av när enheten hör av sig, senast ' + kl + '.'); });
+    } else if (f.vantar) {
+      text = 'Väntar på enheten. Den frågar när hemskärmen visas, annars ungefär var 15:e minut.';
+      k = knapp('Avbryt', null, function () { gor({ gor: 'felsok', device: p.id, pa: false }, 'Avbrutet.'); });
+    } else {
+      text = 'Av. Stängs av igen efter 30 minuter. Bara datorer som är godkända på enheten kan ansluta.';
+      k = knapp('Slå på i 30 min', null, function () { gor({ gor: 'felsok', device: p.id, pa: true }, 'Begärd. Gå till hemskärmen på enheten om det ska gå fort.'); });
+    }
+    return grupp('Trådlös felsökning', [nod('div', 'mk-sida', [C.el('span', 'muted small', text), k])], 'hel');
+  }
   /* Koppla från frågar på plats, och svaret ligger inte där knappen låg, så att ett dubbeltryck inte räcker. */
   function franGrupp(p) {
     if (!p.egen) return null;
@@ -314,6 +332,7 @@
         C.el('p', 'small' + (n.bra ? ' good' : n.mal ? ' warn' : ' muted'), (p.appVersion ? p.appVersion + ' ' : '') + (p.versionCode ? 'b' + p.versionCode + '. ' : '') + n.text + '.')
       ]),
       platsGrupp(p),
+      felsokGrupp(p),
       synkGrupp(p),
       grupp('Säkerhetskopia', [nod('div', 'mk-sida', [
         C.el('span', 'mk-varde', kopior.length ? kopior.length + (kopior.length === 1 ? ' kopia' : ' kopior') + ', senaste ' + sedan(kopior[0].created) : 'Ingen kopia än'),
@@ -414,7 +433,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=87';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=88';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
