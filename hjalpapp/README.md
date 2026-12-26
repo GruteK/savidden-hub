@@ -10,6 +10,8 @@ på familjens egna enheter. Webbdelen är fliken **Mobilkontroll → Fjärrhjäl
    gäller just den här enheten, att det inte är för gammalt och att det inte redan har körts.
 3. Appen slår på trådlös felsökning, ansluter till plattans egen adbd på 127.0.0.1, kör uppdraget och svarar. Efter tio minuter utan
    uppdrag slås felsökningen av igen.
+4. Medan någon ser eller styr skärmen är Androids animationer av, så att den hinner med. Ronnys sida står då också still
+   (`prefers-reduced-motion`). De gamla värdena kommer tillbaka tre minuter efter det sista uppdraget, även efter en omstart (`Lugn.java`).
 
 Android kräver wifi för trådlös felsökning. På ett nytt wifi måste någon trycka Tillåt på skärmen en gång.
 

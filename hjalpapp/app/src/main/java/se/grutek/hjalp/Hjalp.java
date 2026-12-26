@@ -137,7 +137,7 @@ public class Hjalp extends Service {
                 vanta = Math.min(300, 10L << Math.min(5, fel++)) * 1000;
             }
             long nu = System.currentTimeMillis();
-            if (nu - hjalpSenast > REMSA_KVAR) remsa(false);
+            if (nu - hjalpSenast > REMSA_KVAR) { remsa(false); Lugn.satt(this, false); }
             if (nu - adb.anvand > ADB_KVAR) adb.stang();
             vaken.release();
             if (vanta > 0) vila(vanta);
@@ -164,7 +164,7 @@ public class Hjalp extends Service {
         try {
             Brev u = Brev.oppna(p, s, sp.getString("publik", ""), Plats.hash(this).substring(0, 16), sp.getLong("n", 0), System.currentTimeMillis());
             sp.edit().putLong("n", u.n).commit();   // sparas först: ett uppdrag körs aldrig två gånger
-            if (!"adb".equals(u.typ) && !"uppdatera".equals(u.typ)) { hjalpSenast = System.currentTimeMillis(); remsa(true); }
+            if (!"adb".equals(u.typ) && !"uppdatera".equals(u.typ)) { hjalpSenast = System.currentTimeMillis(); remsa(true); Lugn.satt(this, true); }
             Uppdrag.Svar r = new Uppdrag(this, adb).kor(u);
             if (r.senare) { Thread.sleep(60000); throw new java.io.IOException("Hjälpappen byttes inte ut"); }
             ut.put("ok", r.ok).put("text", r.text);

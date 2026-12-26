@@ -7,7 +7,7 @@ android {
         applicationId 'se.grutek.hjalp'
         minSdk 30          // trådlös felsökning finns från Android 11
         targetSdk 35
-        versionCode((findProperty('provKod') ?: '1') as int)   // höj för varje version, annars vägrar Android uppdatera
+        versionCode((findProperty('provKod') ?: '2') as int)   // höj för varje version, annars vägrar Android uppdatera
         versionName "1.$versionCode"
         // Bara för prov mot en låtsad hubb: gradle -PprovHubb=http://10.0.2.2:8099/
         buildConfigField 'String', 'HUBB', "\"${findProperty('provHubb') ?: 'https://script.google.com/macros/s/AKfycbwJoIuH3Q32aQP6DGPucxxz2ViX4Yui18nTqiOOaPOZIso9iizkOOxlfh-BJnA_eUd8AA/exec'}\""
