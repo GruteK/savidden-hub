@@ -15,6 +15,9 @@ på familjens egna enheter. Webbdelen är fliken **Mobilkontroll → Fjärrhjäl
    (`prefers-reduced-motion`). De gamla värdena kommer tillbaka fem minuter efter det sista uppdraget, eller direkt med
    knappen Avsluta hjälpen, även efter en omstart (`Lugn.java`).
 
+5. Har Ronny tryckt på Rapportera fel på sin sida ber hubben om felloggen nästa gång appen frågar. Vad som samlas är inbyggt i appen
+   (`Rapport.java`) och kräver ingen signatur. Rapporten och loggen syns i hubben under Ronny.
+
 Android kräver wifi för trådlös felsökning. På ett nytt wifi måste någon trycka Tillåt på skärmen en gång.
 
 ## Installera på en enhet (en gång, med dator)

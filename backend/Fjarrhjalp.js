@@ -52,9 +52,12 @@ function fjarrhjalp_(req) {
     behorig: !!req.behorig, remsa: !!req.remsa, adbFel: hjalpText_(req.adbFel, 200), adbKollad: Number(req.adbKollad) || 0, appar: appar }), 21600);
   if (!ok) return { status: e.status, nasta: 20 };
   if (req.svar) hjalpTaSvar_(id, req.svar, cache);
+  if (req.rapport) rapportTaLogg_(id, req.rapport);
   var ut = { status: 'godkand', publik: hjalpLas_('HJALP_NYCKEL', {}).publik || '', nasta: cache.get('hj:a:' + id) ? 4 : 180 };
   if (e.av) { ut.nasta = 900; return ut; }   // avstängd i hubben: inga uppdrag, och enheten frågar bara en gång i kvarten
   var jobb = hjalpLas_('HJALP_KO', []).filter(function (j) { return j.id === id && j.t > nu; })[0];
+  var be = rapportBe_(id);
+  if (be) ut.rapport = be;   // Ronny har rapporterat ett fel (Felrapport.js)
   if (jobb) { ut.p = jobb.p; ut.s = jobb.s; cache.put('hj:h:' + id + ':' + jobb.n, '1', 3600); }
   return ut;
 }
@@ -91,7 +94,7 @@ function hjalpSvar_(id, n) {
 function hjalpVy_() {
   var alla = hjalpLas_('HJALP_ENHETER', {}), cache = CacheService.getScriptCache(), ko = hjalpLas_('HJALP_KO', []), nu = Date.now();
   return {
-    nyckel: hjalpLas_('HJALP_NYCKEL', null),
+    nyckel: hjalpLas_('HJALP_NYCKEL', null), nya: rapportLage_().nya || 0,
     enheter: Object.keys(alla).map(function (id) {
       var e = alla[id], s = null;
       try { s = JSON.parse(cache.get('hj:s:' + id) || 'null'); } catch (x) { /* visas som okänt */ }
@@ -110,6 +113,7 @@ function apiHjalp_(session, params) {
     var svar = hjalpSvar_(id, Number(params.n));
     return { svar: svar, hamtad: !!svar || !!CacheService.getScriptCache().get('hj:h:' + id + ':' + Number(params.n)) };
   }
+  if (/^rapport/.test(gor)) return apiRapport_(gor, params);
   if (gor === 'kopior') return { kopior: ronnyKopior_() };
   if (gor === 'kopiera') { ronnyKopia_('hand'); logg('säkerhetskopia av Ronnys data'); return { kopior: ronnyKopior_() }; }
   if (gor === 'aterstall') { var t = ronnyAterstall_(String(params.kopia || '')); logg('återställde Ronnys data: ' + t); return { text: t, kopior: ronnyKopior_() }; }

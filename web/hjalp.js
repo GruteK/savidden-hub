@@ -7,15 +7,15 @@
   'use strict';
   var VARV = 600000, OPPEN_MS = 12 * 3600000;
   var RONNY = 'se.ronnyhub.launcher', GK = 'se.grutek.launcher', JAG = 'se.grutek.hjalp', GRUPPER = [['ronny', 'Ronny'], ['vara', 'Våra enheter']];
-  var C = null, D = null, KOPIOR = null, timer = null, synlig = false, upptagen = false;
+  var C = null, D = null, KOPIOR = null, RAPPORTER = null, timer = null, synlig = false, upptagen = false;
   var privat = null, oppenTill = 0, kanal = null, lasTimer = null, vald = '', vackt = '', bild = null, svar = '', fraga = '', versioner = null, versionTid = 0, egen = null, korning = 0, sistaN = 0, jobb = null, jobbTimer = null;
-  var namnPa = {}, kommando = '', grupp = 'ronny';
+  var namnPa = {}, kommando = '', grupp = 'ronny', rapport = null, rapportBort = '';
   /* Färdiga kommandon. Rensa cache tar bara bort mellanlagrade filer: inloggningar och inställningar ligger kvar (aldrig hel "pm clear"). */
   function starta(app) { return 'am force-stop ' + app + '; am start -W -a android.intent.action.MAIN -c android.intent.category.HOME'; }
   function cache(app) { return 'pm clear --cache-only ' + app; }
   /* Svaret med Kopiera överst, så att en lång logg inte behöver markeras för hand. */
-  function svarsruta() {
-    var pre = C.el('pre', 'hj-svar', svar);
+  function svarsruta(text) {
+    var pre = C.el('pre', 'hj-svar', text);
     var b = knapp('Kopiera', null, function () {
       var klar = function () { b.textContent = 'Kopierat'; setTimeout(function () { b.textContent = 'Kopiera'; }, 2000); };
       var markera = function () {
@@ -184,7 +184,7 @@
       .then(function (c) { skicka(e, 'text', { c: b64(c) }); }).catch(function (x) { not(x.message, true); });
   }
 
-  function ta(s) { if (s && s.enheter) D = s; if (s && s.kopior) KOPIOR = s.kopior; return s; }
+  function ta(s) { if (s && s.enheter) D = s; if (s && s.kopior) KOPIOR = s.kopior; if (s && s.rapporter) RAPPORTER = s.rapporter; return s; }
   function gor(params, klart) {
     if (upptagen) return;
     upptagen = true; not('Sparar…'); rita();
@@ -310,7 +310,7 @@
       ]));
       delar.push(del('Felsök', [
         nod('div', 'adm-knappar hj-rad', SNABB[e.grupp].concat(ALLA).map(function (s, i) { return knapp(s[0], i ? null : 'prim', function () { bild = null; skicka(e, 'adb', { cmd: s[1], sek: 40 }); }); }).concat(omstartKnapp(e))),
-        ritaKommando(e), ritaForlopp(e, 'felsok'), svar && !bild ? svarsruta() : null
+        ritaKommando(e), ritaForlopp(e, 'felsok'), svar && !bild ? svarsruta(svar) : null
       ]));
       delar.push(ritaVersioner(e));
     } else delar.push(C.el('p', 'muted small hel', D.nyckel ? 'Lås upp med lösenfrasen ovanför för att hjälpa.' : 'Skapa lösenfrasen först.'));
@@ -401,6 +401,42 @@
   }
 
   /* ---------- Säkerhetskopior av Ronnys data ---------- */
+  /* ---------- Rapporter från Ronny (Niklas 2026-12-26): vad han tryckt och skrivit, plattans felkoder och Fjärrhjälps logg ---------- */
+  function tidpunkt(ms) { return new Date(ms).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+  function rapportText(r) {
+    var namn = { modell: 'Modell', app: 'Ronnys Hub', webview: 'WebView', batteri: 'Batteri', internet: 'Internet', webbFel: 'Tom sida', skarm: 'Skärm', webblasare: 'Webbläsare' };
+    return ['Felrapport från Ronny, ' + new Date(r.tid).toLocaleString('sv-SE') + (r.beta ? ' (från betasidan)' : ''), '', 'Han tryckte på:', r.val || '(inget)', '', 'Han skrev:', r.text || '(inget)', '',
+      'Om plattan:'].concat(Object.keys(namn).filter(function (k) { return r.info[k]; }).map(function (k) { return namn[k] + ': ' + r.info[k]; }))
+      .concat(['', 'Felkoder från Ronnys sida, senaste dygnet:', r.fel || '(inga)', '', 'Logg från Fjärrhjälp' + (r.loggTid ? ', ' + new Date(r.loggTid).toLocaleString('sv-SE') : '') + ':', r.logg || '(ingen logg)']).join('\n');
+  }
+  function rapportKalla(params) {
+    not('Hämtar…');
+    C.api('hjalpAgare', params).then(function (s) { ta(s); if (s.rapport) rapport = s.rapport; not(''); }).catch(function (x) { not(x.message, true); }).then(rita);
+  }
+  function ritaRapporter() {
+    if (!RAPPORTER || !RAPPORTER.length) { C.fill('hj-rapporter', []); return; }
+    var logg = { klar: 'Loggen har kommit.', vantar: 'Väntar på loggen från Fjärrhjälp, som frågar var tredje minut.', ingen: 'Ingen logg från Fjärrhjälp.' };
+    C.fill('hj-rapporter', [del('Rapporter från Ronny', RAPPORTER.map(function (r) {
+      var oppen = rapport && rapport.id === r.id, bort = rapportBort === r.id;
+      return nod('div', 'hj-rapport' + (r.last ? '' : ' ny'), [
+        nod('div', 'mk-kopia', [
+          nod('div', null, [C.el('strong', null, (r.val || r.text).split('\n').join(', ')), r.val && r.text ? C.el('p', null, r.text) : null,
+            C.el('p', 'muted small', (r.last ? '' : 'Ny. ') + tidpunkt(r.tid) + (r.beta ? ', från betasidan' : '') + (r.enhet ? ', ' + r.enhet : '') + '. ' + logg[r.logg])]),
+          nod('div', 'adm-knappar', bort ? [knapp('Ja, ta bort', 'fara', function () { rapportBort = ''; if (oppen) rapport = null; rapportKalla({ gor: 'rapportBort', rid: r.id }); }), knapp('Avbryt', null, function () { rapportBort = ''; rita(); })]
+            : [oppen ? knapp('Stäng', null, function () { rapport = null; rita(); }) : knapp('Öppna', null, function () { rapportKalla({ gor: 'rapport', rid: r.id }); }), knapp('Ta bort…', 'fara', function () { rapportBort = r.id; rita(); })])
+        ]),
+        oppen ? svarsruta(rapportText(rapport)) : null
+      ]);
+    }))]);
+  }
+  /* Hämtas igen när det kommit något nytt eller när en logg är på väg. */
+  function kollaRapporter() {
+    if (grupp !== 'ronny' || rapport || rapportBort) return;
+    var ny = (RAPPORTER || []).filter(function (r) { return !r.last; }).length;
+    if (D.nya === ny && !(RAPPORTER || []).some(function (r) { return r.logg === 'vantar'; })) return;
+    return C.api('hjalpAgare', { gor: 'rapporter' }).then(ta);
+  }
+
   function ritaKopior() {
     var delar = [C.el('p', 'muted small', 'Quiz, meddelanden, bildspel och statistik kopieras varje natt. De 14 senaste sparas, och en per månad i ett år. Användare och launcherns inställningar ingår inte.'),
       nod('div', 'adm-knappar hj-rad', [knapp('Ta kopia nu', null, function () { gor({ gor: 'kopiera' }, 'Kopian är klar.'); })])];
@@ -424,7 +460,7 @@
       var b = knapp(g[1], null, function () { if (grupp === g[0]) return; grupp = g[0]; byt(); not(''); rita(); });
       b.setAttribute('aria-pressed', String(grupp === g[0])); return b;
     }));
-    $('hj-kopior').hidden = grupp !== 'ronny';   // bara Ronnys
+    $('hj-rapporter').hidden = $('hj-kopior').hidden = grupp !== 'ronny';   // bara Ronnys
     var delar = [], nyckel = ritaNyckel(), vantar = D.enheter.filter(function (e) { return e.status === 'vantar'; }), klara = D.enheter.filter(function (e) { return e.status === 'godkand' && e.grupp === grupp; });
     vantar.forEach(function (e) { delar.push(ritaNy(e)); });
     if (nyckel) delar.push(nyckel);
@@ -435,6 +471,7 @@
     C.fill('hj-enheter', delar);
     var lista = $('hj-enheter').querySelector('.stapel-namnlista'), namn = lista && lista.querySelector('.aktiv');
     if (namn) lista.scrollLeft = namn.offsetLeft - (lista.clientWidth - namn.offsetWidth) / 2;
+    ritaRapporter();
     ritaKopior();
   }
 
@@ -443,8 +480,8 @@
     if (!synlig) return;
     timer = setTimeout(function () {
       var ruta = $('hj-enheter'), skriver = ruta.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' || Array.from(ruta.querySelectorAll('input[type=password]')).some(function (x) { return x.value; });
-      if (document.hidden || upptagen || skriver || bild || svar || fraga) { kolla(); return; }
-      C.api('hjalpAgare', { gor: 'las' }).then(function (s) { if (!upptagen) { ta(s); rita(); } }).catch(function () {}).then(kolla);
+      if (document.hidden || upptagen || skriver || bild || svar || fraga || rapport) { kolla(); return; }
+      C.api('hjalpAgare', { gor: 'las' }).then(function (s) { ta(s); return kollaRapporter(); }).then(function () { if (!upptagen) rita(); }).catch(function () {}).then(kolla);
     }, 20000);
   }
 
@@ -460,10 +497,11 @@
     load: function (core) {
       C = core; synlig = true;
       C.api('hjalpAgare', { gor: 'las' }).then(function (s) { ta(s); return minns(); }).then(rita).catch(function (e) { not(e.message, true); }).then(kolla);
+      C.api('hjalpAgare', { gor: 'rapporter', hamta: true }).then(function (s) { ta(s); if (!upptagen) rita(); }).catch(function () {});
       C.api('hjalpAgare', { gor: 'kopior' }).then(function (s) { ta(s); if (!upptagen) rita(); }).catch(function () {});
     },
     /* Lämnar man fliken avbryts väntan och skärmbilden glöms. Nyckeln är öppen tills tiden går ut, man låser eller loggar ut. */
-    stang: function () { synlig = false; clearTimeout(timer); korning++; upptagen = false; jobb = null; bild = null; svar = ''; vackt = ''; },
+    stang: function () { synlig = false; clearTimeout(timer); korning++; upptagen = false; jobb = null; bild = null; svar = ''; vackt = ''; rapport = null; rapportBort = ''; },
     las: las
   };
 })();
