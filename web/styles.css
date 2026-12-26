@@ -1262,7 +1262,8 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-falt select, .mk-falt input { display: block; width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); }
 .mk-falt select + select { margin-top: 6px; } .mk-falt .small { margin-top: 5px; }
 .mk-sida { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
-.mk-sida > .muted { flex: 1 1 14em; }
+.mk-sida > .muted, .mk-vantar { flex: 1 1 14em; }
+.mk-vantar { color: var(--warn); font-weight: 600; }
 .mk-marken { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .mk-marken > span { padding: 4px 10px; border: 1px dashed var(--meny-kant); border-radius: 999px; font-size: 12px; color: var(--dov); }
 .mk-marken > .pa { border-style: solid; background: var(--falt); color: var(--text); }
