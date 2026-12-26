@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Genererar hubbens logga "Kretskort" (Niklas valde förslag 6, 2026-12-19).
+"""Genererar hubbens logga: texten "savidden.hub" med blinkande markör. Kretsmärket S och H togs bort ur
+loggan 2026-12-26 (Niklas: texten räcker) och finns bara kvar i appikonen.
 
 Skriver web/icons/logo.svg (statisk, fasta färger), web/icons/logo-anim.svg (läggs in i sidan av web/logga.js
 och animeras med CSS i styles.css) och web/icons/icon.svg (appikon). Texten "savidden.hub" görs om till path
@@ -16,7 +17,7 @@ TTF = sys.argv[1] if len(sys.argv) > 1 else '/usr/share/fonts/truetype/jetbrains
 TEXT, STORLEK, X0, BAS = 'savidden.hub', 27, 72, 40
 GRON, VIT = '#39FF88', '#F2F2F2'
 
-# Kretsmärket: S och H som ledningsbanor; noderna är ringar och banorna slutar vid ringkanten
+# Kretsmärket (bara appikonen): S och H som ledningsbanor; noderna är ringar och banorna slutar vid ringkanten
 SPAR = [
   'M36.8 14H18Q12 14 12 20V24Q12 30 18 30H30Q36 30 36 36V40Q36 46 30 46H8.2',  # S
   'M44 11.2V52',   # H vänster
@@ -42,7 +43,7 @@ for ch in TEXT:
 MARK_X = x + 4          # markören efter texten
 BREDD = MARK_X + 14
 punkt = TEXT.index('.')
-VB = '0 3 %.1f 54' % BREDD
+VB = '%d 3 %.1f 54' % (X0, BREDD - X0)
 
 def krets(farg, nodfyll='none'):
     s = ''.join('<path class="lspar" pathLength="1" fill="none" stroke="%s" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="%s"/>' % (farg, d) for d in SPAR)
@@ -50,22 +51,15 @@ def krets(farg, nodfyll='none'):
     return s
 
 # Statisk logga (img-reserv och ekonomisidan om skriptet inte hinner)
-stat = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="%s" role="img" aria-label="Savidden Hub">' % VB, krets(GRON)]
+stat = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="%s" role="img" aria-label="Savidden Hub">' % VB]
 for i, (ch, d) in enumerate(bokst):
     stat.append('<path fill="%s" d="%s"/>' % (GRON if i >= punkt else VIT, d))
 stat.append('<rect x="%.1f" y="35" width="11" height="3.4" rx="1" fill="%s"/></svg>' % (MARK_X, GRON))
 open(os.path.join(ROT, 'logo.svg'), 'w').write(''.join(stat) + '\n')
 
-# Animerad logga: klasser styrs av styles.css (färger följer temat), signalpulser via SMIL
+# Animerad logga: klasser styrs av styles.css (färger följer temat)
 anim = ['<svg xmlns="http://www.w3.org/2000/svg" class="logga-svg" viewBox="%s" role="img" aria-label="Savidden Hub">' % VB,
-        '<g class="lkrets">']
-for i, d in enumerate(SPAR):
-    anim.append('<path id="lspar%d" class="lspar" pathLength="1" d="%s"/>' % (i, d))
-anim += ['<circle class="lnod" cx="%g" cy="%g" r="3.2"/>' % n for n in NODER]
-# Signaler som löper längs S och längs H:s högra ben
-anim.append('<circle class="lpuls" r="2.2"><animateMotion dur="5s" begin="2.2s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;.3;1" calcMode="linear"><mpath href="#lspar0"/></animateMotion><animate attributeName="opacity" dur="5s" begin="2.2s" repeatCount="indefinite" values="0;1;1;0;0" keyTimes="0;.03;.27;.3;1"/></circle>')
-anim.append('<circle class="lpuls" r="2.2"><animateMotion dur="7s" begin="4s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;.2;1" calcMode="linear"><mpath href="#lspar3"/></animateMotion><animate attributeName="opacity" dur="7s" begin="4s" repeatCount="indefinite" values="0;1;1;0;0" keyTimes="0;.03;.17;.2;1"/></circle>')
-anim.append('</g><g class="lbokst">')
+        '<g class="lbokst">']
 for i, (ch, d) in enumerate(bokst):
     anim.append('<path class="lb%s" d="%s"/>' % (' hub' if i >= punkt else '', d))
 anim.append('</g><rect class="lmark" x="%.1f" y="35" width="11" height="3.4" rx="1"/></svg>' % MARK_X)
@@ -77,4 +71,4 @@ ikon = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><ra
         '<rect width="512" height="512" rx="112" fill="url(#r)"/>'
         '<g transform="translate(256 256) scale(6.2) translate(-31.5 -30)">%s</g></svg>\n') % krets(GRON)
 open(os.path.join(ROT, 'icon.svg'), 'w').write(ikon)
-print('bredd', round(BREDD, 1), 'bokstäver', len(bokst))
+print('bredd', round(BREDD - X0, 1), 'bokstäver', len(bokst))
