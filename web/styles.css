@@ -1366,3 +1366,13 @@ html[data-mode="mobile"] .kort:not(.folj) .kar-ram { width: min(82%, 177.78cqh);
 .kort:not(.folj) .kar-ram .smh-ruta-topp *, .kort:not(.folj) .kar-ram .smh-kamera-knapp { color: #fff; }
 .kort:not(.folj) .kar-ram .smh-kamera-knapp { flex: none; background: rgb(0 0 0 / .45); border-color: rgb(255 255 255 / .25); }
 @media (prefers-reduced-motion: reduce) { .kar-ram .wk-ruta { transition: none; } }
+
+/* Fjärrhjälp (hjalp.js) */
+.hj-rad { justify-content: flex-start; margin: 6px 0; }
+.hj-rad input:not([type=checkbox]) { font: inherit; padding: 7px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); }
+.hj-rad input[type=checkbox] { flex: none; min-width: 0; }
+.hj-rad label { display: flex; align-items: center; gap: 6px; }
+.hj-vantar { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin: 8px 0; }
+.hj-skarm { display: block; max-width: 100%; max-height: 80vh; margin: 8px 0; border: 1px solid var(--kant); border-radius: 10px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+.hj-skarm.vantar { opacity: .55; cursor: progress; }
+.hj-svar { max-height: 420px; overflow: auto; margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--falt); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }

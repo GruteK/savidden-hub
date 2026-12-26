@@ -1,0 +1,34 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'se.grutek.hjalp'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'se.grutek.hjalp'
+        minSdk 30          // trådlös felsökning finns från Android 11
+        targetSdk 35
+        versionCode((findProperty('provKod') ?: '1') as int)   // höj för varje version, annars vägrar Android uppdatera
+        versionName "1.$versionCode"
+        // Bara för prov mot en låtsad hubb: gradle -PprovHubb=http://10.0.2.2:8099/
+        buildConfigField 'String', 'HUBB', "\"${findProperty('provHubb') ?: 'https://script.google.com/macros/s/AKfycbwJoIuH3Q32aQP6DGPucxxz2ViX4Yui18nTqiOOaPOZIso9iizkOOxlfh-BJnA_eUd8AA/exec'}\""
+        manifestPlaceholders = [klartext: findProperty('provHubb') ? 'true' : 'false']
+    }
+    signingConfigs {
+        // Samma fasta nyckel som GK Launcher. Den ligger i det privata repot och aldrig här, se README.
+        fast {
+            def f = file(System.getenv('HJALP_KEYSTORE') ?: 'saknas.jks')
+            storeFile f
+            storePassword System.getenv('HJALP_KEYSTORE_LOSEN') ?: ''
+            keyAlias System.getenv('HJALP_NYCKEL_ALIAS') ?: ''
+            keyPassword System.getenv('HJALP_NYCKEL_LOSEN') ?: ''
+        }
+    }
+    buildTypes {
+        release { signingConfig System.getenv('HJALP_KEYSTORE') ? signingConfigs.fast : signingConfigs.debug }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    buildFeatures { buildConfig true }
+    lint { checkReleaseBuilds false }
+}
+
+dependencies { testImplementation 'junit:junit:4.13.2'; testImplementation 'org.json:json:20240303' }

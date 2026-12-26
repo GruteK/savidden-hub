@@ -1,0 +1,40 @@
+# Fjärrhjälp
+
+En liten app som gör att Niklas kan se, styra och laga Ronnys platta hemifrån, utan VPN och extra konton. Den kan senare användas
+på familjens egna enheter. Webbdelen är fliken **Mobilkontroll → Fjärrhjälp** (`web/hjalp.js`), brevlådan är `backend/Fjarrhjalp.js`.
+
+## Så fungerar det
+
+1. Uppdraget signeras i Niklas webbläsare. Nyckeln öppnas med en lösenfras som aldrig skickas till hubben.
+2. Appen frågar hubben var tredje minut, och var fjärde sekund medan någon hjälper till. Den kontrollerar signaturen, att uppdraget
+   gäller just den här enheten, att det inte är för gammalt och att det inte redan har körts.
+3. Appen slår på trådlös felsökning, ansluter till plattans egen adbd på 127.0.0.1, kör uppdraget och svarar. Efter tio minuter utan
+   uppdrag slås felsökningen av igen.
+
+Android kräver wifi för trådlös felsökning. På ett nytt wifi måste någon trycka Tillåt på skärmen en gång.
+
+## Installera på en enhet (en gång, med dator)
+
+```
+adb install Fjarrhjalp.apk
+adb shell pm grant se.grutek.hjalp android.permission.WRITE_SECURE_SETTINGS
+adb shell pm grant se.grutek.hjalp android.permission.POST_NOTIFICATIONS
+adb shell appops set se.grutek.hjalp SYSTEM_ALERT_WINDOW allow
+adb shell dumpsys deviceidle whitelist +se.grutek.hjalp
+adb tcpip 5555
+adb shell am start -n se.grutek.hjalp/.Skarm --ez godkann true
+```
+
+Kryssa i **Tillåt alltid** och tryck **Tillåt** på enheten. Stäng sedan porten med `adb usb` och godkänn koden i hubben. Jämför
+nyckeln i appen med den i hubben. Appen läser wifi-nätets godkännande när den provar ADB första gången.
+
+## Bygga
+
+Appen signeras med samma nyckel som GK Launcher, som bara finns i det privata repot. Höj `versionCode`, sätt `HJALP_KEYSTORE`,
+`HJALP_KEYSTORE_LOSEN`, `HJALP_NYCKEL_ALIAS` och `HJALP_NYCKEL_LOSEN`, kör `gradle assembleRelease testDebugUnitTest` och lägg
+APK:n som `web/hjalp/Fjarrhjalp.apk` med `kod` och `sha256` i `web/hjalp/version.json`. Då syns den i hubben.
+
+## Det appen inte kan
+
+- Backa en app till en äldre version. Android nekar det utan avinstallation. Gör i stället en ny version med den gamla koden.
+- Läsa eller kopiera Ronnys Hubs egna inställningar på plattan. De hämtas från servern igen när Ronnys länk läggs in.

@@ -3,40 +3,41 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; frame-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://*.tuyaeu.com:* https://*.tuyaus.com:* https://*.tuyacn.com:* https://*.tuyain.com:* https://*.tuya.com:* https://*.iot-11.com:*; media-src 'self' blob: https://*.tuyaeu.com:* https://*.tuyaus.com:* https://*.tuyacn.com:* https://*.tuyain.com:* https://*.tuya.com:* https://*.iot-11.com:*; img-src 'self' data: https:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; frame-src 'self'; connect-src 'self' https://api.github.com https://script.google.com https://script.googleusercontent.com https://*.tuyaeu.com:* https://*.tuyaus.com:* https://*.tuyacn.com:* https://*.tuyain.com:* https://*.tuya.com:* https://*.iot-11.com:*; media-src 'self' blob: https://*.tuyaeu.com:* https://*.tuyaus.com:* https://*.tuyacn.com:* https://*.tuyain.com:* https://*.tuya.com:* https://*.iot-11.com:*; img-src 'self' data: https:; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#0f0f0f">
   <title>Savidden Hub</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=95">
-  <link rel="stylesheet" href="stapel.css?v=95">
-  <script src="tema.js?v=95"></script>
-  <script src="logga.js?v=95" defer></script>
-  <script src="config.js?v=95"></script>
-  <script src="diagram.js?v=95" defer></script>
-  <script src="visning.js?v=95" defer></script>
-  <script src="stapel.js?v=95" defer></script>
-  <script src="kort.js?v=95" defer></script>
-  <script src="analys.js?v=95" defer></script>
-  <script src="oversikt.js?v=95" defer></script>
-  <script src="kamfolj.js?v=95" defer></script>
-  <script src="smart.js?v=95" defer></script>
-  <script src="luft.js?v=95" defer></script>
-  <script src="karusell.js?v=95" defer></script>
-  <script src="webbkam.js?v=95" defer></script>
-  <script src="nyheter.js?v=95" defer></script>
-  <script src="regler.js?v=95" defer></script>
-  <script src="mobil.js?v=95" defer></script>
-  <script src="recept.js?v=95" defer></script>
-  <script src="ekokort.js?v=95" defer></script>
-  <script src="ekoflik.js?v=95" defer></script>
-  <script src="insikt.js?v=95" defer></script>
-  <script src="admin.js?v=95" defer></script>
-  <script src="svepmeny.js?v=95" defer></script>
-  <script src="avdelningar.js?v=95" defer></script>
-  <script src="app.js?v=95" defer></script>
+  <link rel="stylesheet" href="styles.css?v=96">
+  <link rel="stylesheet" href="stapel.css?v=96">
+  <script src="tema.js?v=96"></script>
+  <script src="logga.js?v=96" defer></script>
+  <script src="config.js?v=96"></script>
+  <script src="diagram.js?v=96" defer></script>
+  <script src="visning.js?v=96" defer></script>
+  <script src="stapel.js?v=96" defer></script>
+  <script src="kort.js?v=96" defer></script>
+  <script src="analys.js?v=96" defer></script>
+  <script src="oversikt.js?v=96" defer></script>
+  <script src="kamfolj.js?v=96" defer></script>
+  <script src="smart.js?v=96" defer></script>
+  <script src="luft.js?v=96" defer></script>
+  <script src="karusell.js?v=96" defer></script>
+  <script src="webbkam.js?v=96" defer></script>
+  <script src="nyheter.js?v=96" defer></script>
+  <script src="regler.js?v=96" defer></script>
+  <script src="mobil.js?v=96" defer></script>
+  <script src="hjalp.js?v=96" defer></script>
+  <script src="recept.js?v=96" defer></script>
+  <script src="ekokort.js?v=96" defer></script>
+  <script src="ekoflik.js?v=96" defer></script>
+  <script src="insikt.js?v=96" defer></script>
+  <script src="admin.js?v=96" defer></script>
+  <script src="svepmeny.js?v=96" defer></script>
+  <script src="avdelningar.js?v=96" defer></script>
+  <script src="app.js?v=96" defer></script>
 </head>
 <body>
   <header class="menyrad" id="side" hidden>
@@ -325,6 +326,18 @@
         <div class="adm-knappar mk-visa" id="mk-visa-val"></div>
         <p class="muted small" id="mk-visa-not"></p>
         <iframe id="mk-ram" class="mk-ram" title="Förhandsvisning av launchern" sandbox="allow-scripts" hidden></iframe>
+      </article>
+    </section>
+    <section data-view="fjarrhjalp" data-under="launcher" data-namn="Fjärrhjälp" data-agare class="view rut" hidden>
+      <article class="kort" data-id="hj1" data-w="4" data-h="a" data-ikon="telefon">
+        <h2>Fjärrhjälp <span class="muted small">se, styr och laga en enhet på håll</span></h2>
+        <div class="adm-knappar hj-rad" id="hj-val"></div>
+        <p class="muted small" id="hj-not" role="status"></p>
+        <div id="hj-enheter"></div>
+      </article>
+      <article class="kort" data-id="hj2" data-w="4" data-h="a" data-ikon="klocka">
+        <h2>Ronnys data <span class="muted small">säkerhetskopior av det som visas på Ronnys sida</span></h2>
+        <div id="hj-kopior"></div>
       </article>
     </section>
     <section data-view="installningar" class="view rut" hidden>

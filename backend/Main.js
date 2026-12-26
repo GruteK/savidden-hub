@@ -11,6 +11,7 @@
  *  - "kamera" kräver FEED_KEY och ger bara en tillfällig videoadress för ikryssade kameror. FEED_KAMERA=0 stänger av.
  *  - "luftHistorik" kräver FEED_KEY och läser bara Airthings-historik (Airthings.js, cachad). Bara läsning.
  *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
+ *  - "fjarrhjalp" är hjälpappens brevlåda (Fjarrhjalp.js). Uppdragen signeras i ägarens webbläsare, inte här.
  *  - Automationsregler (Regler.js) styr bara via nedisSet_; att stänga av en stickpropp kräver ägarens kryss per regel.
  *  - Endast åtgärderna i OWNER_ACTIONS_ finns. Inget styr Victron eller Tibber.
  *  - Interna funktioner slutar på "_" så att de inte kan köras som publika funktioner.
@@ -36,6 +37,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   launcherPair: function (params, session) { return apiLauncherPair_(session, params); },
   // Mobilkontroll (Niklas 2026-12-25): uppdateringar, kopior och nya telefoner (Mobil.js). Bara ägaren.
   mobil: function (params, session) { return apiMobil_(session, params); },
+  // Fjärrhjälp till Ronnys platta och kopior av Ronnys data (Fjarrhjalp.js, Niklas 2026-12-26). Bara ägaren.
+  hjalpAgare: function (params, session) { return apiHjalp_(session, params); },
   // Avdelningen Ekonomi (Ekonomi.js, EkoData.js). Alla inloggade ser allt; flytt och kontroll bara ägaren.
   ekoStart: function (params, session) { return ekoStart_(session); },
   ekoTransaktioner: function (params) { return ekoTransaktioner_(params); },
@@ -103,7 +106,9 @@ function doPost(e) {
     if (body.length > 10000 && !(body.length <= 1500000 && /^\{"action":"eko(Import|SparaRegler|SparaBudget)"/.test(body)) &&
       // 40 övertidspass med text i samma anrop (telefonens kö) blir mer än 10 000 tecken
       !(body.length <= 60000 && /^\{"action":"overtid"/.test(body)) &&
-      !(body.length <= 450000 && /^\{"action":"kameraBildUpp"/.test(body))) throw httpError_(413, 'För stort anrop');
+      !(body.length <= 450000 && /^\{"action":"kameraBildUpp"/.test(body)) &&
+      // Hjälpappens svar kan vara en skärmbild eller en logg
+      !(body.length <= 700000 && /^\{"action":"fjarrhjalp"/.test(body))) throw httpError_(413, 'För stort anrop');
     var req = body ? JSON.parse(body) : {};
     var action = String(req.action || '');
 
@@ -120,6 +125,10 @@ function doPost(e) {
       // Ny telefon utan nyckel anmäler sig till Mobilkontroll (Mobil.js). Får inget tillbaka förrän ägaren godkänt den.
       feedRateLimit_('parkoppla', 900);
       return json_({ ok: true, data: feedParkoppla_(req) });
+    }
+    if (action === 'fjarrhjalp') {
+      // Hjälpappen på Ronnys platta (Fjarrhjalp.js). Får inget förrän ägaren godkänt enheten, och uppdragen är signerade.
+      return json_({ ok: true, data: fjarrhjalp_(req) });
     }
     if (action === 'jobb') {
       // Jobbposter från launcherns att göra-lista till arket "Att göra – jobb" (Jobb.js). Skriver bara där.

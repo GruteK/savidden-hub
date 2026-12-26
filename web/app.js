@@ -779,6 +779,7 @@
     try { history.replaceState(null, '', vy === 'now' ? location.pathname + location.search : '#' + vy); } catch (e) { /* file:// m.m. */ }
     renderAll();
     if (state.view === 'launcher') { loadLauncher(); window.HubMobil.load(core); } else window.HubMobil.stang();
+    if (state.view === 'fjarrhjalp') window.HubHjalp.load(core); else window.HubHjalp.stang();
     if (state.view === 'installningar' && window.HubAdmin) window.HubAdmin.load(core);
   }
   $('tabs').addEventListener('click', function (e) {
