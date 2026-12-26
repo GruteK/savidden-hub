@@ -65,7 +65,7 @@ final class Uppdrag {
             case "knapp": return ror("input keyevent " + tal(u.a, "k"));
             case "text": return skriv(u.a);
             case "uppdatera": return uppdatera(u);
-            case "taBort": return Appar.taBort(c, adb, u.a.getJSONArray("paket"));
+            case "taBort": return Appar.taBort(c, adb, u.a);
             case "play": return play(u.a.getBoolean("pa"));
             default: throw new IOException("Okänt uppdrag, uppdatera hjälpappen");
         }

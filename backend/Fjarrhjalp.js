@@ -57,13 +57,15 @@ function fjarrhjalp_(req) {
   if (!ok) return { status: e.status, nasta: nasta };
   if (req.svar) hjalpTaSvar_(id, req.svar, cache);
   if (req.rapport) rapportTaLogg_(id, req.rapport);
-  if (req.applista && e.grupp === 'ronny' && !e.av) apparTa_(id, req.applista);
+  if (req.applista && ok && !e.av) apparTa_(id, req.applista);
+  if (req.andra && !e.av) apparTaAndra_(id, req.andra);   // från 1.10
   var ut = { status: 'godkand', publik: hjalpLas_('HJALP_NYCKEL', {}).publik || '', nasta: nasta };
   if (e.av) return ut;   // avstängd i hubben: inga uppdrag, och enheten frågar bara en gång i kvarten
   var jobb = hjalpLas_('HJALP_KO', []).filter(function (j) { return j.id === id && j.t > nu; })[0];
   var be = rapportBe_(id);
   if (be) ut.rapport = be;   // Ronny har rapporterat ett fel (Felrapport.js)
-  if (e.grupp === 'ronny') ut.applista = apparHar_(id);   // appen svarar med listan om den har ändrats (Ronnyappar.js)
+  ut.applista = apparHar_(id);   // appen svarar med listan om den har ändrats (Ronnyappar.js)
+  ut.andra = apparHarAndra_(id);
   if (jobb) { ut.p = jobb.p; ut.s = jobb.s; cache.put('hj:h:' + id + ':' + jobb.n, '1', 3600); }
   return ut;
 }
@@ -106,7 +108,7 @@ function hjalpVy_() {
       try { s = JSON.parse(cache.get('hj:s:' + id) || 'null'); } catch (x) { /* visas som okänt */ }
       return { id: id, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, lage: s, styr: cache.get('hj:y:' + id) ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
         ko: ko.filter(function (j) { return j.id === id && j.t > nu; }).map(function (j) { return { n: j.n, typ: j.typ, t: j.t }; }),
-        applista: e.grupp === 'ronny' ? appar[id] || null : null };
+        applista: Object.keys(appar).filter(function (k) { return k.split('.')[0] === id; }).sort().map(function (k) { return appar[k].d; }).join() };
     })
   };
 }
