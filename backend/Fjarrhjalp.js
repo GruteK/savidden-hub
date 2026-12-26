@@ -55,7 +55,7 @@ function fjarrhjalp_(req) {
   var ut = { status: 'godkand', publik: hjalpLas_('HJALP_NYCKEL', {}).publik || '', nasta: cache.get('hj:a:' + id) ? 4 : 180 };
   if (e.av) { ut.nasta = 900; return ut; }   // avstängd i hubben: inga uppdrag, och enheten frågar bara en gång i kvarten
   var jobb = hjalpLas_('HJALP_KO', []).filter(function (j) { return j.id === id && j.t > nu; })[0];
-  if (jobb) { ut.p = jobb.p; ut.s = jobb.s; }
+  if (jobb) { ut.p = jobb.p; ut.s = jobb.s; cache.put('hj:h:' + id + ':' + jobb.n, '1', 3600); }
   return ut;
 }
 
@@ -107,7 +107,8 @@ function apiHjalp_(session, params) {
   var gor = String(params.gor || 'las'), id = String(params.id || ''), logg = function (t) { logJob_('fjärrhjälp', 'OK', t + ' (' + session.user + ')'); };
   if (gor === 'svar') {
     CacheService.getScriptCache().put('hj:a:' + id, '1', 300);
-    return { svar: hjalpSvar_(id, Number(params.n)) };
+    var svar = hjalpSvar_(id, Number(params.n));
+    return { svar: svar, hamtad: !!svar || !!CacheService.getScriptCache().get('hj:h:' + id + ':' + Number(params.n)) };
   }
   if (gor === 'kopior') return { kopior: ronnyKopior_() };
   if (gor === 'kopiera') { ronnyKopia_('hand'); logg('säkerhetskopia av Ronnys data'); return { kopior: ronnyKopior_() }; }
