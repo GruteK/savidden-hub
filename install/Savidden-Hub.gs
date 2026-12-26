@@ -545,6 +545,20 @@ function dataFolder_(path) {
   return folder;
 }
 
+/**
+ * Läser en JSON-fil. Drive kan svara med en tom fil precis efter att den skrivits (hände 2026-12-26), så då läses den igen.
+ * Är den fortfarande tom blir det ett fel, aldrig {}: annars skulle nästa sparning skriva över allt som fanns i filen.
+ */
+function driveJson_(file) {
+  if (!file) return {};
+  for (var i = 0; i < 4; i++) {
+    if (i) Utilities.sleep(500 * i);
+    var text = file.getBlob().getDataAsString('UTF-8');
+    if (text.trim()) return JSON.parse(text);
+  }
+  throw httpError_(503, 'Google Drive svarade inte som det skulle, försök igen');
+}
+
 function childFolder_(parent, name) {
   var it = parent.getFoldersByName(name);
   return it.hasNext() ? it.next() : parent.createFolder(name);
@@ -8704,7 +8718,7 @@ function apparLage_() { return hjalpLas_('APPAR_LAGE', {}); }
 function apparNya_() { var l = apparLage_(); return Object.keys(l).reduce(function (s, id) { return s + (l[id].nya || 0); }, 0); }
 
 function apparFil_() { var it = dataFolder_('').getFilesByName(APPAR_FIL_); return it.hasNext() ? it.next() : null; }
-function apparLas_() { var f = apparFil_(); return f ? JSON.parse(f.getBlob().getDataAsString('UTF-8')) : {}; }
+function apparLas_() { return driveJson_(apparFil_()); }
 function apparAndra_(id, fn) {
   var lock = LockService.getUserLock();
   if (!lock.tryLock(15000)) throw httpError_(503, 'Upptaget, försök igen');
@@ -9939,7 +9953,7 @@ function rapportFil_() {
   return it.hasNext() ? it.next() : null;
 }
 function rapportLas_() {
-  var f = rapportFil_(), v = f ? JSON.parse(f.getBlob().getDataAsString('UTF-8')) : {};
+  var v = driveJson_(rapportFil_());
   return { rapporter: v.rapporter || [], kanda: v.kanda || [] };
 }
 /** fn(data, lage) ändrar på plats och svarar false om inget ska sparas. */
@@ -10019,7 +10033,9 @@ function apiRapport_(gor, params) {
   if (gor === 'rapporter') { if (params.hamta === true) rapportHamta_(); return { rapporter: rapportVy_() }; }
   if (gor === 'rapportBort') {
     rapportAndra_(function (d, lage) {
-      d.rapporter = d.rapporter.filter(function (r) { return r.id !== rid; });
+      var kvar = d.rapporter.filter(function (r) { return r.id !== rid; });
+      if (kvar.length === d.rapporter.length) return false;   // redan borttagen
+      d.rapporter = kvar;
       lage.nya = d.rapporter.filter(function (r) { return !r.last; }).length;
     });
     return { rapporter: rapportVy_() };

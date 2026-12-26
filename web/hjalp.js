@@ -546,9 +546,12 @@
     return ['Om plattan:'].concat(Object.keys(namn).filter(function (k) { return r.info[k]; }).map(function (k) { return namn[k] + ': ' + r.info[k]; }))
       .concat(['', 'Felkoder från Ronnys sida, senaste dygnet:', r.fel || '(inga)', '', 'Logg från Fjärrhjälp' + (r.loggTid ? ', ' + new Date(r.loggTid).toLocaleString('sv-SE') : '') + ':', r.logg || '(ingen logg)']).join('\n');
   }
+  /* En åt gången: knapparna är låsta tills svaret kommit, annars väntar flera borttagningar på varandra i hubben. */
   function rapportKalla(params) {
-    not('Hämtar…');
-    C.api('hjalpAgare', params).then(function (s) { ta(s); if (s.rapport) rapport = s.rapport; not(''); }).catch(function (x) { not(x.message, true); }).then(rita);
+    if (upptagen) return;
+    upptagen = true; not(params.gor === 'rapportBort' ? 'Tar bort…' : 'Hämtar…'); rita();
+    C.api('hjalpAgare', params).then(function (s) { ta(s); if (s.rapport) rapport = s.rapport; not(''); }).catch(function (x) { not(x.message, true); })
+      .then(function () { upptagen = false; if (synlig) rita(); });
   }
   function ritaRapporter() {
     if (!RAPPORTER || !RAPPORTER.length) { C.fill('hj-rapporter', []); return; }

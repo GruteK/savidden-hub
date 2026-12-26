@@ -17,7 +17,7 @@ function rapportFil_() {
   return it.hasNext() ? it.next() : null;
 }
 function rapportLas_() {
-  var f = rapportFil_(), v = f ? JSON.parse(f.getBlob().getDataAsString('UTF-8')) : {};
+  var v = driveJson_(rapportFil_());
   return { rapporter: v.rapporter || [], kanda: v.kanda || [] };
 }
 /** fn(data, lage) ändrar på plats och svarar false om inget ska sparas. */
@@ -97,7 +97,9 @@ function apiRapport_(gor, params) {
   if (gor === 'rapporter') { if (params.hamta === true) rapportHamta_(); return { rapporter: rapportVy_() }; }
   if (gor === 'rapportBort') {
     rapportAndra_(function (d, lage) {
-      d.rapporter = d.rapporter.filter(function (r) { return r.id !== rid; });
+      var kvar = d.rapporter.filter(function (r) { return r.id !== rid; });
+      if (kvar.length === d.rapporter.length) return false;   // redan borttagen
+      d.rapporter = kvar;
       lage.nya = d.rapporter.filter(function (r) { return !r.last; }).length;
     });
     return { rapporter: rapportVy_() };

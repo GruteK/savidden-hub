@@ -13,7 +13,7 @@ function apparLage_() { return hjalpLas_('APPAR_LAGE', {}); }
 function apparNya_() { var l = apparLage_(); return Object.keys(l).reduce(function (s, id) { return s + (l[id].nya || 0); }, 0); }
 
 function apparFil_() { var it = dataFolder_('').getFilesByName(APPAR_FIL_); return it.hasNext() ? it.next() : null; }
-function apparLas_() { var f = apparFil_(); return f ? JSON.parse(f.getBlob().getDataAsString('UTF-8')) : {}; }
+function apparLas_() { return driveJson_(apparFil_()); }
 function apparAndra_(id, fn) {
   var lock = LockService.getUserLock();
   if (!lock.tryLock(15000)) throw httpError_(503, 'Upptaget, försök igen');
