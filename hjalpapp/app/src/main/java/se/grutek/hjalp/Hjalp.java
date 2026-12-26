@@ -200,7 +200,9 @@ public class Hjalp extends Service {
     /** En gång per dygn: fungerar ADB fortfarande? Då syns ett fel i hubben innan hjälpen behövs. */
     private void dagligKoll(SharedPreferences sp) {
         long nu = System.currentTimeMillis();
-        if (!Lokal.behorig(this) || nu - sp.getLong("adbProvad", 0) < DYGN) return;
+        // Precis efter godkännandet startar ADB om, och då kan provet misslyckas fast allt är rätt: prova igen tills det går.
+        boolean igen = !sp.getString("adbFel", "").isEmpty() && nu - sp.getLong("adbGodkand", 0) < 15 * 60000;
+        if (!Lokal.behorig(this) || !igen && nu - sp.getLong("adbProvad", 0) < DYGN) return;
         sp.edit().putLong("adbProvad", nu).apply();
         String fel = "";
         try { if (adb.kor("echo hej", 100, 10000).kod != 0) fel = "ADB svarar fel"; } catch (Exception e) { fel = String.valueOf(e.getMessage()); }
