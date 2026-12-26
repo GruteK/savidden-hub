@@ -83,6 +83,19 @@ final class Lokal {
         throw new IOException(sist == null ? "Hittar inte plattans ADB" : "ADB svarar inte: " + sist.getMessage());
     }
 
+    /** Har appen slagit på trådlös felsökning för ett uppdrag? Då stängs den av av sig själv. */
+    boolean egen() { return viSlogPa; }
+
+    /** Syns enhetens egen ADB på nätet? För Android 17, som kan svara att den är av fast den är på. */
+    boolean syns() {
+        BlockingQueue<Integer> portar = new LinkedBlockingQueue<>();
+        NsdManager nsd = c.getSystemService(NsdManager.class);
+        NsdManager.DiscoveryListener l = lyssnare(nsd, portar);
+        try { nsd.discoverServices("_adb-tls-connect._tcp", NsdManager.PROTOCOL_DNS_SD, l); return portar.poll(4, TimeUnit.SECONDS) != null; }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+        finally { try { nsd.stopServiceDiscovery(l); } catch (Exception ignored) { } }
+    }
+
     private void slaPa(ContentResolver r) {
         Settings.Global.putInt(r, "adb_wifi_enabled", 1);
         viSlogPa = true;

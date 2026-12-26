@@ -22,7 +22,9 @@ på familjens egna enheter. Webbdelen är fliken **Mobilkontroll → Fjärrhjäl
    (`Hjalp.larm`) eller jobbet inom ungefär en kvart (`Livlina.java`). Undantaget från batterisparandet läggs in igen varje dygn via ADB. Tvångsstopp
    under Appinfo stänger däremot av allt tills någon öppnar appen.
 7. För enheter under Ronny skickas listan över tillagda appar när den ändrats (`Appar.java`).
-8. Ronnys Hub kan stoppa nya appar när den är enhetsägare. `Appstopp.java` öppnar spärren under en installation och för Play Butik.
+8. Är trådlös felsökning på utan att appen själv använder den visas en orange ring runt skärmen, som påminnelse om att stänga av. Styr någon
+   enheten är ringen röd i stället (`Remsa.java`, `Ram.java`). Den orange syns bara i ägarens konto.
+9. Ronnys Hub kan stoppa nya appar när den är enhetsägare. `Appstopp.java` öppnar spärren under en installation och för Play Butik.
 
 Android kräver wifi för trådlös felsökning. På ett nytt wifi måste någon trycka Tillåt på skärmen en gång.
 
