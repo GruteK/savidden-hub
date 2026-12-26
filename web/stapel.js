@@ -3,7 +3,7 @@
  * Här finns bara stapelns ram och rörelse. Vilka kort som hör ihop, platsen och storleken sköter kort.js.
  *
  * Ramen: div.stapel > div.stapel-scen (korten) + div.stapel-rad (pilar och kortens namn, Niklas 2026-12-25) + fyra hörn.
- * Alla sorter utom namnrader går runt utan slut. Pekskärm: svep i sidled. Mus: pilar, namn, styrplatta i sidled. */
+ * Alla sorter utom namnrader går runt utan slut. Pekskärm: svep i sidled. Mus: pilar, namn, mushjulet över raden, styrplatta i sidled. */
 (function () {
   'use strict';
 
@@ -77,6 +77,31 @@
   // Så långt (i kortbredder) man drar för ett steg, så att kortet följer fingret, och hur långt som räcker för att byta
   var STEG = { svep: 1, trumma: 0.8, kortlek: Math.PI * UT_LEK, karusell: Math.PI * UT_RING };
   var RACKER = { svep: 0.2, trumma: 0.2, kortlek: 0.06, karusell: 0.1 };
+
+  /* ---------- Mushjulet över en rad med namn (Niklas 2026-12-26) ---------- */
+  var sidrull = 0; // när sidan senast skrollades med hjulet
+  window.addEventListener('wheel', function (e) { if (!e.defaultPrevented) sidrull = Date.now(); }, { passive: true });
+  /** Ner = steg(1), upp = steg(-1), ett steg per hack. Används för staplarnas namnrad och enhetsvalet i Fjärrhjälp.
+   *  Gäller bara när pekaren har rört sig över raden, så att man inte fastnar när man skrollar förbi (samma som karusell.js). */
+  function hjul(rad, steg, kan) {
+    var pekat = false, sum = 0, sist = 0, bytte = 0;
+    rad.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' && (e.movementX || e.movementY) && Date.now() - sidrull > 250) pekat = true; });
+    rad.addEventListener('pointerleave', function () { pekat = false; });
+    rad.addEventListener('wheel', function (e) {
+      if (!pekat || e.ctrlKey || !kan()) return;
+      e.preventDefault();
+      var d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode ? 33 : 1);
+      if (e.timeStamp - sist > 200 || d * sum < 0) sum = 0;
+      sist = e.timeStamp;
+      // Styrplattor skickar många små steg och rullar vidare av sig själva: samla ihop dem och håll takten nere
+      if (e.timeStamp - bytte < 160) return;
+      sum += d;
+      if (Math.abs(sum) < 50) return;
+      var at = sum > 0 ? 1 : -1;
+      sum = 0; bytte = e.timeStamp;
+      steg(at);
+    }, { passive: false });
+  }
 
   /* ---------- Ramen ---------- */
   /** cb.nu(id) anropas när ett annat kort har valts. */
@@ -255,8 +280,10 @@
       djup = Math.min(djup, r.typ === 'kortlek' ? Math.min(r.n - 1, UNDER) : sidor(r.n));
       till(mod(nu + (hoger > 0 ? djup : -djup), r.n));
     }, true);
+    hjul(topp, steg, function () { return r.typ !== 'rader' && r.n > 1; });
     el.addEventListener('wheel', function (e) {
       if (r.typ === 'rader' || r.n < 2) return;
+      if (e.defaultPrevented || topp.contains(e.target)) return;
       var v = Math.abs(e.deltaX) > 1.5 * Math.abs(e.deltaY) ? e.deltaX : 0;
       if (!v || egetSvep(e.target)) return;
       e.preventDefault();
@@ -299,5 +326,5 @@
     k.inert = false;
   }
 
-  window.HubStapel = { TYPER: TYPER, typ: typ, ikon: ikon, skapa: skapa, rensa: rensa, kanter: kanter, RAD: RAD };
+  window.HubStapel = { TYPER: TYPER, typ: typ, ikon: ikon, skapa: skapa, rensa: rensa, kanter: kanter, hjul: hjul, RAD: RAD };
 })();
