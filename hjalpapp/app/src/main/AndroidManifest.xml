@@ -12,11 +12,8 @@
     <!-- Ges en gång med adb vid installationen: slår på trådlös felsökning när ett uppdrag kommer -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
-    <!-- Apparna den får uppdatera (Uppdrag.APPAR) -->
-    <queries>
-        <package android:name="se.ronnyhub.launcher" />
-        <package android:name="se.grutek.launcher" />
-    </queries>
+    <!-- Applistan för Ronnys enheter (Appar.java). Appen ligger inte på Play. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
 
     <application
         android:allowBackup="false"
@@ -35,6 +32,7 @@
         </service>
         <!-- Remsan i ett annat konto på samma enhet, och när en dator arbetar med adb. DUMP har bara ADB och systemet, så andra appar når den inte. -->
         <receiver android:name=".Remsa" android:exported="true" android:permission="android.permission.DUMP" />
+        <service android:name=".Livlina" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".Start" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

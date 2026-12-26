@@ -1385,11 +1385,13 @@ html[data-mode="mobile"] .kort:not(.folj) .kar-ram { width: min(82%, 177.78cqh);
 .hj-skarm { display: block; max-width: 100%; max-height: 80vh; margin: 8px 0; border: 1px solid var(--kant); border-radius: 10px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
 .hj-skarm.vantar { opacity: .55; cursor: progress; }
 .hj-svar { max-height: 420px; overflow: auto; margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--falt); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-:is(#hj-rapporter, #hj-enheter, #hj-kopior) .mk-del { padding-left: 0; padding-right: 0; border-left: 0; }
+:is(#hj-rapporter, #hj-enheter, #hj-appar, #hj-kopior) .mk-del { padding-left: 0; padding-right: 0; border-left: 0; }
 #hj-enheter .mk-enhet { padding: 0; border-left: 0; }
 #hj-enheter .mk-enhet { border-bottom: 0; }
 #hj-enheter .mk-del > .mk-sida:not(:nth-child(2)), #hj-enheter .mk-del > .mk-sida + p { margin-top: 12px; }
 .hj-teknisk { margin-top: 8px; } .hj-teknisk summary { cursor: pointer; padding: 8px 0; }
+.hj-app { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid var(--kant); overflow-wrap: anywhere; } .hj-app.ny { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
+.hj-app input, .hj-tomt { flex: none; width: 16px; margin: 3px 0 0; } .hj-app > div { min-width: 0; } .hj-fler { margin: 10px 0; } .hj-fler summary { cursor: pointer; }
 .hj-rapport p { margin: 2px 0; overflow-wrap: anywhere; } .hj-rapport.ny { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
 /* Namnet på enheten som styrs följer med när man rullar */
 .kort:has(#hj-enheter), .kort:has(#hj-enheter) .kort-inne { overflow: visible; }

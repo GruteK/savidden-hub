@@ -6,8 +6,10 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
@@ -32,7 +34,7 @@ import java.util.Base64;
 /** Frågar hubben efter uppdrag och kör dem ett i taget. Hubben bestämmer hur ofta: glest i vila, var fjärde sekund under hjälpen. */
 public class Hjalp extends Service {
     private static final String LOGG = "Fjarrhjalp";
-    private static final long REMSA_KVAR = 5 * 60000, ADB_KVAR = 10 * 60000, DYGN = 24 * 3600000L, RAPPORT_GLEST = 3 * 60000;
+    private static final long REMSA_KVAR = 5 * 60000, ADB_KVAR = 10 * 60000, DYGN = 24 * 3600000L, RAPPORT_GLEST = 3 * 60000, LIVLINA = 7 * 60000, APPAR_GLEST = 150000;
 
     private final Object vakt = new Object();
     private boolean vackt;
@@ -44,6 +46,7 @@ public class Hjalp extends Service {
     private int annatKonto;
     /** Senaste uppdraget medan någon hjälper till på skärmen, 0 när ingen gör det. */
     private long hjalpSenast;
+    private final Appstopp appstopp = new Appstopp();
     private final Handler h = new Handler(Looper.getMainLooper());
 
     /** I andra konton än ägarens visar appen bara remsan. */
@@ -58,18 +61,31 @@ public class Hjalp extends Service {
         m.createNotificationChannel(new NotificationChannel("hjalp", "Någon hjälper till", NotificationManager.IMPORTANCE_LOW));
         visaNotis(false);
         adb = new Lokal(this);
-        trad = new Thread(this::slinga, "hjalp");
-        trad.start();
+        startaSlingan();
+        Livlina.satt(this);
+        registerReceiver(tand, new IntentFilter(Intent.ACTION_SCREEN_ON));
     }
+
+    /** Tänds skärmen är det ofta någon som väntar på hjälp: fråga hubben direkt, men högst en gång i minuten. */
+    private final BroadcastReceiver tand = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            if (System.currentTimeMillis() - Plats.sp(c).getLong("kontakt", 0) < 60000) return;
+            synchronized (vakt) { vackt = true; vakt.notifyAll(); }
+        }
+    };
+
+    private void startaSlingan() { trad = new Thread(this::slinga, "hjalp"); trad.start(); }
 
     @Override public int onStartCommand(Intent i, int f, int id) {
         visaNotis(remsa);
+        if (!trad.isAlive()) startaSlingan();   // t.ex. slut på minne mitt i en skärmbild
         synchronized (vakt) { vackt = true; vakt.notifyAll(); }
         return START_STICKY;
     }
 
     @Override public void onDestroy() {
         slut = true;
+        unregisterReceiver(tand);
         trad.interrupt();
         remsa(false);
         super.onDestroy();
@@ -98,22 +114,23 @@ public class Hjalp extends Service {
         SharedPreferences sp = Plats.sp(this);
         PowerManager.WakeLock vaken = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "hjalp:arbete");
         vaken.setReferenceCounted(false);
-        JSONObject svar = egenUppdateringKlar(sp), rapport = null;
-        long rapportTid = 0;
+        JSONObject svar = egenUppdateringKlar(sp), rapport = null, applista = null;
+        long rapportTid = 0, apparTid = 0;
         int fel = 0;
         while (!slut) {
             long vanta;
             vaken.acquire(5 * 60000);
+            larm(LIVLINA);   // stängs appen mitt i arbetet startar larmet den igen
             try {
-                JSONObject r = fraga(svar, rapport);
-                svar = rapport = null;
+                JSONObject r = fraga(svar, rapport, applista);
+                svar = rapport = applista = null;
                 fel = 0;
                 sp.edit().putString("status", r.optString("status")).putLong("kontakt", System.currentTimeMillis()).apply();
                 vanta = Math.max(3, Math.min(3600, r.optInt("nasta", 180))) * 1000L;
                 // Hubbens nyckel tas emot en enda gång. Den går inte att byta härifrån, bara genom att installera om appen.
                 if ("godkand".equals(r.optString("status")) && sp.getString("publik", "").isEmpty() && !r.optString("publik").isEmpty())
                     sp.edit().putString("publik", r.getString("publik")).commit();
-                if (r.has("p") && !sp.getString("publik", "").isEmpty()) { svar = utfor(r.getString("p"), r.getString("s"), sp); vanta = 0; }
+                if (r.has("p") && !sp.getString("publik", "").isEmpty()) { svar = utfor(r.getString("p"), r.getString("s"), sp); vanta = 0; apparTid = 0; }
                 // Ronny har rapporterat ett fel: samla loggen som Rapport bestämmer. Hubben kan be om den men inte ändra vad som läses.
                 else if (!r.optString("rapport").isEmpty() && (rapportTid == 0 || SystemClock.elapsedRealtime() - rapportTid > RAPPORT_GLEST)) {
                     rapportTid = SystemClock.elapsedRealtime();
@@ -122,6 +139,12 @@ public class Hjalp extends Service {
                     vanta = 0;
                 }
                 else dagligKoll(sp);
+                // Hubben har en äldre lista över Ronnys appar än den som gäller. Frågas bara för hans enheter.
+                if (vanta > 0 && r.has("applista") && (apparTid == 0 || SystemClock.elapsedRealtime() - apparTid > APPAR_GLEST)) {
+                    apparTid = SystemClock.elapsedRealtime();
+                    JSONObject l = Appar.lista(this);
+                    if (!l.getString("d").equals(r.getString("applista"))) { applista = l; vanta = 0; }
+                }
             } catch (Exception e) {
                 Log.w(LOGG, "Hubben: " + e);
                 // Ett svar som inte gick fram skickas igen. Inget nät: fråga glesare efter hand.
@@ -140,17 +163,25 @@ public class Hjalp extends Service {
 
     /** Väntar, men låter ett larm väcka enheten om den sover. */
     private void vila(long ms) {
-        if (ms > 30000) {
-            PendingIntent p = PendingIntent.getBroadcast(this, 0, new Intent(this, Start.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            getSystemService(AlarmManager.class).setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + ms, p);
-        }
+        if (ms > 30000) larm(ms);
         synchronized (vakt) {
             try { if (!vackt) vakt.wait(ms); } catch (InterruptedException ignored) { }
             vackt = false;
         }
     }
 
+    /** Ett enda larm, det senaste gäller. */
+    private void larm(long ms) {
+        PendingIntent p = PendingIntent.getBroadcast(this, 0, new Intent(this, Start.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        AlarmManager m = getSystemService(AlarmManager.class);
+        long nar = SystemClock.elapsedRealtime() + ms;
+        // Ett vanligt larm får dröja drygt två minuter till (läst på telefonen 2026-12-26). Undantaget från batterisparandet ger rätt till exakta.
+        if (Build.VERSION.SDK_INT < 31 || m.canScheduleExactAlarms()) m.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, nar, p);
+        else m.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, nar, p);
+    }
+
     private void avslutaHjalp() {
+        appstopp.stang(adb);
         hjalpSenast = 0;
         annatKonto = 0;
         remsa(false);
@@ -173,7 +204,8 @@ public class Hjalp extends Service {
             if (skarmen || hjalpSenast > 0) hjalpSenast = System.currentTimeMillis();
             if (skarmen) { remsa(true); Lugn.satt(this, true); }
             if (skarmen) annatKonto = Remsa.hosDenSomAnvander(adb, (int) (REMSA_KVAR / 1000));
-            Uppdrag.Svar r = new Uppdrag(this, adb, annatKonto > 0).kor(u);
+            if (skarmen) appstopp.forlang(adb);
+            Uppdrag.Svar r = new Uppdrag(this, adb, annatKonto > 0, appstopp).kor(u);
             if (r.senare) { Thread.sleep(60000); throw new java.io.IOException("Hjälpappen byttes inte ut"); }
             ut.put("ok", r.ok).put("text", r.text);
             if (r.bild != null) ut.put("bild", r.bild).put("b", r.b).put("h", r.h);
@@ -194,6 +226,9 @@ public class Hjalp extends Service {
         } catch (Exception e) { return null; } finally { sp.edit().remove("nyN").remove("nyKod").commit(); }
     }
 
+    /** OnePlus kan ta tillbaka undantaget från batterisparandet, t.ex. efter en systemuppdatering. Därför ges det igen varje dygn. */
+    private static final String BATTERI = "(dumpsys deviceidle whitelist +se.grutek.hjalp; cmd appops set se.grutek.hjalp RUN_ANY_IN_BACKGROUND allow) >/dev/null 2>&1; ";
+
     /** En gång per dygn: fungerar ADB fortfarande? Då syns ett fel i hubben innan hjälpen behövs. */
     private void dagligKoll(SharedPreferences sp) {
         long nu = System.currentTimeMillis();
@@ -202,14 +237,14 @@ public class Hjalp extends Service {
         if (!Lokal.behorig(this) || !igen && nu - sp.getLong("adbProvad", 0) < DYGN) return;
         sp.edit().putLong("adbProvad", nu).apply();
         String fel = "";
-        try { if (adb.kor("echo hej", 100, 10000).kod != 0) fel = "ADB svarar fel"; } catch (Exception e) { fel = String.valueOf(e.getMessage()); }
+        try { if (adb.kor(BATTERI + "echo hej", 2000, 15000).kod != 0) fel = "ADB svarar fel"; } catch (Exception e) { fel = String.valueOf(e.getMessage()); }
         sp.edit().putString("adbFel", fel).putLong("adbKollad", nu).apply();
         adb.stang();
     }
 
     /* ---------------- Hubben ---------------- */
 
-    private JSONObject fraga(JSONObject svar, JSONObject rapport) throws Exception {
+    private JSONObject fraga(JSONObject svar, JSONObject rapport, JSONObject applista) throws Exception {
         SharedPreferences sp = Plats.sp(this);
         BatteryManager b = getSystemService(BatteryManager.class);
         JSONObject appar = new JSONObject();
@@ -219,9 +254,11 @@ public class Hjalp extends Service {
                 .put("rsa", Base64.getEncoder().encodeToString(Nyckel.las(this).publik.getEncoded()))
                 .put("batteri", b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)).put("laddar", b.isCharging())
                 .put("wifi", Lokal.wifi(this)).put("behorig", Lokal.behorig(this)).put("remsa", Settings.canDrawOverlays(this))
+                .put("skarm", getSystemService(PowerManager.class).isInteractive()).put("batteriUndantag", getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()))
                 .put("adbFel", sp.getString("adbFel", "")).put("adbKollad", sp.getLong("adbKollad", 0)).put("appar", appar);
         if (svar != null) q.put("svar", svar);
         if (rapport != null) q.put("rapport", rapport);
+        if (applista != null) q.put("applista", applista);
         HttpURLConnection c = (HttpURLConnection) new URL(Plats.HUBB).openConnection();
         c.setConnectTimeout(20000);
         c.setReadTimeout(60000);

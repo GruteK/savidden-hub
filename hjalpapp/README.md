@@ -18,6 +18,12 @@ på familjens egna enheter. Webbdelen är fliken **Mobilkontroll → Fjärrhjäl
 5. Har Ronny tryckt på Rapportera fel på sin sida ber hubben om felloggen nästa gång appen frågar. Vad som samlas är inbyggt i appen
    (`Rapport.java`) och kräver ingen signatur. Rapporten och loggen syns i hubben under Ronny.
 
+6. OxygenOS stänger appar i bakgrunden, även förgrundstjänster. Android startar tjänsten igen, och skulle det utebli gör larmet det inom sju minuter
+   (`Hjalp.larm`) eller jobbet inom ungefär en kvart (`Livlina.java`). Undantaget från batterisparandet läggs in igen varje dygn via ADB. Tvångsstopp
+   under Appinfo stänger däremot av allt tills någon öppnar appen.
+7. För enheter under Ronny skickas listan över tillagda appar när den ändrats (`Appar.java`).
+8. Ronnys Hub kan stoppa nya appar när den är enhetsägare. `Appstopp.java` öppnar spärren under en installation och för Play Butik.
+
 Android kräver wifi för trådlös felsökning. På ett nytt wifi måste någon trycka Tillåt på skärmen en gång.
 
 ## Installera på en enhet (en gång, med dator)
