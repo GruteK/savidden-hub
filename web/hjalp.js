@@ -8,7 +8,7 @@
   var VARV = 600000, OPPEN_MS = 12 * 3600000;
   var RONNY = 'se.ronnyhub.launcher', GK = 'se.grutek.launcher', JAG = 'se.grutek.hjalp', GRUPPER = [['ronny', 'Ronny'], ['vara', 'Våra enheter']];
   var C = null, D = null, KOPIOR = null, timer = null, synlig = false, upptagen = false;
-  var privat = null, oppenTill = 0, kanal = null, lasTimer = null, vald = '', vackt = '', bild = null, svar = '', fraga = '', versioner = null, versionTid = 0, egen = null, korning = 0, sistaN = 0, jobb = null, jobbTimer = null;
+  var privat = null, oppenTill = 0, kanal = null, lasTimer = null, vald = '', vackt = '', bild = null, svar = '', fraga = '', versioner = null, versionTid = 0, egen = null, korning = 0, sistaN = 0, jobb = null, jobbTimer = null, launchern = {}, visaFraga = false;
   var namnPa = {}, kommando = '', grupp = 'ronny';
   /* Färdiga kommandon. Rensa cache tar bara bort mellanlagrade filer: inloggningar och inställningar ligger kvar (aldrig hel "pm clear"). */
   function starta(app) { return 'am force-stop ' + app + '; am start -W -a android.intent.action.MAIN -c android.intent.category.HOME'; }
@@ -138,13 +138,13 @@
   }
 
   /* ---------- Uppdrag ---------- */
-  function skicka(e, typ, a, minuter) {
+  function skicka(e, typ, a, minuter, start) {
     if (upptagen || !privat) return;
     if (Date.now() > oppenTill) { las(); not('Låst efter tolv timmar.'); rita(); return; }
     var n = sistaN = Math.max(Date.now(), sistaN + 1), min = minuter || 10, denna = ++korning;
     var p = JSON.stringify({ v: 1, e: e.id, n: n, t: n + min * 60000, typ: typ, a: a || {} });
     upptagen = true; svar = '';
-    jobb = { id: e.id, typ: typ, plats: typ === 'uppdatera' ? a.paket : typ === 'adb' ? 'felsok' : 'skarm', steg: 0, start: Date.now(), klar: false, ok: true, text: e.sedd > Date.now() - 20000 ? '' : 'Enheten frågar var tredje minut, så det kan dröja innan den hämtar.' };
+    jobb = { id: e.id, typ: typ, plats: typ === 'uppdatera' ? a.paket : typ === 'adb' ? 'felsok' : 'skarm', steg: start ? 1 : 0, start: start || Date.now(), klar: false, ok: true, text: e.sedd > Date.now() - 20000 ? '' : 'Enheten frågar var tredje minut, så det kan dröja innan den hämtar.' };
     not(''); rita();
     crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privat, utf8(p)).then(function (s) { return C.api('hjalpAgare', { gor: 'skicka', id: e.id, p: p, s: b64(s) }); })
       .then(function () { if (denna !== korning) throw new Error('Avbrutet.'); jobb.steg = 1; rita(); return vanta(e, n, Date.now() + Math.min(min, 6) * 60000, denna); })
@@ -159,6 +159,30 @@
       })
       .catch(function (x) { if (denna === korning) { jobbKlart(false, x.message); not(x.message, true); } })
       .then(function () { if (denna === korning) { upptagen = false; if (synlig) rita(); } });
+  }
+  /* Länken till launcherns APK gäller bara i fem minuter, så enheten ska vara vaken innan den hämtas. */
+  function installeraLauncher(e, kod) {
+    if (upptagen || !privat) return;
+    var denna = ++korning, start = Date.now();
+    upptagen = true; svar = ''; jobb = { id: e.id, typ: 'uppdatera', plats: GK, steg: 1, start: start, text: 'Enheten frågar var tredje minut när den vilar.' };
+    not(''); rita();
+    (function vakna() {
+      return C.api('hjalpAgare', { gor: 'oppna', id: e.id }).then(function (s) {
+        if (denna !== korning) return null;
+        var nu = s.enheter.filter(function (x) { return x.id === e.id; })[0];
+        if (nu && nu.sedd > start) return C.api('mobil', { gor: 'apk', versionCode: kod });
+        if (Date.now() - start > 6 * 60000) throw new Error('Enheten har inte svarat. Kolla att den är på och har wifi.');
+        return new Promise(function (ok) { setTimeout(ok, 3000); }).then(function () { return denna === korning ? vakna() : null; });
+      });
+    })().then(function (s) {
+      if (!s || denna !== korning) return;
+      upptagen = false; e.sedd = Date.now();
+      skicka(e, 'uppdatera', { paket: GK, url: s.apk.url, sha256: s.apk.sha256 }, 5, start);
+    }).catch(function (x) {
+      if (denna !== korning) return;
+      jobbKlart(false, x.message);
+      upptagen = false; if (synlig) rita();
+    });
   }
   function vanta(e, n, slut, denna) {
     return new Promise(function (ok, fel) {
@@ -371,6 +395,11 @@
 
   /* ---------- Versioner: Ronnys Hub från GitHubs releaser, hjälpappen härifrån ---------- */
   function hamtaVersioner() {
+    var e = D.enheter.filter(function (x) { return x.id === vald; })[0];
+    if (e && e.grupp !== 'ronny' && !launchern[e.id]) {
+      launchern[e.id] = {};
+      window.HubMobil.uppdatering(C, e).then(function (u) { launchern[e.id] = u; if (synlig && !upptagen) rita(); }).catch(function () { delete launchern[e.id]; });
+    }
     if (Date.now() - versionTid < 600000) return;   // GitHub tillåter 60 frågor i timmen
     versionTid = Date.now();
     fetch('https://api.github.com/repos/GruteK/Ronnyhub/releases?per_page=20').then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (l) {
@@ -384,7 +413,11 @@
   }
   function ritaVersioner(e) {
     var har = e.lage && e.lage.appar || {}, rader = [];
-    if (e.grupp !== 'ronny' && har[GK]) rader.push(C.el('p', null, 'GK Launcher b' + har[GK] + '. Uppdateras som vanligt från fliken Översikt.'));
+    if (e.grupp !== 'ronny' && har[GK]) {
+      var u = launchern[e.id] || {};
+      rader.push(nod('div', 'mk-sida', [nod('div', null, [C.el('span', null, 'GK Launcher b' + har[GK] + (u.mal > har[GK] ? ', b' + u.mal + ' finns' : u.mal || u.bra ? ', senaste' : '')), !u.mal && !u.bra && u.text ? C.el('div', 'muted small', u.text + '.') : null]),
+        u.mal > har[GK] ? bytKnapp(e, 'gk', 'Installera b' + u.mal, null, function () { installeraLauncher(e, u.mal); }, 'Launchern startar om. Gäller alla konton på enheten.') : null]), ritaForlopp(e, GK));
+    }
     if (har[RONNY]) {
       var nu = har[RONNY], ny = versioner && versioner[0];
       rader.push(nod('div', 'mk-sida', [C.el('span', null, 'Ronnys Hub 1.0.' + nu + (ny ? ny.kod > nu ? ', 1.0.' + ny.kod + ' finns' : ', senaste' : '')),
@@ -394,10 +427,10 @@
       egen.kod > har[JAG] ? bytKnapp(e, 'jag', 'Uppdatera', { paket: JAG, url: new URL('hjalp/Fjarrhjalp.apk', location.href.split('#')[0]).href, sha256: egen.sha256 }) : null]), ritaForlopp(e, JAG));
     return del('Appar', rader);
   }
-  function bytKnapp(e, vad, text, a) {
+  function bytKnapp(e, vad, text, a, fn, info) {
     var id = 'byt' + vad + e.id;
     if (fraga !== id) return knapp(text + '…', null, function () { fraga = id; rita(); });
-    return nod('div', 'adm-knappar', [C.el('span', 'small', 'Skärmen startar om i appen. Fortsätta?'), knapp('Ja', 'prim', function () { fraga = ''; bild = null; skicka(e, 'uppdatera', a, 24 * 60); }), knapp('Avbryt', null, function () { fraga = ''; rita(); })]);
+    return nod('div', 'adm-knappar hj-fraga', [C.el('span', 'small', (info || 'Appen startar om.') + ' Fortsätta?'), knapp('Ja, installera', 'prim', function () { fraga = ''; bild = null; if (fn) fn(); else skicka(e, 'uppdatera', a, 24 * 60); }), knapp('Avbryt', null, function () { fraga = ''; rita(); })]);
   }
 
   /* ---------- Säkerhetskopior av Ronnys data ---------- */
@@ -436,6 +469,8 @@
     var lista = $('hj-enheter').querySelector('.stapel-namnlista'), namn = lista && lista.querySelector('.aktiv');
     if (namn) lista.scrollLeft = namn.offsetLeft - (lista.clientWidth - namn.offsetWidth) / 2;
     ritaKopior();
+    var ja = visaFraga && $('hj-enheter').querySelector('.hj-fraga');
+    if (ja) { visaFraga = false; ja.scrollIntoView({ block: 'center' }); }
   }
 
   function kolla() {
@@ -456,9 +491,12 @@
   window.HubHjalp = {
     /* Till Mobilkontroll: vad som saknas på enheten, och att öppna fliken på rätt enhet. */
     brist: brist,
-    visa: function (e) { if (e.status === 'godkand') { grupp = e.grupp; vald = e.id; byt(); } location.hash = 'fjarrhjalp'; },
+    visa: function (e, vad) {
+      if (e.status === 'godkand') { grupp = e.grupp; vald = e.id; byt(); launchern = {}; if (vad) { fraga = 'byt' + vad + e.id; visaFraga = true; } }
+      location.hash = 'fjarrhjalp';
+    },
     load: function (core) {
-      C = core; synlig = true;
+      C = core; synlig = true; launchern = {};
       C.api('hjalpAgare', { gor: 'las' }).then(function (s) { ta(s); return minns(); }).then(rita).catch(function (e) { not(e.message, true); }).then(kolla);
       C.api('hjalpAgare', { gor: 'kopior' }).then(function (s) { ta(s); if (!upptagen) rita(); }).catch(function () {});
     },

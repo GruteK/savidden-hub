@@ -167,6 +167,12 @@ function apiMobil_(session, params) {
     logJob_('mobil', 'OK', gor + ' (' + session.user + ')');
     return { configured: true, mobil: s.mobil, nya: parVy_() };
   }
+  if (gor === 'apk') {   // länk till ett bygge åt Fjärrhjälp. Gäller i fem minuter och bara den filen, loggas inte
+    var apk = mobilHook_('mobilApk', { versionCode: Number(params.versionCode) || 0 }).apk;
+    if (!apk || !apk.url) throw httpError_(400, 'Publicera backend först, i kortet Bygge och backend');
+    logJob_('mobil', 'OK', 'apk b' + apk.versionCode + ' (' + session.user + ')');
+    return { apk: apk };
+  }
   if (!Object.prototype.hasOwnProperty.call(MOBIL_OPS_, gor)) throw httpError_(400, 'Okänd åtgärd');
   var def = MOBIL_OPS_[gor], extra = {};
   def[1].forEach(function (k) { if (params[k] !== undefined) extra[k] = params[k]; });

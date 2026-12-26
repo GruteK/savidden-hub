@@ -1373,6 +1373,7 @@ html[data-mode="mobile"] .kort:not(.folj) .kar-ram { width: min(82%, 177.78cqh);
 .hj-rad input[type=checkbox] { flex: none; min-width: 0; }
 .hj-rad label { display: flex; align-items: center; gap: 6px; }
 .hj-vantar { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin: 8px 0; }
+.mk-installera { justify-content: flex-start; margin-top: 10px; }
 .hj-forlopp { margin: 10px 0 12px; }
 .hj-stapel, .hj-steg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .hj-stapel i { position: relative; height: 6px; border-radius: 3px; overflow: hidden; background: rgb(var(--ink) / .14); }

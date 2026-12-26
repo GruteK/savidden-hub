@@ -15,7 +15,7 @@
     ['installningar', 'Utseende och appsortering', 'från GK Launcher'], ['kopior', 'Säkerhetskopior', 'en per dygn']
   ];
   var PLATTA = /pad|tab|platta|surf|\bopd\d{3,4}|\bsm-[tx]\d|\btb-?[a-z]?\d{3}/i;
-  var C = null, D = null, HJ = null, NYA = [], synlig = false, timer = null, upptagen = false;
+  var C = null, D = null, HJ = null, HJVER = null, NYA = [], synlig = false, timer = null, upptagen = false;
   var oppenEnhet = '', kopiaEnhet = '', kopiaAntal = 5, utkast = {}, namnPa = {}, fraga = '', visad = null, visning = {}, visningKlar = false;
 
   function $(id) { return document.getElementById(id); }
@@ -219,6 +219,19 @@
     if (e.av) return ['Av', 'muted'];
     if (!e.lage || Date.now() - e.lage.tid > 3600000) return ['Svarar inte', 'warn'];
     return window.HubHjalp.brist(e) ? ['Behöver ses över', 'warn'] : ['På', 'good'];
+  }
+  /* Installera direkt genom Fjärrhjälp (Niklas 2026-12-26). Knappen öppnar fliken Fjärrhjälp på rätt enhet, där uppdraget signeras. */
+  function installera(p, n) {
+    var e = hjalpEnhet(p), har = e && e.lage && e.lage.appar || {}, nyHjalp = HJVER && har['se.grutek.hjalp'] && HJVER.kod > har['se.grutek.hjalp'];
+    var nyLauncher = n.mal && !(har['se.grutek.launcher'] >= n.mal);   // nyss installerad härifrån: launchern har bara inte hört av sig än
+    if (!HJ || !nyLauncher && !nyHjalp) return null;
+    if (p.sekundar) return C.el('p', 'muted small', 'Appen är densamma som på ägarens konto och installeras därifrån.');
+    var hinder = !e ? 'Fjärrhjälp finns inte på enheten' : e === 'flera' ? 'flera enheter av samma modell har Fjärrhjälp' : e.status !== 'godkand' ? 'Fjärrhjälp väntar på att godkännas' : e.av ? 'Fjärrhjälp är av på enheten' : e.grupp === 'ronny' ? 'enheten ligger under Ronny i Fjärrhjälp' : '';
+    if (hinder) return C.el('p', 'muted small', 'Går inte att installera härifrån: ' + hinder + '.');
+    return nod('div', 'adm-knappar mk-installera', [
+      nyLauncher ? knapp('Installera b' + n.mal + '…', 'prim', function () { window.HubHjalp.visa(e, 'gk'); }) : null,
+      nyHjalp ? knapp('Installera Fjärrhjälp 1.' + HJVER.kod + '…', null, function () { window.HubHjalp.visa(e, 'jag'); }) : null
+    ]);
   }
   function hjalpRad(p) {
     var e = hjalpEnhet(p);
@@ -433,7 +446,8 @@
             gor({ gor: 'enhet', device: p.id, update: { maxVersionCode: regel.maxVersionCode, force: v === '1' } }, 'Sparat. Gäller från nästa synk.');
           }, 'Installation på ' + p.name) : null
         ], null),
-        C.el('p', 'small' + (n.bra ? ' good' : n.mal ? ' warn' : ' muted'), (p.appVersion ? p.appVersion + ' ' : '') + (p.versionCode ? 'b' + p.versionCode + '. ' : '') + n.text + '.')
+        C.el('p', 'small' + (n.bra ? ' good' : n.mal ? ' warn' : ' muted'), (p.appVersion ? p.appVersion + ' ' : '') + (p.versionCode ? 'b' + p.versionCode + '. ' : '') + n.text + '.'),
+        installera(p, n)
       ]),
       platsGrupp(p),
       felsokGrupp(p),
@@ -538,7 +552,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=108';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=109';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
@@ -609,10 +623,19 @@
       if (!$('mk-backend').firstChild) ritaBackend(null);
       if (!listan) fetch('enheter/modeller.json?v=1').then(function (r) { return r.ok ? r.json() : {}; }).then(function (m) { MODELLER = m; }).catch(function () {}).then(function () { listan = true; if (D) rita(); });
       hamtaHjalp();
+      fetch('hjalp/version.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) { HJVER = v; if (D && !upptagen && !fraga) ritaEnheter(); }).catch(function () {});
       C.api('mobil', { gor: 'las' }).then(function (s) {
         if (s.configured === false) { not('Inte inställt: LAUNCHER_ADMIN_URL och LAUNCHER_BUILD_KEY saknas i hubben.'); return; }
         ta(s); not(''); rita();
       }).catch(function (e) { not(e.message); }).then(kollaNya);
+    },
+    /* Till Fjärrhjälp: vilket bygge enheten ska ha enligt sin kanal och spärr. Ägarens konto bestämmer, appen är gemensam för alla konton. */
+    uppdatering: function (core, e) {
+      return core.api('mobil', { gor: 'las' }).then(function (s) {
+        ta(s);
+        var m = e.modell.trim().toLowerCase(), lika = D ? D.phones.filter(function (p) { return !p.sekundar && String(p.model || '').trim().toLowerCase() === m; }) : [];
+        return lika.length === 1 ? nasta(lika[0]) : lika.length ? { text: 'Flera enheter av samma modell, uppdatera på enheten' } : {};
+      });
     },
     stang: function () { synlig = false; clearTimeout(timer); }
   };
