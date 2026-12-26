@@ -1389,6 +1389,7 @@ html[data-mode="mobile"] .kort:not(.folj) .kar-ram { width: min(82%, 177.78cqh);
 #hj-enheter .mk-enhet { padding: 0; border-left: 0; }
 #hj-enheter .mk-enhet { border-bottom: 0; }
 #hj-enheter .mk-del > .mk-sida:not(:nth-child(2)), #hj-enheter .mk-del > .mk-sida + p { margin-top: 12px; }
+.hj-teknisk { margin-top: 8px; } .hj-teknisk summary { cursor: pointer; padding: 8px 0; }
 .hj-rapport p { margin: 2px 0; overflow-wrap: anywhere; } .hj-rapport.ny { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
 /* Namnet på enheten som styrs följer med när man rullar */
 .kort:has(#hj-enheter), .kort:has(#hj-enheter) .kort-inne { overflow: visible; }

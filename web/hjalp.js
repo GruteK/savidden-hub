@@ -14,19 +14,22 @@
   function starta(app) { return 'am force-stop ' + app + '; am start -W -a android.intent.action.MAIN -c android.intent.category.HOME'; }
   function cache(app) { return 'pm clear --cache-only ' + app; }
   /* Svaret med Kopiera överst, så att en lång logg inte behöver markeras för hand. */
-  function svarsruta(text, rubrik) {
-    var pre = C.el('pre', 'hj-svar', text);
+  /* tekniskt: det långa, ihopfällt under texten. Kopiera tar alltid med allt. */
+  function svarsruta(text, rubrik, tekniskt) {
+    var pre = C.el('pre', 'hj-svar', text), mer = tekniskt ? nod('details', 'hj-teknisk', [C.el('summary', 'small', 'Teknisk logg'), C.el('pre', 'hj-svar', tekniskt)]) : null;
+    var allt = nod('div', null, [pre, mer]);
     var b = knapp('Kopiera', null, function () {
       var klar = function () { b.textContent = 'Kopierat'; setTimeout(function () { b.textContent = 'Kopiera'; }, 2000); };
       var markera = function () {
         var val = window.getSelection(), r = document.createRange();
-        r.selectNodeContents(pre); val.removeAllRanges(); val.addRange(r);
+        if (mer) mer.open = true;
+        r.selectNodeContents(allt); val.removeAllRanges(); val.addRange(r);
         var gick = false; try { gick = document.execCommand('copy'); } catch (e) { }
         if (gick) { val.removeAllRanges(); klar(); } else not('Texten är markerad. Kopiera den med Ctrl+C eller Dela.', true);
       };
-      if (navigator.clipboard) navigator.clipboard.writeText(pre.textContent).then(klar, markera); else markera();
+      if (navigator.clipboard) navigator.clipboard.writeText(tekniskt ? text + '\n\nTeknisk logg\n\n' + tekniskt : text).then(klar, markera); else markera();
     });
-    return nod('div', null, [nod('div', 'adm-knappar hj-rad', [rubrik ? C.el('strong', 'small', rubrik) : null, b]), pre]);
+    return nod('div', null, [nod('div', 'adm-knappar hj-rad', [rubrik ? C.el('strong', 'small', rubrik) : null, b]), allt]);
   }
   /* Bara appens egna varningar och fel, och hjälpappens. Äldre Android kan inte filtrera på app, då söks raderna fram. */
   function applogg(app) {
@@ -446,10 +449,77 @@
   /* ---------- Säkerhetskopior av Ronnys data ---------- */
   /* ---------- Rapporter från Ronny (Niklas 2026-12-26): vad han tryckt och skrivit, plattans felkoder och Fjärrhjälps logg ---------- */
   function tidpunkt(ms) { return new Date(ms).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+  /* Fjärrhjälps logg i klartext (Niklas 2026-12-26: rapporten var tung att läsa). Det som inte går att utläsa sägs rakt ut, aldrig "inga". */
+  var EGNA = { 'se.ronnyhub.launcher': 'Ronnys Hub', 'se.grutek.launcher': 'GK Launcher', 'se.grutek.hjalp': 'Fjärrhjälp' };
+  var KANDA = { 'com.facebook.katana': 'Facebook', 'com.facebook.orca': 'Messenger', 'com.facebook.lite': 'Facebook Lite', 'com.whatsapp': 'WhatsApp', 'com.instagram.android': 'Instagram',
+    'com.google.android.webview.beta': 'WebView Beta', 'com.google.android.webview': 'WebView', 'com.android.chrome': 'Chrome', 'com.google.android.youtube': 'YouTube',
+    'com.google.android.apps.messaging': 'Google Messages', 'com.anthropic.claude': 'Claude', 'com.spotify.music': 'Spotify' };
+  function stoppOrsak(nr, text, vikt) {
+    if (nr === 16 || /pkg removed|installPackage/.test(text)) return 'uppdaterad';
+    if (nr === 10) return 'tvångsstoppad, från Inställningar, Fjärrhjälp eller datorn';
+    if (nr === 13 || nr === 14) return vikt >= 400 ? 'stängd av Android i bakgrunden, det är normalt' : 'stängd av Android';
+    return { 1: 'avslutade sig själv', 2: 'avslutad av systemet', 3: 'stängd för att minnet tog slut', 4: 'kraschade', 5: 'kraschade', 6: 'svarade inte och stängdes', 7: 'kunde inte starta',
+      8: 'omstartad efter ändrad behörighet', 9: 'stängd för att den drog för mycket', 11: 'stängd av Android när användaren byttes', 12: 'stängd för att något den behöver stängdes', 15: 'ändrad eller avstängd' }[nr] || 'okänd orsak';
+  }
+  function loggDelar(logg) {
+    var ut = {}, nu = null;
+    logg.split('\n').forEach(function (rad) {
+      var m = /^== (.+) ==$/.exec(rad);
+      if (m) nu = ut[m[1]] = []; else if (nu) nu.push(rad);
+    });
+    return ut;
+  }
+  function appDel(rader, namn) {
+    var fran = rader.indexOf('-- ' + namn);
+    if (fran < 0) return null;
+    var resten = rader.slice(fran + 1), till = resten.findIndex(function (x) { return /^-- (Varningar och fel|Krascher|Varför appen stängts)$/.test(x); });
+    return (till < 0 ? resten : resten.slice(0, till)).filter(function (x) { return x.trim(); });
+  }
+  function stopp(rader, app) {
+    var lista = [];
+    rader.join('\n').split(/(?=timestamp=)/).forEach(function (b) {
+      var tid = /timestamp=(\d{4}-\d\d-\d\d \d\d:\d\d)/.exec(b), process = /process=(\S+)/.exec(b), nr = /reason=(\d+)/.exec(b), vikt = /importance=(\d+)/.exec(b);
+      if (tid && nr && process && process[1] === app) lista.push({ tid: tid[1], nr: +nr[1], orsak: stoppOrsak(+nr[1], b, vikt ? +vikt[1] : 0) });
+    });
+    return lista.sort(function (x, y) { return x.tid < y.tid ? 1 : -1; });
+  }
+  function rapportKort(r) {
+    var ut = ['Fel på Ronnys sida senaste dygnet: ' + (r.fel ? r.fel.trim().split('\n').length + ' st, se Teknisk logg' : 'inga')];
+    if (!r.logg) return ut.concat('Plattans logg: har inte kommit');
+    var delar = loggDelar(r.logg), krascher = [], stoppade = [], lasta = 0;
+    Object.keys(EGNA).forEach(function (app) {
+      var d = delar[app]; if (!d) return;
+      var k = appDel(d, 'Krascher'), s = appDel(d, 'Varför appen stängts');
+      if (k && s) lasta++;
+      var lista = stopp(s || [], app), fall = lista.filter(function (x) { return x.nr >= 4 && x.nr <= 6; })[0];
+      if (fall) krascher.push(EGNA[app] + ' ' + fall.orsak + ' ' + fall.tid); else if (k && k.length) krascher.push(EGNA[app] + ', se Teknisk logg');
+      if (lista.length) stoppade.push('  ' + EGNA[app] + ': ' + lista[0].tid + ', ' + lista[0].orsak);
+    });
+    ut.push('Krascher: ' + (krascher.length ? krascher.join('. ') : lasta ? 'inga i loggen' : 'gick inte att läsa'));
+    var minne = /Ledigt minne (\d+) av (\d+) MB( \(lågt\))?, ledig lagring (\d+) av (\d+) GB/.exec(r.logg);
+    if (minne) {
+      var gb = function (mb) { return (mb / 1024).toFixed(1).replace('.', ','); };
+      ut.push('Minne: ' + gb(minne[1]) + ' av ' + gb(minne[2]) + ' GB ledigt' + (minne[3] ? ', det är lågt' : ''), 'Lagring: ' + minne[4] + ' av ' + minne[5] + ' GB ledigt' + (+minne[4] < 5 ? ', det är lite' : ''));
+    }
+    var nya = delar['Tillagda appar den senaste månaden'];
+    if (nya) {
+      var webb = 0, namn = [];
+      nya.forEach(function (rad) {
+        var m = /^(\d{4}-\d\d-\d\d) (\S+)$/.exec(rad); if (!m || EGNA[m[2]]) return;
+        if (m[2].indexOf('org.chromium.webapk.') === 0) webb++; else namn.push((KANDA[m[2]] || m[2]) + ' (' + m[1].slice(5) + ')');
+      });
+      if (webb) namn.push(webb + (webb === 1 ? ' webbsida sparad som app' : ' webbsidor sparade som appar'));
+      ut.push('Nya appar senaste månaden: ' + (namn.length ? namn.join(', ') : nya.join('').trim().replace('(inget)', '') && !/^\d{4}-/m.test(nya.join('\n')) ? 'gick inte att läsa' : 'inga utom våra egna'));
+    }
+    return stoppade.length ? ut.concat('Stängdes senast:', stoppade) : ut;
+  }
   function rapportText(r) {
+    return ['Felrapport från Ronny, ' + new Date(r.tid).toLocaleString('sv-SE') + (r.beta ? ' (från betasidan)' : ''), '', 'Han tryckte på:', r.val || '(inget)', '', 'Han skrev:', r.text || '(inget)', '', 'Kort om plattan:']
+      .concat(rapportKort(r)).join('\n');
+  }
+  function rapportTeknisk(r) {
     var namn = { modell: 'Modell', app: 'Ronnys Hub', webview: 'WebView', batteri: 'Batteri', internet: 'Internet', webbFel: 'Tom sida', skarm: 'Skärm', webblasare: 'Webbläsare' };
-    return ['Felrapport från Ronny, ' + new Date(r.tid).toLocaleString('sv-SE') + (r.beta ? ' (från betasidan)' : ''), '', 'Han tryckte på:', r.val || '(inget)', '', 'Han skrev:', r.text || '(inget)', '',
-      'Om plattan:'].concat(Object.keys(namn).filter(function (k) { return r.info[k]; }).map(function (k) { return namn[k] + ': ' + r.info[k]; }))
+    return ['Om plattan:'].concat(Object.keys(namn).filter(function (k) { return r.info[k]; }).map(function (k) { return namn[k] + ': ' + r.info[k]; }))
       .concat(['', 'Felkoder från Ronnys sida, senaste dygnet:', r.fel || '(inga)', '', 'Logg från Fjärrhjälp' + (r.loggTid ? ', ' + new Date(r.loggTid).toLocaleString('sv-SE') : '') + ':', r.logg || '(ingen logg)']).join('\n');
   }
   function rapportKalla(params) {
@@ -468,7 +538,7 @@
           nod('div', 'adm-knappar', bort ? [knapp('Ja, ta bort', 'fara', function () { rapportBort = ''; if (oppen) rapport = null; rapportKalla({ gor: 'rapportBort', rid: r.id }); }), knapp('Avbryt', null, function () { rapportBort = ''; rita(); })]
             : [oppen ? knapp('Stäng', null, function () { rapport = null; rita(); }) : knapp('Öppna', null, function () { rapportKalla({ gor: 'rapport', rid: r.id }); }), knapp('Ta bort…', 'fara', function () { rapportBort = r.id; rita(); })])
         ]),
-        oppen ? svarsruta(rapportText(rapport)) : null
+        oppen ? svarsruta(rapportText(rapport), null, rapportTeknisk(rapport)) : null
       ]);
     }))]);
   }
