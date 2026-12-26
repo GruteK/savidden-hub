@@ -10,7 +10,7 @@ på familjens egna enheter. Webbdelen är fliken **Mobilkontroll → Fjärrhjäl
 2. Appen frågar hubben var tredje minut, och var fjärde sekund medan någon hjälper till. Den kontrollerar signaturen, att uppdraget
    gäller just den här enheten, att det inte är för gammalt och att det inte redan har körts.
 3. Appen slår på trådlös felsökning, ansluter till plattans egen adbd på 127.0.0.1, kör uppdraget och svarar. Efter tio minuter utan
-   uppdrag slås felsökningen av igen.
+   uppdrag slås felsökningen av igen, om det var appen som slog på den.
 4. Medan någon ser eller styr skärmen är Androids animationer av, så att den hinner med. Ronnys sida står då också still
    (`prefers-reduced-motion`). De gamla värdena kommer tillbaka fem minuter efter det sista uppdraget, eller direkt med
    knappen Avsluta hjälpen, även efter en omstart (`Lugn.java`).
