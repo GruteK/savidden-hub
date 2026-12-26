@@ -1,13 +1,14 @@
 /* Fjärrhjälp (Niklas 2026-12-26), egen underflik i Mobilkontroll. Ronnys platta och våra enheter visas var för sig.
  * Servern är backend/Fjarrhjalp.js, appen ligger i hjalpapp/.
- * Uppdragen signeras här. Signeringsnyckeln ligger krypterad i hubben och öppnas med ägarens lösenfras, bara i den här fliken:
- * lösenfrasen och den öppna nyckeln skickas och sparas aldrig. Text som skrivs på enheten krypteras med enhetens egen nyckel. */
+ * Uppdragen signeras här. Signeringsnyckeln ligger krypterad i hubben och öppnas med ägarens lösenfras, bara i webbläsaren:
+ * lösenfrasen skickas och sparas aldrig. Den öppnade nyckeln ligger kvar i den här webbläsaren i tolv timmar (Niklas 2026-12-26) som en
+ * CryptoKey som inte går att läsa ut, bara använda. Text som skrivs på enheten krypteras med enhetens egen nyckel. */
 (function () {
   'use strict';
-  var VARV = 600000, OPPEN_MS = 30 * 60000;
+  var VARV = 600000, OPPEN_MS = 12 * 3600000;
   var RONNY = 'se.ronnyhub.launcher', GK = 'se.grutek.launcher', JAG = 'se.grutek.hjalp', GRUPPER = [['ronny', 'Ronny'], ['vara', 'Våra enheter']];
   var C = null, D = null, KOPIOR = null, timer = null, synlig = false, upptagen = false;
-  var privat = null, lasTimer = null, oppen = '', bild = null, svar = '', status = '', fraga = '', versioner = null, egen = null, korning = 0, sistaN = 0;
+  var privat = null, oppenTill = 0, kanal = null, lasTimer = null, oppen = '', bild = null, svar = '', status = '', fraga = '', versioner = null, egen = null, korning = 0, sistaN = 0;
   var namnPa = {}, kommando = '', grupp = 'ronny';
   /* Färdiga kommandon. Rensa cache tar bara bort mellanlagrade filer: inloggningar och inställningar ligger kvar (aldrig hel "pm clear"). */
   function starta(app) { return 'am force-stop ' + app + '; am start -W -a android.intent.action.MAIN -c android.intent.category.HOME'; }
@@ -89,10 +90,36 @@
     return frasNyckel(fras, bytes(n.salt), n.varv).then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(n.iv) }, k, bytes(n.data)); })
       .catch(function () { throw new Error('Fel lösenfras'); })
       .then(function (d) { return crypto.subtle.importKey('pkcs8', d, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']); })
-      .then(function (k) { privat = k; hallOppen(); });
+      .then(function (k) { oppna(k, Date.now() + OPPEN_MS); return minne({ nyckel: k, publik: n.publik, till: oppenTill }).catch(function () {}); });
   }
-  function las() { privat = null; bild = null; svar = ''; clearTimeout(lasTimer); }
-  function hallOppen() { clearTimeout(lasTimer); lasTimer = setTimeout(function () { las(); if (synlig) { not('Låst efter 30 minuter utan uppdrag.'); rita(); } }, OPPEN_MS); }
+  /* Den öppnade nyckeln i webbläsaren: utan argument läses den, med null tas den bort. */
+  function minne(v) {
+    return new Promise(function (ok, fel) {
+      var q = indexedDB.open('hub-hjalp', 1);
+      q.onupgradeneeded = function () { q.result.createObjectStore('n'); };
+      q.onerror = function () { fel(q.error); };
+      q.onsuccess = function () {
+        var db = q.result, t = db.transaction('n', v === undefined ? 'readonly' : 'readwrite'), o = t.objectStore('n');
+        var r = v === undefined ? o.get('oppen') : v ? o.put(v, 'oppen') : o.delete('oppen');
+        t.oncomplete = function () { db.close(); ok(r.result); };
+        t.onerror = t.onabort = function () { db.close(); fel(t.error); };
+      };
+    });
+  }
+  function oppna(k, till) {
+    privat = k; oppenTill = till; clearTimeout(lasTimer);
+    lasTimer = setTimeout(function () { las(); if (synlig) { not('Låst efter tolv timmar.'); rita(); } }, Math.max(0, till - Date.now()));
+  }
+  function minns() {
+    if (privat || !D || !D.nyckel) return Promise.resolve();
+    return minne().then(function (v) {
+      if (!v || privat) return;
+      if (v.till > Date.now() && v.till <= Date.now() + OPPEN_MS && v.publik === D.nyckel.publik) oppna(v.nyckel, v.till); else return minne(null);
+    }).catch(function () {});
+  }
+  function slapp() { privat = null; oppenTill = 0; bild = null; svar = ''; clearTimeout(lasTimer); }
+  /* Låser i alla flikar i webbläsaren. */
+  function las() { slapp(); minne(null).catch(function () {}); if (kanal) kanal.postMessage('las'); }
   function avtryck(publik) {
     return crypto.subtle.digest('SHA-256', utf8(publik)).then(function (d) { return Array.from(new Uint8Array(d)).map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('').slice(0, 12); });
   }
@@ -100,9 +127,10 @@
   /* ---------- Uppdrag ---------- */
   function skicka(e, typ, a, minuter) {
     if (upptagen || !privat) return;
+    if (Date.now() > oppenTill) { las(); not('Låst efter tolv timmar.'); rita(); return; }
     var n = sistaN = Math.max(Date.now(), sistaN + 1), min = minuter || 10, denna = ++korning;
     var p = JSON.stringify({ v: 1, e: e.id, n: n, t: n + min * 60000, typ: typ, a: a || {} });
-    upptagen = true; svar = ''; hallOppen();
+    upptagen = true; svar = '';
     not(e.sedd > Date.now() - 20000 ? 'Skickar…' : 'Skickar. Enheten frågar var tredje minut, så det första uppdraget kan dröja.'); rita();
     crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privat, utf8(p)).then(function (s) { return C.api('hjalpAgare', { gor: 'skicka', id: e.id, p: p, s: b64(s) }); })
       .then(function () { return vanta(e, n, Date.now() + Math.min(min, 6) * 60000, denna); })
@@ -329,7 +357,7 @@
     if (nyckel) delar.push(nyckel);
     klara.forEach(function (e) { delar = delar.concat(ritaEnhet(e)); });
     if (!klara.length && !vantar.length) delar.push(C.el('p', 'muted small', 'Ingen enhet här än. Installera Fjärrhjälp på enheten och öppna den, så syns den här.'));
-    if (privat) delar.push(nod('div', 'adm-knappar hj-rad', [knapp('Lås', null, function () { las(); not('Låst.'); rita(); })]));
+    if (privat) delar.push(nod('div', 'adm-knappar hj-rad', [knapp('Lås', null, function () { las(); not('Låst.'); rita(); }), C.el('span', 'muted small', 'Olåst i den här webbläsaren till ' + new Date(oppenTill).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }) + '.')]));
     C.fill('hj-enheter', delar);
     ritaKopior();
   }
@@ -344,13 +372,19 @@
     }, 20000);
   }
 
+  if (window.BroadcastChannel) {
+    kanal = new BroadcastChannel('hub-hjalp');
+    kanal.onmessage = function () { if (privat) { slapp(); if (synlig) { not('Låst.'); rita(); } } };
+  }
+
   window.HubHjalp = {
     load: function (core) {
       C = core; synlig = true;
-      C.api('hjalpAgare', { gor: 'las' }).then(function (s) { ta(s); rita(); }).catch(function (e) { not(e.message, true); }).then(kolla);
+      C.api('hjalpAgare', { gor: 'las' }).then(function (s) { ta(s); return minns(); }).then(rita).catch(function (e) { not(e.message, true); }).then(kolla);
       C.api('hjalpAgare', { gor: 'kopior' }).then(function (s) { ta(s); if (!upptagen) rita(); }).catch(function () {});
     },
-    /* Lämnar man fliken låses nyckeln. */
-    stang: function () { synlig = false; clearTimeout(timer); if (privat || upptagen) { korning++; upptagen = false; las(); } }
+    /* Lämnar man fliken avbryts väntan och skärmbilden glöms. Nyckeln är öppen tills tiden går ut, man låser eller loggar ut. */
+    stang: function () { synlig = false; clearTimeout(timer); korning++; upptagen = false; bild = null; svar = ''; },
+    las: las
   };
 })();

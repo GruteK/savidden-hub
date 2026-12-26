@@ -89,6 +89,7 @@
       .forEach(function (k) { localStorage.removeItem(k); });
     mem = null;
     if (window.HubEkoflik) window.HubEkoflik.glom();
+    if (window.HubHjalp) window.HubHjalp.las();
     clearTimeout(nowTimer); nowTimer = null;
     showLogin(true, message);
   }

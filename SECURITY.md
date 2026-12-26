@@ -93,6 +93,9 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
   webbläsare (ECDSA P-256) och kontrolleras av appen. Signeringsnyckeln ligger i `HJALP_NYCKEL`, krypterad med ägarens lösenfras
   (PBKDF2 600 000 varv, AES-GCM). Den som kommer åt hubben eller Google-kontot kan alltså inte styra en enhet utan lösenfrasen.
 - Undantaget är webbkoden: den som kan ändra `web/` kan fånga lösenfrasen när den skrivs in. Skrivrätten till repot ska bara ha ägaren.
+- Den öppnade nyckeln ligger kvar i tolv timmar i webbläsaren den öppnades i (Niklas 2026-12-26), i IndexedDB som en CryptoKey som inte
+  går att läsa ut. Lösenfrasen sparas inte. Knappen Lås och utloggning tar bort den i alla flikar. Under tiden kan den som använder
+  webbläsaren, eller annan kod på samma adress (`grutek.github.io`), signera uppdrag. Lås därför på en dator som andra använder.
 - Ett uppdrag gäller en enhet, har ett löpnummer som måste öka och en sluttid. Appen tar emot hubbens publika nyckel en enda gång,
   och samma avtryck ska synas i hubben och på enheten.
 - Text till enheten, till exempel ett lösenord, krypteras i webbläsaren med enhetens egen nyckel (RSA-OAEP). Skärmbilder ligger i
