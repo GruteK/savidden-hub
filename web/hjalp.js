@@ -252,21 +252,32 @@
     return l.remsa ? '' : 'Remsan "Niklas hjälper till" får inte visas på enheten. Rätten ges från datorn.';
   }
 
-  /* Enheterna är mappflikar: mörk list överst, ljusare yta under som hänger ihop med vald flik (Niklas 2026-12-26). */
+  /* Enheterna väljs i samma namnrad som ovanför staplade kort (stapel.css, Niklas 2026-12-26). Medan ett uppdrag pågår går det inte att byta. */
   function byt() { jobb = null; bild = null; svar = ''; fraga = ''; kommando = ''; }
-  function ritaFlikar(alla) {
-    return nod('div', 'hj-flikar', alla.map(function (e) {
-      var b = C.el('button', 'hj-flik', e.namn || e.modell); b.type = 'button'; b.disabled = upptagen;
-      b.addEventListener('click', function () { if (vald === e.id) return; vald = e.id; byt(); not(''); rita(); });
-      if (e.av) b.appendChild(C.el('span', 'muted small', 'av')); else if (brist(e)) b.appendChild(C.el('span', 'warn small', 'behöver ses över'));
-      b.setAttribute('aria-pressed', String(e.id === vald)); return b;
-    }));
+  function ritaNamnrad(alla) {
+    var nu = alla.findIndex(function (e) { return e.id === vald; });
+    function till(i) { var e = alla[(i + alla.length) % alla.length]; if (upptagen || e.id === vald) return; vald = e.id; byt(); not(''); rita(); }
+    function pil(d, text, p) {
+      var b = C.el('button', 'stapel-pil'); b.type = 'button'; b.title = text; b.setAttribute('aria-label', text); b.disabled = upptagen;
+      b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + p + '"/></svg>';
+      b.addEventListener('click', function () { till(nu + d); });
+      return b;
+    }
+    var rad = nod('div', 'stapel-rad hj-namnrad', [pil(-1, 'Föregående enhet', 'm15 6-6 6 6 6'), nod('div', 'stapel-namnlista', alla.map(function (e, i) {
+      var b = C.el('button', 'stapel-namn' + (i === nu ? ' aktiv' : ''), e.namn || e.modell); b.type = 'button'; b.disabled = upptagen;
+      if (i === nu) b.setAttribute('aria-current', 'true');
+      if (e.av) b.appendChild(C.el('span', 'muted', 'av')); else if (brist(e)) b.appendChild(C.el('span', 'warn', 'behöver ses över'));
+      b.addEventListener('click', function () { till(i); });
+      return b;
+    })), pil(1, 'Nästa enhet', 'm9 6 6 6-6 6')]);
+    rad.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });   // kort.js flyttar kort när man drar i en .stapel-rad
+    return rad;
   }
-  function ritaEnhet(e) {
+  function ritaEnhet(e, ensam) {
     // Enheten ombeds fråga oftare först när det går att hjälpa
     if (privat && !e.av && vackt !== e.id) { vackt = e.id; C.api('hjalpAgare', { gor: 'oppna', id: e.id }).catch(function () { vackt = ''; }); }
     hamtaVersioner();
-    return [nod('div', 'hj-enhet', C.el('span', 'muted small', lageText(e))), nod('div', 'mk-enhet', nod('div', 'mk-delning', ritaPanel(e)))];
+    return [nod('div', 'hj-enhet', [ensam ? C.el('strong', null, e.namn || e.modell) : null, C.el('span', 'muted small', lageText(e))]), nod('div', 'mk-enhet', nod('div', 'mk-delning', ritaPanel(e)))];
   }
 
   function ritaPanel(e) {
@@ -403,13 +414,12 @@
     vantar.forEach(function (e) { delar.push(ritaNy(e)); });
     if (nyckel) delar.push(nyckel);
     var e = klara.filter(function (x) { return x.id === vald; })[0] || klara[0];
-    if (e) { vald = e.id; delar.push(nod('div', 'hj-mapp', [ritaFlikar(klara), nod('div', 'hj-yta', ritaEnhet(e))])); }
+    if (e) { vald = e.id; if (klara.length > 1) delar.push(ritaNamnrad(klara)); delar = delar.concat(ritaEnhet(e, klara.length === 1)); }
     if (!klara.length && !vantar.length) delar.push(C.el('p', 'muted small', 'Ingen enhet här än. Installera Fjärrhjälp på enheten och öppna den, så syns den här.'));
     if (privat) delar.push(nod('div', 'adm-knappar hj-rad', [knapp('Lås', null, function () { las(); not('Låst.'); rita(); }), C.el('span', 'muted small', 'Olåst i den här webbläsaren till ' + new Date(oppenTill).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }) + '.')]));
-    var forra = $('hj-enheter').querySelector('.hj-flikar'), rullad = forra ? forra.scrollLeft : 0;
     C.fill('hj-enheter', delar);
-    var lista = $('hj-enheter').querySelector('.hj-flikar'), flik = lista && lista.querySelector('[aria-pressed=true]');
-    if (flik) lista.scrollLeft = Math.min(flik.offsetLeft - 12, Math.max(rullad, flik.offsetLeft + flik.offsetWidth + 12 - lista.clientWidth));
+    var lista = $('hj-enheter').querySelector('.stapel-namnlista'), namn = lista && lista.querySelector('.aktiv');
+    if (namn) lista.scrollLeft = namn.offsetLeft - (lista.clientWidth - namn.offsetWidth) / 2;
     ritaKopior();
   }
 

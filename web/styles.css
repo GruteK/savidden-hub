@@ -1387,20 +1387,12 @@ html[data-mode="mobile"] .kort:not(.folj) .kar-ram { width: min(82%, 177.78cqh);
 :is(#hj-enheter, #hj-kopior) .mk-del { padding-left: 0; padding-right: 0; border-left: 0; }
 #hj-enheter .mk-enhet { padding: 0; border-left: 0; }
 #hj-enheter .mk-enhet { border-bottom: 0; }
-.hj-enhet { padding: 14px 0 4px; }
-/* Ronny eller Våra enheter: en väljare, så att den inte liknar enhetsflikarna under */
+.hj-enhet { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding: 14px 0 4px; } .hj-enhet strong { color: var(--stark); }
+/* Ronny eller Våra enheter: en väljare, så att den inte liknar enheternas namnrad under */
 .hj-topp { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 6px 0 14px; } .hj-topp p { margin: 0; flex: 1 1 14em; }
 #hj-val { display: inline-flex; padding: 3px; border: 1px solid var(--meny-kant); border-radius: 999px; background: var(--falt); }
 #hj-val .knapp { border: 0; border-radius: 999px; background: none; color: var(--dov); }
 #hj-val .knapp[aria-pressed=true] { background: rgb(var(--ink) / .12); color: var(--stark); }
-.hj-mapp { --hj-mork: color-mix(in srgb, var(--bg) 62%, #000); --hj-ljus: color-mix(in srgb, var(--bg) 88%, #fff); margin: 12px 0; border: 1px solid rgb(var(--ink) / .16); border-radius: 14px; overflow: hidden; background: var(--hj-ljus); }
-html[data-tema="ljus"] .hj-mapp { --hj-mork: #cfd4db; --hj-ljus: #fff; }
-html[data-tema="jessi"] .hj-mapp { --hj-mork: #170e26; --hj-ljus: #34234f; }
-html[data-tema="dyn"] .hj-mapp { --hj-mork: #0c1013; --hj-ljus: #292e33; }
-.hj-yta .knapp:not(.fara) { border-color: rgb(var(--ink) / .16); }
-.hj-flikar { position: relative; display: flex; gap: 4px; align-items: flex-end; padding: 10px 12px 0; overflow-x: auto; scrollbar-width: none; background: var(--hj-mork); }
-.hj-flik { flex: none; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 18px; border: 0; border-top: 3px solid transparent; border-radius: 10px 10px 0 0; font: 600 13px Inter, sans-serif; color: var(--dov); background: color-mix(in srgb, var(--hj-ljus) 35%, var(--hj-mork)); cursor: pointer; }
-.hj-flik:hover { color: var(--text); }
-.hj-flik[aria-pressed=true] { min-height: 46px; font-size: 14px; color: var(--stark); background: var(--hj-ljus); border-top-color: var(--accent); }
-.hj-flik:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
-.hj-yta { padding: 0 18px 10px; }
+#hj-enheter .hj-namnrad { position: relative; margin: 12px 0 0; cursor: auto; box-shadow: none; }
+.hj-namnrad .stapel-namn { gap: 7px; } .hj-namnrad .stapel-namn span { font-size: 9px; }
+.hj-namnrad button:disabled { cursor: default; opacity: .5; } .hj-namnrad .stapel-namn.aktiv:disabled { opacity: 1; }
