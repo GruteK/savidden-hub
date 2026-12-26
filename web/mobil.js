@@ -478,7 +478,7 @@
       var st = v.versionCode === D.stable;
       return nod('tr', st ? 'nu' : null, [
         nod('td', null, ['b' + v.versionCode + ' · ' + v.versionName, st ? C.el('span', 'good small', ' stabil') : null]),
-        C.el('td', null, tid(v.updated)), C.el('td', null, (pa[v.versionCode] || []).join(', ') || '–'),
+        C.el('td', null, tid(v.updated)), C.el('td', pa[v.versionCode] ? null : 'mk-ingen', (pa[v.versionCode] || []).join(', ') || '–'),
         nod('td', null, nod('div', 'adm-knappar', st ? knapp('Ta bort som stabil', 'fara', function () {
           if (bekrafta('Ta bort den stabila versionen? Enheter på Stabil får då inga uppdateringar.')) gor({ gor: 'stabil', versionCode: 0 }, 'Inget bygge är stabilt.');
         }) : knapp('Gör stabil', null, function () {
@@ -552,7 +552,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=112';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=113';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
