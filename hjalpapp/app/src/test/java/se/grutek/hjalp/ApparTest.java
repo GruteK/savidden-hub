@@ -28,6 +28,13 @@ public class ApparTest {
         assertTrue(Appar.paket("").isEmpty());
     }
 
+    @Test public void baraEgnaKontonLases() {
+        StringBuilder b = new StringBuilder();
+        for (Appar.Konto k : Appar.konton("Users:\n\tUserInfo{0:Niklas:4c13} running\n\tUserInfo{10:Jessi: test:410} running\n\tUserInfo{11:Jobbprofil:1030} running\n"
+                + "\tUserInfo{12:Av:410}\n\tUserInfo{13:Gäst:414} running\n\tUserInfo{999:Dubblerade:4001010} running\n")) b.append(k.nr).append(k.namn).append(';');
+        assertEquals("10Jessi: test;", b.toString());
+    }
+
     @Test public void baraRiktigaPaketTasBort() throws Exception {
         assertEquals(2, Appar.kontrollera(j("['com.junk.cleaner','org.chromium.webapk.a5717a371c42c4a2b_v2']")).length);
         for (String fel : new String[] { "[]", "['a.b; reboot']", "['a.b','--user']", "['a']", "['se.ronnyhub.launcher']", "['se.grutek.hjalp']", "['a.b','se.grutek.launcher']" })

@@ -262,7 +262,7 @@ function feedAlerts_() {
     var nya = rapportLage_().nya || 0, appar = apparNya_();
     return activeAlerts_().map(function (a) {
       return { id: ids[a.id] || String(a.id || ''), level: levels[a.level] || 'info', text: String(a.msg || '').slice(0, 200), since: a.since || null };
-    }).concat(nya ? [{ id: 'ronny.rapport', level: 'info', text: 'Ronny har rapporterat ' + (nya > 1 ? nya + ' fel' : 'ett fel') + '. Se Fjärrhjälp i hubben.', since: null }] : []).concat(appar ? [{ id: 'ronny.appar', level: 'warn', text: (appar > 1 ? appar + ' appar' : 'En app') + ' att se över på Ronnys platta. Se Fjärrhjälp i hubben.', since: null }] : []).filter(function (a) { return a.text; }).sort(function (x, y) { return rank[x.level] - rank[y.level]; });
+    }).concat(nya ? [{ id: 'ronny.rapport', level: 'info', text: 'Ronny har rapporterat ' + (nya > 1 ? nya + ' fel' : 'ett fel') + '. Se Fjärrhjälp i hubben.', since: null }] : []).concat(appar ? [{ id: 'ronny.appar', level: 'warn', text: (appar > 1 ? appar + ' nya appar' : 'En ny app') + ' att se över. Se Fjärrhjälp i hubben.', since: null }] : []).filter(function (a) { return a.text; }).sort(function (x, y) { return rank[x.level] - rank[y.level]; });
   } catch (e) { return []; }
 }
 

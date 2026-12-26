@@ -14,6 +14,9 @@ import android.widget.TextView;
 
 /** Används bara vid installationen: koden till hubben, vad som är klart och knappen som godkänner ADB. */
 public class Skarm extends Activity {
+    /** Står öppet i appen, även i andra konton (Niklas och Jessi 2026-12-26). */
+    private static final String DELAS = "Det här delas med Niklas i familjens hubb: vilka appar som är tillagda i kontot, när och varifrån de kom och om de har känsliga rätter. "
+            + "Han kan ta bort en skadlig app härifrån. Inget om vad du gör i apparna delas.";
     private final Handler h = new Handler(Looper.getMainLooper());
     private TextView kod, lage, not;
     private Button adb;
@@ -26,6 +29,7 @@ public class Skarm extends Activity {
         text(l, "Fjärrhjälp", 28);
         if (Remsa.konto() != 0) {
             text(l, "Sköts från ägarens konto. Här visar appen bara remsan \"Niklas hjälper till\" när någon ser skärmen.", 18);
+            text(l, DELAS, 18);
             l.setBackgroundColor(Color.parseColor("#24405A"));
             setContentView(l);
             return;
@@ -38,6 +42,7 @@ public class Skarm extends Activity {
         adb.setOnClickListener(v -> godkann());
         l.addView(adb, new LinearLayout.LayoutParams(-2, -2));
         not = text(l, "", 16);
+        text(l, DELAS, 16);
         ScrollView s = new ScrollView(this);
         s.setBackgroundColor(Color.parseColor("#24405A"));
         s.addView(l);

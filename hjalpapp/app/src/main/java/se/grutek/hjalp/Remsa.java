@@ -17,6 +17,7 @@ import android.widget.TextView;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 
 /**
@@ -105,6 +106,11 @@ public class Remsa extends BroadcastReceiver {
     /** Bara ADB kan skicka hit (android.permission.DUMP i manifestet). */
     @Override public void onReceive(Context c, Intent i) {
         app = c.getApplicationContext();
+        if (i.getBooleanExtra("appar", false)) {
+            if (isOrderedBroadcast()) try { setResult(LISTA, Base64.getEncoder().encodeToString(Appar.lista(c).toString().getBytes("UTF-8")), null); }
+            catch (Exception e) { Log.w("Fjarrhjalp", "Applistan: " + e); }
+            return;
+        }
         int sek = Math.max(0, Math.min(600, i.getIntExtra("sek", 0)));
         long till = sek == 0 ? 0 : SystemClock.elapsedRealtime() + sek * 1000L;
         if (i.getBooleanExtra("dator", false)) {
@@ -133,7 +139,12 @@ public class Remsa extends BroadcastReceiver {
 
     static void bortHos(Lokal adb, int k) throws Exception { adb.kor(sandning(k, 0), 500, 10000); }
 
-    private static String sandning(int k, int sek) {
-        return "am broadcast --user " + k + " --include-stopped-packages --receiver-foreground -n " + BuildConfig.APPLICATION_ID + "/se.grutek.hjalp.Remsa --ei sek " + sek;
+    /** Svaret på frågan om kontots appar. */
+    static final int LISTA = 8;
+    static String listaHos(int k) { return till(k) + "--ez appar true"; }
+
+    private static String sandning(int k, int sek) { return till(k) + "--ei sek " + sek; }
+    private static String till(int k) {
+        return "am broadcast --user " + k + " --include-stopped-packages --receiver-foreground -n " + BuildConfig.APPLICATION_ID + "/se.grutek.hjalp.Remsa ";
     }
 }

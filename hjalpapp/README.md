@@ -21,7 +21,8 @@ på familjens egna enheter. Webbdelen är fliken **Mobilkontroll → Fjärrhjäl
 6. OxygenOS stänger appar i bakgrunden, även förgrundstjänster. Android startar tjänsten igen, och skulle det utebli gör larmet det inom sju minuter
    (`Hjalp.larm`) eller jobbet inom ungefär en kvart (`Livlina.java`). Undantaget från batterisparandet läggs in igen varje dygn via ADB. Tvångsstopp
    under Appinfo stänger däremot av allt tills någon öppnar appen.
-7. För enheter under Ronny skickas listan över tillagda appar när den ändrats (`Appar.java`).
+7. Listan över tillagda appar skickas när den ändrats. Finns appen även i ett annat konto på enheten läses den listan därifrån
+   via ADB var sjätte timme, aldrig från en jobbprofil. Borttagning gäller bara det valda kontot (`Appar.java`). Att listan delas står i appen.
 8. Är trådlös felsökning på utan att appen själv använder den visas en orange ring runt skärmen, som påminnelse om att stänga av. Styr någon
    enheten är ringen röd i stället (`Remsa.java`, `Ram.java`). Den orange syns bara i ägarens konto.
 9. Ronnys Hub kan stoppa nya appar när den är enhetsägare. `Appstopp.java` öppnar spärren under en installation och för Play Butik.

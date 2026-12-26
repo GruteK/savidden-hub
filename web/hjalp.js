@@ -9,7 +9,7 @@
   var RONNY = 'se.ronnyhub.launcher', GK = 'se.grutek.launcher', JAG = 'se.grutek.hjalp', GRUPPER = [['ronny', 'Ronny'], ['vara', 'Våra enheter']];
   var C = null, D = null, KOPIOR = null, RAPPORTER = null, APPAR = null, timer = null, synlig = false, upptagen = false;
   var privat = null, oppenTill = 0, kanal = null, lasTimer = null, vald = '', vackt = '', bild = null, svar = '', fraga = '', versioner = null, versionTid = 0, egen = null, korning = 0, sistaN = 0, jobb = null, jobbTimer = null, launchern = {}, visaFraga = false;
-  var apparD = '', apparOppen = false;
+  var apparD = '', apparOppen = {};
   var namnPa = {}, kommando = '', grupp = 'ronny', rapport = null, rapportBort = '', valda = {};
   /* Färdiga kommandon. Rensa cache tar bara bort mellanlagrade filer: inloggningar och inställningar ligger kvar (aldrig hel "pm clear"). */
   function starta(app) { return 'am force-stop ' + app + '; am start -W -a android.intent.action.MAIN -c android.intent.category.HOME'; }
@@ -156,7 +156,7 @@
     var n = sistaN = Math.max(Date.now(), sistaN + 1), min = minuter || 10, denna = ++korning;
     var p = JSON.stringify({ v: 1, e: e.id, n: n, t: n + min * 60000, typ: typ, a: a || {} });
     upptagen = true; svar = '';
-    jobb = { id: e.id, typ: typ, plats: typ === 'uppdatera' ? a.paket : typ === 'adb' ? 'felsok' : typ === 'taBort' ? 'appar' : 'skarm', steg: start ? 1 : 0, start: start || Date.now(), klar: false, ok: true, text: '' };
+    jobb = { id: e.id, typ: typ, plats: typ === 'uppdatera' ? a.paket : typ === 'adb' ? 'felsok' : typ === 'taBort' ? 'appar' + (a.konto || 0) : 'skarm', steg: start ? 1 : 0, start: start || Date.now(), klar: false, ok: true, text: '' };
     not(''); rita();
     crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privat, utf8(p)).then(function (s) { return C.api('hjalpAgare', { gor: 'skicka', id: e.id, p: p, s: b64(s) }); })
       .then(function () { if (denna !== korning) throw new Error('Avbrutet.'); jobb.steg = 1; rita(); return vanta(e, n, Date.now() + Math.min(min, 6) * 60000, denna); })
@@ -585,50 +585,62 @@
     return C.api('hjalpAgare', { gor: 'rapporter' }).then(ta);
   }
 
-  /* ---------- Apparna på Ronnys platta (Niklas 2026-12-26). Listan kommer från Fjärrhjälp 1.8, hubben märker nya. ---------- */
+  /* ---------- Apparna på enheten (Niklas 2026-12-26). Listan kommer från Fjärrhjälp 1.8, hubben märker nya på Ronnys. ---------- */
   var KALLA = { '': 'okänd källa', 'com.android.vending': 'Play Butik', 'com.android.shell': 'datorn', 'com.android.chrome': 'Chrome', 'com.google.android.packageinstaller': 'en nedladdad fil', 'com.android.packageinstaller': 'en nedladdad fil', 'com.heytap.market': 'OnePlus appbutik', 'se.ronnyhub.launcher': 'Ronnys Hub' };
   var RATT = { over: 'får visas ovanpå andra appar', admin: 'är enhetsadministratör', tillg: 'har tillgänglighetstjänst och kan läsa och styra skärmen', notis: 'läser notiser', inst: 'får installera andra appar' };
   /* Delar av Android som ligger som vanliga appar. De går inte att välja, men bara när de kommer från Play Butik: vem som helst kan ta ett liknande namn. */
   var ANDROID = /^com\.google\.android\.(webview(\.(beta|dev|canary))?|trichromelibrary(_\d+)?|verifier|safetycore|contactkeys|gms|gsf|tts|marvin\.talkback|inputmethod\.latin|permissioncontroller|packageinstaller)$/;
-  function apparRad(e, a, kan) {
-    var system = a.v === 'com.android.vending' && ANDROID.test(a.p);
+  /* valda: { konto: { paket: namn } }, konto 0 är ägarens. */
+  function apparRad(e, l, a, kan) {
+    var system = a.v === 'com.android.vending' && ANDROID.test(a.p), v = valda[l.konto] || {};
     var info = a.vara ? 'Vår egen app' : (system ? 'Hör till Android och går inte att ta bort härifrån. ' : '') + 'Kom ' + new Date(a.t).toLocaleDateString('sv-SE') + ' från ' + (/^org\.chromium\.webapk\./.test(a.p) ? 'webben, är en genväg till en sida' : KALLA[a.v] || a.v);
     var kryss = null;
-    if (!a.vara && !system && kan) { kryss = C.el('input'); kryss.type = 'checkbox'; kryss.checked = !!valda[a.p]; kryss.disabled = upptagen; kryss.setAttribute('aria-label', 'Välj ' + a.n); kryss.addEventListener('change', function () { if (kryss.checked) valda[a.p] = a.n; else delete valda[a.p]; fraga = ''; rita(); }); }
+    if (!a.vara && !system && kan) {
+      kryss = C.el('input'); kryss.type = 'checkbox'; kryss.checked = !!v[a.p]; kryss.disabled = upptagen; kryss.setAttribute('aria-label', 'Välj ' + a.n);
+      kryss.addEventListener('change', function () { if (kryss.checked) v[a.p] = a.n; else delete v[a.p]; valda[l.konto] = v; fraga = ''; rita(); });
+    }
     return nod('label', 'hj-app' + (a.ny ? ' ny' : ''), [kryss || C.el('span', 'hj-tomt'), nod('div', null, [C.el('strong', null, a.n || a.p), a.ny ? C.el('span', 'warn small', ' Ny') : null,
       C.el('div', 'muted small', info + '. ' + a.p), a.r.length && !a.vara ? C.el('div', 'warn small', 'Appen ' + a.r.map(function (r) { return RATT[r]; }).join(', ') + '.') : null])]);
   }
   function apparKalla(e, params) {
     params.id = e.id;
-    return C.api('hjalpAgare', params).then(function (s) { ta(s); if (synlig && vald === e.id) rita(); }).catch(function (x) { APPAR = { id: e.id, d: '', appar: [], borta: [], fel: x.message }; if (synlig) rita(); });
+    return C.api('hjalpAgare', params).then(function (s) { ta(s); if (synlig && vald === e.id) rita(); }).catch(function (x) { APPAR = { id: e.id, listor: [], fel: x.message }; if (synlig) rita(); });
   }
   function ritaAppar(e) {
-    if (!e || e.grupp !== 'ronny') { C.fill('hj-appar', []); return; }
-    var d = e.applista && e.applista.d || '', har = (e.lage && e.lage.appar || {})[JAG] || 0, delar = [];
+    if (!e || e.status !== 'godkand') { C.fill('hj-appar', []); return; }
+    var d = e.applista && e.applista.d || e.applista || '', har = (e.lage && e.lage.appar || {})[JAG] || 0, ut;
     if (d && (!APPAR || APPAR.id !== e.id || apparD !== d)) { apparD = d; apparKalla(e, { gor: 'appar' }); }
-    if (!d) delar.push(C.el('p', 'muted small', har < 8 ? 'Listan kräver Fjärrhjälp 1.8 på enheten.' : 'Listan kommer när enheten hör av sig nästa gång.'));
-    else if (!APPAR || APPAR.id !== e.id) delar.push(C.el('p', 'muted small', 'Hämtar…'));
-    else if (APPAR.fel) delar.push(C.el('p', 'bad small', APPAR.fel));
-    else {
-      var nya = APPAR.appar.filter(function (a) { return a.ny; }), gamla = APPAR.appar.filter(function (a) { return !a.ny; }), v = Object.keys(valda), kan = !!privat && !e.av;
-      if (nya.length) delar.push(nod('div', 'mk-sida', [C.el('span', 'warn small', nya.length === 1 ? 'En app är ny eller har fått en ny rätt.' : nya.length + ' appar är nya eller har fått en ny rätt.'),
-        knapp(nya.length === 1 ? 'Den är okej' : 'Alla är okej', null, function () { apparKalla(e, { gor: 'apparOk', paket: nya.map(function (a) { return a.p; }) }); })]));
-      delar = delar.concat(nya.map(function (a) { return apparRad(e, a, kan); }));
-      var mer = C.el('details', 'hj-fler'), rub = C.el('summary', 'small', 'Alla kända appar (' + gamla.length + ')'); mer.open = apparOppen; mer.addEventListener('toggle', function () { apparOppen = mer.open; });
-      mer.appendChild(rub); gamla.forEach(function (a) { mer.appendChild(apparRad(e, a, kan)); }); delar.push(mer);
-      if (v.length) {
-        var id = 'apparBort' + e.id;
-        delar.push(fraga === id
-          ? nod('div', 'mk-sida hj-fraga', [C.el('span', 'small', 'Ta bort ' + v.map(function (p) { return valda[p]; }).join(', ') + '? Det som finns sparat i ' + (v.length === 1 ? 'appen' : 'apparna') + ' försvinner och går inte att få tillbaka.'),
-            nod('div', 'adm-knappar', [knapp('Ja, ta bort', 'fara', function () { fraga = ''; valda = {}; bild = null; skicka(e, 'taBort', { paket: v }); }), knapp('Avbryt', null, function () { fraga = ''; rita(); })])])
-          : nod('div', 'adm-knappar hj-rad', [knapp('Ta bort ' + (v.length === 1 ? valda[v[0]] : v.length + ' appar') + '…', 'fara', function () { fraga = id; rita(); }), knapp('Avmarkera', null, function () { valda = {}; rita(); })]));
-      } else if (!kan && !e.av) delar.push(C.el('p', 'muted small', 'Lås upp med lösenfrasen för att kunna ta bort appar.'));
-      if (APPAR.borta.length) delar.push(C.el('p', 'muted small', 'Borttagna: ' + APPAR.borta.slice(0, 8).map(function (b) { return b.n + ' ' + new Date(b.tid).toLocaleDateString('sv-SE'); }).join(', ') + '.'));
-      delar.push(C.el('p', 'muted small', 'Listan kom ' + sedan(APPAR.tid) + '. Appar som följde med enheten visas inte.'));
-    }
-    delar.push(ritaForlopp(e, 'appar'));
-    C.fill('hj-appar', [del('Appar på enheten', delar)]);
+    if (!d) ut = C.el('p', 'muted small', har < 8 ? 'Listan kräver Fjärrhjälp 1.8 på enheten.' : 'Listan kommer när enheten hör av sig nästa gång.');
+    else if (!APPAR || APPAR.id !== e.id) ut = C.el('p', 'muted small', 'Hämtar…');
+    else if (APPAR.fel) ut = C.el('p', 'bad small', APPAR.fel);
+    if (ut) { C.fill('hj-appar', [del('Appar på enheten', [ut, ritaForlopp(e, 'appar0')])]); return; }
+    // Innan hubben har uppdaterat sig svarar den med en enda lista
+    C.fill('hj-appar', (APPAR.listor || [Object.assign({ konto: 0, vakta: true }, APPAR)]).map(function (l) { return ritaApplista(e, l, har); }));
   }
+  function ritaApplista(e, l, har) {
+    var delar = [], nya = l.appar.filter(function (a) { return a.ny; }), gamla = l.appar.filter(function (a) { return !a.ny; });
+    var valt = valda[l.konto] || {}, v = Object.keys(valt), kan = !!privat && !e.av && har >= 10, id = 'apparBort' + l.konto + e.id;
+    if (nya.length) delar.push(nod('div', 'mk-sida', [C.el('span', 'warn small', nya.length === 1 ? 'En app är ny eller har fått en ny rätt.' : nya.length + ' appar är nya eller har fått en ny rätt.'),
+      knapp(nya.length === 1 ? 'Den är okej' : 'Alla är okej', null, function () { apparKalla(e, { gor: 'apparOk', konto: l.konto, paket: nya.map(function (a) { return a.p; }) }); })]));
+    delar = delar.concat(nya.map(function (a) { return apparRad(e, l, a, kan); }));
+    var mer = C.el('details', 'hj-fler'); mer.open = !!apparOppen[l.konto]; mer.addEventListener('toggle', function () { apparOppen[l.konto] = mer.open; });
+    mer.appendChild(C.el('summary', 'small', (l.vakta ? 'Alla kända appar (' : 'Alla appar (') + gamla.length + ')')); gamla.forEach(function (a) { mer.appendChild(apparRad(e, l, a, kan)); }); delar.push(mer);
+    if (v.length) {
+      delar.push(fraga === id
+        ? nod('div', 'mk-sida hj-fraga', [C.el('span', 'small', 'Ta bort ' + v.map(function (p) { return valt[p]; }).join(', ') + (l.konto ? ' från kontot ' + kontoNamn(l) : '') + '? Det som finns sparat i ' + (v.length === 1 ? 'appen' : 'apparna') + ' försvinner och går inte att få tillbaka. Andra konton på enheten berörs inte.'),
+          nod('div', 'adm-knappar', [knapp('Ja, ta bort', 'fara', function () {
+            fraga = ''; valda = {}; bild = null; skicka(e, 'taBort', l.konto ? { paket: v, konto: l.konto, namn: v.map(function (p) { return valt[p]; }) } : { paket: v });
+          }), knapp('Avbryt', null, function () { fraga = ''; rita(); })])])
+        : nod('div', 'adm-knappar hj-rad', [knapp('Ta bort ' + (v.length === 1 ? valt[v[0]] : v.length + ' appar') + '…', 'fara', function () { fraga = id; rita(); }), knapp('Avmarkera', null, function () { delete valda[l.konto]; rita(); })]));
+    } else if (!kan && !e.av) delar.push(C.el('p', 'muted small', har < 10 ? 'Fjärrhjälp 1.10 behövs på enheten för att ta bort appar, så att andra konton på den inte berörs.' : 'Lås upp med lösenfrasen för att kunna ta bort appar.'));
+    if (l.borta.length) delar.push(C.el('p', 'muted small', 'Borttagna: ' + l.borta.slice(0, 8).map(function (b) { return b.n + ' ' + new Date(b.tid).toLocaleDateString('sv-SE'); }).join(', ') + '.'));
+    delar.push(C.el('p', 'muted small', 'Listan ändrades ' + sedan(l.tid) + '. Appar som följde med enheten visas inte.' + (l.konto ? ' Kontot läses var sjätte timme och efter en borttagning, när det är igång på enheten.' : '')));
+    if (!l.konto && APPAR.listor) delar.push(nod('div', 'mk-sida', [C.el('span', 'muted small', l.vakta ? 'Hubben säger till när en ny app dyker upp.' : 'Hubben säger inte till om nya appar här.'),
+      knapp(l.vakta ? 'Säg inte till' : 'Säg till om nya appar', null, function () { apparKalla(e, { gor: 'apparVakta', pa: !l.vakta }); })]));
+    delar.push(ritaForlopp(e, 'appar' + l.konto));
+    return del(l.konto ? 'Appar i kontot ' + kontoNamn(l) : 'Appar på enheten', delar);
+  }
+  function kontoNamn(l) { return l.namn || 'nummer ' + l.konto; }
   function ritaKopior() {
     var delar = [C.el('p', 'muted small', 'Quiz, meddelanden, bildspel och statistik kopieras varje natt. De 14 senaste sparas, och en per månad i ett år. Användare och launcherns inställningar ingår inte.'),
       nod('div', 'adm-knappar hj-rad', [knapp('Ta kopia nu', null, function () { gor({ gor: 'kopiera' }, 'Kopian är klar.'); })])];
@@ -648,7 +660,7 @@
 
   function rita() {
     if (!D) return;
-    $('hj-rapporter').hidden = $('hj-kopior').hidden = $('hj-appar').hidden = grupp !== 'ronny';   // bara Ronnys
+    $('hj-rapporter').hidden = $('hj-kopior').hidden = grupp !== 'ronny';   // bara Ronnys
     var delar = [], nyckel = ritaNyckel(), vantar = D.enheter.filter(function (e) { return e.status === 'vantar'; }), klara = godkanda(grupp);
     vantar.forEach(function (e) { delar.push(ritaNy(e)); });
     if (nyckel) delar.push(nyckel);

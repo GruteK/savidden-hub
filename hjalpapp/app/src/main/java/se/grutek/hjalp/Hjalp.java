@@ -24,6 +24,7 @@ import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.InputStream;
@@ -142,6 +143,7 @@ public class Hjalp extends Service {
         PowerManager.WakeLock vaken = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "hjalp:arbete");
         vaken.setReferenceCounted(false);
         JSONObject svar = egenUppdateringKlar(sp), rapport = null, applista = null;
+        JSONArray andra = null;
         long rapportTid = 0, apparTid = 0;
         int fel = 0;
         while (!slut) {
@@ -149,15 +151,16 @@ public class Hjalp extends Service {
             vaken.acquire(5 * 60000);
             larm(LIVLINA);   // stängs appen mitt i arbetet startar larmet den igen
             try {
-                JSONObject r = fraga(svar, rapport, applista);
+                JSONObject r = fraga(svar, rapport, applista, andra);
                 svar = rapport = applista = null;
+                andra = null;
                 fel = 0;
                 sp.edit().putString("status", r.optString("status")).putLong("kontakt", System.currentTimeMillis()).apply();
                 vanta = Math.max(3, Math.min(3600, r.optInt("nasta", 180))) * 1000L;
                 // Hubbens nyckel tas emot en enda gång. Den går inte att byta härifrån, bara genom att installera om appen.
                 if ("godkand".equals(r.optString("status")) && sp.getString("publik", "").isEmpty() && !r.optString("publik").isEmpty())
                     sp.edit().putString("publik", r.getString("publik")).commit();
-                if (r.has("p") && !sp.getString("publik", "").isEmpty()) { svar = utfor(r.getString("p"), r.getString("s"), sp); vanta = 0; apparTid = 0; }
+                if (r.has("p") && !sp.getString("publik", "").isEmpty()) { svar = utfor(r.getString("p"), r.getString("s"), sp); vanta = 0; apparTid = 0; if (r.getString("p").contains("\"taBort\"")) sp.edit().remove("andraTid").apply(); }
                 // Ronny har rapporterat ett fel: samla loggen som Rapport bestämmer. Hubben kan be om den men inte ändra vad som läses.
                 else if (!r.optString("rapport").isEmpty() && (rapportTid == 0 || SystemClock.elapsedRealtime() - rapportTid > RAPPORT_GLEST)) {
                     rapportTid = SystemClock.elapsedRealtime();
@@ -166,12 +169,13 @@ public class Hjalp extends Service {
                     vanta = 0;
                 }
                 else dagligKoll(sp);
-                // Hubben har en äldre lista över Ronnys appar än den som gäller. Frågas bara för hans enheter.
+                // Hubben har en äldre lista över apparna än den som gäller
                 if (vanta > 0 && r.has("applista") && (apparTid == 0 || SystemClock.elapsedRealtime() - apparTid > APPAR_GLEST)) {
                     apparTid = SystemClock.elapsedRealtime();
                     JSONObject l = Appar.lista(this);
                     if (!l.getString("d").equals(r.getString("applista"))) { applista = l; vanta = 0; }
                 }
+                if (vanta > 0 && r.has("andra") && (andra = andraKonton(sp, r.getJSONObject("andra"))) != null) vanta = 0;
             } catch (Exception e) {
                 Log.w(LOGG, "Hubben: " + e);
                 // Ett svar som inte gick fram skickas igen. Inget nät: fråga glesare efter hand.
@@ -269,9 +273,26 @@ public class Hjalp extends Service {
         adb.stang();
     }
 
+    /** Apparna i enhetens andra konton, där en skadlig app också kan hamna. Det kräver ADB, så det görs var sjätte timme, och en gång per dygn om enheten bara har ett konto. */
+    private JSONArray andraKonton(SharedPreferences sp, JSONObject har) {
+        long nu = System.currentTimeMillis(), glest = sp.getBoolean("andraFinns", false) ? DYGN / 4 : DYGN;
+        if (!Lokal.behorig(this) || !Lokal.wifi(this) || Math.abs(nu - sp.getLong("andraTid", 0)) < glest) return null;
+        JSONArray ut = new JSONArray();
+        try {
+            JSONArray l = Appar.andra(adb);
+            sp.edit().putLong("andraTid", nu).putBoolean("andraFinns", l != null).apply();
+            for (int i = 0; l != null && i < l.length(); i++) if (!l.getJSONObject(i).getString("d").equals(har.optString(l.getJSONObject(i).getString("konto")))) ut.put(l.getJSONObject(i));
+        } catch (Exception e) {
+            Log.w(LOGG, "Andra konton: " + e);
+            sp.edit().putLong("andraTid", nu - glest + 3600000L).apply();   // nytt försök om en timme
+        }
+        if (hjalpSenast == 0) adb.stang();
+        return ut.length() == 0 ? null : ut;
+    }
+
     /* ---------------- Hubben ---------------- */
 
-    private JSONObject fraga(JSONObject svar, JSONObject rapport, JSONObject applista) throws Exception {
+    private JSONObject fraga(JSONObject svar, JSONObject rapport, JSONObject applista, JSONArray andra) throws Exception {
         SharedPreferences sp = Plats.sp(this);
         BatteryManager b = getSystemService(BatteryManager.class);
         JSONObject appar = new JSONObject();
@@ -287,6 +308,7 @@ public class Hjalp extends Service {
         if (svar != null) q.put("svar", svar);
         if (rapport != null) q.put("rapport", rapport);
         if (applista != null) q.put("applista", applista);
+        if (andra != null) q.put("andra", andra);
         HttpURLConnection c = (HttpURLConnection) new URL(Plats.HUBB).openConnection();
         c.setConnectTimeout(20000);
         c.setReadTimeout(60000);
