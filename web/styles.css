@@ -1249,13 +1249,43 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-cell::after { content: ""; position: absolute; right: -3px; top: 2.5px; width: 1.5px; height: 4px; background: currentColor; border-radius: 0 1px 1px 0; }
 .mk-cell span { display: block; height: 100%; background: currentColor; border-radius: 1px; }
 .mk-cell .halv { background: var(--warn); } .mk-cell .lag { background: var(--bad); }
-@media (max-width: 640px) {
+/* Korten i Mobilkontroll rättar sig efter sin egen bredd, inte skärmens: i en stapel är de smala även på en dator (Niklas 2026-12-26) */
+[data-view="launcher"] .kort-inne { container: mk-kort / inline-size; }
+#mk-not:empty { margin: 0; } #launcher-note:empty { display: none; }
+.mk-bygg { display: flex; flex-wrap: wrap; gap: 6px; }
+@container mk-kort (max-width: 600px) {
   .mk-telefon { flex-wrap: wrap; }
   .mk-telefon .mk-data { flex: 1 1 100%; grid-template-columns: repeat(4, auto); justify-content: space-between; margin-right: -24px; gap: 8px; white-space: nowrap; }
   .mk-telefon::after { top: 52px; }
   .mk-enhetsrad .mk-telefon { padding-right: 34px; }
   .mk-enhetsrad .mk-vem { padding-right: 72px; }
   .mk-adb { top: 28px; transform: none; }
+  /* Bygge och backend: en rad per uppgift med värdet till höger, och knapparna delar på bredden */
+  .mk-bygg, #mk-backend .adm-knappar { width: 100%; gap: 8px; }
+  .mk-bygg .knapp, #mk-backend .knapp { flex: 1 1 0; justify-content: center; text-align: center; }
+  #mk-backend .adm-knappar > span { flex: 1 1 100%; }
+  #launcher-cards { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  #launcher-cards .card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 16px; align-items: center; padding: 11px 0; border-left: 0; border-bottom: 1px solid var(--kant); }
+  #launcher-cards .value { grid-column: 2; grid-row: 1 / span 2; margin: 0; font-size: 1.15em; text-align: right; overflow-wrap: anywhere; }
+  #launcher-cards .label:nth-last-child(2) { grid-row: 1 / span 2; }
+  #launcher-cards .sub { margin: 0; }
+  /* Versioner: bygget överst, datum och enheter under, knappen till höger */
+  #mk-versioner .adm-inst label { flex: 1 1 100%; }
+  #mk-versioner .adm-inst .adm-knappar { width: 100%; } #mk-versioner .adm-inst select { flex: 1 1 0; min-width: 0; }
+  #mk-versioner :is(table, tbody) { display: block; }
+  #mk-versioner tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--meny-kant); }
+  #mk-versioner tr:first-child, #mk-versioner .mk-ingen { display: none; }
+  #mk-versioner td { padding: 0; border: 0; text-align: left; }
+  #mk-versioner td:nth-child(1) { grid-area: 1 / 1 / 2 / 3; color: var(--stark); font-weight: 600; }
+  #mk-versioner td:nth-child(2) { grid-area: 2 / 1; color: var(--dov); font-weight: 400; font-size: 12px; }
+  #mk-versioner td:nth-child(3) { grid-area: 2 / 2; white-space: normal; font-size: 12px; }
+  #mk-versioner td:nth-child(4) { grid-area: 1 / 3 / 3 / 4; }
+}
+@container mk-kort (max-width: 400px) {
+  .mk-sida .adm-knappar { justify-content: flex-start; }
+  :is(.mk-ny, .mk-kopia) > .adm-knappar { width: 100%; }
+  :is(.mk-ny, .mk-kopia) > .adm-knappar input { flex: 1 1 100%; }
+  :is(.mk-ny, .mk-kopia) > .adm-knappar :is(select, .prim) { flex: 1 1 0; min-width: 0; justify-content: center; }
 }
 .mk-kopior { padding: 0 0 8px 14px; }
 .mk-kopior .mk-kopia:last-child { border-bottom: 0; }
@@ -1291,8 +1321,6 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-ram { display: block; width: 100%; height: 800px; margin-bottom: -70px; border: 0; background: transparent; color-scheme: dark; }
 .mk-ram[hidden] { display: none; }
 .mk-ram.platta { height: 560px; margin-bottom: 0; }
-html[data-mode="mobile"] #mk-versioner th:nth-child(2), html[data-mode="mobile"] #mk-versioner td:nth-child(2) { display: none; }
-html[data-mode="mobile"] #mk-versioner td:nth-child(3) { white-space: normal; }
 
 /* Högersidan i menyn (Avdelning och prickarna) har samma mått på alla sidor, oavsett hur många flikar sidan har (Niklas 2026-12-25).
    Samma mått finns i gk-admins design.css (.hoger). Ändras den ena, ändra den andra. */
