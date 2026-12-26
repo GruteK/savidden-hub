@@ -86,3 +86,18 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
   inställningar. Enheten hämtar begäran själv, den gäller en gång och högst en timme, och bara datorer som är godkända på
   enheten kan ansluta. Den som har `LAUNCHER_BUILD_KEY` kan också begära den. Ta tillbaka: `adb shell pm revoke`.
 - Förhandsvisningen körs i en ram med `sandbox="allow-scripts"` utan egen adress, så den når inte inloggningen.
+
+## Fjärrhjälp (2026-12-26)
+
+- Appen `hjalpapp/` har full ADB-rätt på enheten den ligger på. Därför är hubben bara en brevlåda: varje uppdrag signeras i ägarens
+  webbläsare (ECDSA P-256) och kontrolleras av appen. Signeringsnyckeln ligger i `HJALP_NYCKEL`, krypterad med ägarens lösenfras
+  (PBKDF2 600 000 varv, AES-GCM). Den som kommer åt hubben eller Google-kontot kan alltså inte styra en enhet utan lösenfrasen.
+- Undantaget är webbkoden: den som kan ändra `web/` kan fånga lösenfrasen när den skrivs in. Skrivrätten till repot ska bara ha ägaren.
+- Ett uppdrag gäller en enhet, har ett löpnummer som måste öka och en sluttid. Appen tar emot hubbens publika nyckel en enda gång,
+  och samma avtryck ska synas i hubben och på enheten.
+- Text till enheten, till exempel ett lösenord, krypteras i webbläsaren med enhetens egen nyckel (RSA-OAEP). Skärmbilder ligger i
+  cachen i 15 minuter och text i en timme. Loggen får bara uppdragets sort.
+- `fjarrhjalp` är öppen utan nyckel men lämnar inget ut förrän ägaren godkänt koden. Bara hemlighetens SHA-256 sparas.
+- Appar uppdateras bara om paketet finns i en fast lista, kontrollsumman i det signerade uppdraget stämmer och signaturen är
+  samma som på den installerade appen.
+- Återställning av Ronnys data skriver i Ronnyhubs kalkylark. Bara ägaren, med bekräftelse, och nuläget kopieras först.

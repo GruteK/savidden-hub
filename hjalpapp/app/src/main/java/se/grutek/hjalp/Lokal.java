@@ -1,0 +1,121 @@
+package se.grutek.hjalp;
+
+import android.content.ContentResolver;
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.nsd.NsdManager;
+import android.net.nsd.NsdServiceInfo;
+import android.provider.Settings;
+
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Förbindelsen till plattans egen adbd. Trådlös felsökning slås på när ett uppdrag behöver den och av igen efteråt,
+ * om det var appen som slog på den. Allt anropas från en enda tråd (Hjalp).
+ */
+final class Lokal {
+    private final Context c;
+    private Adb adb;
+    private boolean viSlogPa;
+    long anvand;
+
+    Lokal(Context c) { this.c = c; }
+
+    static boolean behorig(Context c) { return c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED; }
+
+    static boolean wifi(Context c) {
+        ConnectivityManager m = c.getSystemService(ConnectivityManager.class);
+        for (Network n : m.getAllNetworks()) {
+            NetworkCapabilities k = m.getNetworkCapabilities(n);
+            if (k != null && k.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return true;
+        }
+        return false;
+    }
+
+    Adb.Svar kor(String kommando, int maxByte, int tidMs) throws Exception {
+        anvand = System.currentTimeMillis();
+        boolean ny = adb == null;
+        if (ny) adb = anslut();
+        try {
+            return adb.kor(kommando, maxByte, tidMs);
+        } catch (IOException e) {
+            stangAdb();
+            // En gammal förbindelse kan ha dött med wifi. En ny har just svarat, så då är det kommandot som är felet.
+            if (ny || e instanceof Adb.ForLang || e instanceof Adb.Startat) throw e;
+            adb = anslut();
+            return adb.kor(kommando, maxByte, tidMs);
+        } finally { anvand = System.currentTimeMillis(); }
+    }
+
+    private Adb anslut() throws Exception {
+        if (!behorig(c)) throw new IOException("Behörigheten saknas (pm grant … WRITE_SECURE_SETTINGS)");
+        if (!wifi(c)) throw new IOException("Enheten har inget wifi, och utan det tillåter Android inte ADB");
+        ContentResolver r = c.getContentResolver();
+        Settings.Global.putInt(r, "development_settings_enabled", 1);
+        Settings.Global.putLong(r, "adb_allowed_connection_time", 0);   // annars glöms godkännandet efter sju dagar
+        if (Settings.Global.getInt(r, "adb_wifi_enabled", 0) != 1) {
+            Settings.Global.putInt(r, "adb_wifi_enabled", 1);
+            viSlogPa = true;
+        }
+        Exception sist = null;
+        BlockingQueue<Integer> portar = new LinkedBlockingQueue<>();
+        NsdManager nsd = c.getSystemService(NsdManager.class);
+        NsdManager.DiscoveryListener l = lyssnare(nsd, portar);
+        nsd.discoverServices("_adb-tls-connect._tcp", NsdManager.PROTOCOL_DNS_SD, l);
+        try {
+            long slut = System.currentTimeMillis() + 25000;
+            while (System.currentTimeMillis() < slut) {
+                Integer p = portar.poll(1, TimeUnit.SECONDS);
+                if (p == null) continue;
+                try { return new Adb(p, Nyckel.las(c), 5000); } catch (Exception e) { sist = e; }
+            }
+        } finally { try { nsd.stopServiceDiscovery(l); } catch (Exception ignored) { } }
+        if (Settings.Global.getInt(r, "adb_wifi_enabled", 0) != 1)
+            throw new IOException("Android stängde av trådlös felsökning. Wifi-nätet behöver godkännas en gång på skärmen");
+        if (sist instanceof javax.net.ssl.SSLException) throw new IOException("Appens nyckel är inte godkänd. Öppna appen och godkänn ADB igen");
+        throw new IOException(sist == null ? "Hittar inte plattans ADB" : "ADB svarar inte: " + sist.getMessage());
+    }
+
+    private static NsdManager.DiscoveryListener lyssnare(NsdManager nsd, BlockingQueue<Integer> portar) {
+        return new NsdManager.DiscoveryListener() {
+            public void onStartDiscoveryFailed(String t, int k) { }
+            public void onStopDiscoveryFailed(String t, int k) { }
+            public void onDiscoveryStarted(String t) { }
+            public void onDiscoveryStopped(String t) { }
+            public void onServiceLost(NsdServiceInfo s) { }
+            @SuppressWarnings("deprecation")
+            public void onServiceFound(NsdServiceInfo s) { losUpp(s, 3); }
+            @SuppressWarnings("deprecation")
+            void losUpp(NsdServiceInfo s, int kvar) {
+                nsd.resolveService(s, new NsdManager.ResolveListener() {
+                    // Androids uppslag klarar bara en i taget, och hemma svarar flera enheter
+                    public void onResolveFailed(NsdServiceInfo i, int kod) {
+                        if (kvar > 0) new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> losUpp(s, kvar - 1), 400);
+                    }
+                    public void onServiceResolved(NsdServiceInfo i) { if (egen(i.getHost())) portar.add(i.getPort()); }
+                });
+            }
+        };
+    }
+
+    /** Bara den här enhetens egen adbd, aldrig en granne på samma wifi. */
+    private static boolean egen(InetAddress a) {
+        try { return a != null && NetworkInterface.getByInetAddress(a) != null; } catch (Exception e) { return false; }
+    }
+
+    private void stangAdb() { if (adb != null) adb.close(); adb = null; }
+
+    void stang() {
+        stangAdb();
+        if (!viSlogPa) return;
+        viSlogPa = false;
+        try { Settings.Global.putInt(c.getContentResolver(), "adb_wifi_enabled", 0); } catch (Exception ignored) { }
+    }
+}

@@ -48,6 +48,7 @@ function jobImport() {
     importPrices_();
     return h + ' timmar, ' + d + ' dagar';
   });
+  try { ronnyNattkopia_(); } catch (e) { logJob_('ronnykopia', 'FEL', e.message); }
 }
 
 function jobRefreshNow() {

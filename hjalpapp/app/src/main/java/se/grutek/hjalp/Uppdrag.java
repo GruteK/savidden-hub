@@ -1,0 +1,189 @@
+package se.grutek.hjalp;
+
+import android.content.ClipData;
+import android.content.ClipDescription;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.os.PersistableBundle;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.MessageDigest;
+import java.security.spec.MGF1ParameterSpec;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import javax.crypto.Cipher;
+import javax.crypto.spec.OAEPParameterSpec;
+import javax.crypto.spec.PSource;
+
+/** Utför ett kontrollerat uppdrag. Texten eller bilden som kommer tillbaka är svaret till hubben. */
+final class Uppdrag {
+    /** Apparna som får uppdateras. En APK måste dessutom ha samma signatur som den som redan är installerad. */
+    static final List<String> APPAR = Arrays.asList("se.ronnyhub.launcher", "se.grutek.launcher", "se.grutek.hjalp");
+    private static final int MAX_TEXT = 200_000, MAX_APK = 60 * 1024 * 1024;
+
+    static final class Svar {
+        boolean ok = true;
+        String text = "", bild;
+        int b, h;
+        /** Svaret kommer först när den nya versionen har startat (egen uppdatering). */
+        boolean senare;
+    }
+
+    private final Context c;
+    private final Lokal adb;
+
+    Uppdrag(Context c, Lokal adb) { this.c = c; this.adb = adb; }
+
+    Svar kor(Brev u) throws Exception {
+        switch (u.typ) {
+            case "adb": return text(adb.kor(u.a.getString("cmd"), MAX_TEXT, Math.max(1, Math.min(120, u.a.optInt("sek", 30))) * 1000));
+            case "skarm": return skarm();
+            case "tryck": return ror("input swipe " + tal(u.a, "x") + " " + tal(u.a, "y") + " " + tal(u.a, "x") + " " + tal(u.a, "y") + " " + (u.a.optBoolean("lang") ? 900 : 60));
+            case "svep": return ror("input swipe " + tal(u.a, "x") + " " + tal(u.a, "y") + " " + tal(u.a, "x2") + " " + tal(u.a, "y2") + " 350");
+            case "knapp": return ror("input keyevent " + tal(u.a, "k"));
+            case "text": return skriv(u.a);
+            case "uppdatera": return uppdatera(u);
+            default: throw new IOException("Okänt uppdrag, uppdatera hjälpappen");
+        }
+    }
+
+    private static int tal(JSONObject a, String k) throws Exception {
+        int v = a.getInt(k);
+        if (v < 0 || v > 10000) throw new IOException("Fel värde");
+        return v;
+    }
+
+    private static Svar text(Adb.Svar r) {
+        Svar s = new Svar();
+        s.ok = r.kod == 0;
+        s.text = (new String(r.ut) + new String(r.fel)).trim() + (r.avkortat ? "\n… (avkortat)" : "") + (r.kod == 0 ? "" : "\n[felkod " + r.kod + "]");
+        return s;
+    }
+
+    /** Kör något på skärmen och svara med hur det ser ut efteråt. */
+    private Svar ror(String cmd) throws Exception {
+        Adb.Svar r = adb.kor(cmd, 2000, 20000);
+        if (r.kod != 0) return text(r);
+        Thread.sleep(900);
+        return skarm();
+    }
+
+    private Svar skarm() throws Exception {
+        Adb.Svar r = adb.kor("screencap -p", 30_000_000, 30000);
+        Bitmap b = BitmapFactory.decodeByteArray(r.ut, 0, r.ut.length);
+        if (b == null) throw new IOException("Skärmen gick inte att läsa: " + new String(r.fel).trim());
+        Svar s = new Svar();
+        s.b = b.getWidth(); s.h = b.getHeight();
+        float skala = Math.min(1f, 1280f / Math.max(s.b, s.h));
+        Bitmap liten = skala == 1f ? b : Bitmap.createScaledBitmap(b, Math.round(s.b * skala), Math.round(s.h * skala), true);
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        for (int kval = 70; ; kval -= 15) {
+            o.reset();
+            liten.compress(Bitmap.CompressFormat.JPEG, kval, o);
+            if (o.size() < 250_000 || kval <= 25) break;
+        }
+        s.bild = Base64.getEncoder().encodeToString(o.toByteArray());
+        return s;
+    }
+
+    /* ---- Text: krypterad i webbläsaren med enhetens publika nyckel, så att varken hubben eller loggen ser den ---- */
+    private Svar skriv(JSONObject a) throws Exception {
+        Cipher k = Cipher.getInstance("RSA/ECB/OAEPPadding");
+        k.init(Cipher.DECRYPT_MODE, Nyckel.las(c).privat, new OAEPParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, PSource.PSpecified.DEFAULT));
+        String t = new String(k.doFinal(Base64.getDecoder().decode(a.getString("c"))), "UTF-8");
+        if (t.matches("[\\x20-\\x7e]+")) {
+            // "input text" läser %s som mellanslag, så texten delas där
+            for (String del : t.split("(?<=%)(?=s)")) {
+                Adb.Svar r = adb.kor("input text '" + del.replace("'", "'\\''").replace(" ", "%s") + "'", 0, 20000);
+                if (r.kod != 0) throw new IOException("Texten gick inte att skriva");
+            }
+        } else {
+            // å, ä och ö klarar "input text" inte: klistra in i stället och töm urklippet direkt
+            ClipboardManager m = c.getSystemService(ClipboardManager.class);
+            ClipData d = ClipData.newPlainText("", t);
+            PersistableBundle x = new PersistableBundle();
+            x.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
+            d.getDescription().setExtras(x);
+            m.setPrimaryClip(d);
+            try { adb.kor("input keyevent 279", 0, 20000); Thread.sleep(500); } finally { m.clearPrimaryClip(); }
+        }
+        Thread.sleep(600);
+        return skarm();
+    }
+
+    /* ---- Uppdatera en app ---- */
+    private Svar uppdatera(Brev u) throws Exception {
+        String paket = u.a.getString("paket"), url = u.a.getString("url"), summa = u.a.getString("sha256");
+        if (!APPAR.contains(paket)) throw new IOException("Appen får inte uppdateras härifrån");
+        if (!url.startsWith("https://")) throw new IOException("Fel adress");
+        File f = new File(c.getExternalFilesDir(null), "ny.apk");
+        try {
+            hamta(url, summa, f);
+            PackageManager pm = c.getPackageManager();
+            PackageInfo ny = pm.getPackageArchiveInfo(f.getPath(), PackageManager.GET_SIGNING_CERTIFICATES), har;
+            if (ny == null || !paket.equals(ny.packageName)) throw new IOException("Filen är inte " + paket);
+            try { har = pm.getPackageInfo(paket, PackageManager.GET_SIGNING_CERTIFICATES); }
+            catch (PackageManager.NameNotFoundException e) { throw new IOException("Appen är inte installerad på enheten"); }
+            if (!signatur(ny).equals(signatur(har))) throw new IOException("Filen är inte signerad med vår nyckel");
+            long fran = har.getLongVersionCode(), till = ny.getLongVersionCode();
+            Svar s = new Svar();
+            if (till == fran && !u.a.optBoolean("om")) { s.text = "Har redan version " + ny.versionName; return s; }
+            // cat … | : installationen läser filen som shell, och systemet behöver inte komma åt appens mapp
+            String cmd = "cat '" + f.getPath() + "' | pm install -r --user " + android.os.Process.myUid() / 100000 + " " + (till < fran ? "-d " : "") + "-S " + f.length();
+            if (paket.equals(c.getPackageName())) {
+                Plats.sp(c).edit().putLong("nyN", u.n).putLong("nyKod", till).commit();
+                // Appen dör när den byts ut, så installationen måste leva utan förbindelsen
+                adb.kor("cp '" + f.getPath() + "' /data/local/tmp/hjalp-ny.apk && (nohup sh -c 'sleep 2; pm install -r /data/local/tmp/hjalp-ny.apk; rm -f /data/local/tmp/hjalp-ny.apk' >/dev/null 2>&1 &)", 2000, 30000);
+                s.senare = true;
+                return s;
+            }
+            Adb.Svar r = adb.kor(cmd, 4000, 120000);
+            long nu = pm.getPackageInfo(paket, 0).getLongVersionCode();
+            s.ok = nu == till;
+            s.text = s.ok ? "Bytte version " + fran + " till " + till : "Version " + nu + " är kvar. " + (new String(r.ut) + new String(r.fel)).trim();
+            return s;
+        } finally { f.delete(); }
+    }
+
+    private static Set<String> signatur(PackageInfo p) throws Exception {
+        Set<String> s = new HashSet<>();
+        if (p.signingInfo == null) throw new IOException("Signaturen gick inte att läsa");
+        for (Signature x : p.signingInfo.getApkContentsSigners()) s.add(Plats.hex(MessageDigest.getInstance("SHA-256").digest(x.toByteArray())));
+        if (s.isEmpty()) throw new IOException("Signaturen gick inte att läsa");
+        return s;
+    }
+
+    private static void hamta(String url, String summa, File f) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        h.setConnectTimeout(20000);
+        h.setReadTimeout(30000);
+        MessageDigest d = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = h.getInputStream(); FileOutputStream ut = new FileOutputStream(f)) {
+            byte[] b = new byte[65536];
+            long n = 0;
+            for (int l; (l = in.read(b)) > 0; ) {
+                if ((n += l) > MAX_APK) throw new IOException("Filen är för stor");
+                d.update(b, 0, l);
+                ut.write(b, 0, l);
+            }
+        } finally { h.disconnect(); }
+        if (!Plats.hex(d.digest()).equalsIgnoreCase(summa)) throw new IOException("Filen är inte den du valde (fel kontrollsumma)");
+    }
+}
