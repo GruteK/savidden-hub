@@ -102,6 +102,12 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
   cachen i 15 minuter och text i en timme. Loggen får bara uppdragets sort.
 - Av/på per enhet (`hjalpAgare` gor=av) sitter i hubben, inte på enheten: avstängd töms kön, nya uppdrag nekas och enheten frågar var 15:e minut. Att slå på kräver bara ägarens inloggning, men uppdragen kräver fortfarande lösenfrasen.
 - Ingen skärmbild utan att det syns på enheten: remsan och en röd ring visas i kontot som används. Är det ett annat konto än ägarens (Jessis på plattan) läggs appen till där via ADB och visar bara remsan. Går det inte avbryts uppdraget. Mottagaren kräver behörigheten DUMP, som vanliga appar inte kan få.
+- Undantaget från signeringen är felloggen när Ronny tryckt på Rapportera fel (`backend/Felrapport.js`). Hubben skickar då bara rapportens id,
+  och appen kör en samling som är inbyggd i den (`Rapport.java`): enhetens läge, våra tre appars varningar och krascher och namnen på appar som
+  lagts till den senaste månaden. Andra appars loggar läses inte. Adressernas frågedel, e-post och långa koder tas bort innan loggen skickas.
+  Den som kommer åt hubben kan alltså be om den loggen, men inte om något annat. Högst var tredje minut, och inte alls när enheten är avstängd i hubben.
+- Rapporterna (vad Ronny skrev, felkoder och logg) ligger i `data/ronny-rapporter.json` i Drive, högst 30 stycken, tills ägaren tar bort dem.
+- `ronnyrapport` är öppen utan nyckel: den får bara hubben att läsa fliken Felrapporter i Ronnyhubs ark. Högst 30 gånger i timmen.
 - `fjarrhjalp` är öppen utan nyckel men lämnar inget ut förrän ägaren godkänt koden. Bara hemlighetens SHA-256 sparas.
 - Appar uppdateras bara om paketet finns i en fast lista, kontrollsumman i det signerade uppdraget stämmer och signaturen är
   samma som på den installerade appen.

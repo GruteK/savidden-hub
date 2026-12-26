@@ -60,7 +60,7 @@ public class Remsa extends BroadcastReceiver {
         v.setTextColor(Color.WHITE);
         v.setTextSize(16);
         v.setPadding(48, 10, 48, 10);
-        v.setBackgroundColor(Color.parseColor("#CC24405A"));
+        v.setBackgroundColor(Color.parseColor("#24405A"));
         fonster = app.getSystemService(WindowManager.class);
         try {
             fonster.addView(v, fonster(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));

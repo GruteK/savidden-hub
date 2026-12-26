@@ -37,7 +37,7 @@ function feedFiltrera_(out, delar) {
     ut.nedis = n;
   }
   if (out.cards) ut.cards = out.cards.filter(function (c) { return har({ 'hub.price': 'el', 'hub.farm': 'el', 'hub.victron': 'sol' }[c.id]); });
-  ut.alerts = (out.alerts || []).filter(function (a) { return /^victron\./.test(a.id) && har('sol'); });
+  ut.alerts = (out.alerts || []).filter(function (a) { return /^victron\./.test(a.id) && har('sol') || a.id === 'ronny.rapport' && har('ronny'); });
   ut.errors = {};
   Object.keys(out.errors || {}).forEach(function (k) { if (k === 'nedis' ? har('hemmet') || har('kameror') : har(FEED_DEL_[k])) ut.errors[k] = out.errors[k]; });
   return ut;
@@ -259,9 +259,10 @@ function feedAlerts_() {
   var levels = { kritiskt: 'bad', varning: 'warn' };
   var rank = { bad: 0, warn: 1, info: 2 };
   try {
+    var nya = rapportLage_().nya || 0;
     return activeAlerts_().map(function (a) {
       return { id: ids[a.id] || String(a.id || ''), level: levels[a.level] || 'info', text: String(a.msg || '').slice(0, 200), since: a.since || null };
-    }).filter(function (a) { return a.text; }).sort(function (x, y) { return rank[x.level] - rank[y.level]; });
+    }).concat(nya ? [{ id: 'ronny.rapport', level: 'info', text: 'Ronny har rapporterat ' + (nya > 1 ? nya + ' fel' : 'ett fel') + '. Se Fjärrhjälp i hubben.', since: null }] : []).filter(function (a) { return a.text; }).sort(function (x, y) { return rank[x.level] - rank[y.level]; });
   } catch (e) { return []; }
 }
 
