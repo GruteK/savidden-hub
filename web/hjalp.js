@@ -588,10 +588,13 @@
   /* ---------- Apparna på Ronnys platta (Niklas 2026-12-26). Listan kommer från Fjärrhjälp 1.8, hubben märker nya. ---------- */
   var KALLA = { '': 'okänd källa', 'com.android.vending': 'Play Butik', 'com.android.shell': 'datorn', 'com.android.chrome': 'Chrome', 'com.google.android.packageinstaller': 'en nedladdad fil', 'com.android.packageinstaller': 'en nedladdad fil', 'com.heytap.market': 'OnePlus appbutik', 'se.ronnyhub.launcher': 'Ronnys Hub' };
   var RATT = { over: 'får visas ovanpå andra appar', admin: 'är enhetsadministratör', tillg: 'har tillgänglighetstjänst och kan läsa och styra skärmen', notis: 'läser notiser', inst: 'får installera andra appar' };
+  /* Delar av Android som ligger som vanliga appar. De går inte att välja, men bara när de kommer från Play Butik: vem som helst kan ta ett liknande namn. */
+  var ANDROID = /^com\.google\.android\.(webview(\.(beta|dev|canary))?|trichromelibrary(_\d+)?|verifier|safetycore|contactkeys|gms|gsf|tts|marvin\.talkback|inputmethod\.latin|permissioncontroller|packageinstaller)$/;
   function apparRad(e, a, kan) {
-    var info = a.vara ? 'Vår egen app' : 'Kom ' + new Date(a.t).toLocaleDateString('sv-SE') + ' från ' + (/^org\.chromium\.webapk\./.test(a.p) ? 'webben, är en genväg till en sida' : KALLA[a.v] || a.v);
+    var system = a.v === 'com.android.vending' && ANDROID.test(a.p);
+    var info = a.vara ? 'Vår egen app' : (system ? 'Hör till Android och går inte att ta bort härifrån. ' : '') + 'Kom ' + new Date(a.t).toLocaleDateString('sv-SE') + ' från ' + (/^org\.chromium\.webapk\./.test(a.p) ? 'webben, är en genväg till en sida' : KALLA[a.v] || a.v);
     var kryss = null;
-    if (!a.vara && kan) { kryss = C.el('input'); kryss.type = 'checkbox'; kryss.checked = !!valda[a.p]; kryss.disabled = upptagen; kryss.setAttribute('aria-label', 'Välj ' + a.n); kryss.addEventListener('change', function () { if (kryss.checked) valda[a.p] = a.n; else delete valda[a.p]; fraga = ''; rita(); }); }
+    if (!a.vara && !system && kan) { kryss = C.el('input'); kryss.type = 'checkbox'; kryss.checked = !!valda[a.p]; kryss.disabled = upptagen; kryss.setAttribute('aria-label', 'Välj ' + a.n); kryss.addEventListener('change', function () { if (kryss.checked) valda[a.p] = a.n; else delete valda[a.p]; fraga = ''; rita(); }); }
     return nod('label', 'hj-app' + (a.ny ? ' ny' : ''), [kryss || C.el('span', 'hj-tomt'), nod('div', null, [C.el('strong', null, a.n || a.p), a.ny ? C.el('span', 'warn small', ' Ny') : null,
       C.el('div', 'muted small', info + '. ' + a.p), a.r.length && !a.vara ? C.el('div', 'warn small', 'Appen ' + a.r.map(function (r) { return RATT[r]; }).join(', ') + '.') : null])]);
   }

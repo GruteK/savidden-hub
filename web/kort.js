@@ -193,6 +193,8 @@
     v.fot = fot;
     dra(v);
     new ResizeObserver(function () { if (!v.drar) layout(vy); }).observe(rot);
+    // En lista som fälls ut eller ihop (details) ändrar bara ett attribut, det ser inte bevakningen nedan. Händelsen bubblar inte.
+    rot.addEventListener('toggle', function () { if (!v.drar) layout(vy); }, true);
     // Innehåll som ritas om (tabeller, listor) ändrar höjden på kort som följer innehållet
     var vantar = false;
     new MutationObserver(function () {
