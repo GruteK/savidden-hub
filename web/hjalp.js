@@ -317,6 +317,14 @@
 
   function namnet(e) { return e.namn || e.modell; }
   function byt() { jobb = null; bild = null; svar = ''; fraga = ''; kommando = ''; valda = {}; }
+  function valjEnhet(g, id) { if (upptagen) return; grupp = g; vald = id; byt(); not(''); rita(); }
+  /* Mushjulet över enhetsvalet går till nästa eller föregående enhet, runt utan slut (Niklas 2026-12-26). */
+  function allaEnheter() { return GRUPPER.reduce(function (l, g) { return l.concat(godkanda(g[0]).map(function (e) { return { g: g[0], id: e.id }; })); }, []); }
+  if (window.HubStapel) window.HubStapel.hjul($('hj-val'), function (at) {
+    var l = allaEnheter(), i = l.findIndex(function (x) { return x.g === grupp && x.id === vald; });
+    var ny = l[i < 0 ? 0 : (i + at + l.length) % l.length];
+    valjEnhet(ny.g, ny.id);
+  }, function () { return synlig && !upptagen && D && allaEnheter().length > 1; });
   /* Enheten väljs överst på sidan, bredvid Översikt och Fjärrhjälp (Niklas 2026-12-26). Medan ett uppdrag pågår går det inte att byta. */
   function ritaVal() {
     var ruta = $('hj-val'), rullad = ruta.scrollLeft, aktiv = null;
@@ -325,7 +333,7 @@
         var b = C.el('button', null, text), pa = grupp === g[0] && (vald === id || !id); b.type = 'button'; b.disabled = upptagen;
         b.setAttribute('aria-pressed', String(pa)); if (pa) { b.className = 'aktiv'; aktiv = b; }
         if (extra) b.appendChild(extra);
-        b.addEventListener('click', function () { if (upptagen || pa) return; grupp = g[0]; vald = id; byt(); not(''); rita(); });
+        b.addEventListener('click', function () { if (!pa) valjEnhet(g[0], id); });
         return b;
       }
       var alla = godkanda(g[0]);
