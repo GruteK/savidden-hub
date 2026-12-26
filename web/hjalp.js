@@ -324,8 +324,10 @@
           if (D.enheter.some(function (x) { return x.id === e.id && x.grupp === andra[0]; })) { grupp = andra[0]; vald = e.id; rita(); }
         });
       })]),
-    nod('div', 'mk-sida', [ny, fraga === 'bort' + e.id ? nod('div', 'adm-knappar', [knapp('Ja, koppla från', 'fara', function () { byt(); gor({ gor: 'taBort', id: e.id }, 'Frånkopplad. Enheten får inga fler uppdrag.'); }), knapp('Avbryt', null, function () { fraga = ''; rita(); })])
-      : knapp('Koppla från…', 'fara', function () { fraga = 'bort' + e.id; rita(); })])]));
+    nod('p', null, ny)]));
+    delar.push(del('Koppla från', [nod('div', 'mk-sida', [C.el('span', 'muted small', 'Enheten får inga fler uppdrag och måste godkännas igen.'),
+      fraga === 'bort' + e.id ? nod('div', 'adm-knappar', [knapp('Ja, koppla från', 'fara', function () { byt(); gor({ gor: 'taBort', id: e.id }, 'Frånkopplad. Enheten får inga fler uppdrag.'); }), knapp('Avbryt', null, function () { fraga = ''; rita(); })])
+        : knapp('Koppla från…', 'fara', function () { fraga = 'bort' + e.id; rita(); })])]));
     return delar;
   }
   function omstartKnapp(e) {
