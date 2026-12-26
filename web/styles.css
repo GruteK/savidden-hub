@@ -506,40 +506,27 @@ html.svep-oppen .svep-panel { transform: translateY(0); }
 .eb-bar i { display: block; height: 100%; width: 0; background: var(--good); border-radius: 4px; transition: width .6s cubic-bezier(.2,.8,.2,1); }
 .eb-bar i.nara { background: var(--gul); } .eb-bar i.over { background: var(--bad); }
 
-/* ---------- Animerad logga "Kretskort" (logga.js + icons/logo-anim.svg från tools/logga.py, Niklas 2026-12-19) ---------- */
+/* ---------- Animerad logga (logga.js + icons/logo-anim.svg från tools/logga.py, Niklas 2026-12-19) ---------- */
 .logga-svg { display: block; width: auto; overflow: visible; }
 .logga .logga-svg { height: 46px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)); }
 .login-logga .logga-svg { height: 52px; max-width: 100%; margin: 0 auto; }
 html[data-mode="mobile"] .logga-svg.mobil-logga { display: block; height: 26px; margin: 2px 0 10px; }
 .logga-svg.mobil-logga { display: none; }
 @media (max-width: 1150px) { .logga .logga-svg { height: 34px; } }
-.logga-svg .lspar { fill: none; stroke: var(--gron); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
-.logga-svg .lnod { fill: none; stroke: var(--gron); stroke-width: 2.2; transform-box: fill-box; transform-origin: 50% 50%; }
-.logga-svg .lkrets { filter: drop-shadow(0 0 3px rgb(57 255 136 / .45)); }
-.logga-svg .lpuls { fill: #eafff2; filter: drop-shadow(0 0 3px var(--gron)); opacity: 0; }
 .logga-svg .lb { fill: var(--stark); }
 .logga-svg .lb.hub, .logga-svg .lmark { fill: var(--gron); }
 @media (prefers-reduced-motion: no-preference) {
-  /* Banorna ritas fram, noderna tänds, sedan skrivs texten tecken för tecken som i en terminal */
-  .logga-svg .lspar { animation: ls-rita .8s cubic-bezier(.5,.1,.2,1) both; }
-  .logga-svg .lspar:nth-child(2) { animation-delay: .25s; } .logga-svg .lspar:nth-child(3) { animation-delay: .45s; } .logga-svg .lspar:nth-child(4) { animation-delay: .55s; }
-  .logga-svg .lnod { animation: ln-tand .35s cubic-bezier(.3,1.6,.5,1) both; }
-  .logga-svg .lnod:nth-child(5) { animation-delay: .1s; } .logga-svg .lnod:nth-child(6) { animation-delay: .75s; }
-  .logga-svg .lnod:nth-child(7) { animation-delay: .3s; } .logga-svg .lnod:nth-child(8) { animation-delay: 1s; }
+  /* Texten skrivs tecken för tecken som i en terminal */
   .logga-svg .lb { animation: lb-skriv .01s steps(1) both; }
-  .logga-svg .lb:nth-child(1) { animation-delay: 0.90s; } .logga-svg .lb:nth-child(2) { animation-delay: 0.96s; } .logga-svg .lb:nth-child(3) { animation-delay: 1.02s; } .logga-svg .lb:nth-child(4) { animation-delay: 1.08s; } .logga-svg .lb:nth-child(5) { animation-delay: 1.14s; } .logga-svg .lb:nth-child(6) { animation-delay: 1.20s; } .logga-svg .lb:nth-child(7) { animation-delay: 1.26s; } .logga-svg .lb:nth-child(8) { animation-delay: 1.32s; } .logga-svg .lb:nth-child(9) { animation-delay: 1.38s; } .logga-svg .lb:nth-child(10) { animation-delay: 1.44s; } .logga-svg .lb:nth-child(11) { animation-delay: 1.50s; } .logga-svg .lb:nth-child(12) { animation-delay: 1.56s; }
-  .logga-svg .lmark { animation: lm-blink 1.06s steps(1) .9s infinite; }
-  @keyframes ls-rita { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-  @keyframes ln-tand { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: none; } }
+  .logga-svg .lb:nth-child(1) { animation-delay: 0.20s; } .logga-svg .lb:nth-child(2) { animation-delay: 0.26s; } .logga-svg .lb:nth-child(3) { animation-delay: 0.32s; } .logga-svg .lb:nth-child(4) { animation-delay: 0.38s; } .logga-svg .lb:nth-child(5) { animation-delay: 0.44s; } .logga-svg .lb:nth-child(6) { animation-delay: 0.50s; } .logga-svg .lb:nth-child(7) { animation-delay: 0.56s; } .logga-svg .lb:nth-child(8) { animation-delay: 0.62s; } .logga-svg .lb:nth-child(9) { animation-delay: 0.68s; } .logga-svg .lb:nth-child(10) { animation-delay: 0.74s; } .logga-svg .lb:nth-child(11) { animation-delay: 0.80s; } .logga-svg .lb:nth-child(12) { animation-delay: 0.86s; }
+  .logga-svg .lmark { animation: lm-blink 1.06s steps(1) .2s infinite; }
   @keyframes lb-skriv { from { opacity: 0; } to { opacity: 1; } }
   @keyframes lm-blink { 50% { opacity: 0; } }
-  /* Pekar man på loggan studsar tecknen och kretsen lyser upp */
+  /* Pekar man på loggan studsar tecknen */
   .logga:hover .logga-svg .lb { animation: lb-vag .45s ease-in-out both; transform-box: fill-box; transform-origin: 50% 100%; }
   .logga:hover .logga-svg .lb:nth-child(2) { animation-delay: 0.03s; } .logga:hover .logga-svg .lb:nth-child(3) { animation-delay: 0.06s; } .logga:hover .logga-svg .lb:nth-child(4) { animation-delay: 0.09s; } .logga:hover .logga-svg .lb:nth-child(5) { animation-delay: 0.12s; } .logga:hover .logga-svg .lb:nth-child(6) { animation-delay: 0.15s; } .logga:hover .logga-svg .lb:nth-child(7) { animation-delay: 0.18s; } .logga:hover .logga-svg .lb:nth-child(8) { animation-delay: 0.21s; } .logga:hover .logga-svg .lb:nth-child(9) { animation-delay: 0.24s; } .logga:hover .logga-svg .lb:nth-child(10) { animation-delay: 0.27s; } .logga:hover .logga-svg .lb:nth-child(11) { animation-delay: 0.30s; } .logga:hover .logga-svg .lb:nth-child(12) { animation-delay: 0.33s; }
-  .logga:hover .logga-svg .lkrets { filter: drop-shadow(0 0 6px rgb(57 255 136 / .9)); }
   @keyframes lb-vag { 50% { transform: translateY(-14%); } }
 }
-@media (prefers-reduced-motion: reduce) { .logga-svg .lpuls { display: none; } }
 
 /* ---------- Översiktens insiktskort (oversikt.js) ---------- */
 .ovs { display: flex; flex-direction: column; gap: 12px; }
@@ -561,7 +548,6 @@ html[data-tema="ljus"] {
   background: radial-gradient(ellipse 55% 38% at 18% 6%, rgba(106,166,255,.10), transparent 72%), radial-gradient(ellipse 48% 32% at 84% 30%, rgba(60,200,180,.08), transparent 70%), linear-gradient(170deg, #f7f8fa 0%, #eef0f3 55%, #e6e9ee 100%) fixed;
 }
 html[data-tema="ljus"] :is(.logga img, .logga .logga-svg) { filter: drop-shadow(0 2px 6px rgba(31,41,55,.18)); }
-html[data-tema="ljus"] .logga-svg .lkrets { filter: none; } html[data-tema="ljus"] .logga-svg .lpuls { fill: var(--gron); filter: none; }
 html[data-tema="ljus"] :is(.kp-bg, .svep-bak) { background: rgba(31,41,55,.35); }
 html[data-tema="ljus"]:is([data-mode="tablet"], [data-mode="mobile"]) .menyrad { background: linear-gradient(transparent, rgba(238,240,243,.85) 40%); }
 
