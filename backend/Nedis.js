@@ -153,6 +153,7 @@ function nedisDevices_() {
         out.push(dev);
       });
     });
+    brandKolla_(out);   // före allt annat: ett brandlarm ska ut till telefonerna direkt (Brand.js)
     var rooms = {};
     try { rooms = nedisRooms_(out.map(function (d) { return d.id; })); } catch (e) { /* rum är bara visning */ }
     out.forEach(function (d) {

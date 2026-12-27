@@ -19,7 +19,7 @@
  *
  * Elpriset = Tibbers totalpris (spot + påslag + moms, utan nätavgift), samma som på Elpris-fliken.
  * Script Properties: REGLER (reglerna, JSON), REGLER_STATE (senaste läget), REGLER_LOGG (senaste händelserna).
- * Trigger jobRegler finns bara när minst en regel är aktiv (reglerSchema_), var REGLER_MIN:e minut.
+ * Trigger jobRegler finns bara när minst en regel är aktiv (reglerSchema_), var REGLER_MIN:e minut, eller när någon telefon har brandlarmet på (Brand.js).
  */
 
 var REGLER_MAX_ = 20;
@@ -292,12 +292,12 @@ function reglerBrandLarm_(d) {
 
 /** Skapar eller tar bort triggern jobRegler. Returnerar en kort text. */
 function reglerSchema_() {
-  var aktiva = reglerLas_().some(function (r) { return r.aktiv; });
+  var aktiva = reglerLas_().some(function (r) { return r.aktiv; }), brand = brandPa_();
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'jobRegler') ScriptApp.deleteTrigger(t);
   });
-  if (!aktiva) return 'automation av';
-  var min = settingNum_('REGLER_MIN', 1, 1, 5) >= 5 ? 5 : 1;
+  if (!aktiva && !brand) return 'automation av';
+  var min = !brand && settingNum_('REGLER_MIN', 1, 1, 5) >= 5 ? 5 : 1;   // brandlarmet kollas alltid varje minut
   ScriptApp.newTrigger('jobRegler').timeBased().everyMinutes(min).create();
   return 'automation var ' + min + ':e minut';
 }
@@ -306,13 +306,14 @@ function reglerSchema_() {
 
 /** Trigger. Hämtar enheterna från Tuya bara när någon regel behöver dem just nu. */
 function jobRegler() {
+  var farska = brandVakt_();   // brandlarmet först, utan att vänta på andra jobb (Brand.js)
   var regler = reglerLas_().filter(function (r) { return r.aktiv; });
-  if (!regler.length) { reglerSchema_(); return; }
+  if (!regler.length) { if (!brandPa_()) reglerSchema_(); return; }
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return; // ett annat jobb kör, nästa minut går bra
   LOCK_HELD_ = true;
   try {
-    reglerKor_(regler);
+    reglerKor_(regler, farska);
   } catch (err) {
     console.error('Regler: ' + err.message);
     try { logJob_('regler', 'FEL', err.message); } catch (e) { /* ignorera */ }
@@ -434,7 +435,7 @@ function reglerBehoverEnhet_(r) {
   return /^(pa|av|effekt_|brand)/.test(r.nar.typ);
 }
 
-function reglerKor_(regler) {
+function reglerKor_(regler, farska) {
   var st = reglerState_();
   var nu = new Date();
   var ctx = { pris: reglerPrisNu_(), minut: reglerMinut_(nu), enheter: null };
@@ -457,9 +458,9 @@ function reglerKor_(regler) {
     if (sant === false && rs.sant && rs.aktiverad && r.aterstall) behov = true;
   });
   if (behov) {
-    CacheService.getScriptCache().remove('nedis:devices');
+    if (!farska) CacheService.getScriptCache().remove('nedis:devices');
     ctx.enheter = {};
-    nedisDevices_().forEach(function (d) { ctx.enheter[d.id] = d; });
+    (farska || nedisDevices_()).forEach(function (d) { ctx.enheter[d.id] = d; });
   }
 
   var gjorda = 0;

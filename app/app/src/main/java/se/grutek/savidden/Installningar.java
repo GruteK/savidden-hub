@@ -29,6 +29,7 @@ public class Installningar extends Activity {
 
     private LinearLayout l;
     private Switch vantar;
+    private TextView brandLage;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -53,6 +54,14 @@ public class Installningar extends Activity {
                 Toast.makeText(this, "Enheten behöver ett skärmlås först", Toast.LENGTH_LONG).show();
             }
         });
+        rubrik("Brandlarm");
+        val("Brandlarm", "Ringer som ett väckarljus när en brandvarnare larmar, även när telefonen är på ljudlös. Notisen kommer oftast inom en minut, men kan dröja eller utebli om nätet, "
+                + "strömmen hemma eller någon av tjänsterna ligger nere. Den ersätter aldrig varnarna.", "notisBrand", sw -> { notisratt(sw); brand(false); });
+        brandLage = text(Brand.lage(this), true);
+        knapp("Prova brandlarmet", k -> {
+            if (!sp(this).getBoolean("notisBrand", false)) { Toast.makeText(this, "Slå på brandlarmet först", Toast.LENGTH_LONG).show(); return; }
+            brand(true);
+        });
         rubrik("Notiser");
         val("Morgondagens elpris", "En gång om dagen, med de billigaste och dyraste timmarna.", "notisPris", this::notisratt);
         val("Larm från hubben", "Samma larm som på Översikt, till exempel lågt solbatteri. Kan dröja upp till en halvtimme, längre när telefonen vilar.", "notisLarm", this::notisratt);
@@ -68,6 +77,17 @@ public class Installningar extends Activity {
             finish();
         });
         text("Hubbens sida uppdateras av sig själv. Kort som du väljer bort i appen ligger kvar på datorn.", true);
+    }
+
+    /** Anmäler valet till hubben, eller beställer ett prov som går samma väg som ett riktigt larm. */
+    private void brand(boolean prov) {
+        brandLage.setText("Vänta …");
+        new Thread(() -> {
+            String t;
+            try { t = Brand.anmal(getApplicationContext(), prov); } catch (Exception e) { t = "Det gick inte: " + (e.getMessage() == null ? e.toString() : e.getMessage()); }
+            String svar = t;
+            runOnUiThread(() -> brandLage.setText(svar));
+        }).start();
     }
 
     private void sok(Button k, TextView v) {
