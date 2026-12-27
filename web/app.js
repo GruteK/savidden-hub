@@ -933,9 +933,9 @@
   $('launcher-pair').addEventListener('click', function () {
     var btn = $('launcher-pair');
     btn.disabled = true;
-    $('launcher-note').textContent = 'Kopplar…';
+    $('launcher-note').textContent = 'Skickar…';
     api('launcherPair', { url: CFG.apiUrl }).then(function () {
-      $('launcher-note').textContent = 'Klart. Telefonerna ställer in Savidden Hub själva vid nästa synk med admin-sidan (eller tryck Synka nu i launcherns inställningar).';
+      $('launcher-note').textContent = 'Skickat. Telefonerna hämtar adressen och nyckeln vid nästa synk med admin-sidan (eller tryck Synka nu i launcherns inställningar).';
       btn.disabled = false;
     }).catch(function (e) { $('launcher-note').textContent = e.message; btn.disabled = false; });
   });

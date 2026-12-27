@@ -7346,7 +7346,7 @@ function feedRonny_() {
  * Meddelandenas text och ljud skickas aldrig vidare, bara vem och när.
  */
 function ronnyFamilj_() {
-  return cached_('oversikt:ronnyFamilj', 300, function () {
+  return cached_('oversikt:ronnyFamilj2', 300, function () {
     var id = ronnyArkId_();
     if (!id) return null;
     var ss = SpreadsheetApp.openById(id), nu = Date.now(), vecka = nu - 7 * 864e5, tz = 'Europe/Stockholm';
@@ -7365,7 +7365,7 @@ function ronnyFamilj_() {
       return r[0] && String(r[4]) !== 'ronny' && Math.max(Number(r[9]) || 0, Number(r[10]) || 0) >= vecka && r[6] !== true;
     }).map(function (r) {
       var ny = (Number(r[9]) || 0) >= vecka;
-      return { vem: vem(r[4]), vad: TYP[String(r[1])] || String(r[1]), titel: String(r[2] || '').slice(0, 80), t: Math.max(Number(r[9]) || 0, Number(r[10]) || 0), ny: ny, live: String(r[5]) === 'live' };
+      return { id: String(r[0]), vem: vem(r[4]), vad: TYP[String(r[1])] || String(r[1]), titel: String(r[2] || '').slice(0, 80), t: Math.max(Number(r[9]) || 0, Number(r[10]) || 0), ny: ny, live: String(r[5]) === 'live' };
     }).sort(function (a, b) { return b.t - a.t; });
     // Meddelanden: id, vem, text, skapad (texten läses inte)
     var medd = flik('Meddelanden', 4).filter(function (r) { return r[0] && Number(r[3]) >= vecka && String(r[1]) !== 'ronny'; })
@@ -7380,6 +7380,42 @@ function ronnyFamilj_() {
     }).sort(function (a, b) { return a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : 0; });
     return { skapat: skapat.slice(0, 12), meddelanden: medd.slice(0, 20), besok: besok.slice(0, 6) };
   });
+}
+
+/**
+ * Ett quiz, bildspel, minne eller veckans fråga, för popupen på Översikten (Niklas 2026-12-27). Bara ägaren, bara läsning:
+ * ingenting räknas som sett eller besvarat hos Ronny. Bilderna skickas som fil-id och visas direkt från Drive, som på Ronnys sida.
+ */
+function apiRonnyInnehall_(session, params) {
+  requireOwner_(session);
+  var id = String((params && params.id) || '');
+  if (!/^[\w-]{1,60}$/.test(id)) throw httpError_(400, 'Ogiltigt id');
+  var ark = ronnyArkId_(), ss = ark && SpreadsheetApp.openById(ark), sh = ss && ss.getSheetByName('Innehall'), n = sh ? sh.getLastRow() - 1 : 0;
+  var i = n > 0 ? sh.getRange(2, 1, n, 1).getValues().map(function (r) { return String(r[0]); }).indexOf(id) : -1;
+  if (i < 0) throw httpError_(404, 'Det finns inte längre. Någon kan ha tagit bort det.');
+  // id, typ, titel, ikon, skapare, status, dold, fast, prio, skapad, andrad, spelad, data
+  var r = sh.getRange(2 + i, 1, 1, 13).getValues()[0], d = {};
+  try { d = JSON.parse(r[12] || '{}') || {}; } catch (e) { throw httpError_(502, 'Innehållet går inte att läsa'); }
+  var anv = ss.getSheetByName('Anvandare'), vem = '';
+  if (anv && anv.getLastRow() > 1) anv.getRange(2, 1, anv.getLastRow() - 1, 2).getValues().forEach(function (a) { if (String(a[0]) === String(r[4])) vem = String(a[1] || a[0]); });
+  var text = function (x) { return String(x == null ? '' : x); }, lista = function (x) { return Array.isArray(x) ? x : []; };
+  var bilder = function (l) {
+    return l.filter(function (b) { return b && /^[\w-]{10,100}$/.test(text(b.id)); }).map(function (b) { return { id: text(b.id), text: text(b.text) }; });
+  };
+  var typ = text(r[1]), ut = { id: id, typ: typ, titel: text(r[2]), vem: vem || 'Någon', t: Math.max(Number(r[9]) || 0, Number(r[10]) || 0), live: text(r[5]) === 'live' };
+  if (typ === 'bildspel') ut.bilder = bilder(lista(d.bilder));
+  else if (typ === 'minne') ut.text = text(d.text);
+  else if (typ === 'veckans') {
+    // Med alternativ är "alt" det rätta och "fel" de andra
+    var alt = text(d.alt), fel = lista(d.fel).map(text);
+    ut.fragor = [{ fraga: text(d.fraga), svar: alt && fel.length ? [alt].concat(fel) : [], ratt: 0, facit: text(d.svar), ledtrad: '', berattelse: text(d.berattelse), bilder: bilder([d.bild]) }];
+  } else {
+    ut.fragor = lista(d.fragor).map(function (f) {
+      f = f || {};
+      return { fraga: text(f.fraga), svar: lista(f.svar).map(text), ratt: Number(f.ratt) || 0, facit: '', ledtrad: text(f.ledtrad), berattelse: text(f.berattelse), bilder: bilder([f.bild].concat(lista(f.fler))) };
+    });
+  }
+  return ut;
 }
 
 // ===== Jobb.js =====
@@ -10524,6 +10560,86 @@ function rapportVack_() {
   return true;
 }
 
+// ===== Layout.js =====
+/**
+ * Hubbens layout (Niklas 2026-12-27): vilka kort som syns, plats, storlek, staplar och visning på alla flikar.
+ *  - Var och en kan spara sin egen: data/layout/min-<användare>.json.
+ *  - Ägaren kan skicka ut sin som standard till alla: data/layout/standard.json. Webben (web/layout.js) byter till den en gång
+ *    per webbläsare, sedan gäller var och ens egna ändringar tills nästa utskick. Det senaste utskicket går att ångra.
+ *
+ * standard.json: { raknare, nu: { lv, tid, layout } | null, fore: samma | null, angra: true när senaste utskicket går att ångra }.
+ * lv är utskickets nummer, 0 = inget. Det ligger också i Script Property LAYOUT_LV, så att "me" och "sync" kan tala om det
+ * utan att röra Drive. Textstorlek och tema ingår aldrig, de är personliga.
+ */
+var LAYOUT_MAX_ = 200000;
+
+function layoutLv_() { return Number(prop_('LAYOUT_LV')) || 0; }
+
+function layoutFil_(namn) {
+  var it = dataFolder_('layout').getFilesByName(namn + '.json');
+  return it.hasNext() ? it.next() : null;
+}
+function layoutSkriv_(namn, obj) {
+  var text = JSON.stringify(obj), f = layoutFil_(namn);
+  if (f) f.setContent(text); else dataFolder_('layout').createFile(namn + '.json', text, 'application/json');
+}
+function layoutStandard_() {
+  var s = driveJson_(layoutFil_('standard'));
+  return { raknare: s.raknare || 0, nu: s.nu || null, fore: s.fore || null, angra: !!s.angra };
+}
+
+/** Bara det webben använder släpps igenom: { v, kol, val: { flik: {} }, plats: { "flik[:version]": {} } }. */
+function layoutKolla_(l) {
+  function objekt(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  function del(o, re) {
+    if (!objekt(o)) throw httpError_(400, 'Layouten gick inte att läsa');
+    Object.keys(o).forEach(function (k) { if (!re.test(k) || !objekt(o[k])) throw httpError_(400, 'Layouten gick inte att läsa'); });
+    return o;
+  }
+  if (!objekt(l) || l.v !== 1 || [1, 2, 4, 6].indexOf(l.kol) < 0) throw httpError_(400, 'Layouten gick inte att läsa');
+  var ut = { v: 1, kol: l.kol, val: del(l.val, /^[a-z]{2,20}$/), plats: del(l.plats, /^[a-z]{2,20}(:\d{1,3})?$/) };
+  if (JSON.stringify(ut).length > LAYOUT_MAX_) throw httpError_(413, 'Layouten är för stor');
+  return ut;
+}
+
+/** params.gor: las (standarden), lage (när något sparats), min, spara, skickaUt och angra. De två sista bara för ägaren. */
+function apiLayout_(params, session) {
+  var gor = String(params.gor || ''), min = 'min-' + session.user;
+  if (gor === 'las') {
+    var std = layoutStandard_().nu;
+    return { lv: std ? std.lv : 0, layout: std ? std.layout : null };
+  }
+  if (gor === 'min') return { layout: driveJson_(layoutFil_(min)).layout || null };
+  if (gor === 'lage') return layoutLage_(layoutStandard_(), driveJson_(layoutFil_(min)));
+  if (gor === 'skickaUt' || gor === 'angra') requireOwner_(session);
+  else if (gor !== 'spara') throw httpError_(400, 'Okänd åtgärd');
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) throw httpError_(503, 'Upptaget, försök igen');
+  try {
+    var s = layoutStandard_(), egen;
+    if (gor === 'angra') {
+      if (!s.angra) throw httpError_(409, 'Det finns inget utskick att ångra');
+      s.nu = s.fore; s.fore = null; s.angra = false;
+    } else {
+      egen = { tid: new Date().toISOString(), layout: layoutKolla_(params.layout) };
+      layoutSkriv_(min, egen);
+      if (gor === 'spara') return layoutLage_(s, egen);
+      s.raknare++;
+      s.fore = s.nu; s.angra = true;
+      s.nu = { lv: s.raknare, tid: egen.tid, layout: egen.layout };
+    }
+    layoutSkriv_('standard', s);
+    PropertiesService.getScriptProperties().setProperty('LAYOUT_LV', String(s.nu ? s.nu.lv : 0));
+    logJob_('layout', 'ÄNDRING', session.user + (gor === 'angra' ? ': ångrade senaste utskicket' : ': skickade ut layout ' + s.raknare + ' till alla'));
+    return layoutLage_(s, egen || driveJson_(layoutFil_(min)));
+  } finally { lock.releaseLock(); }
+}
+
+function layoutLage_(s, egen) {
+  return { lv: s.nu ? s.nu.lv : 0, utskickad: s.nu ? s.nu.tid : null, sparad: egen && egen.tid || null, kanAngra: s.angra };
+}
+
 // ===== Main.js =====
 /**
  * Savidden Hub backend. Ett JSON-API som läser data. Ägaren kan dessutom ändra användare och nycklar (Admin.js).
@@ -10547,17 +10663,21 @@ function rapportVack_() {
 
 var OWNER_ACTIONS_ = Object.freeze({
   me: function (params, session) {
-    return { user: session.user, device: session.device, owner: session.user === hubOwner_(), settings: clientSettings_() };
+    return { user: session.user, device: session.device, owner: session.user === hubOwner_(), settings: clientSettings_(), layout: layoutLv_() };
   },
   logout: function (params, session, req) { return logout_(req.token); },
   now: function () { return apiNow_(); },
-  sync: function (params) { return apiSync_(params); },
+  // layout: numret på den layout ägaren senast skickat ut (Layout.js), så att en öppen sida märker ett nytt utskick
+  sync: function (params) { var r = apiSync_(params); r.layout = layoutLv_(); return r; },
+  layout: function (params, session) { return apiLayout_(params, session); },
   archive: function (params) { return apiArchive_(params); },
   archiveIndex: function () { return apiArchiveIndex_(); },
   vrmCodes: function () { return vrmCodes_(); },
   status: function () { return apiStatus_(); },
   // Översikten (Niklas 2026-12-17): Ronnys dag och månadens budget i ett anrop. Bara läsning; Ronnys data bara för ägaren.
   oversikt: function (params, session) { return apiOversikt_(session); },
+  // Ett quiz, bildspel, minne eller veckans fråga från familjen till Ronny (Ronny.js). Bara läsning, bara ägaren.
+  ronnyInnehall: function (params, session) { return apiRonnyInnehall_(session, params); },
   // Bygg APK till GK Launcher (bara ägaren, se Launcher.js). Styr ingen enhet.
   launcherBuildStatus: function (params, session) { return apiLauncherBuildStatus_(session); },
   launcherBygge: function (params, session) { return apiLauncherBygge_(session); },
@@ -10637,6 +10757,8 @@ function doPost(e) {
     if (body.length > 10000 && !(body.length <= 1500000 && /^\{"action":"eko(Import|SparaRegler|SparaBudget)"/.test(body)) &&
       // 40 övertidspass med text i samma anrop (telefonens kö) blir mer än 10 000 tecken
       !(body.length <= 60000 && /^\{"action":"overtid"/.test(body)) &&
+      // Hela hubbens layout, alla flikar (Layout.js)
+      !(body.length <= 210000 && /^\{"action":"layout"/.test(body)) &&
       !(body.length <= 450000 && /^\{"action":"kameraBildUpp"/.test(body)) &&
       // Hjälpappens svar kan vara en skärmbild eller en logg
       !(body.length <= 700000 && /^\{"action":"fjarrhjalp"/.test(body))) throw httpError_(413, 'För stort anrop');
@@ -10735,4 +10857,3 @@ function doPost(e) {
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
-

@@ -1315,8 +1315,11 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 /* Korten i Mobilkontroll rättar sig efter sin egen bredd, inte skärmens: i en stapel är de smala även på en dator (Niklas 2026-12-26) */
 .kort[data-hem="launcher"] .kort-inne { container: mk-kort / inline-size; }
 #mk-not:empty { margin: 0; } #launcher-note:empty { display: none; }
-.mk-bygg { display: flex; flex-wrap: wrap; gap: 6px; }
+.mk-bygg { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 #launcher-bygg, #mk-spar { display: contents; }
+/* Launcherns backend: egen avdelning överst, den styr mest webbsidan och inte enheterna (Niklas 2026-12-27) */
+.mk-avd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 4px 0 16px; padding: 10px 12px; border: 1px solid var(--kant); border-radius: 12px; background: var(--falt); }
+.mk-avd .adm-grupp { margin: 0; } .mk-avd p { margin: 0; }
 /* Alla enheter på spåret har versionen (Niklas 2026-12-27) */
 #launcher-cards .value.mk-klar { color: var(--neon); text-shadow: 0 0 12px color-mix(in srgb, var(--neon) 45%, transparent); }
 html[data-tema="ljus"] #launcher-cards .value.mk-klar { text-shadow: none; }
@@ -1329,9 +1332,8 @@ html[data-tema="ljus"] #launcher-cards .value.mk-klar { text-shadow: none; }
   .mk-enhetsrad .mk-vem { padding-right: 82px; }
   .mk-adb { top: 28px; transform: none; }
   /* Bygge och backend: en rad per uppgift med värdet till höger, och knapparna delar på bredden */
-  .mk-bygg, #mk-backend .adm-knappar { width: 100%; gap: 8px; }
-  .mk-bygg .knapp, #mk-backend .knapp { flex: 1 1 0; justify-content: center; text-align: center; }
-  #mk-backend .adm-knappar > span { flex: 1 1 100%; }
+  .mk-bygg { width: 100%; gap: 8px; }
+  .mk-bygg .knapp { flex: 1 1 0; justify-content: center; text-align: center; }
   #launcher-cards { grid-template-columns: minmax(0, 1fr); gap: 0; }
   #launcher-cards .card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 16px; align-items: center; padding: 11px 0; border-left: 0; border-bottom: 1px solid var(--kant); }
   #launcher-cards .value { grid-column: 2; grid-row: 1 / span 2; margin: 0; font-size: 1.15em; text-align: right; overflow-wrap: anywhere; }
@@ -1371,6 +1373,26 @@ html[data-tema="ljus"] #launcher-cards .value.mk-klar { text-shadow: none; }
 .mk-dlg .kp-stang { min-width: 44px; min-height: 44px; }  .mk-dlg .kp-stang:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
 .mk-dlg-kropp { container: mk-kort / inline-size; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 20px 12px; }
 .mk-dlg .mk-enhet { padding: 0; border: 0; }
+/* Rader som öppnar något, och popupen med familjens inlägg till Ronny (oversikt.js) */
+.rad-oppna { all: unset; cursor: pointer; }
+.insikt-lista li:has(.rad-oppna), .vx-stor:has(.rad-oppna) { position: relative; }
+.rad-oppna::after { content: ""; position: absolute; inset: -4px -6px; border-radius: 10px; }
+.rad-oppna:hover { text-decoration: underline; text-underline-offset: 3px; } .rad-oppna:hover::after { background: rgb(var(--ink) / .06); }
+.rad-oppna:focus-visible::after { outline: 2px solid var(--accent); }
+.rc-dlg.ri-dlg { height: fit-content; }
+.ri-dlg .mk-vem { display: grid; gap: 2px; } .ri-dlg .mk-vem strong { color: var(--stark); font-size: 16px; }
+.ri-kropp { padding-top: 16px; padding-bottom: 20px; }
+.ri-ram { display: grid; place-items: center; min-height: 160px; height: min(58dvh, 560px); border-radius: 14px; overflow: hidden; background: rgb(var(--ink) / .06); touch-action: pan-y pinch-zoom; user-select: none; }
+.ri-ram img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.ri-text { margin: 10px 0 0; text-align: center; } .ri-text:empty { display: none; }
+.ri-rad { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 12px; } .ri-rad .knapp { min-height: 44px; min-width: 88px; justify-content: center; text-align: center; }
+.ri-fraga + .ri-fraga { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--meny-kant); }
+.ri-fraga h3 { margin: 4px 0 12px; font: 600 17px/1.4 Inter, sans-serif; color: var(--stark); text-transform: none; letter-spacing: 0; }
+.ri-fraga .ri-ram { height: min(40dvh, 380px); }
+.ri-svar { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.ri-svar li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid var(--meny-kant); border-radius: 12px; }
+.ri-svar .ratt { border-color: var(--cheap-ink); } .ri-svar .ratt span { flex: none; color: var(--cheap-ink); font-size: .85em; }
+.ri-mer { margin: 10px 0 0; } .ri-minne { margin: 4px 0; font-size: 18px; line-height: 1.5; }
 /* Skärmarna i en säkerhetskopia (kopiavisning.js) */
 .rc-dlg.mk-kv { width: min(1080px, 94vw); }
 .mk-kv .mk-vem { display: grid; gap: 2px; } .mk-kv .mk-vem strong { color: var(--stark); font-size: 15px; }

@@ -33,6 +33,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   status: function () { return apiStatus_(); },
   // Översikten (Niklas 2026-12-17): Ronnys dag och månadens budget i ett anrop. Bara läsning; Ronnys data bara för ägaren.
   oversikt: function (params, session) { return apiOversikt_(session); },
+  // Ett quiz, bildspel, minne eller veckans fråga från familjen till Ronny (Ronny.js). Bara läsning, bara ägaren.
+  ronnyInnehall: function (params, session) { return apiRonnyInnehall_(session, params); },
   // Bygg APK till GK Launcher (bara ägaren, se Launcher.js). Styr ingen enhet.
   launcherBuildStatus: function (params, session) { return apiLauncherBuildStatus_(session); },
   launcherBygge: function (params, session) { return apiLauncherBygge_(session); },
