@@ -16,7 +16,8 @@
   var JESSI = ['#8B5CF6', '#C77DFF', '#E08AC8', '#6D5AE6']; // violett, orkidé, rosa, indigo
   var BYTE_MS = 9000;
   var rot = document.documentElement;
-  var lugn = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  // Färgerna står still i Androidappen: övergången räknade om hela sidans utseende i varje bildruta
+  var lugn = window.HubAppen ? { matches: true } : window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
   function las(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function spara(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* privat läge */ } }

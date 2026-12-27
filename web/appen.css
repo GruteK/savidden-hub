@@ -4,8 +4,9 @@ nav.ap-rad { display: none; }
 #ap-valj { display: none; }
 html.appen { --ap-rad: 64px; -webkit-tap-highlight-color: transparent; }
 html.appen body { font-size: 15px; overscroll-behavior-y: contain; }
-html.appen body:has(#side:not([hidden])) nav.ap-rad { display: flex; }
-html.appen .svep-handtag, html.appen #layout-knapp, html.appen .mobil-logga, html.appen #underflikar:has(~ #hj-val:not([hidden])) { display: none !important; }
+html.appen body.ap-inne nav.ap-rad { display: flex; }
+html.appen body.ap-inlogg { display: grid; place-items: center; }
+html.appen .svep-handtag, html.appen #layout-knapp, html.appen .mobil-logga { display: none !important; }
 html.appen #ap-valj { display: inline-flex; }
 html.appen[data-mode="mobile"] main { padding: 14px 14px calc(var(--ap-rad) + 28px); }
 html.appen .sidhuvud { gap: 10px; }
@@ -15,10 +16,10 @@ html.appen .sidhuvud .knapp { min-height: 44px; }
 html.appen .filter button { min-height: 38px; }
 html.appen[data-mode="mobile"] .sidhuvud > .filter { order: 1; flex: 1 1 100%; } html.appen[data-mode="mobile"] .sidhuvud > .filter:not(#hj-val) > button { flex: 1; justify-content: center; text-align: center; }
 /* Admin har egna flikar överst (Enheter, Fjärrhjälp, Hubben) */
-html.appen body:has(#ap-launcher:not([hidden])) #underflikar { display: none; }
+html.appen body.ap-admin #underflikar { display: none !important; }
 html.appen[data-mode="mobile"] .rut-fot { display: none; }
 
-nav.ap-rad { position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; height: var(--ap-rad); padding: 0 4px; background: var(--meny); border-top: 1px solid var(--meny-kant); }
+nav.ap-rad { will-change: transform; position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; height: var(--ap-rad); padding: 0 4px; background: var(--meny); border-top: 1px solid var(--meny-kant); }
 /* Menyfärgen är genomskinlig i de rörliga temana: texten bakom fick lysa igenom */
 html[data-tema="jessi"] nav.ap-rad { background: linear-gradient(var(--meny), var(--meny)) #1a1029; } html[data-tema="dyn"] nav.ap-rad { background: linear-gradient(var(--meny), var(--meny)) #15151b; }
 .ap-flik { all: unset; box-sizing: border-box; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--meny-text); font: 600 min(11.5px, 3.7vw)/1.1 Inter, sans-serif; cursor: pointer; }
@@ -120,3 +121,21 @@ html.appen .kp { padding: 16px 16px 18px; } html.appen .kp-stang { min-width: 44
 .ap-kortval .kp-fot { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; } .ap-kortval .kp-fot .knapp { min-height: 46px; }
 html.appen :is(.ap-flik, .ap-bricka, .ap-hjalp, .ap-stapel, .ap-kamera, .ap-kortpost, button.ap-enhet-topp, .ap-val button):focus-visible { outline: 2px solid var(--gron); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { .ap-vaxel, .ap-vaxel::after { transition: none; } }
+
+/* ---------- Lätt att rita (Niklas 2026-12-27: appen var laggig, ta bort oskärpan) ----------
+   Ingen oskärpa, inga stora skuggor, täckande ytor och inga rörelser som går hela tiden. Larm får fortfarande blinka. */
+html.appen { --skugga: 0 1px 3px rgba(0,0,0,.22); transition: none; background: var(--ap-grund) !important; --ap-grund: #171717; }
+html.appen[data-tema="grafit"] { --ap-grund: #2f3032; }
+html.appen[data-tema="ljus"] { --ap-grund: #eef0f3; }
+html.appen[data-tema="dyn"] { --ap-grund: #101015; --meny: #17171d; --yta: #1e1e25; --yta2: #2a2a33; --meny-glas: #17171d; --meny-kant: #2b2b33; --kant: #2a2a31; }
+html.appen[data-tema="jessi"] { --ap-grund: #1f1039; --meny: #2b1a49; --yta: #362458; --yta2: #453069; --meny-glas: #2b1a49; --meny-kant: #4a3766; --kant: #463363; }
+/* Temats färger ligger stilla i ett eget lager bakom sidan, så att de inte ritas om när man rullar */
+html.appen:is([data-tema="dyn"], [data-tema="jessi"]) body::before { content: ""; position: fixed; z-index: -1; inset: 0; will-change: transform; pointer-events: none;
+  background: radial-gradient(ellipse 80% 55% at 12% 4%, color-mix(in oklab, var(--dA) 42%, transparent), transparent 72%), radial-gradient(ellipse 80% 55% at 95% 96%, color-mix(in oklab, var(--dC) 34%, transparent), transparent 74%); }
+html.appen :is(.kort, .meny, .rull, .kp, .svep-panel, .svep-handtag, .rc-dlg, .smh-kambild-tid, .mk-ov-ruta), html.appen .rc-dlg::backdrop { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.appen .kort:not(.flyttas, .andras) { transition: none; animation: none; }
+html.appen :is(.smh-ruta.pa, .smh-ruta.pa .smh-ik, .smh-stor.pa, .smh-lampa.pa, .smh-vaxel.pa) { box-shadow: none; }
+html.appen :is(.bar, .linje, .yta, .punkt, .smh-prick, .smh-stapel-fyll, .vx-del, .vx-fyll, .vx-topp-fyll, .vx-ring-del) { animation: none !important; }
+html.appen :is(.meter > div, .smh-ruta.pa .smh-matare-fyll)::after { content: none; }
+/* Nyhetstrumman: korten har fri höjd i appen, så trumman behöver en egen, och fingret ska rulla sidan och inte trumman */
+html.appen .nyh-trumma { min-height: 292px; touch-action: pan-y; }

@@ -25,7 +25,8 @@
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function kort(vy, id) { var k = HubKort.visad(vy, id); return k && k.querySelector('.smh'); }
   function storlek(h) { var k = h && h.closest('.kort'); return k ? k.dataset.storlek : ''; }
-  function tal(v, dec) { return v.toLocaleString('sv-SE', { maximumFractionDigits: dec }); }
+  var NF = {};
+  function tal(v, dec) { return (NF[dec] || (NF[dec] = new Intl.NumberFormat('sv-SE', { maximumFractionDigits: dec }))).format(v); }
   function klock(ms) { return new Date(ms).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }); }
   function ikon(n) { var s = el('span', 'smh-ik'); s.innerHTML = window.HubKort ? HubKort.ikon(n) : ''; return s; }
 

@@ -62,7 +62,10 @@
     if (!d && sek) { d = el('div', 'ap-del'); d.id = id; sek.before(d); }
     return d;
   }
-  function visaDelar() { ['now', 'el', 'smart', 'launcher'].forEach(function (f) { var d = del(f); if (d) d.hidden = f === 'launcher' ? ADMINVYER.indexOf(vy) < 0 : f !== vy; }); }
+  function visaDelar() {
+    ['now', 'el', 'smart', 'launcher'].forEach(function (f) { var d = del(f); if (d) d.hidden = f === 'launcher' ? ADMINVYER.indexOf(vy) < 0 : f !== vy; });
+    document.body.classList.toggle('ap-admin', ADMINVYER.indexOf(vy) >= 0);
+  }
   function ruta(rubrik, info, barn) { return el('section', 'ap-ruta', [el('h2', null, [rubrik, info ? el('small', null, info) : null])].concat(barn)); }
 
   /* ---------- Elpriset: nu, idag och imorgon, bästa tid ---------- */
@@ -340,7 +343,23 @@
       return true;
     }
   };
+  /** Reglerna gäller datorns meny och inloggningen. Menyn syns inte i appen, och inloggningen har en egen klass i appen.css. */
+  function utanHas() {
+    function rensa(l) {
+      for (var i = l.cssRules.length - 1; i >= 0; i--) {
+        var r = l.cssRules[i];
+        if (r.selectorText) { if (/\bbody:has\(/.test(r.selectorText)) l.deleteRule(i); } else if (r.cssRules) rensa(r);
+      }
+    }
+    Array.prototype.forEach.call(document.styleSheets, function (m) { try { rensa(m); } catch (e) { /* stilmallen är inte hämtad */ } });
+  }
   document.addEventListener('DOMContentLoaded', function () {
+    // Klasser i stället för body:has() i stilmallen, som annars räknar om hela sidan vid varje ändrad text (mätt: 17 ms mot 0,5)
+    utanHas();
+    [['side', 'ap-inne'], ['login', 'ap-inlogg']].forEach(function (x) {
+      var e = document.getElementById(x[0]), satt = function () { document.body.classList.toggle(x[1], !!e && !e.hidden); };
+      satt(); if (e) new MutationObserver(satt).observe(e, { attributes: true, attributeFilter: ['hidden'] });
+    });
     if (!pahubben()) ritaRad();
     var l = document.getElementById('layout-knapp');
     if (l) { var k = knapp('knapp', 'Välj kort', valjKort); k.id = 'ap-valj'; l.after(k); }

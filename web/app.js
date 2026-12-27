@@ -302,15 +302,18 @@
   }
 
   /* ---------- Formatering ---------- */
-  var nf = function (d) { return new Intl.NumberFormat('sv-SE', { minimumFractionDigits: d, maximumFractionDigits: d }); };
+  // Formaterarna är dyra att skapa och används för varje stapel i diagrammen, så de sparas (Niklas 2026-12-27: appen var laggig)
+  var NF = {};
+  function nf(d) { return NF[d] || (NF[d] = new Intl.NumberFormat('sv-SE', { minimumFractionDigits: d, maximumFractionDigits: d })); }
+  function datumFormat(val) { var f = new Intl.DateTimeFormat('sv-SE', val); return function (t) { var d = new Date(t); return isNaN(d) ? String(d) : f.format(d); }; }
   function ore(sek) { return sek == null ? '–' : nf(0).format(sek * 100); }
   function kr(v) { return v == null ? '–' : nf(2).format(v) + ' kr'; }
   function kwh(v, d) { return v == null ? '–' : nf(d == null ? 1 : d).format(v) + ' kWh'; }
   function kw(w) { return w == null ? '–' : nf(1).format(w / 1000) + ' kW'; }
-  function hhmm(t) { return new Date(t).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }); }
+  var hhmm = datumFormat({ hour: '2-digit', minute: '2-digit' });
   /** Datum enligt riktlinjerna (§3c): "torsdag 17 december", aldrig 12-17 eller 17/12. */
-  function dayName(t) { return new Date(t).toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }); }
-  function dagMan(t) { return new Date(t).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' }); }
+  var dayName = datumFormat({ weekday: 'long', day: 'numeric', month: 'long' });
+  var dagMan = datumFormat({ day: 'numeric', month: 'long' });
   /** Kortet ligger på en flik som inte visas (bara något av flikens kort är valt på Översikt). Det ritas när fliken öppnas. */
   function dold(host) { var v = host.closest('.view'); return !!v && v.hidden; }
   /** Nyckeltal. serie = { items, form: 'linje'|'staplar' } ger en liten kurva när kortet är större än 1×1
