@@ -490,7 +490,7 @@
         }, 'Våra egna widgetar på ' + p.name), gammal ? 'Kräver bygge ' + NY_APP + ' eller nyare på enheten.' : 'Klocka och väder syns alltid.')
       ]),
       grupp('Uppdateringar', [
-        falt('Version att få', valj([['beta', 'Beta, varje nytt bygge'], ['stabil', 'Stabil, bara godkända']], kanal, function (v) { gor({ gor: 'enhet', device: p.id, channel: v }, 'Sparat. Gäller från nästa synk.'); }, 'Version att få för ' + p.name), null),
+        falt('Version att få', valj([['beta', 'Beta, varje nytt bygge'], ['stabil', 'Stabil, bara godkända']], kanal, function (v) { gor({ gor: 'enhet', device: p.id, channel: v }, 'Sparat. Gäller från nästa synk.'); }, 'Version att få för ' + p.name), p.sekundar ? 'Appen är gemensam för alla konton på enheten. Ägarens konto bestämmer vad Fjärrhjälp lägger in.' : kanal === 'beta' ? 'Fjärrhjälp lägger in nya byggen själv när skärmen är släckt.' : 'Fjärrhjälp lägger in det stabila bygget på fredagar från kl. 20, när skärmen är släckt.'),
         falt('Spärr', [
           valj(takVal(true), regel ? regel.maxVersionCode || '' : 'arv', function (v) {
             gor({ gor: 'enhet', device: p.id, update: v === 'arv' ? null : { maxVersionCode: v ? Number(v) : null, force: !!(regel && regel.force) } }, 'Sparat. Gäller från nästa synk.');
@@ -658,7 +658,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=136';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=137';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';

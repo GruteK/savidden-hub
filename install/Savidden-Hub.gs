@@ -9703,6 +9703,7 @@ function apiMobil_(session, params) {
   // När ADB ska av stänger Fjärrhjälp den själv (från 1.17): att väcka launchern kräver ADB, så då slogs den på igen.
   if (gor === 'felsok' && /^[0-9a-f]{16}$/.test(params.hjalp || '')) CacheService.getScriptCache().put('hj:v:' + params.hjalp, params.pa === true ? 'pa' : 'av', 3600);
   if (gor === 'las' && svar.mobil) feedStada_(svar.mobil.phones || []);
+  if (svar.mobil) hjalpByggen_(svar.mobil);   // byten av kanal och nya byggen gäller direkt
   if (gor !== 'las' && gor !== 'visning' && gor !== 'kopiaVisa' && gor !== 'backend') logJob_('mobil', 'OK', gor + ' (' + session.user + ')');
   return { configured: true, direkt: direkt, mobil: svar.mobil || null, visning: svar.preview || null, kopia: svar.view || null, backend: svar.backend || null, nya: parVy_(), modeller: modellVy_() };
 }
@@ -9912,8 +9913,10 @@ function hjalpNy_(e, req, har, las, nu) {
 
 /**
  * GK Launchers senaste stabila bygge läggs in en gång i veckan (Niklas 2026-12-27): fredag från klockan 20, när Niklas är hemma och kan
- * hjälpa till, med skärmen släckt och wifi. Går det inte då prövas igen lördag och söndag, klockan 9 till 20, aldrig på en vardag. Högst sex försök. Betor läggs aldrig in, och en enhet med ett
- * nyare bygge lämnas i fred. Spärren i Mobilkontroll gäller. HJALP_VECKA: { enhet: { v: veckan, n: försök, k: klar } }.
+ * hjälpa till, med skärmen släckt och wifi. Går det inte då prövas igen lördag och söndag, klockan 9 till 20, aldrig på en vardag. Högst sex försök.
+ * En enhet med ett nyare bygge lämnas i fred. Spärren i Mobilkontroll gäller. HJALP_VECKA: { enhet: { v: veckan, n: försök, k: klar } }.
+ * En enhet på Beta får i stället varje nytt bygge så fort skärmen är släckt, högst tre försök per bygge. HJALP_BETA: { enhet: { k: bygge, n: försök } }.
+ * Beta är förvalt, som i launchern. Appen är en och samma för alla konton på enheten, så ägarens konto bestämmer.
  * Knappen Gör nyaste stabil i Mobilkontroll skickar ut det direkt: så fort skärmen är släckt, i ett dygn. HJALP_NU: { k: bygge, t: gäller till, d: { enhet: försök } }.
  */
 var HJALP_GK_ = 'se.grutek.launcher', HJALP_RONNY_ = 'se.ronnyhub.launcher';
@@ -9975,11 +9978,48 @@ function hjalpRonny_(id, e, req, las, nu) {
   }
 }
 
+/** Det som behövs ur Mobilkontroll för att välja bygge. Delas av enheterna i en kvart, så att launcherns backend inte frågas jämt. */
+function hjalpByggen_(m) {
+  var cache = CacheService.getScriptCache();
+  if (!m) {
+    try { var sparat = JSON.parse(cache.get('hj:gv') || 'null'); if (sparat) return sparat; } catch (x) { /* läses om */ }
+    m = mobilHook_('mobil').mobil;
+  }
+  var v = {
+    ny: (m.versions || []).reduce(function (s, b) { return Math.max(s, Number(b.versionCode) || 0); }, 0), tak: (m.policy || {}).maxVersionCode || 0,
+    enheter: (m.phones || []).filter(function (p) { return !p.sekundar; }).map(function (p) { return { m: String(p.model || '').trim().toLowerCase(), beta: p.channel !== 'stabil', tak: p.update ? p.update.maxVersionCode || 0 : null }; })
+  };
+  cache.put('hj:gv', JSON.stringify(v), 900);
+  return v;
+}
+
+/** null = enheten står inte på Beta, annars bygget den ska ha nu eller false. */
+function hjalpBeta_(id, e, har, las) {
+  var cache = CacheService.getScriptCache(), v = hjalpByggen_(), modell = String(e.modell || '').trim().toLowerCase();
+  var lika = v.enheter.filter(function (p) { return p.m === modell; });
+  if (!lika.length || !lika.every(function (p) { return p.beta; })) return null;
+  if (!v.ny || har >= v.ny || lika.some(function (p) { var tak = p.tak === null ? v.tak : p.tak; return tak && v.ny > tak; })) return false;
+  var rad = las('HJALP_BETA', {})[id] || {};
+  if (rad.k === v.ny && rad.n >= 3 || cache.get('hj:gb:' + id)) return false;
+  cache.put('hj:gb:' + id, '1', 600);
+  hjalpAndra_('HJALP_BETA', {}, function (b) { b[id] = { k: v.ny, n: rad.k === v.ny ? rad.n + 1 : 1 }; });
+  var lank = mobilHook_('mobilApk', { versionCode: v.ny }).apk;
+  if (!lank) return false;
+  logJob_('fjärrhjälp', 'OK', 'launcher beta b' + v.ny + ' till ' + id);
+  return { kod: v.ny, url: lank.url, sha256: lank.sha256 };
+}
+
 function hjalpLauncher_(id, e, req, las, nu) {
   var har = Number((req.appar || {})[HJALP_GK_]) || 0, app = Number((req.appar || {})[HJALP_APP_]) || 0;
   if (!har || app < 15 || e.grupp !== 'vara' || req.skarm !== false || !req.wifi || !req.behorig || !(req.laddar || Number(req.batteri) >= 30)) return null;
   var ut = las('HJALP_NU', {}), direkt = ut.k > har && ut.t > nu && !((ut.d || {})[id] >= 3);
-  if (!direkt && !hjalpHelg_(nu)) return null;
+  if (!direkt) {
+    try { var beta = hjalpBeta_(id, e, har, las); if (beta !== null) return beta || null; } catch (x) {
+      if (!CacheService.getScriptCache().get('hj:gf')) { CacheService.getScriptCache().put('hj:gf', '1', 3600); logJob_('fjärrhjälp', 'FEL', 'launcher beta: ' + x.message); }
+      return null;
+    }
+    if (!hjalpHelg_(nu)) return null;
+  }
   var vecka = hjalpVecka_(nu), rad = las('HJALP_VECKA', {})[id] || {}, cache = CacheService.getScriptCache();
   var sparr = (direkt ? 'hj:gd:' + ut.k + ':' : 'hj:gk:') + id;
   if (!direkt && rad.v === vecka && (rad.k || rad.n >= 6) || cache.get(sparr)) return null;
