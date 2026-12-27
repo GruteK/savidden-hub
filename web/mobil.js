@@ -174,7 +174,7 @@
     }
     var hjalp = tel && hj && hj.map(function (e) {
       var p = tel.filter(function (x) { return hjalpEnhet(x) === e; })[0];
-      return { namn: p ? p.name : e.namn || modell({ model: e.modell }), har: app(e, 'se.grutek.hjalp'), sen: e.grupp === 'ronny' && e.kanal !== 'beta' };
+      return { namn: p ? p.name : e.namn || modell({ model: e.modell }), har: app(e, 'se.grutek.hjalp'), sen: e.grupp !== 'vara' && e.kanal !== 'beta' };
     }).concat(tel.filter(function (p) { var e = hjalpEnhet(p); return !e || e !== 'flera' && e.status !== 'godkand'; }).map(function (p) { return { namn: p.name, har: 0 }; }));
     var rader = [apk('Senaste stabila APK', true), apk('Senaste beta-APK', false),
       sparRad('Senaste Fjärrhjälp', HJVER ? 'Fjärrhjälp 1.' + HJVER.kod : '–', HJVER && HJVER.kod, hjalp, 'enheterna hämtar den själva')];
@@ -1192,6 +1192,7 @@
     uppdatering: function (core, e) {
       return core.api('mobil', { gor: 'las' }).then(function (s) {
         ta(s);
+        if (e.grupp === 'ovriga') return D && D.stable ? { mal: D.stable, stabil: D.stable } : { text: 'Inget bygge är stabilt än', stabil: 0 };   // aldrig betor
         var m = e.modell.trim().toLowerCase(), lika = D ? D.phones.filter(function (p) { return !p.sekundar && String(p.model || '').trim().toLowerCase() === m; }) : [];
         return lika.length === 1 ? Object.assign(nasta(lika[0]), { stabil: D.stable || 0 }) : lika.length ? { text: 'Flera enheter av samma modell, uppdatera på enheten' } : {};
       });

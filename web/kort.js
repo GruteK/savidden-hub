@@ -9,6 +9,7 @@
  * välj i kugghjulet. Staplarna sparas i hub:kortval:<vy> under _staplar, platsen per kolumnantal som ett eget kort.
  * data-w gäller 4 kolumner, data-w6 (valfri) 6 kolumner, annars 1→1 och övriga ×1,5. data-layouter: valfria layouter (första = standard).
  * data-stapel: kort på fliken med samma namn ligger i en stapel från början, tills man ändrar någon stapel.
+ * data-dold: modulen sätter det på ett kort som inte gäller just nu. Kortet visas inte, men val, plats och stapel finns kvar.
  * data-gaster på sektionen (Översikt): kort från alla andra flikar går att välja dit (Niklas 2026-12-27). Det är samma kort i
  * sidan, det flyttas dit medan fliken visas och hem igen när dess egen flik öppnas. Där heter det "<flik>.<id>", så val och
  * platser är egna. Listan sparas i hub:kortval:<vy> under _gaster. Moduler hittar sina kort med visad(flik, id), aldrig via sektionen.
@@ -381,12 +382,13 @@
   }
 
   /* ---------- Staplar ---------- */
+  function borta(v, id, g) { return !!(g[id] || {}).bort || 'dold' in v.kort[id].dataset; }
   /** Staplarna på fliken med de kort som finns just nu. Färre än två kort räknas som ett vanligt kort. */
   function lasStaplar(v, g) {
     var ut = { lista: [], av: {} };
     if (!window.HubStapel) return ut;
     (g._staplar || []).forEach(function (st) {
-      var kort = st.kort.filter(function (id) { return v.kort[id] && !(g[id] || {}).bort && !ut.av[id]; });
+      var kort = st.kort.filter(function (id) { return v.kort[id] && !borta(v, id, g) && !ut.av[id]; });
       if (kort.length < 2) return;
       var x = { id: st.id, typ: st.typ, kort: kort, nu: kort.indexOf(st.nu) < 0 ? kort[0] : st.nu, oppna: st.oppna || [] };
       ut.lista.push(x);
@@ -404,6 +406,13 @@
     spara(v.vy, v.kol, s); sparaGem(v.vy, g);
     layout(v.vy);
     if (!tyst) onAndrad(v.vy);
+  }
+  /** Tar fram kortet när det ligger i en stapel. */
+  function framfor(hem, id) {
+    var k = vyer[hem] && vyer[hem].kort[id], v = k && plats(k), st = v && v.st.av[k.dataset.id];
+    if (!st) return;
+    if (st.typ !== 'rader') andraStapel(v, st.id, function (x) { x.nu = k.dataset.id; }, true);
+    else if (st.oppna.indexOf(k.dataset.id) < 0) vaxlaRad(v, st.id, k.dataset.id);
   }
   function vaxlaRad(v, sid, id) {
     andraStapel(v, sid, function (st) {
@@ -526,7 +535,7 @@
     var kol = v.kol, s = las(v.vy, kol), g = gemensamt(v.vy), pos = {}, lagda = [];
     v.st = lasStaplar(v, g);
     lasordning(v, g).forEach(function (id) {
-      if ((g[id] || {}).bort || appDold(v, id)) return;
+      if (borta(v, id, g) || appDold(v, id)) return;
       var st = v.st.av[id], c = s[id] || {}, d;
       if (st) {
         if (pos[st.id]) return;
@@ -1174,7 +1183,7 @@
 
   window.HubKort = {
     init: init, korten: korten, visa: visa, flyttaVal: flyttaVal, lagg: lagg, layout: layout, aterstall: aterstall, laggTill: laggTill, textSida: textSida, textSidaNu: textSidaNu,
-    layoutVal: layoutVal, uppdatera: uppdatera, ikon: svg, syns: syns, visad: visad,
+    layoutVal: layoutVal, uppdatera: uppdatera, ikon: svg, syns: syns, visad: visad, framfor: framfor,
     flikar: function (o) { flikar = o; }, vila: function (pa) { vilar = pa; },
     onAndrad: function (fn) { onAndrad = fn; },
     utlagt: utlagt, sidans: sidans, far: far, omrita: omrita, kol: function () { var a = aktiv(); return a && a.kol || 0; }, rensaVal: rensaVal,

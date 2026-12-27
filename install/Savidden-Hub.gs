@@ -8989,7 +8989,8 @@ var APPAR_VARA_ = ['se.ronnyhub.launcher', 'se.grutek.launcher', 'se.grutek.hjal
 function apparLage_() { return hjalpLas_('APPAR_LAGE', {}); }
 function apparVakta_(nyckel) {
   var d = String(nyckel).split('.'), e = hjalpLas_('HJALP_ENHETER', {})[d[0]] || {};
-  return !!d[1] || (e.vakta === undefined ? e.grupp === 'ronny' : e.vakta);
+  if (d[1]) return e.grupp !== 'ovriga';   // andra konton på någon annans telefon rör inte oss
+  return e.vakta === undefined ? e.grupp === 'ronny' : e.vakta;
 }
 function apparNya_() { var l = apparLage_(); return Object.keys(l).reduce(function (s, id) { return s + (l[id].nya && apparVakta_(id) ? l[id].nya : 0); }, 0); }
 
@@ -10126,13 +10127,14 @@ function feedEnheterStatus_(egenId) {
     if (vara.length) traff = vara;
     var e = traff.length === 1 ? traff[0] : null;   // två av samma modell: gissa inte
     if (e) tagna[e.id] = true;
+    if (e && e.grupp === 'ovriga' && p.id !== egenId) return;   // någon annans telefon visas inte på våra
     var r = rad(p, e);
     if (egen && egen.sekundar && lika(egen.modell, p.modell)) r.egen = true;
     rader.push(r);
   });
   // Ronnys platta har ingen GK Launcher och finns bara i Fjärrhjälp
   hj.forEach(function (e) {
-    if (!tagna[e.id] && (e.grupp === 'ronny' || !d.tel.some(function (p) { return lika(p.modell, e.modell); }))) rader.push(rad(null, e));
+    if (!tagna[e.id] && e.grupp !== 'ovriga' && (e.grupp === 'ronny' || !d.tel.some(function (p) { return lika(p.modell, e.modell); }))) rader.push(rad(null, e));
   });
   return { asOf: nu, enheter: rader };
 }
@@ -10276,6 +10278,7 @@ function hjalpNy_(e, req, har, las, nu) {
  * hjälpa till, med skärmen släckt och wifi. Går det inte då prövas igen lördag och söndag, klockan 9 till 20, aldrig på en vardag. Högst sex försök.
  * En enhet med ett nyare bygge lämnas i fred. Spärren i Mobilkontroll gäller. HJALP_VECKA: { enhet: { v: veckan, n: försök, k: klar } }.
  * En enhet på Beta får i stället varje nytt bygge så fort skärmen är släckt, högst tre försök per bygge. HJALP_BETA: { enhet: { k: bygge, n: försök } }.
+ * Övriga enheter (Niklas 2026-12-27: någon annans telefon) får aldrig betor, bara det stabila bygget, och Fjärrhjälp när versionen gått ett dygn hos oss.
  * Beta är förvalt, som i launchern. Appen är en och samma för alla konton på enheten, så ägarens konto bestämmer.
  * Knappen Skicka ut nu i Mobilkontroll skickar ut det stabila bygget direkt: så fort skärmen är släckt, i ett dygn. HJALP_NU: { k: bygge, t: gäller till, d: { enhet: försök } }.
  * Att bara göra ett bygge stabilt skickar aldrig ut det direkt (Niklas 2026-12-27). Görs det under helgen, när utskicket redan pågår, väntar
@@ -10379,10 +10382,10 @@ function hjalpBeta_(id, e, har, las) {
 
 function hjalpLauncher_(id, e, req, las, nu) {
   var har = Number((req.appar || {})[HJALP_GK_]) || 0, app = Number((req.appar || {})[HJALP_APP_]) || 0;
-  if (!har || app < 15 || e.grupp !== 'vara' || req.skarm !== false || !req.wifi || !req.behorig || !(req.laddar || Number(req.batteri) >= 30)) return null;
+  if (!har || app < 15 || e.grupp !== 'vara' && e.grupp !== 'ovriga' || req.skarm !== false || !req.wifi || !req.behorig || !(req.laddar || Number(req.batteri) >= 30)) return null;
   var ut = las('HJALP_NU', {}), direkt = ut.k > har && ut.t > nu && !((ut.d || {})[id] >= 3);
   if (!direkt) {
-    try { var beta = hjalpBeta_(id, e, har, las); if (beta !== null) return beta || null; } catch (x) {
+    if (e.grupp === 'vara') try { var beta = hjalpBeta_(id, e, har, las); if (beta !== null) return beta || null; } catch (x) {
       if (!CacheService.getScriptCache().get('hj:gf')) { CacheService.getScriptCache().put('hj:gf', '1', 3600); logJob_('fjärrhjälp', 'FEL', 'launcher beta: ' + x.message); }
       return null;
     }
@@ -10480,7 +10483,7 @@ function apiHjalp_(session, params) {
       if (!alla[id]) throw httpError_(404, 'Enheten finns inte kvar');
       if (gor === 'taBort') { delete alla[id]; return; }
       alla[id].namn = hjalpText_(params.namn, 40);
-      if (gor === 'godkann') { alla[id].status = 'godkand'; alla[id].grupp = params.grupp === 'ronny' ? 'ronny' : 'vara'; delete alla[id].kanal; }
+      if (gor === 'godkann') { alla[id].status = 'godkand'; alla[id].grupp = params.grupp === 'ronny' || params.grupp === 'ovriga' ? params.grupp : 'vara'; delete alla[id].kanal; if (params.grupp === 'ovriga') delete alla[id].vakta; }
     });
     logg(gor + ' ' + id);
   } else if (gor === 'kanal') {
@@ -10630,7 +10633,7 @@ function rapportAndra_(fn) {
 function rapportEnhet_(modell, beta) {
   var alla = hjalpLas_('HJALP_ENHETER', {}), vill = beta ? 'vara' : 'ronny', m = String(modell || '').toLowerCase();
   var kod = m.split(' ').pop();   // "OnePlus OPD2304" från launchern, "OPD2304" från webbläsaren
-  var ids = Object.keys(alla).filter(function (id) { return alla[id].status === 'godkand' && !alla[id].av; });
+  var ids = Object.keys(alla).filter(function (id) { return alla[id].status === 'godkand' && !alla[id].av && alla[id].grupp !== 'ovriga'; });
   var lika = kod.length > 2 ? ids.filter(function (id) { return String(alla[id].modell || '').toLowerCase().split(' ').pop() === kod; }) : [];
   var iGrupp = function (l, g) { return l.filter(function (id) { return alla[id].grupp === g; })[0]; };
   return iGrupp(lika, vill) || lika[0] || (beta ? '' : iGrupp(ids, 'ronny')) || '';

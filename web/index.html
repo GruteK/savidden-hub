@@ -104,7 +104,7 @@
         <button type="button" data-lage="topp">Översikt</button>
         <button type="button" data-lage="under">Analys</button>
       </div>
-      <div class="filter" id="hj-val" role="group" aria-label="Enhet att hjälpa" hidden></div>
+      <div id="hj-val" role="group" aria-label="Enhet att hjälpa" hidden></div>
       <div class="filter" id="eko-ar" hidden><span class="filter-rub">År</span></div>
       <div class="filter" id="eko-vem" hidden><span class="filter-rub">Vem</span></div>
       <div class="filter" id="history-range" hidden>
@@ -343,11 +343,34 @@
     </section>
     <section data-view="fjarrhjalp" data-under="launcher" data-namn="Fjärrhjälp" data-agare class="view rut" hidden>
       <article class="kort" data-id="hj1" data-w="4" data-h="a" data-ikon="telefon">
-        <h2>Fjärrhjälp <span class="muted small">se, styr och laga en enhet på håll</span></h2>
-        <p class="muted small" id="hj-not" role="status"></p>
+        <h2>Vald enhet <span class="muted small">läget just nu, lösenfrasen och nya enheter</span></h2>
         <div id="hj-rapporter"></div>
         <div id="hj-enheter"></div>
+        <p class="muted small" id="hj-not" role="status"></p>
+      </article>
+      <article class="kort" data-id="hj2" data-stapel="fjarrhjalp" data-w="4" data-h="a" data-ikon="telefon">
+        <h2>Fjärrhjälp <span class="muted small">se skärmen och styr enheten</span></h2>
+        <div id="hj-skarm"></div>
+      </article>
+      <article class="kort" data-id="hj3" data-stapel="fjarrhjalp" data-w="4" data-h="a" data-ikon="telefon">
+        <h2>Ring och meddela <span class="muted small">hitta enheten eller visa något på skärmen</span></h2>
+        <div id="hj-ring"></div>
+      </article>
+      <article class="kort" data-id="hj4" data-stapel="fjarrhjalp" data-w="4" data-h="a" data-ikon="kugg">
+        <h2>Felsök <span class="muted small">rätta till, läs loggar och kör kommandon</span></h2>
+        <div id="hj-felsok"></div>
+      </article>
+      <article class="kort" data-id="hj5" data-stapel="fjarrhjalp" data-w="4" data-h="a" data-ikon="lista">
+        <h2>Status <span class="muted small">våra appar, versioner och kopplingen till hubben</span></h2>
+        <div id="hj-status"></div>
+      </article>
+      <article class="kort" data-id="hj6" data-stapel="fjarrhjalp" data-w="4" data-h="a" data-ikon="batteri">
+        <h2>Appar, batteri och utrymme <span class="muted small">vad som finns på enheten och vad det drar</span></h2>
+        <div id="hj-drar"></div>
         <div id="hj-appar"></div>
+      </article>
+      <article class="kort" data-id="hj7" data-stapel="fjarrhjalp" data-w="4" data-h="a" data-ikon="klocka">
+        <h2>Säkerhetskopior <span class="muted small">Ronnys data, varje natt</span></h2>
         <div id="hj-kopior"></div>
       </article>
     </section>

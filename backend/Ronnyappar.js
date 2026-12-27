@@ -13,7 +13,8 @@ var APPAR_VARA_ = ['se.ronnyhub.launcher', 'se.grutek.launcher', 'se.grutek.hjal
 function apparLage_() { return hjalpLas_('APPAR_LAGE', {}); }
 function apparVakta_(nyckel) {
   var d = String(nyckel).split('.'), e = hjalpLas_('HJALP_ENHETER', {})[d[0]] || {};
-  return !!d[1] || (e.vakta === undefined ? e.grupp === 'ronny' : e.vakta);
+  if (d[1]) return e.grupp !== 'ovriga';   // andra konton på någon annans telefon rör inte oss
+  return e.vakta === undefined ? e.grupp === 'ronny' : e.vakta;
 }
 function apparNya_() { var l = apparLage_(); return Object.keys(l).reduce(function (s, id) { return s + (l[id].nya && apparVakta_(id) ? l[id].nya : 0); }, 0); }
 

@@ -37,7 +37,7 @@ function rapportAndra_(fn) {
 function rapportEnhet_(modell, beta) {
   var alla = hjalpLas_('HJALP_ENHETER', {}), vill = beta ? 'vara' : 'ronny', m = String(modell || '').toLowerCase();
   var kod = m.split(' ').pop();   // "OnePlus OPD2304" från launchern, "OPD2304" från webbläsaren
-  var ids = Object.keys(alla).filter(function (id) { return alla[id].status === 'godkand' && !alla[id].av; });
+  var ids = Object.keys(alla).filter(function (id) { return alla[id].status === 'godkand' && !alla[id].av && alla[id].grupp !== 'ovriga'; });
   var lika = kod.length > 2 ? ids.filter(function (id) { return String(alla[id].modell || '').toLowerCase().split(' ').pop() === kod; }) : [];
   var iGrupp = function (l, g) { return l.filter(function (id) { return alla[id].grupp === g; })[0]; };
   return iGrupp(lika, vill) || lika[0] || (beta ? '' : iGrupp(ids, 'ronny')) || '';

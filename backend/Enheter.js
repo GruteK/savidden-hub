@@ -106,13 +106,14 @@ function feedEnheterStatus_(egenId) {
     if (vara.length) traff = vara;
     var e = traff.length === 1 ? traff[0] : null;   // två av samma modell: gissa inte
     if (e) tagna[e.id] = true;
+    if (e && e.grupp === 'ovriga' && p.id !== egenId) return;   // någon annans telefon visas inte på våra
     var r = rad(p, e);
     if (egen && egen.sekundar && lika(egen.modell, p.modell)) r.egen = true;
     rader.push(r);
   });
   // Ronnys platta har ingen GK Launcher och finns bara i Fjärrhjälp
   hj.forEach(function (e) {
-    if (!tagna[e.id] && (e.grupp === 'ronny' || !d.tel.some(function (p) { return lika(p.modell, e.modell); }))) rader.push(rad(null, e));
+    if (!tagna[e.id] && e.grupp !== 'ovriga' && (e.grupp === 'ronny' || !d.tel.some(function (p) { return lika(p.modell, e.modell); }))) rader.push(rad(null, e));
   });
   return { asOf: nu, enheter: rader };
 }
