@@ -13,8 +13,12 @@ Webbappen finns kvar för datorn och är oförändrad där.
 * **Större text.** Androids textstorlek förstorar hela sidan. Prova alltid med 1,3 och 1,5.
 * **Ingen brygga.** Sidan kan inte anropa appen. Appen läser inloggningen och färgerna ur hubbens egen sida (`Skarm.lasAv`), och sidan öppnar appens
   inställningar med länken `savidden://installningar`.
-* **Notiser (`Koll.java`).** Larm, morgondagens elpris och, bara för ägaren, när Ronny rapporterar fel. Avslaget från början. Android bestämmer takten, ungefär varje halvtimme. Brandvarnarna ingår
-  inte, för det är för långsamt.
+* **Notiser (`Koll.java`).** Larm, morgondagens elpris och, bara för ägaren, när Ronny rapporterar fel. Avslaget från början. Android bestämmer takten, ungefär varje halvtimme.
+* **Brandlarmet (`Brand.java`, `Push.java`, `backend/Brand.js`).** För alla inloggade, avslaget från början. Hubben läser varnarna varje minut och skickar push med
+  hög prioritet via Firebase, som väcker en telefon i vila. Det ringer med alarmljudet, även på ljudlös, tills någon rör notisen. Kommer pushen bort visar
+  `Koll` larmet i stället, inom ungefär en halvtimme. Knappen Prova brandlarmet går samma väg och visar hur lång tid det tog. Når hubben inte varnarna på en timme
+  får telefonen veta det. Ett komplement till varnarna, aldrig en ersättning. Firebase-värdena ligger i hubbens Inställningar, Nycklar (`FIREBASE_NYCKEL` och
+  `FIREBASE_APP`), så appen behöver inte byggas om när de byts.
 * **Lås.** Fingeravtryck eller skärmlås, avslaget från början.
 
 ## Vilka som får den

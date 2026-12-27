@@ -134,3 +134,9 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
 11. **Layouten** (`backend/Layout.js`, knappen Layout).
     - Alla inloggade kan spara sin egen (`data/layout/min-<användare>.json`). Bara ägaren kan skicka ut en till alla eller ångra utskicket.
     - Filerna har bara kortens plats, storlek, visning och egna rubriker. Formen kontrolleras på servern och storleken är begränsad.
+12. **Brandlarmet i appen** (`Brand.js`, `Savidden`-appen).
+   - Åtgärden `brand` kräver inloggning. En telefon kan bara anmäla sig själv, ta bort sig själv och beställa ett prov till sig själv. Högst åtta telefoner.
+   - Hubben skickar push via Firebase. Google ser varnarens namn och tiden, inget annat. Nyckelfilen (`FIREBASE_NYCKEL`) ligger i Script Properties och gäller ett eget
+     Firebase-projekt som inte innehåller något annat. `FIREBASE_APP` är ingen hemlighet: telefonen behöver värdena.
+   - Telefonen tas bort vid utloggning, byte av lösenord, när användaren tas bort och när Google säger att adressen inte finns. En inloggning som bara gått ut stoppar
+     inte larmen, och appen säger då till om att logga in igen.
