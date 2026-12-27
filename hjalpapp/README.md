@@ -48,6 +48,9 @@ Android kräver wifi för trådlös felsökning. På ett nytt wifi måste någon
    in direkt (`hjalpRonny_`), annars på samma tider som launchern. Launchern kan också själv lämna över ett bygge när någon trycker på att installera det (`Installera.java`). Efter ett byte av en hemskärmsapp öppnas hemskärmen igen,
    om den eller appen själv var framme (`Uppdrag.hem`). Vägen tillbaka från en trasig version är en ny, högre version.
 
+11. Från 1.20 lägger appen också in och uppdaterar **Savidden**, hubbens egen app, på enheter där den är ikryssad i Mobilkontroll (`backend/Savidden.js`).
+   Det är den enda appen som får läggas in på en enhet som saknar den, och filen måste vara signerad med samma nyckel som Fjärrhjälp.
+
 ## Installera på en enhet (en gång, med dator)
 
 ```
