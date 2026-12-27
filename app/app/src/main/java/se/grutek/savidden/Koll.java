@@ -36,7 +36,7 @@ public class Koll extends JobService {
     static void planera(Context c) {
         SharedPreferences sp = Installningar.sp(c);
         JobScheduler s = c.getSystemService(JobScheduler.class);
-        if (!sp.getBoolean("notisLarm", false) && !sp.getBoolean("notisPris", false)) { s.cancel(JOBB); return; }
+        if (!sp.getBoolean("notisLarm", false) && !sp.getBoolean("notisPris", false) && !sp.getBoolean("notisRapport", false)) { s.cancel(JOBB); return; }
         if (s.getPendingJob(JOBB) != null) return;
         s.schedule(new JobInfo.Builder(JOBB, new ComponentName(c, Koll.class)).setPeriodic(30 * 60000).setPersisted(true).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build());
     }
@@ -65,6 +65,7 @@ public class Koll extends JobService {
         JSONObject d = r.getJSONObject("data");
         if (d.optJSONObject("priser") != null) sp.edit().putString("priser", d.getJSONObject("priser").toString()).apply();
         if (sp.getBoolean("notisLarm", false)) larm(c, sp, d.optJSONArray("larm"));
+        if (sp.getBoolean("notisRapport", false)) rapporter(c, sp, d.optJSONArray("rapporter"));
         if (sp.getBoolean("notisPris", false)) pris(c, sp);
     }
 
@@ -95,6 +96,22 @@ public class Koll extends JobService {
         sp.edit().putStringSet("larmVisade", nu).apply();
     }
 
+    /** Ronnys felrapporter, bara till ägaren (Niklas 2026-12-27). Notisen försvinner när rapporten är läst i hubben. Saknas listan gick den inte att läsa: rör inget. */
+    private static void rapporter(Context c, SharedPreferences sp, JSONArray lista) {
+        if (lista == null) return;
+        Set<String> fore = sp.getStringSet("rapportVisade", new HashSet<>()), nu = new HashSet<>();
+        NotificationManager m = kanaler(c);
+        for (int i = 0; i < lista.length(); i++) {
+            JSONObject r = lista.optJSONObject(i);
+            if (r == null) continue;
+            String id = "rapport|" + r.optString("id");
+            nu.add(id);
+            if (!fore.contains(id)) m.notify(id, 0, notis(c, "rapport", r.optBoolean("beta") ? "Felrapport från betasidan" : "Ronny har rapporterat ett fel", r.optString("text"), "fjarrhjalp"));
+        }
+        for (String id : fore) if (!nu.contains(id)) m.cancel(id, 0);
+        sp.edit().putStringSet("rapportVisade", nu).apply();
+    }
+
     /** En gång om dagen, när morgondagens priser har kommit. */
     private static void pris(Context c, SharedPreferences sp) {
         LocalDate idag = LocalDate.now(Elpris.ZON);
@@ -109,6 +126,7 @@ public class Koll extends JobService {
         NotificationManager m = c.getSystemService(NotificationManager.class);
         m.createNotificationChannel(new NotificationChannel("larm", "Larm från hubben", NotificationManager.IMPORTANCE_HIGH));
         m.createNotificationChannel(new NotificationChannel("elpris", "Morgondagens elpris", NotificationManager.IMPORTANCE_DEFAULT));
+        m.createNotificationChannel(new NotificationChannel("rapport", "Ronny rapporterar fel", NotificationManager.IMPORTANCE_HIGH));
         return m;
     }
 

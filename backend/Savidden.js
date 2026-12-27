@@ -8,11 +8,23 @@
 var SAVIDDEN_APP_ = 'se.grutek.savidden', SAVIDDEN_SIDA_ = 'https://grutek.github.io/savidden-hub/app/';
 var SAVIDDEN_HJALP_ = 20;   // första Fjärrhjälp som kan lägga in appen på en enhet som saknar den
 
-/** Larm och elpriser till appens notiser och ruta. Alla inloggade ser båda på Översikt. */
-function apiAppnotis_() {
+/** Larm och elpriser till appens notiser och ruta. Alla inloggade ser båda på Översikt. Ägaren får även Ronnys olästa felrapporter. */
+function apiAppnotis_(session) {
   var p = readPart_('prices') || {};
   function dag(l) { return (l || []).map(function (s) { return { t: s.t, p: s.p }; }); }
-  return { larm: activeAlerts_(), priser: { today: dag(p.today), tomorrow: dag(p.tomorrow) } };
+  var ut = { larm: activeAlerts_(), priser: { today: dag(p.today), tomorrow: dag(p.tomorrow) } };
+  if (session.user === hubOwner_()) {
+    try { ut.rapporter = saviddenRapporter_(); } catch (x) { /* listan utelämnas: appen låter då sina notiser vara */ }
+  }
+  return ut;
+}
+
+/** Olästa rapporter från Ronnys sida (Felrapport.js). Filen i Drive läses bara när det finns någon. */
+function saviddenRapporter_() {
+  if (!rapportLage_().nya) return [];
+  return rapportVy_().filter(function (r) { return !r.last; }).map(function (r) {
+    return { id: r.id, beta: !!r.beta, text: (r.val || r.text || 'Utan beskrivning').slice(0, 200) };
+  });
 }
 
 /** Lägger valet på varje enhet i svaret till Mobilkontroll. */

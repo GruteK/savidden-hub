@@ -56,6 +56,8 @@ public class Installningar extends Activity {
         rubrik("Notiser");
         val("Morgondagens elpris", "En gång om dagen, med de billigaste och dyraste timmarna.", "notisPris", this::notisratt);
         val("Larm från hubben", "Samma larm som på Översikt, till exempel lågt solbatteri. Kan dröja upp till en halvtimme, längre när telefonen vilar.", "notisLarm", this::notisratt);
+        if (sp(this).getBoolean("agare", false))
+            val("Ronny rapporterar fel", "När Ronny har tryckt på Rapportera fel på sin sida. Kan dröja upp till en halvtimme, längre när telefonen vilar.", "notisRapport", this::notisratt);
         rubrik("Version");
         File skal = Skal.aktiv(this);
         TextView v = text("Appen " + BuildConfig.VERSION_NAME + ", hubben " + (skal == null ? "hämtas" : skal.getName().replaceAll("-.*", "")), false);
