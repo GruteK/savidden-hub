@@ -1,0 +1,350 @@
+/* Savidden Hub i Androidappen (app/, Niklas 2026-12-27). Gör ingenting i webbläsaren: datorn och den vanliga webbappen ser ut som förut.
+ *
+ * Appen visar samma sida, men med en rad längst ner, egna delar överst på El, Smarta hem och Mobilkontroll, och kort som går att
+ * välja bort utan att datorn påverkas (korten sparas i appens eget localStorage). Laddas i <head> utan defer, eftersom sidans bredd
+ * måste vara satt innan något ritas.
+ *
+ * Textstorleken följer telefonens inställning (Jessi har större text): appen skickar den i sin user agent, och sidan läggs ut på en
+ * smalare yta som sedan visas i skärmens fulla bredd. Då växer allt lika mycket och inget kapas. */
+(function () {
+  'use strict';
+  var ua = /SaviddenApp\/(\d+)(?: text\/([\d.]+))?/.exec(navigator.userAgent);
+  if (!ua) return;
+  var rot = document.documentElement, SKALA = Math.max(0.85, Math.min(1.6, Number(ua[2]) || 1));
+  rot.classList.add('appen');
+  function bredd() {
+    var m = document.querySelector('meta[name="viewport"]');
+    if (m && SKALA !== 1) m.setAttribute('content', 'width=' + Math.round(screen.width / SKALA) + ', viewport-fit=cover');
+  }
+  bredd();
+  if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', bredd);
+
+  var C = null, vy = 'now', agare = localStorage.getItem('hub:agare') === '1', SM = null;
+  var IK = {
+    hem: '<path d="M3 11 12 4l9 7M5 10v10h14V10"/>', el: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+    lampa: '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/>',
+    admin: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    ekonomi: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/>', mer: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    uttag: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>', kamera: '<path d="M15 10l5-3v10l-5-3z"/><rect x="2" y="6" width="13" height="12" rx="2"/>',
+    platta: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M11 16h2"/>', pil: '<path d="m9 6 6 6-6 6"/>'
+  };
+  function ikon(n) { var s = document.createElement('span'); s.className = 'ap-ik'; s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + IK[n] + '</svg>'; return s; }
+  function el(tag, cls, barn) {
+    var e = document.createElement(tag); if (cls) e.className = cls; if (tag === 'button') e.type = 'button';
+    [].concat(barn == null ? [] : barn).forEach(function (b) { if (b != null) e.append(b); });
+    return e;
+  }
+  function knapp(cls, barn, fn) { var b = el('button', cls, barn); b.addEventListener('click', fn); return b; }
+  function pahubben() { return !document.body.classList.contains('eko'); }
+  function tillFlik(v) {
+    if (!pahubben()) { location.href = v === 'now' ? './' : './#' + v; return; }
+    if (v === 'now') document.getElementById('logga').click(); else location.hash = v;
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- Raden längst ner ---------- */
+  var ADMINVYER = ['launcher', 'fjarrhjalp', 'installningar'], rad = null;
+  function ritaRad() {
+    if (!rad) { rad = el('nav', 'ap-rad'); rad.setAttribute('aria-label', 'Meny'); document.body.appendChild(rad); }
+    var eko = !pahubben();
+    var poster = [['now', 'hem', 'Översikt'], ['el', 'el', 'El'], ['smart', 'lampa', 'Hemma'], agare ? ['launcher', 'admin', 'Admin'] : ['ekonomi', 'ekonomi', 'Ekonomi']];
+    rad.replaceChildren.apply(rad, poster.map(function (p) {
+      var b = knapp('ap-flik', [ikon(p[1]), el('span', null, p[2])], function () { tillFlik(p[0]); });
+      var nu = eko ? p[0] === 'ekonomi' : vy === p[0] || p[0] === 'el' && vy === 'elanalys' || p[0] === 'smart' && (vy === 'regler' || vy === 'kameror') || p[0] === 'launcher' && ADMINVYER.indexOf(vy) >= 0 || p[0] === 'ekonomi' && vy === 'ekoanalys';
+      if (nu) b.setAttribute('aria-current', 'page');
+      return b;
+    }).concat(knapp('ap-flik', [ikon('mer'), el('span', null, 'Mer')], function () { window.HubSvepmeny.oppna(); })));
+  }
+
+  /** Appens egen del överst på en flik, ovanför korten. */
+  function del(flik) {
+    var id = 'ap-' + flik, d = document.getElementById(id), sek = document.querySelector('main .view[data-view="' + flik + '"]');
+    if (!d && sek) { d = el('div', 'ap-del'); d.id = id; sek.before(d); }
+    return d;
+  }
+  function visaDelar() { ['now', 'el', 'smart', 'launcher'].forEach(function (f) { var d = del(f); if (d) d.hidden = f === 'launcher' ? ADMINVYER.indexOf(vy) < 0 : f !== vy; }); }
+  function ruta(rubrik, info, barn) { return el('section', 'ap-ruta', [el('h2', null, [rubrik, info ? el('small', null, info) : null])].concat(barn)); }
+
+  /* ---------- Elpriset: nu, idag och imorgon, bästa tid ---------- */
+  var H = 3600000;
+  /** Timmens snitt av kvartspriserna: [{ t, p }], t = timmens början. */
+  function timmar(slots) {
+    var h = {}, ut = [];
+    slots.forEach(function (s) { if (s.p == null) return; var t = Math.floor(Date.parse(s.t) / H) * H; (h[t] = h[t] || []).push(s.p); });
+    Object.keys(h).map(Number).sort(function (a, b) { return a - b; }).forEach(function (t) { ut.push({ t: t, p: h[t].reduce(function (a, b) { return a + b; }, 0) / h[t].length }); });
+    return ut;
+  }
+  function snitt(l) { return l.reduce(function (a, x) { return a + x.p; }, 0) / l.length; }
+  /** Billigt och dyrt jämförs med dygnets snitt, så att det säger något om när man ska köra. Skiljer det mindre än 5 öre är allt normalt. */
+  function niva(p, medel) { var d = p - medel; return Math.abs(d) < 0.05 ? 'normalt' : d < -0.12 * Math.abs(medel) ? 'billigt' : d > 0.12 * Math.abs(medel) ? 'dyrt' : 'normalt'; }
+  function dagnyckel(t) { return new Date(t).toLocaleDateString('sv-SE'); }
+  function narText(t) {
+    var d = dagnyckel(t), h = new Date(t).getHours(), imorgon = d !== dagnyckel(Date.now());
+    return (imorgon ? h < 5 ? 'i natt ' : 'i morgon ' : 'i dag ') + C.hhmm(t);
+  }
+  /** Billigaste starten för n timmar med effekten jämnt fördelad. filter(start) kan begränsa till dagtid. */
+  function basta(slots, kwh, tim, filter) {
+    var nu = C.currentSlot(slots), fram = slots.filter(function (s) { return s === nu || Date.parse(s.t) > Date.now(); });
+    if (fram.length < 2) return null;
+    var steg = (Date.parse(fram[1].t) - Date.parse(fram[0].t)) / 60000 || 60, n = Math.max(1, Math.round(tim * 60 / steg)), b = null, forst = null;
+    for (var i = 0; i + n <= fram.length; i++) {
+      var s = 0; for (var j = i; j < i + n; j++) s += fram[j].p;
+      var kr = s / n * kwh; if (i === 0) forst = kr;
+      if (filter && !filter(new Date(i ? fram[i].t : Date.now()), tim)) continue;
+      if (!b || kr < b.kr - 0.005) b = { t: i ? Date.parse(fram[i].t) : Date.now(), kr: kr, nu: i === 0 };
+    }
+    if (b) b.kostarNu = forst;
+    return b;
+  }
+  function dagtid(d, tim) { var h = d.getHours() + d.getMinutes() / 60; return h >= 7 && h + tim <= 22; }
+  var MASKINER = [['Tvättmaskin', 1.5, 2], ['Torktumlare', 2.5, 1.5], ['Diskmaskin', 1.2, 2], ['Elbil', 22, 6]];
+  var valdTimme = null;
+  function dagStaplar(namn, dag, medel, max) {
+    var info = el('span', 'ap-dag-info'), nuT = Math.floor(Date.now() / H) * H;
+    var lag = dag.reduce(function (a, x) { return x.p < a.p ? x : a; }), hog = dag.reduce(function (a, x) { return x.p > a.p ? x : a; });
+    function text(x) { info.textContent = x ? 'kl ' + C.hhmm(x.t) + ': ' + C.ore(x.p) + ' öre' : 'snitt ' + C.ore(snitt(dag)) + ' öre'; }
+    var staplar = el('div', 'ap-staplar', dag.map(function (x) {
+      var b = knapp('ap-stapel ' + niva(x.p, medel) + (x.t < nuT ? ' forbi' : x.t === nuT ? ' nu' : ''), el('i'), function () { valdTimme = valdTimme === x.t ? null : x.t; markera(); });
+      b.firstChild.style.height = Math.max(3, Math.max(0, x.p) / max * 100) + '%';
+      b.dataset.t = x.t; b.setAttribute('aria-label', 'Klockan ' + C.hhmm(x.t) + ', ' + C.ore(x.p) + ' öre, ' + niva(x.p, medel));
+      return b;
+    }));
+    function markera() {
+      document.querySelectorAll('.ap-stapel').forEach(function (b) { b.classList.toggle('vald', Number(b.dataset.t) === valdTimme); });
+      document.querySelectorAll('.ap-dag').forEach(function (d) { d.visa(); });
+    }
+    var d = el('div', 'ap-dag', [
+      el('div', 'ap-dag-topp', [el('b', null, namn), info]), staplar,
+      el('div', 'ap-tider', dag.filter(function (x) { return new Date(x.t).getHours() % 6 === 0; }).map(function (x) { return el('span', null, ('0' + new Date(x.t).getHours()).slice(-2)); })),
+      el('div', 'ap-lagt', [el('span', null, ['Lägst ', el('b', 'billigt', C.ore(lag.p) + ' öre'), ' kl ' + C.hhmm(lag.t)]), el('span', null, ['Högst ', el('b', 'dyrt', C.ore(hog.p) + ' öre'), ' kl ' + C.hhmm(hog.t)])])
+    ]);
+    d.visa = function () { text(dag.filter(function (x) { return x.t === valdTimme; })[0]); };
+    d.visa();
+    return d;
+  }
+  function ritaEl(host) {
+    var slots = C.prices(), nu = C.currentSlot(slots), tim = timmar(slots), idag = dagnyckel(Date.now());
+    var d1 = tim.filter(function (x) { return dagnyckel(x.t) === idag; }), d2 = tim.filter(function (x) { return dagnyckel(x.t) > idag; });
+    if (!nu || !d1.length) { host.replaceChildren(ruta('Elpriset', null, el('p', 'dov', 'Hämtar priserna …'))); return; }
+    var medel = snitt(d1), n = niva(nu.p, medel), nasta = tim.filter(function (x) { return x.t > Date.now(); })[0];
+    var max = Math.max.apply(null, tim.map(function (x) { return x.p; }).concat(0.01));
+    var rader = C.dailyRows().filter(function (r) { return r.date === idag; })[0];
+    host.replaceChildren(
+      ruta('Elpriset just nu', null, [
+        el('div', 'ap-pris', [el('span', 'ap-tal', C.ore(nu.p)), el('span', 'ap-enhet', 'öre per kWh'), el('span', 'ap-niva ' + n, n.charAt(0).toUpperCase() + n.slice(1))]),
+        el('p', 'dov', [nasta ? 'Nästa timme ' + C.ore(nasta.p) + ' öre. ' : '', rader && rader.cost != null ? 'Köpt el i dag: ' + C.kr(rader.cost) + '.' : ''].join(''))
+      ]),
+      ruta('Bästa tid att köra', null, [
+        el('div', 'ap-maskiner', MASKINER.map(function (m) {
+          var b = basta(slots, m[1], m[2]), dag = basta(slots, m[1], m[2], dagtid);
+          if (!b) return el('div', 'ap-maskin', [el('b', null, m[0]), el('span', 'dov', 'För få priser än')]);
+          var kor = b.nu || b.kostarNu - b.kr < Math.max(0.1, Math.abs(b.kostarNu) * 0.08);
+          return el('div', 'ap-maskin', [
+            el('div', null, [el('b', null, m[0]), el('span', 'dov', 'Nu ' + C.kr(b.kostarNu))]),
+            el('div', null, kor ? [el('b', 'billigt', 'Kör nu'), el('span', 'dov', 'Blir knappt billigare')] :
+              [el('b', 'billigt', narText(b.t)), el('span', 'dov', C.kr(b.kr))]),
+            !kor && dag && !dagtid(new Date(b.t), m[2]) ? el('p', 'dov', 'På dagen: ' + narText(dag.t) + ', ' + C.kr(dag.kr)) : null
+          ]);
+        })),
+        el('p', 'dov small', 'Räknat på vanlig förbrukning, till exempel 1,5 kWh för en tvätt på två timmar. Elpris med skatt och moms, utan nätavgift.')
+      ]),
+      ruta('I dag och i morgon', 'öre per kWh', [
+        dagStaplar('I dag', d1, medel, max),
+        d2.length ? dagStaplar('I morgon', d2, snitt(d2), max) : el('p', 'dov', 'Morgondagens priser brukar komma strax efter klockan 13.')
+      ])
+    );
+  }
+
+  /* ---------- Smarta hem: lampor, stickproppar, kameror, förbrukning ---------- */
+  function watt(w) { return C.nf(w < 10 ? 1 : 0).format(w) + ' W'; }
+  function enhetsrad(d) {
+    var p = SM.pa(d) && d.online, l = SM.ljus(d), lampa = SM.typ(d) === 'lampa', w = SM.watt(d), far = SM.styrbar(d) && d.online && p != null, b = SM.bekraftas(d);
+    var lage = !d.online ? 'Svarar inte' : b ? 'Tryck igen för att stänga av' : (p ? lampa ? l ? SM.procent(l) + ' %' : 'Tänd' : 'På' : lampa ? 'Släckt' : 'Av') + (w ? ', ' + watt(w) : '');
+    var under = el('span', b ? 'warn' : 'dov', lage), topp = el(far ? 'button' : 'div', 'ap-enhet-topp', [ikon(lampa ? 'lampa' : 'uttag'), el('span', 'ap-enhet-namn', [el('b', null, d.name), under])]);
+    if (far) {
+      topp.setAttribute('role', 'switch'); topp.setAttribute('aria-checked', String(!!p)); topp.disabled = SM.vantar(d);
+      topp.append(el('span', 'ap-vaxel')); topp.addEventListener('click', function () { SM.klick(d); });
+    }
+    var r = el('div', 'ap-enhetsrad' + (p ? ' pa' : '') + (d.online ? '' : ' borta') + (SM.vantar(d) ? ' vantar' : ''), topp);
+    if (far && lampa && l) {
+      var s = el('input', 'ap-dimmer'); s.type = 'range'; s.min = 1; s.max = 100; s.value = SM.procent(l); s.setAttribute('aria-label', 'Ljusstyrka för ' + d.name);
+      var fyll = function () { s.style.setProperty('--p', s.value + '%'); }; fyll();
+      s.addEventListener('input', function () { drar = d.id; fyll(); under.textContent = s.value + ' %'; });
+      s.addEventListener('change', function () { drar = ''; SM.dimma(d, Number(s.value)); });
+      // Avbryts draget utan att värdet ändrats kommer ingen change
+      ['pointerup', 'pointercancel', 'blur'].forEach(function (h) { s.addEventListener(h, function () { setTimeout(function () { if (drar === d.id) { drar = ''; ritaSmart(); } }, 50); }); });
+      r.append(s);
+    }
+    return r;
+  }
+  var drar = '', slacker = false;
+  function slackAlla(lista) {
+    if (slacker) return;
+    slacker = true;
+    // En i taget: Smart Life svarar fel när för många kommandon kommer samtidigt
+    lista.reduce(function (p, d) { return p.then(function () { return SM.pa(d) ? SM.klick(d) : null; }); }, Promise.resolve()).then(function () { slacker = false; ritaSmart(); });
+    ritaSmart();
+  }
+  function ritaSmart() {
+    var host = document.getElementById('ap-smart');
+    if (!host || host.hidden || !SM || !C || drar) return;
+    var alla = SM.enheter(), fel = SM.fel();
+    if (!alla) { host.replaceChildren(ruta('Hemma', null, el('p', 'dov', fel || 'Hämtar enheterna …'))); return; }
+    function av(t) { return alla.filter(function (d) { return SM.typ(d) === t; }); }
+    var lampor = av('lampa'), uttag = av('uttag').concat(av('varme').filter(function (d) { return SM.pa(d) != null; })), kameror = av('kamera');
+    var tanda = lampor.filter(function (d) { return d.online && SM.pa(d); }), slackbara = tanda.filter(SM.styrbar);
+    var nu = alla.reduce(function (s, d) { return s + (SM.watt(d) || 0); }, 0);
+    var idag = alla.filter(function (d) { return d.todayKwh > 0; }).sort(function (a, b) { return b.todayKwh - a.todayKwh; }), sumIdag = idag.reduce(function (s, d) { return s + d.todayKwh; }, 0);
+    var manad = alla.reduce(function (s, d) { return s + (d.monthKwh || 0); }, 0);
+    var delar = [];
+    if (fel) delar.push(el('p', 'ap-fel', fel));
+    if (lampor.length) delar.push(ruta('Lampor', tanda.length ? tanda.length + (tanda.length === 1 ? ' tänd' : ' tända') : 'alla släckta', [
+      slackbara.length > 1 ? knapp('knapp ap-bred', slacker ? 'Släcker …' : 'Släck alla lampor', function () { slackAlla(slackbara); }) : null,
+      el('div', 'ap-enheter', lampor.map(enhetsrad)),
+      agare ? null : el('p', 'dov small', 'Bara Niklas kan tända och släcka härifrån.')
+    ]));
+    if (kameror.length && agare) delar.push(ruta('Kameror', null, el('div', 'ap-kameror', kameror.map(function (d) {
+      var b = SM.bild(d), k = knapp('ap-kamera', [b && b.url ? null : ikon('kamera'), el('span', null, [el('b', null, d.name), el('small', null, !d.online ? 'Svarar inte' : b && b.url ? b.nar : 'Tryck för livebild')])], function () { SM.visaKamera(d); });
+      if (b && b.url) { var i = el('img'); i.src = b.url; i.alt = ''; k.prepend(i); }
+      k.disabled = !d.online || !d.cameraAllowed;
+      return k;
+    }))));
+    if (uttag.length) delar.push(ruta('Stickproppar', null, el('div', 'ap-enheter', uttag.map(enhetsrad))));
+    if (idag.length) {
+      var mest = idag[0].todayKwh, pris = C.currentSlot(C.prices());
+      delar.push(ruta('Förbrukning', 'enheter som mäter', [
+        el('div', 'ap-tre', [['Just nu', watt(nu), pris && nu ? C.kr(nu / 1000 * pris.p) + ' i timmen' : ''], ['I dag', C.kwh(sumIdag), ''], ['Månaden', C.kwh(manad, 0), '']].map(function (x) {
+          return el('div', null, [el('span', 'dov', x[0]), el('b', null, x[1]), x[2] ? el('span', 'dov small', x[2]) : null]);
+        })),
+        el('div', 'ap-topp', idag.slice(0, 5).map(function (d) {
+          var i = el('i'); i.style.width = Math.max(2, d.todayKwh / mest * 100) + '%';
+          return el('div', null, [el('span', null, d.name), el('b', null, C.kwh(d.todayKwh, 2)), el('span', 'ap-streck', i)]);
+        }))
+      ]));
+    }
+    host.replaceChildren.apply(host, delar);
+  }
+
+  /* ---------- Översikt: det viktigaste på en rad ---------- */
+  function ritaNu(host) {
+    var slots = C.prices(), nu = C.currentSlot(slots), nuL = C.now(), sol = nuL && nuL.vrm, idag = dagnyckel(Date.now());
+    var d1 = timmar(slots).filter(function (x) { return dagnyckel(x.t) === idag; }), lampor = SM && SM.enheter();
+    var n = nu && d1.length ? niva(nu.p, snitt(d1)) : '';
+    var tanda = lampor ? lampor.filter(function (d) { return SM.typ(d) === 'lampa' && d.online && SM.pa(d); }).length : null;
+    function bricka(ik, rub, tal, cls, info, flik) { return knapp('ap-bricka', [ikon(ik), el('span', 'dov', rub), el('b', cls, tal), el('small', 'dov', info)], function () { tillFlik(flik); }); }
+    host.replaceChildren(el('div', 'ap-brickor', [
+      bricka('el', 'Elpris', nu ? C.ore(nu.p) + ' öre' : '–', n, n || 'hämtas', 'el'),
+      bricka('lampa', 'Lampor', tanda == null ? '–' : String(tanda), '', tanda === 1 ? 'tänd' : 'tända', 'smart'),
+      sol && sol.batterySoc != null ? bricka('el', 'Solbatteri', Math.round(sol.batterySoc) + ' %', sol.batterySoc < 30 ? 'dyrt' : '', sol.pvPower ? 'sol ' + watt(sol.pvPower) : 'ingen sol nu', 'el') : null
+    ]));
+  }
+
+  /* ---------- Admin: bara ägaren. Servern kontrollerar varje anrop, det här är bara vägen dit. ---------- */
+  var ronny = null, ronnyTid = 0;
+  function hamtaRonny() {
+    if (Date.now() - ronnyTid < 60000) return;
+    ronnyTid = Date.now();
+    C.api('hjalpAgare', { gor: 'las' }).then(function (s) {
+      ronny = (s.enheter || []).filter(function (e) { return e.grupp === 'ronny' && e.status === 'godkand'; })[0] || false;
+      if (ADMINVYER.indexOf(vy) >= 0) ritaAdmin(del('launcher'));
+    }).catch(function () { ronnyTid = 0; });
+  }
+  function sedan(ms) { var m = Math.round((Date.now() - ms) / 60000); return m < 2 ? 'nyss' : m < 60 ? 'för ' + m + ' min sedan' : m < 2160 ? 'för ' + Math.round(m / 60) + ' tim sedan' : 'för ' + Math.round(m / 1440) + ' dagar sedan'; }
+  function ritaAdmin(host) {
+    if (!agare) { host.replaceChildren(); return; }
+    var l = ronny && ronny.lage;
+    var flikar = el('div', 'ap-val', [['launcher', 'Enheter'], ['fjarrhjalp', 'Fjärrhjälp'], ['installningar', 'Hubben']].map(function (x) {
+      var b = knapp(null, x[1], function () { tillFlik(x[0]); }); b.setAttribute('aria-pressed', String(vy === x[0])); return b;
+    }));
+    var delar = [flikar];
+    if (vy === 'launcher') {
+      if (ronny) delar.push(knapp('ap-hjalp', [ikon('platta'), el('span', null, [el('b', null, 'Hjälp Ronny'), el('small', null, l ? [
+        'Plattan hördes av ' + sedan(l.tid), l.batteri >= 0 ? 'batteri ' + l.batteri + ' %' + (l.laddar ? ', laddar' : '') : '', l.wifi ? '' : 'inget wifi just nu'].filter(Boolean).join(', ') : 'Plattan har inte hörts av')]), ikon('pil')],
+      function () { window.HubHjalp.visa(ronny); window.scrollTo(0, 0); }));
+      delar.push(el('div', 'ap-genvagar', [['gk0', 'Bygge och backend'], ['mk3', 'Enheter'], ['mk2', 'Uppdateringar'], ['mk5', 'Kopior']].map(function (x) {
+        return knapp('knapp', x[1], function () {
+          var k = document.querySelector('[data-view="launcher"] .kort[data-id="' + x[0] + '"]');
+          if (k && k.hidden) { window.HubKort.visa('launcher', x[0], true); }
+          if (k) k.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        });
+      })));
+    }
+    host.replaceChildren.apply(host, delar);
+    hamtaRonny();
+  }
+
+  /* ---------- Välj kort: gäller bara i appen ---------- */
+  function valjKort() {
+    var bg = el('div', 'kp-bg ap-kortval'), lista = el('div', 'ap-kortlista'), fler = pahubben() && vy === 'now';
+    function stang() { bg.remove(); document.removeEventListener('keydown', esc); }
+    function esc(e) { if (e.key === 'Escape') stang(); }
+    var flik = window.HubKort.sidans().map(function (s) { return s.vy; }).filter(function (v) { var s = document.querySelector('main .view[data-view="' + v + '"]'); return s && !s.hidden; })[0];
+    function rita() {
+      lista.replaceChildren.apply(lista, window.HubKort.korten(flik, agare).map(function (k) {
+        var b = knapp('ap-kortpost', [el('span', null, k.namn), el('span', 'ap-vaxel')], function () { window.HubKort.visa(flik, k.id, k.dold); rita(); });
+        b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(!k.dold));
+        return b;
+      }));
+    }
+    rita();
+    var x = knapp('kp-stang', '×', stang); x.setAttribute('aria-label', 'Stäng');
+    var r = el('div', 'kp', [el('div', 'kp-huv', [el('b', null, 'Välj kort'), x]), el('p', 'dov', 'Gäller bara i appen på den här enheten. Datorn ändras inte.'), lista,
+      el('div', 'kp-fot', [fler ? knapp('knapp', 'Hämta kort från andra flikar', function () { stang(); window.HubKort.laggTill(flik); }) : null, knapp('knapp prim', 'Klar', stang)])]);
+    r.setAttribute('role', 'dialog'); r.setAttribute('aria-label', 'Välj kort');
+    bg.append(r); bg.addEventListener('click', function (e) { if (e.target === bg) stang(); });
+    document.addEventListener('keydown', esc); document.body.append(bg);
+  }
+  /* Kort som säger samma sak som appens egna delar är bortvalda från början. De går att ta fram igen under Välj kort. */
+  var DUBBLETTER = { el: ['pris', 'kostnad', 'psnitt', 'pc1', 'pc3', 'pe3', 'prisdiagram', 'pdiagram', 'smdag', 'smmanad', 'an0'], smart: ['enheter', 'kameror', 'dag', 'manad'] };
+  function forstaGangen() {
+    if (localStorage.getItem('hub:app:start')) return;
+    Object.keys(DUBBLETTER).forEach(function (f) {
+      var k = 'hub:kortval:' + f, g = {}; try { g = JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { /* trasigt */ }
+      DUBBLETTER[f].forEach(function (id) { (g[id] = g[id] || {}).bort = true; });
+      localStorage.setItem(k, JSON.stringify(g));
+    });
+    localStorage.setItem('hub:app:start', '1');
+  }
+  try { forstaGangen(); } catch (e) { /* fullt lager */ }
+
+  /* ---------- Androids bakåtknapp: stäng det som ligger överst, annars till Översikt. false = appen går till bakgrunden. ---------- */
+  function bak() {
+    if (document.fullscreenElement) { document.exitFullscreen(); return true; }
+    if (rot.classList.contains('svep-oppen')) { window.HubSvepmeny.stang(); return true; }
+    var d = Array.prototype.slice.call(document.querySelectorAll('dialog[open]')).pop();
+    if (d) { var x = d.querySelector('.kp-stang'); if (x) x.click(); else d.close(); return true; }
+    var bg = Array.prototype.slice.call(document.querySelectorAll('.kp-bg')).pop();
+    if (bg) { var s = bg.querySelector('.kp-stang'); if (s) s.click(); else bg.remove(); return true; }
+    if (document.getElementById('side').hidden) return false;
+    if (!pahubben() || vy !== 'now') { tillFlik(!pahubben() ? 'now' : vy === 'fjarrhjalp' || vy === 'installningar' ? 'launcher' : 'now'); return true; }
+    return false;
+  }
+
+  window.HubAppen = {
+    skala: SKALA, bak: bak, valjKort: valjKort,
+    enhet: function () { var m = /Android [\d.]+; ([^;)]+?)(?: Build\/| wv|[;)])/.exec(navigator.userAgent); return 'Appen (' + (m ? m[1] : 'Android') + ')'; },
+    arAgare: function () { return agare; },
+    agare: function (ja) { if (agare !== !!ja) { agare = !!ja; if (document.body) ritaRad(); } },
+    smart: function (api) { SM = api; if (C) { if (vy === 'smart') ritaSmart(); else if (vy === 'now') ritaNu(del('now')); } },
+    render: function (core, v, ag) {
+      C = core; vy = v; agare = !!ag;
+      ritaRad(); visaDelar();
+      if (v === 'el') ritaEl(del('el')); else if (v === 'smart') ritaSmart(); else if (v === 'now') ritaNu(del('now')); else if (ADMINVYER.indexOf(v) >= 0) ritaAdmin(del('launcher'));
+    },
+    /* Recept delat från en annan app. Adressen kommer utifrån: bara https, och servern avgör vilka sidor som går att läsa. */
+    delad: function (url) {
+      if (!C) return false;   // sidan är inte klar än, appen frågar igen
+      if (!/^https:\/\/\S{4,500}$/.test(url)) return true;
+      tillFlik('recept');
+      C.api('recept', { op: 'spara', url: url }).then(function () { window.HubRecept.ritaOm(); }, function (e) { window.alert('Receptet gick inte att spara: ' + e.message); });
+      return true;
+    }
+  };
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!pahubben()) ritaRad();
+    var l = document.getElementById('layout-knapp');
+    if (l) { var k = knapp('knapp', 'Välj kort', valjKort); k.id = 'ap-valj'; l.after(k); }
+  });
+  // Priset och tiderna ska stämma när timmen byts, även om sidan bara ligger framme
+  setInterval(function () { if (!document.hidden && C && !document.getElementById('app').hidden) { if (vy === 'el') ritaEl(del('el')); else if (vy === 'now') ritaNu(del('now')); } }, 60000);
+})();

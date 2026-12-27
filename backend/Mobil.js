@@ -169,13 +169,18 @@ function apiMobil_(session, params) {
   if (gor === 'delar' || gor === 'kopplaFran') {
     var s = gor === 'delar' ? mobilSattDelar_(params.device, params.delar) : mobilKopplaFran_(params.device);
     logJob_('mobil', 'OK', gor + ' (' + session.user + ')');
-    return { configured: true, mobil: s.mobil, nya: parVy_() };
+    return { configured: true, mobil: s.mobil ? saviddenMarkera_(s.mobil) : s.mobil, nya: parVy_() };
   }
   if (gor === 'apk') {   // länk till ett bygge åt Fjärrhjälp. Gäller i fem minuter och bara den filen, loggas inte
     var apk = mobilHook_('mobilApk', { versionCode: Number(params.versionCode) || 0 }).apk;
     if (!apk || !apk.url) throw httpError_(400, 'Publicera backend först, i kortet Bygge och backend');
     logJob_('mobil', 'OK', 'apk b' + apk.versionCode + ' (' + session.user + ')');
     return { apk: apk };
+  }
+  if (gor === 'appen') {   // ska Androidappen Savidden ligga på enheten? (Savidden.js)
+    var medApp = saviddenSatt_(params.device, params.pa);
+    logJob_('mobil', 'OK', 'Savidden-appen ' + (params.pa === true ? 'på' : 'av') + ' (' + session.user + ')');
+    return { configured: true, mobil: saviddenMarkera_(medApp), nya: parVy_() };
   }
   if (!Object.prototype.hasOwnProperty.call(MOBIL_OPS_, gor)) throw httpError_(400, 'Okänd åtgärd');
   var def = MOBIL_OPS_[gor], extra = {};
@@ -194,7 +199,7 @@ function apiMobil_(session, params) {
   if (gor === 'las' && svar.mobil) feedStada_(svar.mobil.phones || []);
   if (svar.mobil) { hjalpByggen_(svar.mobil); enheterSpara_(svar.mobil); }   // byten av kanal och nya byggen gäller direkt
   if (gor !== 'las' && gor !== 'visning' && gor !== 'kopiaVisa' && gor !== 'backend') logJob_('mobil', 'OK', gor + ' (' + session.user + ')');
-  return { configured: true, direkt: direkt, mobil: svar.mobil || null, visning: svar.preview || null, kopia: svar.view || null, backend: svar.backend || null, nya: parVy_(), modeller: modellVy_() };
+  return { configured: true, direkt: direkt, mobil: svar.mobil ? saviddenMarkera_(svar.mobil) : null, visning: svar.preview || null, kopia: svar.view || null, backend: svar.backend || null, nya: parVy_(), modeller: modellVy_() };
 }
 
 /**
@@ -274,6 +279,6 @@ function mobilSvaraNy_(session, gor, params) {
   }
   logJob_('mobil', 'OK', (gor === 'godkann' ? 'Ny enhet godkänd: ' : 'Ny enhet nekad: ') + rad.modell + ' ' + parKod_(rad.hash) + ' (' + session.user + ')');
   var out = { configured: true, nya: parVy_() };
-  if (gor === 'godkann') out.mobil = svar.mobil;
+  if (gor === 'godkann') out.mobil = svar.mobil ? saviddenMarkera_(svar.mobil) : svar.mobil;
   return out;
 }

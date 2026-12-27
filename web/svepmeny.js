@@ -83,7 +83,17 @@
     var fot = el('div', 'svep-fot');
     var synk = side.querySelector('#sync-status');
     if (synk && synk.textContent.trim()) fot.appendChild(el('span', 'svep-synk', synk.textContent.trim()));
-    [['#mode-toggle', 'Visningsläge'], ['#logout', 'Logga ut']].forEach(function (x) {
+    if (window.HubAppen) { var inst = el('a', 'knapp', 'Appens inställningar'); inst.href = 'savidden://installningar'; fot.appendChild(inst); }
+    else if (/Android/.test(navigator.userAgent)) {   // appen (app/) läggs in härifrån på en telefon som inte får den av Fjärrhjälp
+      var ny = el('a', 'knapp', 'Hämta appen'); ny.href = 'app/version.json';
+      ny.addEventListener('click', function (e) {
+        e.preventDefault();
+        fetch('app/version.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (v) { location.href = 'app/Savidden-' + Number(v.kod) + '.apk'; })
+          .catch(function () { ny.textContent = 'Gick inte, försök igen'; });
+      });
+      fot.appendChild(ny);
+    }
+    [window.HubAppen ? null : ['#mode-toggle', 'Visningsläge'], ['#logout', 'Logga ut']].filter(Boolean).forEach(function (x) {
       var b = side.querySelector(x[0]);
       if (!synlig(b)) return;
       var k = el('button', 'knapp');
