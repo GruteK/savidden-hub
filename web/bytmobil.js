@@ -146,8 +146,8 @@
   function playSkript(paket, oppen) {
     return "O=" + (oppen || '-') + "; T=$(($(date +%s)+100))\n" +
       "finns() { pm path --user 0 $1 >/dev/null 2>&1; }\n" +
-      "borjat() { dumpsys package installs | sed -nE '/^Active install sessions/,/^(Finalized|Historical)/p' | grep -qE \"(appPackageName|mPackageName)=$1( |\\$)\"; }\n" +
-      "play() { dumpsys window displays | grep -m1 mFocusedApp= | grep -q ' com.android.vending/'; }\n" +
+      "borjat() { dumpsys package installs 2>/dev/null | sed -nE '/^Active install sessions/,/^(Finalized|Historical)/p' | grep -qE \"(appPackageName|mPackageName)=$1( |\\$)\"; }\n" +
+      "play() { dumpsys window displays 2>/dev/null | grep -m1 mFocusedApp= | grep -q ' com.android.vending/'; }\n" +
       "for P in " + paket.join(' ') + "; do\n" +
       "finns $P && { echo klar $P; continue; }\n" +
       "borjat $P && { echo klar $P; continue; }\n" +
