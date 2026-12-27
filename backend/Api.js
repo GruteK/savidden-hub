@@ -14,9 +14,11 @@ function apiSync_(params) {
   var dailyMonths = clampInt_(params.dailyMonths, 1, MAX_DAILY_MONTHS_, 13);
   var qpriceDays = clampInt_(params.qpriceDays, 0, 7, 0); // gårdagens kvartspriser, innan Tibbers timdata hunnit komma
 
-  var prices = readPart_('prices');
-  if (!prices || !prices.today.length || !isToday_(prices.today[0].t)) importPrices_();
-  var index = readIndex_();
+  var index = medForhamtat_(partNycklar_(['prices', 'index']), function () {
+    var prices = readPart_('prices');
+    if (!prices || !prices.today.length || !isToday_(prices.today[0].t)) importPrices_();
+    return readIndex_();
+  });
 
   var wanted = ['prices'];
   var today = new Date();
@@ -31,17 +33,18 @@ function apiSync_(params) {
     wanted.push('daily/' + Utilities.formatDate(dt, 'Europe/Stockholm', 'yyyy-MM'));
   }
 
-  var changed = {};
+  var changed = {}, now;
   var nya = wanted.filter(function (key) { return index.parts[key] && have[key] !== index.parts[key]; });
-  medForhamtat_(partNycklar_(nya), function () {
+  medForhamtat_(partNycklar_(params.withNow ? nya.concat('prices') : nya).concat(params.withNow ? 'now' : []), function () {
     nya.forEach(function (key) {
       // fmt 2: webbappen förstår kolumnformatet och får filen som den är (mindre svar)
       var part = params.fmt === 2 ? readPartRaw_(key) : readPart_(key);
       if (part) changed[key] = part;
     });
+    if (params.withNow) now = apiNow_(); // startanrop: nu-läget i samma svar
   });
   var res = { indexVersion: index.version || null, keys: wanted.filter(function (k) { return index.parts[k]; }), changed: changed };
-  if (params.withNow) res.now = apiNow_(); // startanrop: nu-läget i samma svar
+  if (params.withNow) res.now = now;
   return res;
 }
 
@@ -50,10 +53,12 @@ function apiSync_(params) {
  * uppenbarligen inte hunnit (äldre än 6 min), så att vanliga anrop aldrig väntar på VRM.
  */
 function apiNow_() {
-  var now = readNow_();
-  if (!now || Date.now() - Date.parse(now.version) > 360000) now = refreshNow_();
-  var prices = readPart_('prices') || { today: [], tomorrow: [] };
-  return { version: now.version, vrm: now.vrm, vrmError: now.vrmError, price: currentPrice_(prices) };
+  return medForhamtat_(['now'].concat(partNycklar_(['prices'])), function () {
+    var now = readNow_();
+    if (!now || Date.now() - Date.parse(now.version) > 360000) now = refreshNow_();
+    var prices = readPart_('prices') || { today: [], tomorrow: [] };
+    return { version: now.version, vrm: now.vrm, vrmError: now.vrmError, price: currentPrice_(prices) };
+  });
 }
 
 /** Läser en arkiverad partition, t.ex. "daily/2024-03". */

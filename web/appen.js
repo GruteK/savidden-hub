@@ -215,7 +215,7 @@
     if (far && lampa && l) {
       var s = el('input', 'ap-dimmer'); s.type = 'range'; s.min = 1; s.max = 100; s.value = SM.procent(l); s.setAttribute('aria-label', 'Ljusstyrka för ' + d.name);
       var fyll = function () { s.style.setProperty('--p', s.value + '%'); }; fyll();
-      s.addEventListener('input', function () { drar = d.id; fyll(); under.textContent = s.value + ' %'; });
+      s.addEventListener('input', function () { drar = d.id; fyll(); under._utanHojd = true; under.textContent = s.value + ' %'; });
       s.addEventListener('change', function () { drar = ''; SM.dimma(d, Number(s.value)); });
       // Avbryts draget utan att värdet ändrats kommer ingen change
       ['pointerup', 'pointercancel', 'blur'].forEach(function (h) { s.addEventListener(h, function () { setTimeout(function () { if (drar === d.id) { drar = ''; ritaSmart(); } }, 50); }); });
@@ -401,7 +401,7 @@
       for (var i = l.cssRules.length - 1; i >= 0; i--) {
         var r = l.cssRules[i];
         if (r.selectorText) {
-          if (/\bbody:has\(/.test(r.selectorText)) { l.deleteRule(i); continue; }
+          if (/\bbody[^,]*#_/.test(r.selectorText)) { l.deleteRule(i); continue; }   // lägena sköts i appen.css
           tackande(r.style, 'background'); tackande(r.style, 'background-color');
         } else if (r.cssRules) rensa(r);
       }
@@ -409,7 +409,6 @@
     Array.prototype.forEach.call(document.styleSheets, function (m) { try { rensa(m); } catch (e) { /* stilmallen är inte hämtad */ } });
   }
   document.addEventListener('DOMContentLoaded', function () {
-    // Klasser i stället för body:has() i stilmallen, som annars räknar om hela sidan vid varje ändrad text (mätt: 17 ms mot 0,5)
     forenkla();
     [['side', 'ap-inne'], ['login', 'ap-inlogg']].forEach(function (x) {
       var e = document.getElementById(x[0]), satt = function () { document.body.classList.toggle(x[1], !!e && !e.hidden); };

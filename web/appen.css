@@ -135,7 +135,7 @@ html.appen:is([data-tema="dyn"], [data-tema="jessi"]) body::before { content: ""
 html.appen :is(.kort, .meny, .rull, .kp, .svep-panel, .svep-handtag, .rc-dlg, .smh-kambild-tid, .mk-ov-ruta), html.appen .rc-dlg::backdrop { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html.appen .kort:not(.flyttas, .andras) { transition: none; animation: none; }
 html.appen :is(.smh-ruta.pa, .smh-ruta.pa .smh-ik, .smh-stor.pa, .smh-lampa.pa, .smh-vaxel.pa) { box-shadow: none; }
-html.appen :is(.bar, .linje, .yta, .punkt, .smh-prick, .smh-stapel-fyll, .vx-del, .vx-fyll, .vx-topp-fyll, .vx-ring-del) { animation: none !important; }
+html.appen :is(.bar, .bar-sken, .linje, .yta, .punkt, .smh-prick, .smh-stapel-fyll, .vx-del, .vx-fyll, .vx-topp-fyll, .vx-ring-del) { animation: none !important; }
 html.appen :is(.meter > div, .smh-ruta.pa .smh-matare-fyll)::after { content: none; }
 /* Nyhetstrumman: korten har fri höjd i appen, så trumman behöver en egen, och fingret ska rulla sidan och inte trumman */
 html.appen .nyh-trumma { min-height: 292px; touch-action: pan-y; }

@@ -57,10 +57,17 @@ function fjarrhjalp_(req) {
     });
   }
   feedRateLimit_('hjalp:' + id, 1500);
+  // Allt appens fråga läser ur cachen, i ett anrop i stället för upp till nio
+  return medForhamtat_(['hj:a:', 'hj:v:', 'hj:pr:', 'hj:u:', 'sv:p:'].map(function (k) { return k + id; }).concat('hj:ny', 'hj:gv', 'sv:ny'), function () {
+    return hjalpSvara_(req, id, e, cache, nu);
+  });
+}
+
+function hjalpSvara_(req, id, e, cache, nu) {
   var ok = e.status === 'godkand', appar = {};
   Object.keys(req.appar || {}).slice(0, 8).forEach(function (a) { if (/^[\w.]{3,80}$/.test(a)) appar[a] = Number(req.appar[a]) || 0; });
   // Hur snart appen ska fråga igen: under hjälpen, när skärmen är tänd (från 1.8) och i vila
-  var nasta = !ok ? 20 : e.av ? 900 : cache.get('hj:a:' + id) ? 4 : req.skarm === true ? 60 : 180;
+  var nasta = !ok ? 20 : e.av ? 900 : cacheText_('hj:a:' + id) ? 4 : req.skarm === true ? 60 : 180;
   if (ok && !e.av && e.grupp === 'ronny' && e.kanal === 'beta') nasta = Math.min(nasta, req.skarm === true ? 20 : 60);   // någon sitter vid plattan och väntar på nästa version
   if (ok && !e.av && !req.wifi) nasta = nasta === 4 ? 15 : 600;   // över mobilnät: Ronnys platta har lite data (Niklas 2026-12-27)
   cache.put('hj:s:' + id, JSON.stringify({ tid: nu, nasta: nasta, android: hjalpText_(req.android, 10), batteri: Number(req.batteri), laddar: !!req.laddar, wifi: !!req.wifi,
@@ -84,13 +91,13 @@ function fjarrhjalp_(req) {
   ut.applista = apparHar_(id, appar);   // appen svarar med listan om den har ändrats (Ronnyappar.js)
   ut.andra = apparHarAndra_(id, appar);
   if (e.grupp === 'ronny') ut.halsa = true;   // hälsokollen gäller bara Ronnys platta, och bara om ett läge är sparat med ett signerat uppdrag
-  var adb = cache.get('hj:v:' + id);   // ADB-knappen i Mobilkontroll: väck launchern (från 1.12) eller stäng av direkt (från 1.17)
+  var adb = cacheText_('hj:v:' + id);   // ADB-knappen i Mobilkontroll: väck launchern (från 1.12) eller stäng av direkt (från 1.17)
   if (adb) { ut[adb === 'av' ? 'stang' : 'vack'] = true; cache.remove('hj:v:' + id); }
-  var prov = cache.get('hj:pr:' + id);
+  var prov = cacheText_('hj:pr:' + id);
   if (prov) { ut.prov = Number(prov); cache.remove('hj:pr:' + id); }
   var ny = hjalpNy_(e, req, Number((req.appar || {})[HJALP_APP_]) || 0, las, nu);
   // Aldrig medan någon hjälper till. Att enheten bara är öppnad i Fjärrhjälp (hj:a) räknas inte: då dröjde b314 i tio minuter (Niklas 2026-12-27).
-  var hjalps = cache.get('hj:u:' + id) || req.styr === 'hjalp' || req.styr === 'dator';
+  var hjalps = cacheText_('hj:u:' + id) || req.styr === 'hjalp' || req.styr === 'dator';
   if (ny && !jobb && req.wifi && !hjalps) ut.ny = ny;
   if (!jobb && !ut.ny && !hjalps) { var gk = hjalpLauncher_(id, e, req, las, nu); if (gk) ut.launcher = gk; }
   if (!jobb && !ut.ny) { var rh = hjalpRonny_(id, e, req, las, nu); if (rh && (rh.direkt || !hjalps)) ut.ronnyhub = rh; }
@@ -107,7 +114,7 @@ function fjarrhjalp_(req) {
 var HJALP_APP_ = 'se.grutek.hjalp', HJALP_SIDA_ = 'https://grutek.github.io/savidden-hub/hjalp/', HJALP_DYGN_ = 24 * 3600000;
 
 function hjalpVersion_() {
-  var cache = CacheService.getScriptCache(), text = cache.get('hj:ny');
+  var cache = CacheService.getScriptCache(), text = cacheText_('hj:ny');
   if (text === null) {
     text = '';
     try {
@@ -115,6 +122,7 @@ function hjalpVersion_() {
       if (r.getResponseCode() === 200) text = r.getContentText();
     } catch (x) { /* nytt försök om tio minuter */ }
     cache.put('hj:ny', text, 600);
+    delaText_('hj:ny', text);
   }
   try { var v = JSON.parse(text); return v.kod > 0 && /^[0-9a-f]{64}$/.test(v.sha256) ? { kod: Number(v.kod), sha256: v.sha256 } : null; } catch (x) { return null; }
 }
@@ -213,7 +221,7 @@ function hjalpRonny_(id, e, req, las, nu) {
 function hjalpByggen_(m) {
   var cache = CacheService.getScriptCache();
   if (!m) {
-    try { var sparat = JSON.parse(cache.get('hj:gv') || 'null'); if (sparat) return sparat; } catch (x) { /* läses om */ }
+    try { var sparat = JSON.parse(cacheText_('hj:gv') || 'null'); if (sparat) return sparat; } catch (x) { /* läses om */ }
     m = mobilHook_('mobil').mobil;
   }
   var v = {
@@ -221,6 +229,7 @@ function hjalpByggen_(m) {
     enheter: (m.phones || []).filter(function (p) { return !p.sekundar; }).map(function (p) { return { id: p.id, m: String(p.model || '').trim().toLowerCase(), beta: p.channel !== 'stabil', tak: p.update ? p.update.maxVersionCode || 0 : null }; })
   };
   cache.put('hj:gv', JSON.stringify(v), 300);
+  delaText_('hj:gv', JSON.stringify(v));
   return v;
 }
 

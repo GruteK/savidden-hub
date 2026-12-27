@@ -32,6 +32,7 @@
   }
 
   /** Räknar upp talet i ett element från förra värdet (eller 0) till det nya. Behåller enhet och decimaler. */
+  var NF = {};
   function rakna(elem, fran) {
     if (!elem || lugn.matches) return;
     var text = elem.textContent, m = /-?\d[\d\s\u00a0\u202f]*(?:,\d+)?/.exec(text);
@@ -40,14 +41,15 @@
     var mal = parseFloat(raw.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'));
     var start = fran == null || !isFinite(fran) ? 0 : fran;
     if (!isFinite(mal) || start === mal) return;
-    var nf = new Intl.NumberFormat('sv-SE', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    var nf = NF[dec] || (NF[dec] = new Intl.NumberFormat('sv-SE', { minimumFractionDigits: dec, maximumFractionDigits: dec }));
+    elem._utanHojd = true;   // korten läggs ut på nytt först när talet är framme (kort.js)
     var fore = text.slice(0, m.index), efter = text.slice(m.index + raw.length), t0 = null, tid = 900;
     function steg(ts) {
       if (t0 == null) t0 = ts;
       var k = Math.min(1, (ts - t0) / tid), e = 1 - Math.pow(1 - k, 3);
       elem.textContent = fore + nf.format(start + (mal - start) * e) + efter;
       if (k < 1 && elem.isConnected) requestAnimationFrame(steg);
-      else elem.textContent = text;
+      else { elem._utanHojd = false; elem.textContent = text; }
     }
     requestAnimationFrame(steg);
   }
@@ -87,6 +89,13 @@
     return { varde: varde, text: text, min: Math.min.apply(null, vals), max: Math.max.apply(null, vals), snitt: sum / vals.length, cur: cur };
   }
 
+  /** Skenet bakom stapeln för nu. Ett eget element som bara tonar in och ut: då sköter grafikkortet pulsen, i stället för att sidan ritas om 60 gånger i sekunden. */
+  function sken(svg, stapel, it) {
+    if (!/\bcur\b/.test(it.cls || '')) return;
+    var a = { class: 'bar-sken' };
+    ['x', 'y', 'width', 'height', 'rx'].forEach(function (k) { if (stapel.hasAttribute(k)) a[k] = stapel.getAttribute(k); });
+    svg.appendChild(s('rect', a));
+  }
   /** Liten kurva eller små staplar utan axlar, fyller sin ruta. */
   function spark(host, items, form) {
     var W = Math.max(60, host.clientWidth || 200), H = Math.max(24, host.clientHeight || 48);
@@ -101,6 +110,7 @@
         var h = Math.max(1, ((it.v || 0) - Math.min(0, min)) / span * (H - 2));
         var r = s('rect', { x: i * bw + bw * 0.12, y: H - h, width: Math.max(1, bw * 0.76), height: h, rx: Math.min(2, bw * 0.2), class: 'bar ' + (it.cls || 'buy') });
         if (it.title) r.appendChild(s('title', {}, it.title));
+        sken(svg, r, it);
         svg.appendChild(r);
       });
     } else {
@@ -184,6 +194,7 @@
         var h = Math.max(0, (it.v || 0) / nice * plotH);
         var r = s('rect', { x: x + bw * 0.1, y: T + plotH - h, width: Math.max(1, bw * 0.8), height: h, class: 'bar ' + (it.cls || '') });
         r.appendChild(s('title', {}, it.title || ''));
+        sken(svg, r, it);
         svg.appendChild(r);
       }
     });
@@ -358,10 +369,33 @@
   }
   function stoppaVaxla(host) { if (host._vx) { clearInterval(host._vx.timer); host._vx = null; } }
 
+  /* Diagram i kort som inte visas ritas först när kortet kommer fram. Kortmotorn säger till efter varje utläggning. */
+  var sena = [], senaRaf = 0;
+  function dolt(kort) { var vy = kort.closest('.view'); return kort.hidden || !!vy && vy.hidden; }
+  function ritaSena() {
+    if (!sena.length || senaRaf) return;
+    // Nästa bildruta: vid ett flikbyte ritar fliken själv om sina diagram först
+    senaRaf = requestAnimationFrame(function () {
+      senaRaf = 0;
+      var kvar = [], nu = [];
+      sena.forEach(function (h) { if (h._sen && h.isConnected) (dolt(h.closest('.kort')) ? kvar : nu).push(h); });
+      sena = kvar;
+      nu.forEach(function (h) { rita(h, h._sen[0], h._sen[1]); });
+    });
+  }
+
   function rita(host, items, opts) {
     if (!host) return;
     opts = opts || {};
-    var kort = host.closest('.kort'), t = typ(kort, opts);
+    var kort = host.closest('.kort');
+    host._sen = null;
+    if (kort && dolt(kort)) {
+      host._sen = [items, opts];
+      if (sena.indexOf(host) < 0) sena.push(host);
+      stoppaVaxla(host);
+      return;
+    }
+    var t = typ(kort, opts);
     host.dataset.typ = t;
     if (kort) kort.dataset.visar = t;
     if (t !== 'växlande') stoppaVaxla(host);
@@ -385,5 +419,5 @@
     else diagram(host, items, opts, t === 'linje' || t === 'yta' ? t : 'staplar', kort);
   }
 
-  window.HubDiagram = { vaxla: vaxla, stoppaVaxla: stoppaVaxla, insikt: insikt, topplista: topplista, rita: rita, spark: spark, typ: typ, niceMax: niceMax, rakna: rakna, tal: tal, animera: animera, lugn: function () { return lugn.matches; } };
+  window.HubDiagram = { vaxla: vaxla, stoppaVaxla: stoppaVaxla, insikt: insikt, topplista: topplista, rita: rita, sena: ritaSena, spark: spark, typ: typ, niceMax: niceMax, rakna: rakna, tal: tal, animera: animera, lugn: function () { return lugn.matches; } };
 })();

@@ -43,6 +43,8 @@
     $('login').hidden = !on;
     $('app').hidden = on;
     $('side').hidden = on;
+    document.body.classList.toggle('inlogg', on);   // lägena som stilmallen följer
+    document.body.classList.toggle('inne', !on);
     $('logout').hidden = on;
     $('login-error').hidden = !message;
     $('login-error').textContent = message || '';
@@ -887,6 +889,7 @@
   function visaAgareFlikar(agare) {
     if (window.HubAppen) window.HubAppen.agare(agare);
     $('tab-launcher').hidden = !agare;
+    document.body.classList.toggle('agare', agare);
     $('tab-installningar').hidden = !agare;
     // Underflikar bara för ägaren (Automation på Smarta hem)
     var under = document.querySelector('main .view[data-under="' + flikFor(state.view) + '"][data-agare]');
