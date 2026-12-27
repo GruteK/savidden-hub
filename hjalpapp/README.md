@@ -30,6 +30,15 @@ på familjens egna enheter. Webbdelen är fliken **Mobilkontroll → Fjärrhjäl
    trycker på ADB-knappen i Mobilkontroll väcker appen launchern, som annars inte får fråga hubben när enheten sover (`Hjalp.vackLaunchern`).
 10. Ronnys Hub kan stoppa nya appar när den är enhetsägare. `Appstopp.java` öppnar spärren under en installation och för Play Butik.
 
+11. Från 1.19 finns fyra signerade uppdrag som inte är fjärrstyrning, så remsan och ringen visas inte (`Uppdrag.FRISTAENDE`):
+   - `ring`: hög signal och tänd skärm i högst två minuter (`Ring.java`). Den spelas som ett larm. Larmljudets nivå sparas först och läggs tillbaka, även om
+     appen stängs mitt i. Android 17 tystar appar i bakgrunden, men inte dem med en förgrundstjänst, och en sådan är appen.
+   - `medd`: ett meddelande över hela skärmen tills någon trycker OK (`Medd.java`, `Ruta.java`, `Over.java` ovanpå låset). Hubben får veta när det är läst.
+   - `halsa`: sparar plattans ljud, ljusstyrka och textstorlek som rätt läge. Varje natt mellan två och fem, med släckt skärm, rättas det som ändrats
+     (`Halsa.java`). Hubben släpper bara fram det för Ronnys platta. Ljud och ljusstyrka höjs men sänks aldrig.
+   - `drar`: vad som drar batteri och tar plats, ur Androids egna sammanställningar (`Drar.java`). Visas i hubben, sparas inte och tar inte bort något.
+   `ring` och `medd` går även över mobilnät. De gäller bara ägarens konto.
+
 Android kräver wifi för trådlös felsökning. På ett nytt wifi måste någon trycka Tillåt på skärmen en gång.
 10. Appen uppdaterar sig själv från 1.15, bara över wifi och aldrig under pågående hjälp (`Hjalp.nyVersion`). Hubben säger vilken version. Våra enheter
    får den direkt, Ronnys platta när den har fungerat ett dygn på någon av våra (`hjalpNy_`). GK Launchers senaste stabila bygge läggs in

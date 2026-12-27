@@ -11,6 +11,8 @@
   var privat = null, oppenTill = 0, kanal = null, lasTimer = null, vald = '', vackt = '', bild = null, svar = '', fraga = '', versioner = null, versionTid = 0, egenTid = 0, egen = null, korning = 0, sistaN = 0, jobb = null, jobbTimer = null, launchern = {}, visaFraga = false;
   var apparD = '', apparOppen = {};
   var namnPa = {}, kommando = '', grupp = 'ronny', rapport = null, rapportBort = '', valda = {};
+  /* Uppdrag från 1.19 som inte är fjärrstyrning: remsan visas inte på enheten. */
+  var EGET = { ring: 1, medd: 1, halsa: 1, drar: 1 }, meddText = '', drar = null;
   /* Färdiga kommandon. Rensa cache tar bara bort mellanlagrade filer: inloggningar och inställningar ligger kvar (aldrig hel "pm clear"). */
   function starta(app) { return 'am force-stop ' + app + '; am start -W -a android.intent.action.MAIN -c android.intent.category.HOME'; }
   function cache(app) { return 'pm clear --cache-only ' + app; }
@@ -156,18 +158,20 @@
     var n = sistaN = Math.max(Date.now(), sistaN + 1), min = minuter || 10, denna = ++korning;
     var p = JSON.stringify({ v: 1, e: e.id, n: n, t: n + min * 60000, typ: typ, a: a || {} });
     upptagen = true; svar = '';
-    jobb = { id: e.id, typ: typ, plats: typ === 'uppdatera' ? a.paket : typ === 'adb' ? 'felsok' : typ === 'taBort' ? 'appar' + (a.konto || 0) : 'skarm', steg: start ? 1 : 0, start: start || Date.now(), klar: false, ok: true, text: '' };
+    jobb = { id: e.id, typ: typ, plats: typ === 'uppdatera' ? a.paket : typ === 'adb' ? 'felsok' : typ === 'taBort' ? 'appar' + (a.konto || 0) : { ring: 'ring', medd: 'ring', halsa: 'halsa', drar: 'drar' }[typ] || 'skarm', steg: start ? 1 : 0, start: start || Date.now(), klar: false, ok: true, text: '' };
     not(''); rita();
     crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privat, utf8(p)).then(function (s) { return C.api('hjalpAgare', { gor: 'skicka', id: e.id, p: p, s: b64(s) }); })
       .then(function () { if (denna !== korning) throw new Error('Avbrutet.'); jobb.steg = 1; rita(); return vanta(e, n, Date.now() + Math.min(min, 6) * 60000, denna, n + min * 60000); })
       .then(function (r) {
         if (denna !== korning) return;
         e.sedd = Date.now();
-        if (typ === 'slut') e.styr = ''; else if (typ !== 'adb' && typ !== 'uppdatera') e.styr = 'hjalp';   // som appen: hjälpen är igång tills den avslutas
+        if (typ === 'slut') e.styr = ''; else if (typ !== 'adb' && typ !== 'uppdatera' && !EGET[typ]) e.styr = 'hjalp';   // som appen: hjälpen är igång tills den avslutas
         if (r.bild) bild = { id: e.id, src: 'data:image/jpeg;base64,' + r.bild, b: r.b, h: r.h };
-        svar = typ === 'uppdatera' || typ === 'taBort' ? '' : r.text || (r.bild ? '' : 'Inget att visa.');
-        jobbKlart(r.ok, typ === 'uppdatera' || typ === 'taBort' ? r.text : '');
-        if (typ === 'uppdatera' || typ === 'taBort') { not(''); return C.api('hjalpAgare', { gor: 'las' }).then(ta, function () {}); }   // den nya versionen ska stå på raden
+        if (typ === 'drar' && r.ok) { try { drar = { id: e.id, tid: r.tid, d: JSON.parse(r.text) }; r.text = ''; } catch (x) { r.ok = false; r.text = 'Svaret gick inte att läsa.'; } }
+        var eget = typ === 'uppdatera' || typ === 'taBort' || !!EGET[typ];   // svaret visas vid knappen
+        svar = eget ? '' : r.text || (r.bild ? '' : 'Inget att visa.');
+        jobbKlart(r.ok, eget ? r.text : '');
+        if (eget) { if (typ === 'medd' && r.ok && a.text) meddText = ''; not(''); return C.api('hjalpAgare', { gor: 'las' }).then(ta, function () {}); }   // den nya versionen ska stå på raden
         not(namnet(e) + ': ' + (r.ok ? (r.bild ? 'skärmen ' + new Date(r.tid).toLocaleTimeString('sv-SE') : 'klart.') : r.bild || svar.length > 160 ? 'gick inte.' : 'gick inte: ' + svar), !r.ok);
       })
       .catch(function (x) { if (denna === korning) { jobbKlart(false, x.message); not(x.message, true); } })
@@ -328,7 +332,7 @@
   }
 
   function namnet(e) { return e.namn || e.modell; }
-  function byt() { jobb = null; bild = null; svar = ''; fraga = ''; kommando = ''; valda = {}; }
+  function byt() { meddText = ''; drar = null; jobb = null; bild = null; svar = ''; fraga = ''; kommando = ''; valda = {}; }
   function valjEnhet(g, id) { if (upptagen) return; grupp = g; vald = id; byt(); not(''); rita(); }
   /* Mushjulet över enhetsvalet går till nästa eller föregående enhet, runt utan slut (Niklas 2026-12-26). */
   function allaEnheter() { return GRUPPER.reduce(function (l, g) { return l.concat(godkanda(g[0]).map(function (e) { return { g: g[0], id: e.id }; })); }, []); }
@@ -380,6 +384,7 @@
       delar.push(del('Avstängd', [nod('div', 'mk-sida', [C.el('span', 'muted small', 'Enheten får inga uppdrag. När du slår på igen kan det dröja en kvart innan den svarar.'),
         knapp('Slå på', 'prim', function () { gor({ gor: 'av', id: e.id, av: false }, 'Påslagen.'); })])]));
     } else if (privat) {
+      delar = delar.concat(ritaNara(e));
       delar.push(del('Skärmen', [
         nod('div', 'adm-knappar hj-rad', [
           knapp(bild ? 'Uppdatera' : 'Visa skärmen', 'prim', function () { skicka(e, 'skarm'); }),
@@ -410,6 +415,74 @@
       fraga === 'bort' + e.id ? nod('div', 'adm-knappar', [knapp('Ja, koppla från', 'fara', function () { byt(); gor({ gor: 'taBort', id: e.id }, 'Frånkopplad. Enheten får inga fler uppdrag.'); }), knapp('Avbryt', null, function () { fraga = ''; rita(); })])
         : knapp('Koppla från…', 'fara', function () { fraga = 'bort' + e.id; rita(); })])]));
     return delar;
+  }
+  /* ---------- Ring, meddela, hälsokoll, batteri och utrymme (Niklas 2026-12-27), från Fjärrhjälp 1.19 ---------- */
+  function platta(e) { return e.grupp === 'ronny' || /OPD|\bpad\b|\btab\b|\bSM-[XTP]/i.test(e.modell); }
+  function klocka(ms) { var d = new Date(Number(ms)); return (d.toDateString() === new Date().toDateString() ? '' : d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' }) + ' ') + 'kl. ' + d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }); }
+  function ringText(v) {
+    var d = String(v || '').split(':');
+    return { pa: ['Den ringer nu.', 'good'], hittad: ['Någon stängde av ljudet på skärmen ' + klocka(d[2]) + '.', 'good'], stoppad: ['Stoppad ' + klocka(d[2]) + '.', 'muted'],
+      slut: ['Tystnade av sig själv ' + klocka(d[2]) + ', ingen tryckte på skärmen.', 'warn'] }[d[1]] || null;
+  }
+  /* Numret är tiden då meddelandet skickades. */
+  function meddLage(v) {
+    var d = String(v || '').split(':'), fran = 'Meddelandet från ' + klocka(d[0]);
+    return { visas: [fran + ' ligger på skärmen, inte läst än.', 'warn'], last: [fran + ' är läst ' + klocka(d[2]) + '.', 'good'], borta: [fran + ' togs bort efter tolv timmar utan att någon tryckte OK.', 'bad'], taget: [fran + ' är borttaget från skärmen.', 'muted'] }[d[1]] || null;
+  }
+  function lagesrad(l) { return l ? C.el('p', l[1] + ' small', l[0]) : null; }
+  function ritaNara(e) {
+    var l = e.lage || {}, ronny = e.grupp === 'ronny', namn = platta(e) ? 'plattan' : 'telefonen', delar = [];
+    if (((l.appar || {})[JAG] || 0) < 19) return [del(ronny ? 'Ring och meddela' : 'Hitta ' + namn, [C.el('p', 'muted small', 'Kräver Fjärrhjälp 1.19, som enheten hämtar själv.')])];
+    var ringer = /:pa$/.test(l.ring || '') && Date.now() - Number(l.ring.split(':')[0]) < 30 * 60000;
+    var rader = [nod('div', 'adm-knappar hj-rad', [knapp(ronny ? 'Ring plattan' : 'Hitta ' + namn, 'prim', function () { skicka(e, 'ring', { pa: true }, 20); }), ringer ? knapp('Sluta ringa', null, function () { skicka(e, 'ring', { pa: false }, 20); }) : null]),
+      C.el('p', 'muted small', 'En hög signal och tänd skärm i högst två minuter, även om ljudet är av. Den stoppas på skärmen eller härifrån, och ljudet blir sedan som förut. Har enheten inte fått det på 20 minuter ringer den inte.'), lagesrad(ringText(l.ring))];
+    if (ronny) {
+      var f = falt('text', 'Meddelande', 'T.ex. Vi ringer om fem minuter'); f.maxLength = 200; f.value = meddText;
+      f.addEventListener('input', function () { meddText = f.value; });
+      var sand = function () { if (meddText.trim()) skicka(e, 'medd', { text: meddText.trim() }, 60); };
+      f.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') sand(); });
+      rader.push(nod('div', 'adm-knappar hj-rad', [f, knapp('Visa på skärmen', 'prim', sand), /:visas:/.test(l.medd || '') ? knapp('Ta bort från skärmen', null, function () { skicka(e, 'medd', { text: '' }, 60); }) : null]),
+        C.el('p', 'muted small', 'Visas stort tills någon trycker OK, och då syns det här. Skärmen tänds, och ett kort pling hörs om ljudet är på.'), lagesrad(meddLage(l.medd)));
+    }
+    delar.push(del(ronny ? 'Ring och meddela' : 'Hitta ' + namn, rader.concat(ritaForlopp(e, 'ring'))));
+    delar.push(ronny ? ritaHalsa(e, l.halsa) : ritaDrar(e));
+    return delar;
+  }
+  function ritaHalsa(e, h) {
+    var pa = !!h, spara = function () { skicka(e, 'halsa', { pa: true }, 60); };
+    return del('Hälsokoll varje natt', [
+      C.el('p', 'muted small', pa ? 'Rätt läge: ' + h.mal + '.' : 'Ställ in ljud, ljusstyrka och textstorlek som de ska vara på plattan och spara sedan läget.'),
+      C.el('p', 'muted small', 'Mellan kl. 2 och 5, med släckt skärm, höjs ljud och ljusstyrka om de har blivit lägre. De sänks aldrig. Textstorleken blir den sparade. Inget hörs och skärmen tänds inte.'),
+      pa ? C.el('p', 'small', h.tid ? 'Kollades senast ' + klocka(h.tid) + '.' + (h.logg.length ? '' : ' Inget har behövt ändras.') : 'Inte kollad än. Första gången är i natt.') : null,
+      pa && h.logg.length ? nod('ul', 'hj-halsa small', h.logg.map(function (r) { return C.el('li', null, klocka(r.t) + ': ' + r.vad + '.'); })) : null,
+      nod('div', 'adm-knappar hj-rad', [knapp(pa ? 'Spara läget som det är nu' : 'Spara läget och slå på', pa ? null : 'prim', spara), pa ? knapp('Stäng av', null, function () { skicka(e, 'halsa', { pa: false }, 60); }) : null]),
+      ritaForlopp(e, 'halsa')]);
+  }
+  function storlek(b) { return b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' GB' : Math.round(b / 1e6) + ' MB'; }
+  function staplar(rader) {
+    var mest = Math.max.apply(null, rader.map(function (r) { return r[1]; }).concat(0.001));
+    return nod('div', 'hj-drar', rader.map(function (r) {
+      var s = C.el('i'); s.style.width = Math.max(1, r[1] / mest * 100) + '%';
+      return nod('div', null, [C.el('span', null, r[0]), C.el('span', 'muted', r[2]), nod('b', null, s)]);
+    }));
+  }
+  /* Visar bara. Inget på enheten tas bort eller ändras. */
+  function ritaDrar(e) {
+    var v = drar && drar.id === e.id ? drar.d : null, delar = [
+      C.el('p', 'muted small', 'Hämtas från enheten när du trycker och sparas inte. Inget tas bort.'),
+      nod('div', 'adm-knappar hj-rad', knapp(v ? 'Hämta igen' : 'Visa batteri och utrymme', v ? null : 'prim', function () { skicka(e, 'drar'); })), ritaForlopp(e, 'drar')];
+    if (v) {
+      v.fel.forEach(function (t) { delar.push(C.el('p', 'warn small', t)); });
+      if (v.batteri) {
+        var m = v.batteri.tid, tid = m >= 60 ? Math.floor(m / 60) + ' tim ' + m % 60 + ' min' : m + ' min';
+        delar.push(C.el('h4', 'hj-under', 'Batteri'), C.el('p', 'muted small', 'Andel av det apparna har dragit under ' + tid + ' på batteri sedan enheten senast var fulladdad.'),
+          staplar(v.batteri.appar.filter(function (a) { return a[1] > 0; }).map(function (a) { var p = a[1] / (v.batteri.total || 1) * 100; return [a[0], a[1], p < 1 ? 'under 1 %' : Math.round(p) + ' %']; })));
+      }
+      var p = v.plats, namn = { bilder: 'bilder', filmer: 'filmer', ljud: 'musik och ljud', hamtat: 'hämtade filer' };
+      delar.push(C.el('h4', 'hj-under', 'Utrymme'), C.el('p', 'small', storlek(p.ledigt) + ' ledigt av ' + storlek(p.totalt) + '.' + (p.sorter ? ' ' + Object.keys(namn).filter(function (k) { return p.sorter[k] > 1e8; }).map(function (k) { return storlek(p.sorter[k]) + ' ' + namn[k]; }).join(', ') : '')));
+      if (p.appar) delar.push(staplar(p.appar.map(function (a) { return [a[0], a[1] + a[2], storlek(a[1] + a[2]) + (a[3] > 1e8 ? ', varav ' + storlek(a[3]) + ' cache' : '')]; })), C.el('p', 'muted small', 'Android räknar ihop appstorlekarna en gång per dygn.'));
+    }
+    return del('Batteri och utrymme', delar);
   }
   function omstartKnapp(e) {
     var id = 'start' + e.id;

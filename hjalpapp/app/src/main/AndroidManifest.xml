@@ -26,6 +26,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Signalen och meddelanden ovanpå skärmlåset (Ruta.java) -->
+        <activity android:name=".Over" android:exported="false" android:launchMode="singleInstance" android:taskAffinity="" android:excludeFromRecents="true"
+            android:showWhenLocked="true" android:turnScreenOn="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|keyboardHidden" />
         <service android:name=".Hjalp" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Hämtar signerade hjälpuppdrag från familjens egen hubb" />
         </service>

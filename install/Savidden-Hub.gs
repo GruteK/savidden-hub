@@ -10164,6 +10164,12 @@ function hjalpLasAlla_() {
 }
 function hjalpText_(v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').slice(0, n); }
 
+/** Hälsokollens sparade läge och vad den har rättat, ur appens fråga. null när den är av. */
+function hjalpHalsa_(h) {
+  if (!h || typeof h !== 'object') return null;
+  return { mal: hjalpText_(h.mal, 200), tid: Number(h.tid) || 0, logg: (Array.isArray(h.logg) ? h.logg : []).slice(0, 5).map(function (r) { return { t: Number(r && r.t) || 0, vad: hjalpText_(r && r.vad, 240) }; }) };
+}
+
 /** Appens fråga. En okänd enhet får bara vänta tills ägaren godkänt den. */
 function fjarrhjalp_(req) {
   var hemlig = String(req.hemlig || '');
@@ -10196,6 +10202,7 @@ function fjarrhjalp_(req) {
     sovNat: req.sovNat === 1,   // OnePlus viloläge stänger av nätet, från 1.13
     adb: req.adb === true, styr: req.styr === 'hjalp' || req.styr === 'dator' ? req.styr : '',   // från 1.9
     prov: hjalpText_(req.prov, 120),   // provknappen för ringarna, från 1.18: "nummer:pa", "nummer:klar" eller ett fel
+    ring: hjalpText_(req.ring, 60), medd: hjalpText_(req.medd, 60), halsa: hjalpHalsa_(req.halsa),   // signalen, meddelandet på skärmen och hälsokollen, från 1.19
     autoFel: hjalpText_(req.autoFel, 200),   // appens egen uppdatering, från 1.15
     adbFel: hjalpText_(req.adbFel, 200), adbKollad: Number(req.adbKollad) || 0, appar: appar }), 21600);
   if (!ok) return { status: e.status, nasta: nasta };
@@ -10210,6 +10217,7 @@ function fjarrhjalp_(req) {
   if (be) ut.rapport = be;   // Ronny har rapporterat ett fel (Felrapport.js)
   ut.applista = apparHar_(id, appar);   // appen svarar med listan om den har ändrats (Ronnyappar.js)
   ut.andra = apparHarAndra_(id, appar);
+  if (e.grupp === 'ronny') ut.halsa = true;   // hälsokollen gäller bara Ronnys platta, och bara om ett läge är sparat med ett signerat uppdrag
   var adb = cache.get('hj:v:' + id);   // ADB-knappen i Mobilkontroll: väck launchern (från 1.12) eller stäng av direkt (från 1.17)
   if (adb) { ut[adb === 'av' ? 'stang' : 'vack'] = true; cache.remove('hj:v:' + id); }
   var prov = cache.get('hj:pr:' + id);

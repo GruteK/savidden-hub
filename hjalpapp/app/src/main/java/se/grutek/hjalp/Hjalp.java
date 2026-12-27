@@ -214,6 +214,7 @@ public class Hjalp extends Service {
         getContentResolver().unregisterContentObserver(adbByte);
         getSystemService(ConnectivityManager.class).unregisterNetworkCallback(wifiAter);
         trad.interrupt();
+        Ring.sluta(this, "stoppad");
         remsa(false);
         slutProv(prov);
         h.removeCallbacks(kollaIgen);
@@ -245,6 +246,8 @@ public class Hjalp extends Service {
         SharedPreferences sp = Plats.sp(this);
         PowerManager.WakeLock vaken = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "hjalp:arbete");
         vaken.setReferenceCounted(false);
+        Ring.sluta(this, "slut");   // stängdes appen medan den ringde är larmljudet fortfarande höjt
+        Medd.kolla(this, this::vack);
         JSONObject svar = egenUppdateringKlar(sp), rapport = null, applista = null;
         JSONArray andra = null;
         long rapportTid = 0, apparTid = 0;
@@ -279,6 +282,9 @@ public class Hjalp extends Service {
                     vanta = 0;
                 }
                 else if (prov == 0) dagligKoll(sp);
+                Medd.kolla(this, this::vack);
+                // Bara Ronnys platta, och bara om Niklas har sparat ett läge där (Halsa)
+                if (vanta > 0 && r.optBoolean("halsa") && prov == 0 && hjalpSenast == 0 && !Remsa.dator() && Halsa.dags(this)) { Halsa.kor(this, adb); adb.stang(); }
                 if (r.optBoolean("stang")) { adb.stangAv(hjalpSenast > 0); kollaRingen(); }   // Stäng av i Mobilkontroll
                 if (r.optBoolean("vack")) vackLaunchern();
                 if (r.has("prov")) prova(r.getLong("prov"));
@@ -348,12 +354,12 @@ public class Hjalp extends Service {
                 adb.stang();
                 return ut.put("ok", true).put("text", "Hjälpen är avslutad. Skärmen är som vanligt igen.");
             }
-            boolean skarmen = !"adb".equals(u.typ) && !"uppdatera".equals(u.typ);
+            boolean skarmen = !Uppdrag.FRISTAENDE.contains(u.typ);
             if (skarmen || hjalpSenast > 0) hjalpSenast = System.currentTimeMillis();
             if (skarmen) { remsa(true); Lugn.satt(this, true); }
             if (skarmen) annatKonto = Remsa.hosDenSomAnvander(adb, (int) (REMSA_KVAR / 1000));
             if (skarmen) appstopp.forlang(adb);
-            Uppdrag.Svar r = new Uppdrag(this, adb, annatKonto > 0, appstopp).kor(u);
+            Uppdrag.Svar r = new Uppdrag(this, adb, annatKonto > 0, appstopp, this::vack).kor(u);
             if (r.senare) { Thread.sleep(60000); throw new java.io.IOException("Hjälpappen byttes inte ut"); }
             ut.put("ok", r.ok).put("text", r.text);
             if (r.bild != null) ut.put("bild", r.bild).put("b", r.b).put("h", r.h);
@@ -486,7 +492,7 @@ public class Hjalp extends Service {
                 .put("rsa", Base64.getEncoder().encodeToString(Nyckel.las(this).publik.getEncoded()))
                 .put("batteri", b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)).put("laddar", b.isCharging())
                 .put("wifi", Lokal.wifi(this)).put("behorig", Lokal.behorig(this)).put("remsa", Settings.canDrawOverlays(this))
-                .put("skarm", getSystemService(PowerManager.class).isInteractive()).put("adb", kollaAdb()).put("sovNat", sovNat()).put("prov", provText)
+                .put("skarm", getSystemService(PowerManager.class).isInteractive()).put("adb", kollaAdb()).put("sovNat", sovNat()).put("prov", provText).put("ring", Ring.lage(this)).put("medd", Medd.lage(this)).put("halsa", Halsa.lage(this))
                 .put("styr", hjalpSenast > 0 ? "hjalp" : Remsa.dator() ? "dator" : "").put("batteriUndantag", getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()))
                 .put("autoFel", sp.getString("autoFel", "")).put("adbFel", sp.getString("adbFel", "")).put("adbKollad", sp.getLong("adbKollad", 0)).put("appar", appar);
         if (svar != null) q.put("svar", svar);

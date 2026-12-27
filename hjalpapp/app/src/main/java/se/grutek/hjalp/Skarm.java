@@ -16,7 +16,7 @@ import android.widget.TextView;
 public class Skarm extends Activity {
     /** Står öppet i appen, även i andra konton (Niklas och Jessi 2026-12-26). */
     private static final String DELAS = "Det här delas med Niklas i familjens hubb: vilka appar som är tillagda i kontot, när och varifrån de kom och om de har känsliga rätter. "
-            + "Han kan ta bort en skadlig app härifrån. Inget om vad du gör i apparna delas.";
+            + "Han kan också hämta en lista över vilka appar som drar batteri och tar plats, och ta bort en skadlig app härifrån. Inget om vad du gör i apparna delas.";
     private final Handler h = new Handler(Looper.getMainLooper());
     private TextView kod, lage, not;
     private Button adb;

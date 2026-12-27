@@ -9,7 +9,9 @@ import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.os.Build;
 import android.os.PersistableBundle;
+import android.os.UserManager;
 
 import org.json.JSONObject;
 
@@ -54,7 +56,11 @@ final class Uppdrag {
 
     private final Appstopp appstopp;
 
-    Uppdrag(Context c, Lokal adb, boolean annatKonto, Appstopp appstopp) { this.c = c; this.adb = adb; this.annatKonto = annatKonto; this.appstopp = appstopp; }
+    /** Körs när någon tryckt på knappen i en ruta, så att hubben får veta det direkt. */
+    private final Runnable andrad;
+
+    Uppdrag(Context c, Lokal adb, boolean annatKonto, Appstopp appstopp) { this(c, adb, annatKonto, appstopp, () -> { }); }
+    Uppdrag(Context c, Lokal adb, boolean annatKonto, Appstopp appstopp, Runnable andrad) { this.andrad = andrad; this.c = c; this.adb = adb; this.annatKonto = annatKonto; this.appstopp = appstopp; }
 
     Svar kor(Brev u) throws Exception {
         switch (u.typ) {
@@ -65,11 +71,31 @@ final class Uppdrag {
             case "knapp": return ror("input keyevent " + tal(u.a, "k"));
             case "text": return skriv(u.a);
             case "uppdatera": return uppdatera(u.a.getString("paket"), u.a.getString("url"), u.a.getString("sha256"), u.a.optBoolean("om"), u.n);
+            case "ring": return ring(u);
+            case "medd": kravAgaren(); return svar(Medd.visa(c, u.n, u.a.getString("text"), andrad));
+            case "halsa": return svar(Halsa.spara(c, u.a.getBoolean("pa")));
+            case "drar": return Drar.las(c, adb);
             case "taBort": return Appar.taBort(c, adb, u.a);
             case "play": return play(u.a.getBoolean("pa"));
             default: throw new IOException("Okänt uppdrag, uppdatera hjälpappen");
         }
     }
+
+    /** Uppdrag som inte rör skärmen eller hjälpen: remsan ska inte visas och inget annat ändras. */
+    static final List<String> FRISTAENDE = Arrays.asList("adb", "uppdatera", "ring", "medd", "halsa", "drar");
+
+    private Svar ring(Brev u) throws Exception {
+        if (!u.a.getBoolean("pa")) return svar(Ring.sluta(c, "stoppad") ? "Signalen är avstängd." : "Den ringde inte.");
+        kravAgaren();
+        return svar(Ring.ringa(c, u.n, andrad));
+    }
+
+    /** Rutorna syns bara i ägarens konto, och Android tystar appar i ett konto som inte används. */
+    private void kravAgaren() throws IOException {
+        if (Build.VERSION.SDK_INT >= 31 && !c.getSystemService(UserManager.class).isUserForeground()) throw new IOException("Ett annat konto används på enheten just nu, så det går inte");
+    }
+
+    private static Svar svar(String t) { Svar s = new Svar(); s.text = t; return s; }
 
     private static int tal(JSONObject a, String k) throws Exception {
         int v = a.getInt(k);
