@@ -12,8 +12,15 @@
     ['el', 'El och elpris', 'även vad elen kostar'], ['sol', 'Solceller och batteri', 'även vad solelen är värd'], ['ekonomi', 'Ekonomi och budget'],
     ['hemmet', 'Lampor och smart hem', 'går att styra'], ['kameror', 'Kameror', 'livebild'], ['kalender', 'Kalendern från hubben'], ['paket', 'Paket'], ['recept', 'Recept'],
     ['luft', 'Luftkvalitet'], ['nyheter', 'Nyheter'], ['ronny', 'Ronnys dag och mat'], ['jobb', 'Jobb och övertid', 'skickas till hubben'],
+    ['enheter', 'Enheternas status', 'widget med batteri och bygge för alla enheter, väljs för sig'],
     ['installningar', 'Utseende och appsortering', 'från GK Launcher'], ['kopior', 'Säkerhetskopior', 'en per dygn']
   ];
+  /* Ingår aldrig i Allt, måste kryssas i för just den enheten (MOBIL_VALJS_ i Mobil.js). */
+  var VALJS = ['enheter'];
+  var FORVAL = DELAR.map(function (d) { return d[0]; }).filter(function (id) { return VALJS.indexOf(id) < 0; });
+  /* Det enheten får just nu. Utan eget urval: allt utom det som väljs för sig. */
+  function delarna(p) { return p.delar || FORVAL; }
+  function arForval(l) { return l.length === FORVAL.length && FORVAL.every(function (id) { return l.indexOf(id) >= 0; }); }
   var PLATTA = /pad|tab|platta|surf|\bopd\d{3,4}|\bsm-[tx]\d|\btb-?[a-z]?\d{3}/i;
   var C = null, D = null, HJ = null, HJVER = null, NYA = [], PROV = null, synlig = false, timer = null, upptagen = false;
   var oppenEnhet = '', kopiaEnhet = '', kopiaAntal = 5, utkast = {}, namnPa = {}, fraga = '', visad = null, visning = {}, visningKlar = false;
@@ -196,25 +203,26 @@
     }));
   }
   function delText(delar) {
-    if (!delar || delar.length === DELAR.length) return 'Allt';
+    if (!delar || arForval(delar)) return 'Allt utom enheternas status';
+    if (delar.length === DELAR.length) return 'Allt';
     if (!delar.length) return 'Inget, bara uppdateringar av launchern';
     return DELAR.filter(function (d) { return delar.indexOf(d[0]) >= 0; }).map(function (d) { return d[1]; }).join(', ');
   }
   /* Delarna som märken: ifyllda synkas, streckade gör det inte. */
   function marken(p) {
     return nod('div', 'mk-marken', DELAR.map(function (d) {
-      var pa = !p.delar || p.delar.indexOf(d[0]) >= 0;
+      var pa = delarna(p).indexOf(d[0]) >= 0;
       return nod('span', pa ? 'pa' : null, [d[1], pa ? null : C.el('span', 'mk-dold', ' synkas inte')]);
     }));
   }
   function synkGrupp(p) {
     if (p.delar === undefined) return grupp('Synkas från hubben', [C.el('p', 'muted small', 'Allt. Publicera backend först, i kortet Bygge och backend. Sedan går det att välja.')], 'hel');
     if (p.franko) return grupp('Synkas från hubben', [C.el('p', 'muted small', 'Inget. Enheten kopplas från, och det hämtade raderas när den synkar nästa gång.')], 'hel');
-    var gammal = p.versionCode && p.versionCode < HUBB_APP, alla = DELAR.map(function (d) { return d[0]; }), antal = p.delar ? p.delar.length : alla.length;
+    var gammal = p.versionCode && p.versionCode < HUBB_APP, nu = delarna(p), antal = nu.length;
     if (!utkast[p.id]) return grupp('Synkas från hubben', [
       nod('div', 'mk-sida', [
-        C.el('span', 'mk-varde', !antal ? 'Inget, bara uppdateringar av launchern' : antal === alla.length ? 'Allt' : antal + ' av ' + alla.length + ' delar'),
-        gammal ? C.el('span', 'muted small', 'Kräver bygge ' + HUBB_APP + ' eller nyare för att ändra') : knapp('Ändra', null, function () { utkast[p.id] = (p.delar || alla).slice(); ritaEnheter(); })
+        C.el('span', 'mk-varde', !antal ? 'Inget, bara uppdateringar av launchern' : antal === DELAR.length ? 'Allt' : antal + ' av ' + DELAR.length + ' delar'),
+        gammal ? C.el('span', 'muted small', 'Kräver bygge ' + HUBB_APP + ' eller nyare för att ändra') : knapp('Ändra', null, function () { utkast[p.id] = nu.slice(); ritaEnheter(); })
       ]),
       marken(p)
     ], 'hel');
@@ -222,12 +230,16 @@
     return grupp('Välj vad som synkas till ' + p.name, [
       kryss(p.id, p.name),
       nod('div', 'mk-sida', [
-        nod('div', 'adm-knappar', [knapp('Allt', null, function () { satt(alla.slice()); }), knapp('Inget', null, function () { satt([]); })]),
+        nod('div', 'adm-knappar', [knapp('Allt', null, function () { satt(FORVAL.slice()); }), knapp('Inget', null, function () { satt([]); })]),
         nod('div', 'adm-knappar', [
           knapp('Avbryt', null, function () { delete utkast[p.id]; ritaEnheter(); }),
           knapp('Spara', 'prim', function () {
             var v = utkast[p.id]; delete utkast[p.id];
-            gor({ gor: 'delar', device: p.id, delar: v.length === alla.length ? null : v }, 'Sparat. Det bortvalda raderas på enheten vid nästa synk.');
+            gor({ gor: 'delar', device: p.id, delar: arForval(v) ? null : v }, 'Sparat. Det bortvalda raderas på enheten vid nästa synk.').then(function () {
+              // En äldre backend i launchern känner inte till delen och släpper den utan att säga till
+              var ny = enhet(p.id);
+              if (ny && v.indexOf('enheter') >= 0 && delarna(ny).indexOf('enheter') < 0) fel('Enheternas status kunde inte väljas. Publicera backend i kortet Bygge och backend, och välj sedan igen.');
+            });
           })
         ])
       ])

@@ -12,7 +12,9 @@
  * Enheter från före valet använder FEED_KEY och får allt, tills ägaren gör ett urval för dem.
  */
 var MOBIL_DELAR_ = Object.freeze(['el', 'sol', 'ekonomi', 'hemmet', 'kameror', 'kalender', 'paket', 'recept', 'luft', 'nyheter',
-  'ronny', 'jobb', 'installningar', 'kopior']);   // samma som Delar.kt och DELAR i launcherns Code.gs
+  'ronny', 'jobb', 'enheter', 'installningar', 'kopior']);   // samma som Delar.kt och DELAR i launcherns Code.gs
+/** Ingår aldrig i "allt" (null): måste kryssas i för just den enheten (Niklas 2026-12-27, enheternas status är bara till ägaren). */
+var MOBIL_VALJS_ = Object.freeze(['enheter']);
 var PAR_BYGGE_ = 268;   // första bygget som förstår ett urval
 var PAR_TECKEN_ = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';   // samma alfabet som Parkoppling.kt
 var PAR_MAX_ = 12;
@@ -186,7 +188,7 @@ function apiMobil_(session, params) {
   // När ADB ska av stänger Fjärrhjälp den själv (från 1.17): att väcka launchern kräver ADB, så då slogs den på igen.
   if (gor === 'felsok' && /^[0-9a-f]{16}$/.test(params.hjalp || '')) CacheService.getScriptCache().put('hj:v:' + params.hjalp, params.pa === true ? 'pa' : 'av', 3600);
   if (gor === 'las' && svar.mobil) feedStada_(svar.mobil.phones || []);
-  if (svar.mobil) hjalpByggen_(svar.mobil);   // byten av kanal och nya byggen gäller direkt
+  if (svar.mobil) { hjalpByggen_(svar.mobil); enheterSpara_(svar.mobil); }   // byten av kanal och nya byggen gäller direkt
   if (gor !== 'las' && gor !== 'visning' && gor !== 'kopiaVisa' && gor !== 'backend') logJob_('mobil', 'OK', gor + ' (' + session.user + ')');
   return { configured: true, direkt: direkt, mobil: svar.mobil || null, visning: svar.preview || null, kopia: svar.view || null, backend: svar.backend || null, nya: parVy_(), modeller: modellVy_() };
 }
