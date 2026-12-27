@@ -271,6 +271,22 @@ public class Hjalp extends Service {
         } catch (Exception e) { return null; } finally { sp.edit().remove("nyN").remove("nyKod").commit(); }
     }
 
+    /**
+     * OnePlus "Optimering i vänteläge under sömn" stänger av både wifi och mobildata när skärmen är släckt, och då går enheten inte att nå eller
+     * väcka (uppmätt på plattan 2026-12-27). Reglaget hålls därför av. En systemuppdatering kan slå på det igen, så det läses vid varje fråga.
+     * Svar: -1 = finns inte på enheten, 0 = av, 1 = på och gick inte att stänga av.
+     */
+    private int sovNat() {
+        if (!"oneplus".equalsIgnoreCase(Build.MANUFACTURER)) return -1;
+        try {
+            if (Settings.Secure.getInt(getContentResolver(), SOV_NAT, -1) == 0) return 0;
+            Settings.Secure.putInt(getContentResolver(), SOV_NAT, 0);
+            Log.i(LOGG, "Stängde av vilolägets nätavstängning");
+        } catch (Exception e) { Log.w(LOGG, "Viloläget: " + e); }
+        try { return Settings.Secure.getInt(getContentResolver(), SOV_NAT, -1) == 0 ? 0 : 1; } catch (Exception e) { return 1; }
+    }
+    private static final String SOV_NAT = "deepsleep_switch_state";
+
     /** OnePlus kan ta tillbaka undantaget från batterisparandet, t.ex. efter en systemuppdatering. Därför ges det igen varje dygn. */
     private static final String BATTERI = "(dumpsys deviceidle whitelist +se.grutek.hjalp; cmd appops set se.grutek.hjalp RUN_ANY_IN_BACKGROUND allow) >/dev/null 2>&1; ";
 
@@ -330,7 +346,7 @@ public class Hjalp extends Service {
                 .put("rsa", Base64.getEncoder().encodeToString(Nyckel.las(this).publik.getEncoded()))
                 .put("batteri", b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)).put("laddar", b.isCharging())
                 .put("wifi", Lokal.wifi(this)).put("behorig", Lokal.behorig(this)).put("remsa", Settings.canDrawOverlays(this))
-                .put("skarm", getSystemService(PowerManager.class).isInteractive()).put("adb", kollaAdb())
+                .put("skarm", getSystemService(PowerManager.class).isInteractive()).put("adb", kollaAdb()).put("sovNat", sovNat())
                 .put("styr", hjalpSenast > 0 ? "hjalp" : Remsa.dator() ? "dator" : "").put("batteriUndantag", getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()))
                 .put("adbFel", sp.getString("adbFel", "")).put("adbKollad", sp.getLong("adbKollad", 0)).put("appar", appar);
         if (svar != null) q.put("svar", svar);
