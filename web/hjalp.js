@@ -163,6 +163,7 @@
       .then(function (r) {
         if (denna !== korning) return;
         e.sedd = Date.now();
+        if (typ === 'slut') e.styr = ''; else if (typ !== 'adb' && typ !== 'uppdatera') e.styr = 'hjalp';   // som appen: hjälpen är igång tills den avslutas
         if (r.bild) bild = { id: e.id, src: 'data:image/jpeg;base64,' + r.bild, b: r.b, h: r.h };
         svar = typ === 'uppdatera' || typ === 'taBort' ? '' : r.text || (r.bild ? '' : 'Inget att visa.');
         jobbKlart(r.ok, typ === 'uppdatera' || typ === 'taBort' ? r.text : '');
@@ -375,7 +376,7 @@
           knapp('Väck', null, function () { skicka(e, 'knapp', { k: 224 }); }), knapp('Hem', null, function () { skicka(e, 'knapp', { k: 3 }); }),
           knapp('Tillbaka', null, function () { skicka(e, 'knapp', { k: 4 }); }), knapp('Enter', null, function () { skicka(e, 'knapp', { k: 66 }); }), knapp('Radera tecken', null, function () { skicka(e, 'knapp', { k: 67 }); }),
           e.grupp === 'ronny' && (e.lage && e.lage.appar || {})[JAG] >= 8 ? knapp('Öppna Play Butik', null, function () { skicka(e, 'play', { pa: true }); }) : null,
-          (e.lage && e.lage.appar || {})[JAG] >= 3 ? knapp('Avsluta hjälpen', null, function () { bild = null; skicka(e, 'slut'); }) : null   // finns från Fjärrhjälp 1.3
+          (e.lage && e.lage.appar || {})[JAG] >= 3 ? knapp('Avsluta hjälpen', e.styr === 'hjalp' ? 'neon' : null, function () { bild = null; skicka(e, 'slut'); }) : null   // finns från Fjärrhjälp 1.3
         ]), ritaForlopp(e, 'skarm'), bild && bild.id === e.id ? ritaBild(e) : null, bild && bild.id === e.id ? ritaText(e) : null
       ]));
       delar.push(del('Felsök', [
