@@ -25,7 +25,9 @@ på familjens egna enheter. Webbdelen är fliken **Mobilkontroll → Fjärrhjäl
    via ADB var sjätte timme, aldrig från en jobbprofil. Borttagning gäller bara det valda kontot (`Appar.java`). Att listan delas står i appen.
 8. Är trådlös felsökning på utan att appen själv använder den visas en orange ring runt skärmen, som påminnelse om att stänga av. Styr någon
    enheten är ringen röd i stället (`Remsa.java`, `Ram.java`). Den orange syns bara i ägarens konto.
-9. Ronnys Hub kan stoppa nya appar när den är enhetsägare. `Appstopp.java` öppnar spärren under en installation och för Play Butik.
+9. OxygenOS viloläge stänger av wifi helt när enheten går på batteri om natten. Appen frågar hubben så fort wifi är tillbaka. När någon
+   trycker på ADB-knappen i Mobilkontroll väcker appen launchern, som annars inte får fråga hubben när enheten sover (`Hjalp.vackLaunchern`).
+10. Ronnys Hub kan stoppa nya appar när den är enhetsägare. `Appstopp.java` öppnar spärren under en installation och för Play Butik.
 
 Android kräver wifi för trådlös felsökning. På ett nytt wifi måste någon trycka Tillåt på skärmen en gång.
 

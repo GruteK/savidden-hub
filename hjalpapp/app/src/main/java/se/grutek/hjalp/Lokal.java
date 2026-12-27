@@ -86,6 +86,9 @@ final class Lokal {
     /** Har appen slagit på trådlös felsökning för ett uppdrag? Då stängs den av av sig själv. */
     boolean egen() { return viSlogPa; }
 
+    /** Någon annan sköter avstängningen nu, så felsökningen får vara på när förbindelsen stängs. */
+    void lamnaPa() { viSlogPa = false; stangAdb(); }
+
     /** Syns enhetens egen ADB på nätet? För Android 17, som kan svara att den är av fast den är på. */
     boolean syns() {
         BlockingQueue<Integer> portar = new LinkedBlockingQueue<>();
