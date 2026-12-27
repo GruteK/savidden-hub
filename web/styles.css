@@ -1489,6 +1489,10 @@ html[data-tema="ljus"] #launcher-cards .value.mk-klar, html[data-tema="ljus"] .m
 .mk-ram { display: block; width: 100%; height: 800px; margin-bottom: -70px; border: 0; background: transparent; color-scheme: dark; }
 .mk-ram[hidden] { display: none; }
 .mk-ram.platta { height: 560px; margin-bottom: 0; }
+/* Savidden-appen i telefonstorlek (appvisning.js sätter måtten) */
+.av-rad { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.av-telefon { box-sizing: content-box; position: relative; overflow: hidden; margin: 0 auto; border: 1px solid var(--meny-kant); border-radius: 28px; background: var(--bg); }
+.av-telefon iframe { position: absolute; left: 0; top: 0; display: block; border: 0; transform-origin: 0 0; }
 
 /* Högersidan i menyn (Avdelning och prickarna) har samma mått på alla sidor, oavsett hur många flikar sidan har (Niklas 2026-12-25).
    Samma mått finns i gk-admins design.css (.hoger). Ändras den ena, ändra den andra. */
