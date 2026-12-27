@@ -38,8 +38,8 @@
     var todayAvg = avg(todaySlots.map(function (s) { return s.p; }));
     if (cur && todayAvg) {
       var d = cur.p / todayAvg - 1;
-      if (Math.abs(d) >= 0.15) obs(list, d > 0 ? 'varning' : 'bra', 9, 'Elpriset just nu är ' + pct(d) + ' ' + (d > 0 ? 'över' : 'under') + ' dagens snitt (' + ore(cur.p) + ' mot ' + ore(todayAvg) + ').',
-        d > 0 ? 'Vänta med tvätt, disk och laddning om det går.' : 'Bra läge att köra det som kan flyttas.');
+      if (Math.abs(d) >= 0.15) obs(list, d <= 0 ? 'bra' : cur.p < C.BILLIGT ? 'info' : 'varning', 9, 'Elpriset just nu är ' + pct(d) + ' ' + (d > 0 ? 'över' : 'under') + ' dagens snitt (' + ore(cur.p) + ' mot ' + ore(todayAvg) + ').',
+        d > 0 && cur.p < C.BILLIGT ? 'Elen är ändå billig, under en krona.' : d > 0 ? 'Vänta med tvätt, disk och laddning om det går.' : 'Bra läge att köra det som kan flyttas.');
     }
     // Nästa billiga period inom 12 timmar
     var future = slots.filter(function (s) { var t = Date.parse(s.t); return t > Date.now() && t < Date.now() + 12 * 3600000; });
@@ -53,7 +53,7 @@
     var tomAvg = avg(slots.filter(function (s) { return dayKey(s.t) === tom; }).map(function (s) { return s.p; }));
     if (tomAvg && todayAvg) {
       var dt = tomAvg / todayAvg - 1;
-      obs(list, Math.abs(dt) < 0.1 ? 'info' : dt > 0 ? 'varning' : 'bra', Math.abs(dt) >= 0.2 ? 8 : 4,
+      obs(list, Math.abs(dt) < 0.1 || (dt > 0 && tomAvg < C.BILLIGT) ? 'info' : dt > 0 ? 'varning' : 'bra', Math.abs(dt) >= 0.2 ? 8 : 4,
         'Imorgon är elen i snitt ' + (Math.abs(dt) < 0.05 ? 'ungefär lika dyr som idag' : pct(dt) + ' ' + dyrare(dt) + ' än idag') + ' (' + ore(tomAvg) + ').');
     } else if (new Date().getHours() >= 14) {
       obs(list, 'info', 2, 'Morgondagens priser har inte kommit än. De brukar komma strax efter 13.');
@@ -91,7 +91,7 @@
       }) } : null
     };
   }
-  function lv(p, mean) { return !mean ? '' : p < mean * 0.85 ? 'lv-cheap' : p > mean * 1.15 ? 'lv-exp' : 'lv-normal'; }
+  function lv(p, mean) { return !mean ? '' : p < C.BILLIGT || p < mean * 0.85 ? 'lv-cheap' : p > mean * 1.15 ? 'lv-exp' : 'lv-normal'; }
 
   /* ---------- Elpris ---------- */
   function elpris() {
@@ -109,7 +109,7 @@
         mx > mn * 2 ? 'Stor skillnad: det lönar sig att flytta förbrukning.' : 'Liten skillnad: det spelar mindre roll när du kör.');
       if (histAvg) {
         var d = mean / histAvg - 1;
-        if (Math.abs(d) >= 0.1) obs(list, d > 0 ? 'varning' : 'bra', 7, 'Dagens snittpris ' + ore(mean) + ' är ' + pct(d) + ' ' + (d > 0 ? 'högre' : 'lägre') + ' än de senaste två veckorna (' + ore(histAvg) + ').');
+        if (Math.abs(d) >= 0.1) obs(list, d <= 0 ? 'bra' : mean < C.BILLIGT ? 'info' : 'varning', 7, 'Dagens snittpris ' + ore(mean) + ' är ' + pct(d) + ' ' + (d > 0 ? 'högre' : 'lägre') + ' än de senaste två veckorna (' + ore(histAvg) + ').');
         else obs(list, 'info', 3, 'Dagens snittpris ' + ore(mean) + ' ligger nära de senaste två veckornas (' + ore(histAvg) + ').');
       }
       // Kvällstopp mot natt
@@ -117,8 +117,10 @@
       var natt = avg([1, 2, 3, 4].map(function (h) { return tp[h]; }).filter(isFinite));
       if (kvall && natt && kvall > natt * 1.3) obs(list, 'info', 5, 'Kvällstimmarna 17–21 kostar i snitt ' + C.nf(0).format((kvall - natt) * 100) + ' öre mer per kWh än natten 01–05.');
       // Antal billiga timmar kvar idag
-      var left = hours.filter(function (h) { return h >= new Date().getHours() && tp[h] < mean * 0.85; });
-      if (left.length) obs(list, 'bra', 4, left.length + ' billiga timmar kvar idag: ' + left.map(hh).join(', ') + '.');
+      var kvar = hours.filter(function (h) { return h >= new Date().getHours(); });
+      var left = kvar.filter(function (h) { return tp[h] < C.BILLIGT || tp[h] < mean * 0.85; });
+      if (left.length > 1 && left.length === kvar.length && left.every(function (h) { return tp[h] < C.BILLIGT; })) obs(list, 'bra', 4, 'Elen är billig resten av dagen, under en krona varje timme.');
+      else if (left.length) obs(list, 'bra', 4, left.length + ' billiga timmar kvar idag: ' + left.map(hh).join(', ') + '.');
     }
     var tom = dayKey(addDays(new Date(), 1)), tq = hourPrices(slots, tom), tv = Object.keys(tq).map(function (h) { return tq[h]; });
     if (tv.length >= 20) {

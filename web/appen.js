@@ -149,8 +149,8 @@
     return ut;
   }
   function snitt(l) { return l.reduce(function (a, x) { return a + x.p; }, 0) / l.length; }
-  /** Billigt och dyrt jämförs med dygnets snitt, så att det säger något om när man ska köra. Skiljer det mindre än 5 öre är allt normalt. */
-  function niva(p, medel) { var d = p - medel; return Math.abs(d) < 0.05 ? 'normalt' : d < -0.12 * Math.abs(medel) ? 'billigt' : d > 0.12 * Math.abs(medel) ? 'dyrt' : 'normalt'; }
+  /** Under en krona är alltid billigt (Niklas 2026-12-27). Däröver jämförs med dygnets snitt, så att det säger något om när man ska köra. Skiljer det mindre än 5 öre är det normalt. */
+  function niva(p, medel) { var d = p - medel; return p < C.BILLIGT ? 'billigt' : Math.abs(d) < 0.05 ? 'normalt' : d < -0.12 * Math.abs(medel) ? 'billigt' : d > 0.12 * Math.abs(medel) ? 'dyrt' : 'normalt'; }
   function dagnyckel(t) { return new Date(t).toLocaleDateString('sv-SE'); }
   function narText(t) {
     var d = dagnyckel(t), h = new Date(t).getHours(), imorgon = d !== dagnyckel(Date.now());
@@ -190,7 +190,7 @@
     var d = el('div', 'ap-dag', [
       el('div', 'ap-dag-topp', [el('b', null, namn), info]), staplar,
       el('div', 'ap-tider', dag.filter(function (x) { return new Date(x.t).getHours() % 6 === 0; }).map(function (x) { return el('span', null, ('0' + new Date(x.t).getHours()).slice(-2)); })),
-      el('div', 'ap-lagt', [el('span', null, ['Lägst ', el('b', 'billigt', C.ore(lag.p) + ' öre'), ' kl ' + C.hhmm(lag.t)]), el('span', null, ['Högst ', el('b', 'dyrt', C.ore(hog.p) + ' öre'), ' kl ' + C.hhmm(hog.t)])])
+      el('div', 'ap-lagt', [el('span', null, ['Lägst ', el('b', 'billigt', C.ore(lag.p) + ' öre'), ' kl ' + C.hhmm(lag.t)]), el('span', null, ['Högst ', el('b', hog.p < C.BILLIGT ? '' : 'dyrt', C.ore(hog.p) + ' öre'), ' kl ' + C.hhmm(hog.t)])])
     ]);
     d.visa = function () { text(dag.filter(function (x) { return x.t === valdTimme; })[0]); };
     d.visa();

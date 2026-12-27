@@ -405,6 +405,8 @@
     });
   }
 
+  /** Under en krona per kWh (elpris med skatt och moms, utan nätavgift) är elen billig, även dygnets dyraste timme (Niklas 2026-12-27). */
+  var BILLIGT = 1;
   function levelClass(l) {
     return l === 'VERY_CHEAP' || l === 'CHEAP' ? 'lv-cheap' : l === 'EXPENSIVE' || l === 'VERY_EXPENSIVE' ? 'lv-exp' : 'lv-normal';
   }
@@ -472,7 +474,7 @@
     barChart('now-price-chart', priceItems(slots, null), { fmt: function (x) { return nf(0).format(x); }, stor: function (x) { return nf(0).format(x) + ' öre'; }, nyckel: 'nu', title: 'Elpris öre per kWh' });
     var chips = [];
     if (best) chips.push(chip('chip-cheap', 'Billigaste 3 h: ' + dayName(best.start) + ' ' + hhmm(best.start) + '–' + hhmm(best.end) + ', snitt ' + ore(best.avg) + ' öre'));
-    if (worst) chips.push(chip('chip-exp', 'Dyrast: ' + dayName(worst.start) + ' ' + hhmm(worst.start) + '–' + hhmm(worst.end) + ', snitt ' + ore(worst.avg) + ' öre'));
+    if (worst) chips.push(chip(worst.avg < BILLIGT ? 'chip-lugn' : 'chip-exp', 'Dyrast: ' + dayName(worst.start) + ' ' + hhmm(worst.start) + '–' + hhmm(worst.end) + ', snitt ' + ore(worst.avg) + ' öre'));
     if (state.now && state.now.vrmError) chips.push(chip('chip-err', 'VRM: ' + state.now.vrmError));
     fill('now-cheapest', chips);
     renderToday(todayRow);
@@ -619,7 +621,7 @@
     var w = function (id, x, dyr) {
       var items = slots.map(function (sl) {
         var t = Date.parse(sl.t), inne = x && t >= Date.parse(x.start) && t < x.end;
-        return { v: sl.p * 100, cls: inne ? (dyr ? 'lv-exp' : 'lv-cheap') : 'dim', title: hhmm(sl.t) + ': ' + ore(sl.p) + ' öre' };
+        return { v: sl.p * 100, cls: inne ? (dyr ? x.avg < BILLIGT ? 'lv-normal' : 'lv-exp' : 'lv-cheap') : 'dim', title: hhmm(sl.t) + ': ' + ore(sl.p) + ' öre' };
       });
       kpi(id, x ? ore(x.avg) + ' öre' : '–', x ? dayName(x.start) + ' ' + hhmm(x.start) + '–' + hhmm(x.end) : 'Ingen kommande data', '', null, { items: items, form: 'staplar' });
     };
@@ -787,7 +789,7 @@
 
   /* Delade hjälpfunktioner för analysfliken (analys.js). Bara läsning av lokal data. */
   var core = {
-    localParts: localParts, prices: prices, dailyRows: dailyRows, hourlyRows: hourlyRows, currentSlot: currentSlot,
+    BILLIGT: BILLIGT, localParts: localParts, prices: prices, dailyRows: dailyRows, hourlyRows: hourlyRows, currentSlot: currentSlot,
     el: el, card: card, fill: fill, barChart: barChart, api: function (a, p) { return api(a, p); },
     nf: nf, ore: ore, kr: kr, kwh: kwh, hhmm: hhmm, dayName: dayName,
     now: function () { return state.now; }
