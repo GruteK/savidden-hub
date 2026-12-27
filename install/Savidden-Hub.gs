@@ -158,6 +158,35 @@ function cached_(key, ttlSec, fn) {
   return value;
 }
 
+/**
+ * Som cached_, men svaret får tidsstämpeln t och det senaste lyckade sparas sex timmar till. Svarar källan inte visas det,
+ * märkt med gammal och fel. Utan något sparat kastas felet, men då frågas källan inte igen på en stund (en till tio minuter).
+ */
+function senasteOk_(key, ttlSec, fn) {
+  var cache = CacheService.getScriptCache(), hit = cache.get(key), varde;
+  if (hit) {
+    varde = JSON.parse(hit);
+    if (varde.bara) throw httpError_(502, varde.bara);
+    return varde;
+  }
+  try {
+    varde = fn();
+    varde.t = Date.now();
+    var str = JSON.stringify(varde);
+    if (str.length < 90000) { cache.put(key, str, ttlSec); cache.put(key + ':ok', str, 21600); }
+    return varde;
+  } catch (e) {
+    if (e && e.status && e.status < 500) throw e;
+    if (!e || !e.source) console.error(e && e.stack ? e.stack : e);
+    var fel = e && e.source ? errorInfo_(e).msg : 'Internt fel', gammal = cache.get(key + ':ok');
+    varde = gammal ? JSON.parse(gammal) : { bara: fel };
+    if (gammal) { varde.gammal = true; varde.fel = fel; }
+    cache.put(key, JSON.stringify(varde), Math.max(60, Math.min(600, ttlSec / 5)));
+    if (!gammal) throw httpError_(502, fel);
+    return varde;
+  }
+}
+
 // ===== Auth.js =====
 /**
  * Inloggning med användarnamn och lösenord. Flera användare (t.ex. du och sambon).
@@ -2467,7 +2496,11 @@ var ADMIN_KEYS_ = Object.freeze({
   NEDIS_TILLATNA: { label: 'Nedis-enheter som får styras (id, kommaseparerade)', re: /^[A-Za-z0-9]{6,40}(,[A-Za-z0-9]{6,40}){0,49}$/ },
   AIRTHINGS_CLIENT_ID: { label: 'Airthings client id', re: /^[\w-]{8,100}$/ },
   AIRTHINGS_CLIENT_SECRET: { label: 'Airthings client secret', secret: true, re: /^\S{8,300}$/ },
-  KALENDER_ICS: { label: 'Kalender till launchern (hemlig iCal-adress)', secret: true, re: /^https:\/\/calendar\.google\.com\/calendar\/ical\/[^\/\s?#]+\/private-[0-9a-f]+\/basic\.ics$/ },
+  TRAFIKVERKET_NYCKEL: { label: 'Trafikverket, nyckel till öppna API:et (trafik och väglag)', secret: true, re: /^[\w-]{20,100}$/ },
+  HEM_PLATS: { label: 'Hemmets läge för trafik och solprognos, "lat, lon" (valfritt, annars adressen hos Tibber)', re: /^(5[5-9]|6\d)(\.\d+)?\s*,\s*(1\d|2[0-4])(\.\d+)?$/ },
+  TRAFIK_RESOR: { label: 'Till och från jobbet, "Namn 07:00-16:00 lat,lon väg 1 2" eller "Namn kalender lat,lon väg 1 2", semikolon mellan personerna', re: /^[^<>"&]{8,400}$/ },
+  HEM_LAN: { label: 'Hemmets län för krisinformation, t.ex. "Uppsala län" (valfritt)', re: /^[A-Za-zÅÄÖåäö ]{3,30} län$/ },
+  KALENDER_ICS: { label: 'Kalender till launchern och kortet Till och från jobbet (hemlig iCal-adress)', secret: true, re: /^https:\/\/calendar\.google\.com\/calendar\/ical\/[^\/\s?#]+\/private-[0-9a-f]+\/basic\.ics$/ },
   // Hela innehållet i Firebases två filer (Brand.js). Radbrytningar försvinner i fältet, men filerna är giltiga ändå.
   FIREBASE_NYCKEL: { label: 'Firebase, tjänstkontots nyckelfil (brandlarmet i appen)', secret: true, re: /^\{(?=[\s\S]*"private_key")(?=[\s\S]*"client_email")(?=[\s\S]*"project_id")[\s\S]{500,4500}\}$/ },
   FIREBASE_APP: { label: 'Firebase, google-services.json (brandlarmet i appen)', secret: true, re: /^\{(?=[\s\S]*"mobilesdk_app_id")(?=[\s\S]*"se\.grutek\.savidden")[\s\S]{200,8000}\}$/ },
@@ -2561,16 +2594,23 @@ function apiAdminSetKey_(session, params) {
     what = 'tog bort ' + key;
   } else {
     var value = typeof params.value === 'string' ? params.value.trim() : '';
-    if (!def.re.test(value)) throw httpError_(400, def.label + ': värdet ser inte rätt ut');
+    if (!def.re.test(value) || (key === 'TRAFIK_RESOR' && !value.split(';').every(function (d) { return TRAFIK_RESA_RE_.test(d.trim()); }))) throw httpError_(400, def.label + ': värdet ser inte rätt ut');
     props.setProperty(key, value);
     what = 'ändrade ' + key;
   }
   // Rensa cachade svar som byggts med den gamla nyckeln
   CacheService.getScriptCache().removeAll(['tibber:homeId', 'tibber:prices', 'vrm:diag', 'kalender:ics'].concat(AIRTHINGS_CACHE_NYCKLAR_));
+  oppnaDataRensa_();
   if (key === 'FIREBASE_NYCKEL') CacheService.getScriptCache().remove('brand:token');
   if (key === 'AIRTHINGS_CLIENT_ID') props.deleteProperty('AIRTHINGS_ACCOUNT_ID');
   adminAudit_(session, what);
   return apiAdminOverview_(session);
+}
+
+/** Nyckel, läge eller avstånd har ändrats: hämta öppna data på nytt (Trafik.js, Kris.js, Solprognos.js, Plats.js). */
+function oppnaDataRensa_() {
+  var alla = PLATS_CACHE_.concat(TRAFIK_CACHE_, KRIS_CACHE_, SOLPROGNOS_CACHE_);
+  CacheService.getScriptCache().removeAll(alla.concat(alla.map(function (k) { return k + ':ok'; })));
 }
 
 /** De senaste ändringarna och inloggningsspärrarna (från fliken logg). */
@@ -2599,6 +2639,7 @@ var ADMIN_SETTINGS_ = Object.freeze({
   REGLER_MIN: { group: 'Synk', label: 'Automationsreglerna kollar enheterna, var', unit: 'min', options: [1, 5], dflt: 1, triggers: true },
   FEED_MAX_PER_TIMME: { group: 'Mobiler', label: 'Högst antal anrop från telefonerna per timme', unit: 'anrop', min: 10, max: 600, dflt: 60 },
   FEED_GAMMAL_MIN: { group: 'Mobiler', label: 'Telefonerna visar "gammal data" efter', unit: 'minuter', min: 2, max: 120, dflt: 10 },
+  TRAFIK_RADIE_KM: { group: 'Experiment', label: 'Visa trafik och väglag inom', unit: 'km från hemmet', min: 5, max: 150, dflt: 30 },
   FEED_EKONOMI: { group: 'Ekonomi', label: 'Skicka månadens budget till telefonerna (0 = av, 1 = på)', options: [0, 1], dflt: 1 },
   EKO_KONFIG: { group: 'Ekonomi', label: 'Ekonomins kalkylark (JSON med gemensam och personer)', json: true }
 });
@@ -2650,6 +2691,7 @@ function apiAdminSetSetting_(session, params) {
     props.setProperty(key, String(n));
     text = key + ' = ' + n;
   }
+  if (key === 'TRAFIK_RADIE_KM') oppnaDataRensa_();
   var note = '';
   if (d.triggers) note = ' (schema: ' + setupTriggers_(true) + ')';
   adminAudit_(session, 'ändrade ' + text + note);
@@ -5773,6 +5815,7 @@ var qrcode = function() {
   };
 
 }();
+
 
 // ===== Kamerabild.js =====
 /**
@@ -11571,6 +11614,11 @@ var OWNER_ACTIONS_ = Object.freeze({
   airthingsHistorik: function (params) { return apiAirthingsHistorik_(params); },
   // Nyhetskortet (Nyheter.js, Niklas 2026-12-20): SVT Nyheter och Norrtelje Tidning. Bara läsning, alla inloggade.
   nyheter: function () { return nyheter_(); },
+  // Fliken Experiment (Niklas 2026-12-27): öppna data, en åtgärd per källa så att korten kan flyttas var för sig.
+  // Trafik.js, Kris.js och Solprognos.js. Bara läsning, alla inloggade.
+  trafik: function () { return apiTrafik_(); },
+  kris: function () { return apiKris_(); },
+  solprognos: function () { return apiSolprognos_(); },
   // Notiserna och rutan i Androidappen (Savidden.js, Niklas 2026-12-27). Bara läsning, alla inloggade. Felrapporterna följer bara med till ägaren.
   appnotis: function (params, session) { return apiAppnotis_(session); },
   // Brandlarmet i Androidappen (Brand.js, Niklas 2026-12-27): telefonen anmäler sig, eller beställer ett prov till sig själv. Alla inloggade.
@@ -11701,4 +11749,364 @@ function doPost(e) {
 
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ===== Kris.js =====
+/**
+ * Krisinformation.se (Niklas 2026-12-27, fliken Experiment): VMA och krisnyheter från myndigheternas öppna API.
+ * Bara läsning, ingen nyckel. Hämtningen är skild från korten: åtgärden "kris" ger samma svar vart korten än flyttas.
+ *
+ * Svar: { t, lan, vma: [post], nyheter: [post] }, nyast först.
+ * post: { id, rubrik, text, t, lan: [namn], nara, lank }. nara = gäller hela landet eller hemmets län (Plats.js).
+ */
+var KRIS_API_ = 'https://api.krisinformation.se/v3/';
+var KRIS_CACHE_ = ['kris1'];
+var KRIS_LAN_ = { stockholms: '01', uppsala: '03', 'södermanlands': '04', 'östergötlands': '05', 'jönköpings': '06', kronobergs: '07', kalmar: '08',
+  gotlands: '09', blekinge: '10', 'skåne': '12', hallands: '13', 'västra götalands': '14', 'värmlands': '17', 'örebro': '18', 'västmanlands': '19',
+  dalarnas: '20', 'gävleborgs': '21', 'västernorrlands': '22', 'jämtlands': '23', 'västerbottens': '24', norrbottens: '25' };
+
+function apiKris_() {
+  return senasteOk_('kris1', 300, function () {
+    var lan = null;
+    try { lan = hemLan_(); } catch (e) { /* utan län visas allt som övriga landet */ }
+    var kod = lan && KRIS_LAN_[lan.toLowerCase().replace(/ län$/, '')];
+    // Källan ger var för sig det som gäller hela landet, alla län och ett visst län. Det egna länet frågas för sig, så att ett
+    // meddelande som bara nämner en kommun ändå räknas som nära.
+    var hamta = function (del) {
+      var ut = {};
+      [['', false], ['allCounties=true', false]].concat(kod ? [['counties=' + kod, true]] : []).forEach(function (x) {
+        var svar = fetchJson_(KRIS_API_ + del + (x[0] ? (del.indexOf('?') < 0 ? '?' : '&') + x[0] : ''), { method: 'get', headers: { Accept: 'application/json' } }, 'Krisinformation');
+        if (!Array.isArray(svar)) throw sourceError_('Krisinformation', 'bad_response', 'svarade inte med en lista');
+        svar.forEach(function (rad) {
+          var p = krisPost_(rad, lan);
+          if (!p) return;
+          if (!ut[p.id]) ut[p.id] = p;
+          if (x[1]) ut[p.id].nara = true;
+        });
+      });
+      return Object.keys(ut).map(function (id) { return ut[id]; }).sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
+    };
+    return { lan: lan, vma: hamta('vmas'), nyheter: hamta('news?days=30&numberOfNewsArticles=20').slice(0, 20) };
+  });
+}
+
+/** null för testmeddelanden. Fältnamnen läses utan hänsyn till stor eller liten bokstav, källan har bytt (2026). */
+function krisPost_(rad, lan) {
+  var liten = function (o) { var ut = {}; Object.keys(o || {}).forEach(function (k) { ut[k.toLowerCase()] = o[k]; }); return ut; };
+  var p = liten(rad), omr = [].concat(p.area || p.areas || []).map(liten).filter(function (a) { return a.description; });
+  if (p.istest || p.istestvma) return null;
+  var hela = !omr.length || omr.some(function (a) { return a.type === 'Country' || /^(hela )?sverige$/i.test(a.description); });
+  var text = nyheterText_(p.preamble || p.bodytext), rubrik = nyheterText_(p.headline || p.pushmessage || p.shortmessage) || 'Viktigt meddelande till allmänheten';
+  return {
+    id: String(p.identifier || rubrik),
+    rubrik: rubrik.slice(0, 200),
+    text: text.length > 280 ? text.slice(0, 277).replace(/\s+\S*$/, '') + ' …' : text,
+    t: Date.parse(p.changeddate || p.updated || p.published) || null,
+    lan: hela ? [] : omr.map(function (a) { return String(a.description); }).slice(0, 21),
+    nara: hela || !!lan && omr.some(function (a) { return a.description.toLowerCase() === lan.toLowerCase(); }),
+    lank: /^https:\/\//.test(p.web || '') ? p.web : null
+  };
+}
+
+// ===== Plats.js =====
+/**
+ * Var hemmet ligger, för tjänster som svarar för en plats (Trafik.js, Solprognos.js). Läget står aldrig i repot och
+ * skickas aldrig till webbsidan: det kommer ur inställningen HEM_PLATS, annars ur adressen hos Tibber.
+ */
+var PLATS_CACHE_ = ['plats:hem'];
+
+/** { lat, lon } avrundat till två decimaler (ungefär en kilometer), eller null när läget inte är känt. */
+function hemPlats_() {
+  var m = /^(\d{2}(?:\.\d+)?)\s*,\s*(\d{1,2}(?:\.\d+)?)$/.exec(prop_('HEM_PLATS'));
+  if (m) return { lat: roundTo_(Number(m[1]), 2), lon: roundTo_(Number(m[2]), 2) };
+  var a = hemAdress_();
+  return a.lat ? { lat: a.lat, lon: a.lon } : null;
+}
+
+/** Länets namn ("Stockholms län"), eller null. HEM_LAN går före postnumret hos Tibber. */
+function hemLan_() {
+  return prop_('HEM_LAN') || hemAdress_().lan || null;
+}
+
+/** Läge och län ur adressen hos Tibber. Sparas sex timmar. Bara det avrundade läget och länet sparas, inte adressen. */
+function hemAdress_() {
+  return cached_('plats:hem', 21600, function () {
+    var a = tibberQuery_('query($id: ID!) { viewer { home(id: $id) { address { postalCode latitude longitude } } } }',
+      { id: tibberHomeId_() }, true).viewer.home.address || {};
+    var lat = Number(a.latitude), lon = Number(a.longitude), nr = Number(String(a.postalCode || '').replace(/\D/g, '').slice(0, 2));
+    return {
+      lat: lat ? roundTo_(lat, 2) : null, lon: lon ? roundTo_(lon, 2) : null,
+      // Postnummer följer inte länen överallt. Bara de som säkert gör det räknas, för övriga sätts HEM_LAN.
+      lan: (nr >= 10 && nr <= 19) || nr === 76 ? 'Stockholms län' : null
+    };
+  });
+}
+
+// ===== Solprognos.js =====
+/**
+ * Solprognos från Open-Meteo (Niklas 2026-12-27, fliken Experiment). Bara läsning, ingen nyckel, gratis för privat bruk.
+ * Gränsen räknas per ip-adress och Apps Script delar adresser med andra, så ibland är den redan slut. Därför hämtas prognosen
+ * högst var tredje timme, och i lagret räcker den senaste i sex. Läget skickas avrundat till en decimal, vädermodellen är ändå grövre än så.
+ *
+ * Svar: { t, dagar: [{ d, mj, solH, kwh }], underlag } för i dag och sex dagar framåt, eller { saknarPlats: true }.
+ * mj = solstrålningen mot marken i MJ/m², solH = soltimmar, kwh = vad solcellsinstallationen väntas ge.
+ * kwh räknas ur vad den faktiskt gett per MJ de senaste 30 dagarna, så lutning, skugga och snö är med utan att någon
+ * behöver mata in dem. Med färre än sju dagars underlag är kwh null. underlag = antalet dagar.
+ */
+var SOLPROGNOS_CACHE_ = ['solprognos1'];
+
+function apiSolprognos_() {
+  return senasteOk_('solprognos1', 10800, function () {
+    var p = hemPlats_();
+    if (!p) return { saknarPlats: true, dagar: [] };
+    var svar = fetchJson_('https://api.open-meteo.com/v1/forecast?latitude=' + p.lat.toFixed(1) + '&longitude=' + p.lon.toFixed(1) +
+      '&daily=shortwave_radiation_sum,sunshine_duration&timezone=Europe%2FStockholm&past_days=30&forecast_days=7', { method: 'get' }, 'Open-Meteo');
+    var d = svar && svar.daily;
+    if (!d || !Array.isArray(d.time) || !Array.isArray(d.shortwave_radiation_sum)) throw sourceError_('Open-Meteo', 'bad_response', 'svarade utan prognos');
+    var idag = Utilities.formatDate(new Date(), 'Europe/Stockholm', 'yyyy-MM-dd');
+    var alla = d.time.map(function (dag, i) {
+      var h = (d.sunshine_duration || [])[i];
+      return { d: dag, mj: d.shortwave_radiation_sum[i], solH: h == null ? null : roundTo_(h / 3600, 1) };
+    }).filter(function (x) { return typeof x.mj === 'number'; });
+    var u = solUtbyte_(alla.filter(function (x) { return x.d < idag; }));
+    return {
+      dagar: alla.filter(function (x) { return x.d >= idag; }).map(function (x) {
+        return { d: x.d, mj: roundTo_(x.mj, 1), solH: x.solH, kwh: u.perMj === null ? null : roundTo_(x.mj * u.perMj, 1) };
+      }),
+      underlag: u.dagar
+    };
+  });
+}
+
+/** Installationens kWh per MJ/m² över de gångna dagarna. */
+function solUtbyte_(gangna) {
+  var sol = {}, kwh = 0, mj = 0, n = 0;
+  gangna.map(function (x) { return x.d.slice(0, 7); }).filter(function (m, i, a) { return a.indexOf(m) === i; }).forEach(function (m) {
+    var part = readPart_('daily/' + m);
+    ((part && part.rows) || []).forEach(function (r) { if (r.solar !== null && r.solar !== undefined) sol[r.date] = Number(r.solar); });
+  });
+  gangna.forEach(function (x) { if (sol[x.d] >= 0) { kwh += sol[x.d]; mj += x.mj; n++; } });
+  return { perMj: n >= 7 && mj > 0 ? kwh / mj : null, dagar: n };
+}
+
+// ===== Trafik.js =====
+/**
+ * Trafikverkets öppna API (Niklas 2026-12-27, fliken Experiment): olyckor, hinder, vägarbeten och väglag runt hemmet.
+ * Bara läsning. Kräver en egen gratis nyckel, TRAFIKVERKET_NYCKEL, som ägaren lägger in under Inställningar.
+ *
+ * Svar: { t, konfigurerad, radie, handelser: [...], vaglag: [...], resor: [...], delfel }, närmast eller värst först.
+ * resor: nästa resa till eller från jobbet per person ur TRAFIK_RESOR (trafikResor_), med det av ovanstående som ligger på sträckan.
+ * Utan nyckel { konfigurerad: false }, utan känt läge { konfigurerad: true, saknarPlats: true }.
+ * Svaret innehåller avstånd men aldrig hemmets eller jobbens lägen, och Trafikverket får bara en ruta på kartan att svara för.
+ * Restid finns inte i deras data för vägarna här, så den visas inte.
+ */
+var TRAFIK_URL_ = 'https://api.trafikinfo.trafikverket.se/v2/data.json';
+var TRAFIK_CACHE_ = ['trafik1'];
+
+/* Trafikverket stänger gamla versioner och byter namnrymd ibland (Situation 1.5 togs bort hösten 2026). Den första som
+ * svarar används och kommer ihåg till nästa gång. */
+var TRAFIK_FRAGOR_ = {
+  Situation: [['Road.TrafficInfo', '1.6', 'Deviation.Geometry.Point.WGS84'], ['Road.TrafficInfo', '1.6', 'Deviation.Geometry.WGS84'],
+    ['', '1.5', 'Deviation.Geometry.Point.WGS84'], ['', '1.4', 'Deviation.Geometry.WGS84']],
+  RoadCondition: [['Road.TrafficInfo', '1.3', 'Geometry.WGS84'], ['Road.TrafficInfo', '1.2', 'Geometry.WGS84'], ['', '1.2', 'Geometry.WGS84']]
+};
+
+function trafikRadie_() { return settingNum_('TRAFIK_RADIE_KM', 30, 5, 150); }
+
+function apiTrafik_() {
+  if (!prop_('TRAFIKVERKET_NYCKEL')) return { konfigurerad: false };
+  return senasteOk_('trafik1', 300, function () {
+    var p = hemPlats_(), radie = trafikRadie_();
+    if (!p) return { konfigurerad: true, saknarPlats: true };
+    var ut = { konfigurerad: true, radie: radie, handelser: null, vaglag: null, resor: [], delfel: null }, fel = null;
+    var resor = trafikResor_(), ruta = trafikRuta_(p, radie, resor), h = null, v = null;
+    try { h = trafikHandelser_(trafikFraga_('Situation', ruta)); } catch (e) { fel = e; }
+    // En avvisad nyckel gäller båda frågorna
+    if (!(fel && fel.code === 'auth')) {
+      try { v = trafikVaglag_(trafikFraga_('RoadCondition', ruta)); } catch (e) { fel = fel || e; }
+    }
+    if (!h && !v) throw fel;
+    if (fel) ut.delfel = errorInfo_(fel).msg;
+    var hemma = function (lista) {
+      return lista && lista.map(function (x) { return trafikUt_(x, trafikNarmast_(x.punkter, p, p)); })
+        .filter(function (x) { return x.km <= radie; }).sort(trafikOrdning_).slice(0, 40);
+    };
+    // Det som börjar senare än om en vecka visas inte
+    ut.handelser = hemma(h && h.filter(function (x) { return !x.start || x.start < Date.now() + 7 * 86400000; }));
+    ut.vaglag = hemma(v);
+    ut.resor = resor.map(function (r) {
+      var tid = trafikNastaResa_(r), pa = function (lista) {
+        return lista && lista.filter(function (x) { return trafikPaVagen_(x, p, r); })
+          .map(function (x) { return trafikUt_(x, trafikNarmast_(x.punkter, p, p)); }).sort(trafikOrdning_).slice(0, 20);
+      };
+      if (!tid || tid.fel) return { namn: r.namn, resa: null, fel: tid ? tid.fel : null };
+      return {
+        namn: r.namn, resa: tid.resa, kl: tid.kl, fran: tid.fran, till: tid.till, vagar: r.vagar,
+        handelser: pa(h && h.filter(function (x) { return (!x.start || x.start <= tid.till) && (!x.slut || x.slut >= tid.fran); })), vaglag: pa(v)
+      };
+    });
+    return ut;
+  });
+}
+
+/* ---------- Till och från jobbet ---------- */
+
+/**
+ * TRAFIK_RESOR, en resa per person med semikolon emellan: "Namn 07:00-16:00 lat,lon väg 1 2". Tiderna är när arbetet börjar och
+ * slutar, måndag till fredag. Står det "kalender" i stället för tider gäller passen i kalendern som hubben redan läser åt
+ * telefonerna (Kalender.js). Vägnumren får utelämnas. Läget är orten där jobbet ligger, det räcker eftersom bara de
+ * allmänna vägarna finns med.
+ */
+var TRAFIK_RESA_RE_ = /^([A-Za-zÅÄÖåäöé -]{1,30}?)\s+(?:((?:[01]\d|2[0-3]):[0-5]\d)\s*-\s*((?:[01]\d|2[0-3]):[0-5]\d)|kalender)\s+((?:5[5-9]|6\d)(?:\.\d+)?)\s*,\s*((?:1\d|2[0-4])(?:\.\d+)?)(?:\s+väg((?:[\s,]+E?\d{1,4})+))?$/i;
+function trafikResor_() {
+  return prop_('TRAFIK_RESOR').split(';').map(function (del) {
+    var m = TRAFIK_RESA_RE_.exec(del.trim());
+    return m && { namn: m[1].trim(), start: m[2] || null, slut: m[3] || null, lat: Number(m[4]), lon: Number(m[5]), vagar: (m[6] || '').toUpperCase().split(/[\s,]+/).filter(Boolean) };
+  }).filter(Boolean);
+}
+
+/** Arbetspassen från i går till i morgon: [{ b, e }]. null när kalendern saknas. Ur kalendern används bara start och slut. */
+function trafikPass_(r) {
+  var nu = Date.now();
+  if (!r.start) {
+    var kal = feedKalender_();
+    if (!kal || !kal.kalendrar.length) return null;
+    return kal.kalendrar[0].handelser.filter(function (h) { return !h.h && h.e > h.b; }).map(function (h) { return { b: h.b, e: h.e }; });
+  }
+  return [-1, 0, 1].map(function (n) {
+    var d = Utilities.formatDate(new Date(nu + n * 86400000), KALENDER_TZ_, 'yyyy-MM-dd').split('-').map(Number);
+    var kl = function (t, plus) { return kalVerklig_(Date.UTC(d[0], d[1] - 1, d[2] + plus, Number(t.slice(0, 2)), Number(t.slice(3))), KALENDER_TZ_); };
+    var dag = new Date(Date.UTC(d[0], d[1] - 1, d[2])).getUTCDay();
+    return dag === 0 || dag === 6 ? null : { b: kl(r.start, 0), e: kl(r.slut, r.slut > r.start ? 0 : 1) };
+  }).filter(Boolean);
+}
+
+/**
+ * Nästa resa inom 14 timmar: { resa: 'dit' | 'hem', kl, fran, till }. Dit räknas som en och en halv timme före passet, hem som
+ * lika länge efter. null när ingen resa är nära, alltså på lediga dagar.
+ */
+function trafikNastaResa_(r) {
+  var nu = Date.now(), runt = 90 * 60000, pass = trafikPass_(r);
+  if (!pass) return { fel: 'kalender' };
+  return pass.reduce(function (a, p) {
+    return a.concat({ resa: 'dit', kl: p.b, fran: p.b - runt, till: p.b }, { resa: 'hem', kl: p.e, fran: p.e, till: p.e + runt });
+  }, []).filter(function (x) { return x.till > nu && x.fran - nu < 14 * 3600000; }).sort(function (a, b) { return a.fran - b.fran; })[0] || null;
+}
+
+/** Ligger det på vägen? Rätt vägnummer nära sträckan, eller alldeles intill den när vägnumret är okänt eller inte angivet. */
+function trafikPaVagen_(x, hem, resa) {
+  var km = trafikNarmast_(x.punkter, hem, resa), nr = (x.vag.match(/E?\s?\d+/i) || [''])[0].replace(/\s/, '').toUpperCase();
+  if (!resa.vagar.length) return km <= 5;
+  return nr ? resa.vagar.indexOf(nr) >= 0 && km <= 12 : km <= 3;
+}
+
+/** Rutan på kartan som täcker avståndet runt hemmet och vägen till jobben. */
+function trafikRuta_(p, radie, resor) {
+  var dLat = radie / 111, dLon = dLat / Math.cos(p.lat * Math.PI / 180), alla = [p.lat - dLat, p.lat + dLat], lon = [p.lon - dLon, p.lon + dLon];
+  resor.forEach(function (r) { alla.push(r.lat - 0.05, r.lat + 0.05); lon.push(r.lon - 0.1, r.lon + 0.1); });
+  var horn = function (f) { return f.apply(null, lon).toFixed(2) + ' ' + f.apply(null, alla).toFixed(2); };
+  return horn(Math.min) + ', ' + horn(Math.max);
+}
+
+function trafikFraga_(typ, ruta) {
+  var props = PropertiesService.getScriptProperties(), minne = 'TRAFIK_FRAGA_' + typ, val = TRAFIK_FRAGOR_[typ];
+  var forst = Number(props.getProperty(minne)) || 0, sist = null;
+  var ordning = val.map(function (x, i) { return i; }).sort(function (a, b) { return (b === forst) - (a === forst) || a - b; });
+  for (var n = 0; n < ordning.length; n++) {
+    var i = ordning[n];
+    try {
+      var rader = trafikAnrop_(typ, val[i], ruta);
+      if (i !== forst) props.setProperty(minne, String(i));
+      return rader;
+    } catch (e) {
+      if (e.code !== 'version') throw e;
+      sist = e;
+    }
+  }
+  sist.code = 'bad_response';
+  throw markFailure_(sist);
+}
+
+function trafikAnrop_(typ, val, ruta) {
+  var xml = '<REQUEST><LOGIN authenticationkey="' + prop_('TRAFIKVERKET_NYCKEL', true).replace(/[^\w-]/g, '') + '"/>' +
+    '<QUERY objecttype="' + typ + '"' + (val[0] ? ' namespace="' + val[0] + '"' : '') + ' schemaversion="' + val[1] + '" limit="500">' +
+    '<FILTER><WITHIN name="' + val[2] + '" shape="box" value="' + ruta + '"/></FILTER></QUERY></REQUEST>';
+  // graphql: svar med status 400 läses också, felet står i dem
+  var json = fetchJson_(TRAFIK_URL_, { method: 'post', contentType: 'text/xml', payload: xml, graphql: true }, 'Trafikverket');
+  var res = json && json.RESPONSE && json.RESPONSE.RESULT && json.RESPONSE.RESULT[0];
+  if (!res) throw markFailure_(sourceError_('Trafikverket', 'bad_response', 'svarade utan resultat'));
+  if (res.ERROR) {
+    var text = String(res.ERROR.MESSAGE || 'okänt fel').slice(0, 160);
+    if (res.ERROR.SOURCE === 'Security' || /authentication/i.test(text)) throw markFailure_(sourceError_('Trafikverket', 'auth', 'godkänner inte nyckeln'));
+    throw sourceError_('Trafikverket', 'version', text);
+  }
+  return res[typ] || [];
+}
+
+/** Alla punkter i en geometri, POINT eller LINESTRING i WGS84. */
+function trafikPunkter_(geo) {
+  var ut = [], sok = function (g) {
+    if (!g) return;
+    if (typeof g === 'object') { Object.keys(g).forEach(function (k) { if (!/sweref/i.test(k)) sok(g[k]); }); return; }
+    var re = /(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g, m;
+    while ((m = re.exec(String(g)))) {
+      // I Sverige är latituden alltid det större talet, oavsett i vilken ordning de står
+      var a = Number(m[1]), b = Number(m[2]);
+      ut.push({ lat: Math.max(a, b), lon: Math.min(a, b) });
+    }
+  };
+  sok(geo);
+  return ut;
+}
+
+/** Kortaste avståndet i km från någon av punkterna till sträckan a–b (samma läge två gånger = till den platsen). */
+function trafikNarmast_(punkter, a, b) {
+  var kx = 111.2 * Math.cos(a.lat * Math.PI / 180), bx = (b.lon - a.lon) * kx, by = (b.lat - a.lat) * 111.2, l2 = bx * bx + by * by, min = Infinity;
+  punkter.forEach(function (p) {
+    var x = (p.lon - a.lon) * kx, y = (p.lat - a.lat) * 111.2, t = l2 ? Math.max(0, Math.min(1, (x * bx + y * by) / l2)) : 0;
+    min = Math.min(min, Math.sqrt(Math.pow(x - t * bx, 2) + Math.pow(y - t * by, 2)));
+  });
+  return min;
+}
+
+/** Posten som den skickas till webbsidan: utan punkter, med avståndet från hemmet. */
+function trafikUt_(x, km) {
+  var ut = {};
+  Object.keys(x).forEach(function (k) { if (k !== 'punkter') ut[k] = x[k]; });
+  ut.km = Math.round(km);
+  return ut;
+}
+/** Mest påverkan först (händelser 1–5, väglag 1–4), sedan närmast. */
+function trafikOrdning_(a, b) { return (b.grad || b.kod || 0) - (a.grad || a.kod || 0) || a.km - b.km; }
+
+function trafikText_(x) { return Array.isArray(x) ? x.map(trafikText_).filter(Boolean).join(', ') : nyheterText_(x == null ? '' : x); }
+
+function trafikHandelser_(situationer) {
+  var nu = Date.now(), ut = [];
+  situationer.forEach(function (s) {
+    if (s.Deleted) return;
+    [].concat(s.Deviation || []).forEach(function (d) {
+      var punkter = trafikPunkter_(d.Geometry), slut = d.ValidUntilFurtherNotice ? null : Date.parse(d.EndTime) || null;
+      if (!punkter.length || d.Suspended || (slut && slut < nu)) return;
+      ut.push({
+        id: String(d.Id || s.Id || ''), typ: trafikText_(d.MessageType) || 'Trafikmeddelande',
+        rubrik: trafikText_(d.Header) || trafikText_(d.MessageCode) || trafikText_(d.MessageType) || 'Trafikmeddelande',
+        text: trafikText_(d.Message).slice(0, 300), plats: trafikText_(d.LocationDescriptor).slice(0, 200),
+        vag: trafikText_(d.RoadNumber), grad: Number(d.SeverityCode) || 0, gradText: trafikText_(d.SeverityText),
+        start: Date.parse(d.StartTime) || null, slut: slut, punkter: punkter
+      });
+    });
+  });
+  return ut;
+}
+
+function trafikVaglag_(rader) {
+  var nu = Date.now();
+  return rader.filter(function (r) { return !r.Deleted && !(Date.parse(r.EndTime) < nu); }).map(function (r) {
+    return {
+      id: String(r.Id || ''), vag: trafikText_(r.RoadNumber), plats: trafikText_(r.LocationText).slice(0, 200),
+      kod: Number(r.ConditionCode) || 0, text: trafikText_(r.ConditionText), info: trafikText_(r.ConditionInfo), orsak: trafikText_(r.Cause),
+      varning: trafikText_(r.Warning), punkter: trafikPunkter_(r.Geometry)
+    };
+  }).filter(function (r) { return r.punkter.length; });
 }

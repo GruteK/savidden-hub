@@ -52,6 +52,18 @@ Lösenordet byts mot en hash (`HUB_HASH_<namn>`) vid nästa inloggning.
   `HUB_FORSTA_ANVANDARE`), och inloggade enheter fortsätter fungera.
 - Chrome och andra lösenordshanterare erbjuder sig att spara inloggningen efter första lyckade inloggningen.
 
+## Fliken Experiment
+
+VMA, krisnyheter och solprognos fungerar utan nyckel. Trafiken behöver det här, under *Inställningar > Nycklar*:
+
+| Nyckel | Vad |
+| --- | --- |
+| `TRAFIKVERKET_NYCKEL` | gratis nyckel från <https://data.trafikverket.se> |
+| `TRAFIK_RESOR` | resan till jobbet: `Namn 07:00-16:00 lat,lon väg 1 2`, eller `Namn kalender lat,lon` för pass ur `KALENDER_ICS`. Semikolon mellan personerna |
+| `HEM_PLATS`, `HEM_LAN` | valfria, hemmets läge och län tas annars ur adressen hos Tibber |
+
+Lägen och tider hör bara hemma där, aldrig i repot.
+
 ## Felsökning
 
 - **Loggen** för import och GitHub-uppdateringar finns på fliken `logg` i *Savidden Hub – Import*.

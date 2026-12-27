@@ -118,3 +118,32 @@ function cached_(key, ttlSec, fn) {
   delaText_(key, str);
   return value;
 }
+
+/**
+ * Som cached_, men svaret får tidsstämpeln t och det senaste lyckade sparas sex timmar till. Svarar källan inte visas det,
+ * märkt med gammal och fel. Utan något sparat kastas felet, men då frågas källan inte igen på en stund (en till tio minuter).
+ */
+function senasteOk_(key, ttlSec, fn) {
+  var cache = CacheService.getScriptCache(), hit = cache.get(key), varde;
+  if (hit) {
+    varde = JSON.parse(hit);
+    if (varde.bara) throw httpError_(502, varde.bara);
+    return varde;
+  }
+  try {
+    varde = fn();
+    varde.t = Date.now();
+    var str = JSON.stringify(varde);
+    if (str.length < 90000) { cache.put(key, str, ttlSec); cache.put(key + ':ok', str, 21600); }
+    return varde;
+  } catch (e) {
+    if (e && e.status && e.status < 500) throw e;
+    if (!e || !e.source) console.error(e && e.stack ? e.stack : e);
+    var fel = e && e.source ? errorInfo_(e).msg : 'Internt fel', gammal = cache.get(key + ':ok');
+    varde = gammal ? JSON.parse(gammal) : { bara: fel };
+    if (gammal) { varde.gammal = true; varde.fel = fel; }
+    cache.put(key, JSON.stringify(varde), Math.max(60, Math.min(600, ttlSec / 5)));
+    if (!gammal) throw httpError_(502, fel);
+    return varde;
+  }
+}
