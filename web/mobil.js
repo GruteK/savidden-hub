@@ -832,7 +832,7 @@
 
   function ritaBackend(b) {
     var delar;
-    if (!b) delar = [knapp('Kontrollera', null, function () { backend('backend', 'Kontrollerar…'); })];
+    if (!b || b.klart) delar = [b ? C.el('span', 'small good', b.klart) : null, b && b.vantar ? knapp('Ladda om sidan', 'prim', function () { laddaOm(b.klart); }) : knapp('Kontrollera', null, function () { backend('backend', 'Kontrollerar…'); })];
     else {
       var text = b.error ? b.error : (b.message ? b.message + ' ' : '') + (b.github && b.liveSha === b.github.sha ? 'Backenden är aktuell.' : 'Det finns en nyare backend på GitHub' + (b.github && b.github.msg ? ': ' + b.github.msg : '') + '.');
       delar = [C.el('span', 'small' + (b.error ? ' bad' : ''), text), knapp('Kontrollera', null, function () { backend('backend', 'Kontrollerar…'); }),
@@ -844,7 +844,37 @@
   }
   function backend(g, t) {
     fel(''); C.fill('mk-backend', [C.el('p', 'muted small', t)]);
-    C.api('mobil', { gor: g }).then(function (s) { ritaBackend(s.backend); }).catch(function (e) { fel(e.message); ritaBackend(null); });
+    C.api('mobil', { gor: g }).then(function (s) {
+      var b = s.backend;
+      if (g !== 'backendPublicera' || !b || b.error || !b.github || b.liveSha !== b.github.sha) { ritaBackend(b); return; }
+      var text = 'Publicerat. ' + (b.message || '');
+      if (osparat()) { ritaBackend({ klart: text + ' Ladda om när du är klar med det du håller på med.', vantar: true }); return; }
+      ritaBackend({ klart: text + ' Sidan laddas om…' });
+      setTimeout(function () { if (osparat()) ritaBackend({ klart: text, vantar: true }); else laddaOm(text); }, 1500);
+    }).catch(function (e) { ritaBackend({ error: e.message }); });
+  }
+  /* Efter en publicering laddas sidan om av sig själv (Niklas 2026-12-27), men aldrig ifrån något som är öppet eller halvskrivet. */
+  function osparat() {
+    var a = document.activeElement;
+    if (upptagen || fraga || a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return true;
+    if (Object.keys(utkast).some(function (k) { return enhet(k) || utkast[k].length; }) || Object.keys(namnPa).some(function (k) { return namnPa[k]; })) return true;
+    if (document.querySelector('dialog[open], .mk-ja')) return true;
+    return Array.prototype.some.call(document.querySelectorAll('[role="dialog"], textarea, input:not([type]), input[type="text"], input[type="number"]'), function (x) {
+      return x.offsetParent && (x.getAttribute('role') === 'dialog' || x.value !== x.defaultValue);
+    });
+  }
+  var PUBLICERAT = 'hub:publicerat';
+  function laddaOm(text) {
+    try { sessionStorage.setItem(PUBLICERAT, JSON.stringify({ t: Date.now(), text: text })); } catch (e) { /* fullt */ }
+    location.reload();
+  }
+  /* Första gången efter omladdningen: säg att det är klart och visa kortet igen. */
+  function efterPublicering() {
+    var p = null;
+    try { p = JSON.parse(sessionStorage.getItem(PUBLICERAT) || 'null'); sessionStorage.removeItem(PUBLICERAT); } catch (e) { /* trasig */ }
+    if (!p || Date.now() - p.t > 60000) return null;
+    ritaBackend({ klart: p.text });
+    return function () { requestAnimationFrame(function () { $('mk-backend').closest('.kort').scrollIntoView({ block: 'nearest' }); }); };
   }
 
   function rita() {
@@ -1045,6 +1075,7 @@
     glom: function () { K = {}; localStorage.removeItem(KORT_NYCKEL); kortAgare = false; kortForsok = 0; kortFel = ''; onskad = ''; ritaKort(); },
     load: function (core) {
       C = core; synlig = true; fel(''); not('Hämtar…');
+      var visaKortet = efterPublicering();
       if (!$('mk-backend').firstChild) ritaBackend(null);
       ritaSpar();
       hamtaListan(function () { if (D) rita(); });
@@ -1053,6 +1084,7 @@
       C.api('mobil', { gor: 'las' }).then(function (s) {
         if (s.configured === false) { not('Inte inställt: LAUNCHER_ADMIN_URL och LAUNCHER_BUILD_KEY saknas i hubben.'); return; }
         ta(s); not(''); rita();
+        if (visaKortet) visaKortet();
         if (onskad && synlig && enhet(onskad)) oppnaRuta(onskad);
         onskad = '';
       }).catch(function (e) { not(e.message); }).then(kollaNya);
