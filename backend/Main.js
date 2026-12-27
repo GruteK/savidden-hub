@@ -48,7 +48,10 @@ var OWNER_ACTIONS_ = Object.freeze({
   ekoSkatt: function (params) { return ekoSkatt_(params); },
   ekoForetag: function () { return ekoForetag_(); },
   ekoBudget: function (params) { return ekoBudget_(params); },
-  ekoImport: function (params) { return ekoImport_(params); },
+  ekoImport: function (params, session) { return ekoImportHand_(params, session); },
+  // Importloggen (Niklas 2026-12-27). kor: true läser in nya kontoutdrag från mejlen direkt (EkoMejl.js).
+  ekoImportlogg: function (params) { return ekoImportlogg_(params); },
+  ekoImportFel: function (params, session) { return ekoImportFel_(params, session); },
   ekoSparaEgen: function (params) { return ekoSparaEgen_(params); },
   ekoTestaRegel: function (params) { return ekoTestaRegel_(params); },
   ekoSkapaRegel: function (params) { return ekoSkapaRegel_(params); },

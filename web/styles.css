@@ -429,6 +429,12 @@ html:not([data-mode="mobile"]) .kort[data-storlek="bred"] .kort-inne:has(> #toda
 .eko-senast { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 18px; margin: 12px 0; }
 .eko-senast-rad { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--meny-kant); padding: 4px 0; }
 .eko-senast-rad b { font-weight: 600; }
+#ei-logg-sist, #ei-logg-mejl { margin: 0 0 4px; }
+.eko-logg { margin: 8px 0 12px; }
+.eko-logg-rad { display: flex; justify-content: space-between; gap: 14px; border-bottom: 1px solid var(--meny-kant); padding: 7px 0; }
+.eko-logg-rad b { font-weight: 600; }
+.eko-logg-rad > div { min-width: 0; overflow-wrap: anywhere; }
+.eko-logg-ut { text-align: right; max-width: 55%; }
 #ei-ut .cards { margin: 10px 0; }
 #et-tabell tr.klick { cursor: pointer; }
 #et-tabell tr.klick:hover td, #et-tabell tr.klick:focus td { background: rgb(var(--ink) / .05); }
