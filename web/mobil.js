@@ -222,21 +222,25 @@
       return nod('span', pa ? 'pa' : null, [d[1], pa ? null : C.el('span', 'mk-dold', ' synkas inte')]);
     }));
   }
-  /* Androidappen Savidden (app/): läggs in och uppdateras av Fjärrhjälp när skärmen är släckt. Bara en version, ingen Stabil och Beta.
-     Förval: ja där launchern står på Beta och där appen redan finns (hjalpSavidden_ i Savidden.js). */
+  /* Androidappen Savidden (app/): en egen produkt, skild från launcherns widgetar och synkval (Niklas 2026-12-27). Urkryssad tills ägaren väljer den.
+     Fjärrhjälp lägger in den och sköter uppdateringarna när skärmen är släckt. Bara en version, ingen Stabil och Beta. */
   var HJALP_MED_APPEN = 20;
-  function appRad(p) {
+  function appGrupp(p) {
     if (p.appen === undefined || p.franko || p.sekundar) return null;
     var e = hjalpEnhet(p), lage = e && e !== 'flera' && e.status === 'godkand' && e.lage && e.lage.appar || {}, har = Number(lage['se.grutek.savidden']) || 0;
-    var vald = p.appen === null ? p.channel !== 'stabil' || har > 0 : p.appen;
-    var text = har ? 'Version 1.' + har + ' är installerad.' + (vald ? ' Fjärrhjälp håller den uppdaterad.' : ' Den ligger kvar men uppdateras inte.')
-      : !vald ? 'Läggs inte in på enheten.'
+    var text = har ? 'Version 1.' + har + ' är installerad.' + (p.appen ? ' Fjärrhjälp håller den uppdaterad.' : ' Kryssa i för att Fjärrhjälp ska hålla den uppdaterad.')
+      : !p.appen ? 'Inte vald. Kryssa i så lägger Fjärrhjälp in den.'
       : !lage['se.grutek.hjalp'] ? 'Kräver Fjärrhjälp på enheten.'
       : lage['se.grutek.hjalp'] < HJALP_MED_APPEN ? 'Väntar på Fjärrhjälp 1.' + HJALP_MED_APPEN + '.' : 'Läggs in när skärmen är släckt och enheten har wifi.';
-    var c = C.el('input'); c.type = 'checkbox'; c.checked = vald; c.disabled = upptagen;
+    var c = C.el('input'); c.type = 'checkbox'; c.checked = p.appen; c.disabled = upptagen;
     c.setAttribute('aria-label', 'Savidden-appen på ' + p.name);
     c.addEventListener('change', function () { gor({ gor: 'appen', device: p.id, pa: c.checked }, c.checked ? 'Sparat. Appen läggs in när skärmen är släckt.' : 'Sparat. Appen skickas inte till enheten.'); });
-    return nod('div', 'mk-delar', [nod('label', null, [c, nod('span', null, ['Savidden-appen', C.el('span', 'muted small', ' ' + text)])])]);
+    var g = grupp('Savidden-appen', [
+      C.el('p', 'muted small', 'Hubben som egen app på enheten. Hör inte ihop med GK Launcher eller det som synkas ovanför.'),
+      nod('div', 'mk-delar', [nod('label', null, [c, nod('span', null, ['Ska finnas på enheten', C.el('span', 'muted small', ' ' + text)])])])
+    ], 'hel');
+    g.classList.add('mk-appen');
+    return g;
   }
   function synkGrupp(p) {
     if (p.delar === undefined) return grupp('Synkas från hubben', [C.el('p', 'muted small', 'Allt. Publicera backend först, i kortet Bygge och backend. Sedan går det att välja.')], 'hel');
@@ -247,7 +251,7 @@
         C.el('span', 'mk-varde', !antal ? 'Inget, bara uppdateringar av launchern' : antal === DELAR.length ? 'Allt' : antal + ' av ' + DELAR.length + ' delar'),
         gammal ? C.el('span', 'muted small', 'Kräver bygge ' + HUBB_APP + ' eller nyare för att ändra') : knapp('Ändra', null, function () { utkast[p.id] = nu.slice(); ritaEnheter(); })
       ]),
-      marken(p), appRad(p)
+      marken(p)
     ], 'hel');
     function satt(v) { utkast[p.id] = v; ritaEnheter(); }
     return grupp('Välj vad som synkas till ' + p.name, [
@@ -684,6 +688,7 @@
           C.el('span', 'muted small', p.restoring ? 'Återställs vid nästa synk' : 'Beställd, tas vid nästa synk'), knapp('Avbryt', null, function () { gor({ gor: 'avbryt', device: p.id }, 'Avbrutet.'); })
         ] : knapp('Ta kopia nu', null, function () { gor({ gor: 'kopia', device: p.id }, 'Beställd. Enheten laddar upp kopian vid nästa synk.'); }))
       ])], 'hel'),
+      appGrupp(p),
       franGrupp(p)
     ]));
   }

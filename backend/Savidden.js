@@ -2,7 +2,7 @@
  * Androidappen Savidden (app/, Niklas 2026-12-27). Två saker: det appens notiser behöver, och att lägga in appen på våra enheter via Fjärrhjälp.
  *
  * Appen har bara en version, ingen Stabil och Beta, och Fjärrhjälp sköter alla uppdateringar (Niklas 2026-12-27). Valet görs per enhet i Mobilkontroll,
- * under Synkas från hubben. Utan val läggs den in på enheter där launchern står på Beta, och en enhet som redan har appen hålls uppdaterad. Ronnys platta får den aldrig: den saknas i launcherns lista, och gruppen kontrolleras här.
+ * i en egen ruta, och är urkryssat tills ägaren kryssar i det, även på ägarens egna enheter (Niklas samma dag). Ronnys platta får den aldrig: den saknas i launcherns lista, och gruppen kontrolleras här.
  * SAVIDDEN_VAL: { launcherns enhets-id: true | false }. SAVIDDEN_UT: { fjärrhjälpens id: { k: version, n: försök, i: har haft appen } }.
  */
 var SAVIDDEN_APP_ = 'se.grutek.savidden', SAVIDDEN_SIDA_ = 'https://grutek.github.io/savidden-hub/app/';
@@ -15,13 +15,10 @@ function apiAppnotis_() {
   return { larm: activeAlerts_(), priser: { today: dag(p.today), tomorrow: dag(p.tomorrow) } };
 }
 
-/** null = inget val gjort. Samma förval finns i appRad i web/mobil.js. */
-function saviddenVal_(val, enhetsId) { return typeof val[enhetsId] === 'boolean' ? val[enhetsId] : null; }
-
 /** Lägger valet på varje enhet i svaret till Mobilkontroll. */
 function saviddenMarkera_(mobil) {
   var val = hjalpLas_('SAVIDDEN_VAL', {});
-  (mobil.phones || []).forEach(function (p) { p.appen = saviddenVal_(val, p.id); });
+  (mobil.phones || []).forEach(function (p) { p.appen = val[p.id] === true; });
   return mobil;
 }
 
@@ -65,7 +62,7 @@ function hjalpSavidden_(id, e, req, las) {
   try {
     var modell = String(e.modell || '').trim().toLowerCase(), val = las('SAVIDDEN_VAL', {});
     var lika = hjalpByggen_().enheter.filter(function (p) { return p.m === modell; });
-    if (!lika.length || !lika.every(function (p) { var v1 = saviddenVal_(val, p.id); return p.id && (v1 === null ? p.beta || har > 0 : v1); })) return null;
+    if (!lika.length || !lika.every(function (p) { return p.id && val[p.id] === true; })) return null;
     cache.put('sv:p:' + id, '1', 600);
     hjalpAndra_('SAVIDDEN_UT', {}, function (u) { u[id] = { k: v.kod, n: rad.k === v.kod ? rad.n + 1 : 1, i: har ? 1 : 0 }; });
     logJob_('fjärrhjälp', 'OK', 'Savidden 1.' + v.kod + ' till ' + id);
