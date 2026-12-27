@@ -1624,6 +1624,23 @@ html[data-mode="mobile"] .kort:not(.folj) .kar-ram { width: min(82%, 177.78cqh);
 .mk-kartram { max-width: 720px; } .mk-kartmitt { position: absolute; left: 50%; top: 50%; } .mk-kartmitt > * { position: absolute; } .mk-kartmitt img { width: 256px; height: 256px; max-width: none; }
 .mk-kartring, .mk-kartpunkt { border-radius: 50%; transform: translate(-50%, -50%); } .mk-kartring { background: rgb(66 133 244 / .18); border: 1px solid rgb(66 133 244 / .6); }
 .mk-kartpunkt { width: 14px; height: 14px; background: #4285f4; border: 2px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .5); }
+/* Reglagen för ljud, ljus och text */
+.hj-reglage { display: grid; gap: 4px; margin: 8px 0; max-width: 720px; --smh-farg: var(--accent); }
+.hj-reg { display: grid; grid-template-columns: 104px minmax(0, 1fr) 48px 204px; gap: 4px 12px; align-items: center; min-height: 40px; } .hj-reg > .hj-regtal { text-align: right; font-variant-numeric: tabular-nums; color: var(--stark); }
+.hj-reg > .warn { color: var(--warn); } .hj-reg > .muted, .hj-reg > .warn { grid-column: 2 / 4; } .hj-reg > .adm-knappar { grid-column: 4; justify-content: flex-end; flex-wrap: nowrap; margin: 0; } .hj-reg .smh-reglage { min-width: 0; height: 32px; } .hj-reg .smh-reglage:disabled { opacity: .5; cursor: progress; }
+@container hj-smal (max-width: 519px) { .hj-reg { grid-template-columns: 88px minmax(0, 1fr) 44px; padding: 4px 0; } .hj-reg > .adm-knappar { grid-column: 2 / -1; } .hj-reg > .adm-knappar:empty { display: none; } }
+#hj-skarm, .hj-sida { container: hj-smal / inline-size; }
+/* Skärmen i en popup med kontrollerna vid sidan */
+.rc-dlg.hj-dlg { width: 97vw; height: 96dvh; max-height: none; } .hj-popnamn { margin: 0; font: 600 18px Inter, sans-serif; color: var(--stark); }
+.hj-popkropp { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); }
+.hj-scen { min-width: 0; min-height: 0; display: grid; place-items: center; padding: 12px; overflow: hidden; container: hj-scen / size; }
+.hj-sida { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 8px 18px 18px; border-left: 1px solid var(--meny-kant); }
+.hj-ram { position: relative; display: grid; } .hj-ram .hj-skarm { margin: 0; max-width: 100cqw; max-height: 100cqh; }
+.hj-ram > .hj-avsluta { position: absolute; top: 0; left: 50%; transform: translateX(-50%); min-width: 18%; min-height: max(34px, 5%); justify-content: center; border: 0; border-radius: 0 0 12px 12px; background: #24405A; color: #fff; } .hj-ram.staende > .hj-avsluta { min-width: 42%; }
+@media (max-width: 860px) {
+  .rc-dlg.hj-dlg { width: 100vw; height: 100dvh; border-radius: 0; } .hj-popkropp { display: block; overflow: auto; } .hj-sida { overflow: visible; border-left: 0; }
+  .hj-scen { container-type: inline-size; min-height: 120px; padding: 8px; } .hj-ram .hj-skarm { max-height: 62dvh; }
+}
 #hj-not { margin: 0; } #hj-not:empty { display: none; }
 .hj-las { margin-left: auto; align-items: center; }
 /* Enhetsvalet: en knapp med lista per grupp, i samma form som val-raderna och menyns Avdelning (Niklas 2026-12-27) */

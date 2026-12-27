@@ -74,19 +74,20 @@
     "U=$(am get-current-user); F=0",
     "v() { cmd media_session volume --stream 3 --get 2>&1 | sed -n 's/.*volume is \\([0-9]*\\) in range \\[[0-9]*\\.\\.\\([0-9]*\\)\\].*/\\1 \\2/p' | tail -1; }",
     "s() { settings get --user $U system $1; }",
-    "las() { echo \"@@$(v)|$(s screen_brightness)|$(s screen_brightness_mode)|$(s font_scale)|$(settings get global zen_mode)|$(settings get global mode_ringer)|$U|$(dumpsys display | sed -n 's/.*mCachedBrightnessInfo.brightness=//p' | head -1)|$(dumpsys window windows | grep -o 'sbrt=[0-9.]*' | head -1)\"; }",
+    "las() { echo \"@@$(v)|$(s screen_brightness)|$(s screen_brightness_mode)|$(s font_scale)|$(settings get global zen_mode)|$(settings get global mode_ringer)|$U|$(dumpsys display | sed -n 's/.*mScreenBrightnessRangeMaximum=//p' | tail -1)|$(dumpsys window windows | grep -o 'sbrt=[0-9.]*' | head -1)\"; }",
     "trap las EXIT"
   ].join('\n');
+  var LJUD = 'am broadcast --user 0 --include-stopped-packages --receiver-foreground -n ' + JAG + '/.Ljud --ei ';
   var STALL = {
-    // Android nekar adb att sätta ljudet direkt, men volymknapparna fungerar. Med släckt skärm gör de inget, så den tänds.
-    ljud: function (n) { return "for i in 1 2 3 4; do V=$(v); [ -n \"$V\" ] || break; D=$((" + n + " - ${V% *})); [ $D = 0 ] && break; [ $i = 1 ] && { input keyevent 224; sleep 1; }; K=24; [ $D -lt 0 ] && { K=25; D=$((0 - D)); }; input keyevent $(yes $K | head -n $D); sleep 1; done"; },
+    // Från Fjärrhjälp 1.21 ställer appen ljudet (Ljud.java). Annars volymknapparna, för Android nekar adb att sätta det direkt. På en del enheter
+    // gör knapparna inget med släckt skärm, så den tänds om första försöket inte räckte.
+    ljud: function (n) { return LJUD + "ljud " + n + " >/dev/null 2>&1; for i in 1 2 3 4; do V=$(v); [ -n \"$V\" ] || break; D=$((" + n + " - ${V% *})); [ $D = 0 ] && break; [ $i = 2 ] && { input keyevent 224; sleep 1; }; K=24; [ $D -lt 0 ] && { K=25; D=$((0 - D)); }; input keyevent $(yes $K | head -n $D); sleep 1; done"; },
     ljus: function (n) { return "settings put --user $U system screen_brightness_mode 0; settings put --user $U system screen_brightness " + n + "; sleep 1"; },
     sjalv: function () { return "settings put --user $U system screen_brightness_mode 1; sleep 1"; },
     text: function (n) { return "settings put --user $U system font_scale " + n / 100 + "; sleep 1"; },
     storej: function () { return "cmd notification set_dnd off; sleep 1"; },
-    ljudlost: function () { return LJUDLOST; }
+    ljudlost: function () { return "cmd notification allow_dnd " + JAG + "; " + LJUD + "lage 2 >/dev/null 2>&1; sleep 1; cmd notification disallow_dnd " + JAG; }
   };
-  var LJUDLOST = "TODO";
   function oppnaApp(e) { return e.grupp === 'ronny' ? [RONNY, 'Ronnys sida'] : [GK, 'Launchern']; }
   /* vad: { ljud: 9, ljus: 120, text: 100, … , om: true }. Tomt = bara läsa av. */
   function stall(e, vad) {
@@ -546,20 +547,16 @@
     if (m.length < 9) { regText = [r.text || 'Enheten svarade inte med sina värden.', false]; return; }
     var tal = function (v, annars) { var x = parseFloat(v); return isNaN(x) ? annars : x; };
     var n = REG = { id: e.id, tid: r.tid, ljud: tal(ljud[0], -1), ljudMax: tal(ljud[1], 0), ljus: tal(m[1], -1), sjalv: m[2] === '1' ? 1 : 0, text: Math.round(tal(m[3], 1) * 100), storej: tal(m[4], 0) > 0, ringer: tal(m[5], 2), konto: tal(m[6], 0), eget: m[8] ? Math.round(tal(m[8].slice(5), 0) * 100) : 0 };
-    n.ljusMax = ljusMax(n.ljus, tal(m[7], 0), n.eget);
+    n.ljusMax = tal(m[7], 0) || (n.ljus > 255 ? 4095 : 255);   // OnePlus säger själv sin skala (2047 på plattan), andra använder 255
+    n.ljus = Math.min(n.ljus, n.ljusMax);
     var fel = [];
     if (vad.ljud != null && n.ljud !== vad.ljud) fel.push('Ljudet gick inte att ställa.');
     if (vad.ljus != null && (n.sjalv || Math.abs(n.ljus - vad.ljus) > n.ljusMax / 50) || vad.sjalv && !n.sjalv) fel.push('Ljusstyrkan gick inte att ställa.');
     if (vad.text != null && n.text !== vad.text) fel.push('Textstorleken gick inte att ställa.');
     if (vad.storej && n.storej) fel.push('Stör ej gick inte att stänga av.');
-    if (vad.ljudlost && n.ringer !== 2) fel.push('Ljudlöst gick inte att stänga av.');
+    if (vad.ljudlost && n.ringer !== 2) fel.push('Ljudlöst gick inte att stänga av.' + (app(e, JAG) < 21 ? ' Det kräver Fjärrhjälp 1.21, som enheten hämtar själv.' : ''));
     if (vad.om) fel.push(delar[0].trim());
     regText = Object.keys(vad).length ? [fel.join(' ') || 'Klart.', r.ok && fel.length === (vad.om ? 1 : 0)] : null;
-  }
-  /* Skalan för ljusstyrka är olika på olika märken (255 är vanligast) och går inte att fråga efter. Den räknas ur värdet och hur ljus skärmen är just nu. */
-  function ljusMax(ljus, andel, eget) {
-    var skalor = [255, 1023, 2047, 4095, 8191, 16383].filter(function (x) { return x >= ljus; }), mal = andel > 0.02 && !eget ? ljus / andel : 0;
-    return !mal ? skalor[0] : skalor.reduce(function (a, b) { return Math.abs(Math.log(b / mal)) < Math.abs(Math.log(a / mal)) ? b : a; });
   }
   function procent(v, max) { return max > 0 ? Math.round(v / max * 100) : 0; }
   function reglageText(v) { return 'ljud ' + procent(v.ljud, v.ljudMax) + ' %, ' + (v.sjalv ? 'automatisk ljusstyrka' : 'ljusstyrka ' + procent(v.ljus, v.ljusMax) + ' %') + ', text ' + v.text + ' %'; }
@@ -597,7 +594,7 @@
         regrad(sida, [], [knapp('Öppna på nytt', null, function () { stall(e, { om: true }); })])
       ]));
       delar.push(nod('div', 'adm-knappar hj-rad', [
-        knapp('Spara som normalt', m ? null : 'prim', function () { gor({ gor: 'normal', id: e.id, v: { ljud: n.ljud, ljudMax: n.ljudMax, ljus: n.ljus, ljusMax: n.ljusMax, sjalv: n.sjalv, text: n.text } }, 'Sparat som normalt för ' + namnet(e) + '.'); }),
+        knapp('Spara som normalt', m ? null : 'prim', function () { regAlla = false; gor({ gor: 'normal', id: e.id, v: { ljud: n.ljud, ljudMax: n.ljudMax, ljus: n.ljus, ljusMax: n.ljusMax, sjalv: n.sjalv, text: n.text } }, 'Sparat som normalt för ' + namnet(e) + '.'); }),
         knapp('Läs av igen', null, function () { stall(e, {}); })]));
       if (e.grupp === 'ronny') delar.push(C.el('p', 'muted small', 'Text i appar gäller hela plattan utom Ronnys sida, som har en egen storlek i PIN-menyn under Text och ljud. Lägsta ljudvolym på familjens sida höjer ljudet igen om det ställs under den.'));
     }
