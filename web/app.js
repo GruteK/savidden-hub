@@ -874,7 +874,7 @@
   });
 
   /* ---------- GK Launcher: Bygg APK (bara ägaren; servern kontrollerar också) ---------- */
-  var launcherTimer = null, launcherBygger = false, agareNu = false;
+  var launcherTimer = null, launcherBygger = false, launcherSvar = null, launcherLast = 0, agareNu = false;
   /* Ägarflikarna visas direkt vid start från förra svaret (hub:agare), så Smarta hem inte dyker upp sist.
      Det är bara utseende: servern kontrollerar ägaren vid varje anrop. */
   function visaAgareFlikar(agare) {
@@ -902,6 +902,7 @@
   }
   function renderLauncher(b) {
     clearTimeout(launcherTimer); launcherTimer = null;
+    launcherSvar = b && b.configured ? b : null;
     var btn = $('launcher-build');
     if (!b || !b.configured) {
       btn.disabled = true;
@@ -910,12 +911,8 @@
       return;
     }
     var run = b.run, busy = run && run.status !== 'completed';
-    var runText = !run ? 'Inget bygge än' : busy ? 'Bygger… (#' + run.number + ')'
-      : run.conclusion === 'success' ? 'Klart (#' + run.number + ')' : 'Misslyckades (#' + run.number + ')';
-    var drive = b.syncError ? 'Drive: ' + b.syncError : b.synced ? 'finns i Drive' : '';
     fill('launcher-bygg', [
-      card('Senaste bygget', runText, [run && run.updated ? new Date(run.updated).toLocaleString('sv-SE') : '', drive].filter(Boolean).join(' · ') || null,
-        run && run.conclusion && run.conclusion !== 'success' ? 'bad' : null),
+      byggeKlart(run, b),
       card('Väntar på bygge', b.ahead == null ? '–' : b.ahead + ' ändringar', b.devVersion ? 'version ' + b.devVersion : null)
     ]);
     // Nytt bygge klart: raderna för Stabil och Beta (mobil.js) läses om
@@ -924,8 +921,42 @@
     btn.disabled = !!busy || !b.ahead;
     $('launcher-note').textContent = busy ? 'Bygget tar några minuter. APK:n läggs i Drive-mappen när det är klart, sedan hittar telefonen den själv.'
       : !b.ahead ? 'Inget nytt att bygga.' : '';
-    if (busy && HubKort.syns('launcher')) launcherTimer = setTimeout(loadLauncher, 20000);
+    // Förloppet följs av byggeHamta och räknas fram här i webbläsaren. Det här är bara reserv om det svaret uteblir.
+    if (busy && HubKort.syns('launcher')) launcherTimer = setTimeout(loadLauncher, 60000);
+    byggeKort();
   }
+  /* Raden Senaste bygget när inget byggs */
+  function byggeKlart(run, b) {
+    var text = !run ? 'Inget bygge än' : run.status !== 'completed' ? 'Bygger… (#' + run.number + ')'
+      : run.conclusion === 'success' ? 'Klart (#' + run.number + ')' : 'Misslyckades (#' + run.number + ')';
+    var drive = b.syncError ? 'Drive: ' + b.syncError : b.synced ? 'finns i Drive' : '';
+    return card('Senaste bygget', text, [run && run.updated ? new Date(run.updated).toLocaleString('sv-SE') : '', drive].filter(Boolean).join(' · ') || null,
+      run && run.conclusion && run.conclusion !== 'success' ? 'bad' : null);
+  }
+  /* Raden Senaste bygget medan ett bygge pågår (Niklas 2026-12-27): samma uppgifter som byggnotisen i Windows. Ritas varje sekund av byggeRita. */
+  function byggeKort() {
+    var b = launcherSvar, d = bygge.data, r = d && d.run, kort = $('launcher-bygg').firstElementChild;
+    if (!b || !kort || !r || b.run && r.number < b.run.number) return;
+    if (r.status === 'completed') {
+      // Svaret från Google är från före bygget blev klart: läs om det en gång
+      if ((!b.run || b.run.number < r.number || b.run.status !== 'completed') && launcherLast !== r.number && HubKort.syns('launcher')) { launcherLast = r.number; loadLauncher(); }
+      return;
+    }
+    launcherBygger = true; $('launcher-build').disabled = true;
+    if (!kort.classList.contains('bygger')) {
+      var ny = el('div', 'card bygger'), stapel = el('div', 'bygg-stapel');
+      stapel.setAttribute('role', 'progressbar'); stapel.setAttribute('aria-label', 'Bygget'); stapel.setAttribute('aria-valuemin', '0'); stapel.setAttribute('aria-valuemax', '100');
+      stapel.appendChild(el('i'));
+      ny.append(el('div', 'label', 'Senaste bygget'), el('div', 'value'), el('div', 'sub'), stapel);
+      kort.replaceWith(ny); kort = ny;
+    }
+    var l = byggeLage(d), dator = d.var === 'dator' ? 'på din dator' : d.var === 'moln' ? 'i GitHubs moln' : '', s = kort.lastChild;
+    kort.children[1].textContent = 'Bygger #' + r.number + (l.ko ? '' : ' · ' + Math.floor(l.pct) + ' %');
+    kort.children[2].textContent = l.ko ? 'i kö, startar när datorn är ledig och på' : [minSek(l.gatt) + ' gått, ' + (l.gatt < l.est ? 'cirka ' + minSek(l.est - l.gatt) + ' kvar' : 'snart klart'), dator].filter(Boolean).join(' · ');
+    s.classList.toggle('ko', l.ko); s.firstChild.style.width = l.pct + '%';
+    if (l.ko) s.removeAttribute('aria-valuenow'); else s.setAttribute('aria-valuenow', String(Math.floor(l.pct)));
+  }
+  function minSek(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function loadLauncher() {
     $('launcher-note').textContent = 'Hämtar status…';
     api('launcherBuildStatus').then(renderLauncher).catch(function (e) { $('launcher-note').textContent = e.message; });
@@ -956,19 +987,26 @@
     s = Math.max(0, Math.round(s));
     return s < 60 ? s + ' s' : Math.round(s / 60) + ' min';
   }
+  /* Hur långt bygget har kommit, uppskattat från de senaste byggena. Som i byggnotisen stannar det på 97 % tills det är klart. */
+  function byggeLage(d) {
+    var r = d.run, start = Date.parse(r.started || '') || 0, est = d.est || 360, gatt = Math.max(0, (Date.now() - start) / 1000);
+    if (/^(queued|waiting|pending)$/.test(r.status) || !start) return { ko: true, pct: 0, gatt: 0, est: est };
+    return { ko: false, pct: Math.min(97, gatt / est * 100), gatt: gatt, est: est };
+  }
   function byggeRita() {
+    byggeKort();
     var a = $('bygge'), linje = $('bygge-linje'), d = bygge.data, r = d && d.run;
     var visa = false, kl = '', pct = 0, txt = '', tips = '';
     if (agareNu && r) {
-      var nu = Date.now(), start = Date.parse(r.started || '') || 0, upd = Date.parse(r.updated || '') || 0;
+      var nu = Date.now(), lage = byggeLage(d), upd = Date.parse(r.updated || '') || 0;
       if (r.status !== 'completed') {
         bygge.sett[r.number] = true;
         visa = true;
-        if (r.status === 'queued' || r.status === 'waiting' || r.status === 'pending' || !start) {
+        if (lage.ko) {
           kl = 'ko'; txt = 'APK i kö';
         } else {
-          var gatt = (nu - start) / 1000, est = d.est || 360;
-          pct = Math.min(97, gatt / est * 100);
+          var gatt = lage.gatt, est = lage.est;
+          pct = lage.pct;
           txt = 'APK ' + Math.floor(pct) + ' %' + (gatt < est ? ' · ~' + byggeTid(est - gatt) : '');
           tips = 'Har byggt i ' + byggeTid(gatt) + (gatt < est ? ', ungefär ' + byggeTid(est - gatt) + ' kvar' : ', snart klar');
         }

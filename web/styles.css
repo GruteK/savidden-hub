@@ -1317,6 +1317,10 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 #mk-not:empty { margin: 0; } #launcher-note:empty { display: none; }
 .mk-bygg { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 #launcher-bygg, #mk-spar { display: contents; }
+.bygg-stapel { position: relative; grid-column: 1 / -1; height: 4px; margin-top: 7px; border-radius: 2px; background: rgb(var(--ink) / .1); overflow: hidden; }
+.bygg-stapel i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit; background: var(--accent); transition: width 1s linear; }
+.bygg-stapel.ko i { width: 30% !important; animation: bygge-ko 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .bygg-stapel i { transition: none; } .bygg-stapel.ko i { animation: none; width: 100% !important; opacity: .5; } }
 /* Launcherns backend: egen avdelning överst, den styr mest webbsidan och inte enheterna (Niklas 2026-12-27) */
 .mk-avd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 4px 0 16px; padding: 10px 12px; border: 1px solid var(--kant); border-radius: 12px; background: var(--falt); }
 /* Bekräftelsen som en knapp byts mot, se bekrafta() i mobil.js */
@@ -1342,6 +1346,7 @@ html[data-tema="ljus"] #launcher-cards .value.mk-klar { text-shadow: none; }
   #launcher-cards .value { grid-column: 2; grid-row: 1 / span 2; margin: 0; font-size: 1.15em; text-align: right; overflow-wrap: anywhere; }
   #launcher-cards .label:nth-last-child(2) { grid-row: 1 / span 2; }
   #launcher-cards .sub { margin: 0; }
+  #launcher-cards .bygger .value { white-space: nowrap; }
   #launcher-cards #mk-spar .card { grid-template-columns: minmax(0, 1fr) auto; } #mk-spar .value { white-space: nowrap; }
   /* Versioner: bygget överst, datum och enheter under, knappen till höger */
   #mk-versioner .adm-inst label { flex: 1 1 100%; }
