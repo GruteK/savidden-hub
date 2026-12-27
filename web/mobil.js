@@ -126,6 +126,54 @@
       var e = hjalpEnhet(p), har = e && e !== 'flera' && e.lage && Number((e.lage.appar || {})['se.grutek.launcher']) || 0;
       if (p.versionCode && har > p.versionCode) p.versionCode = har;
     });
+    ritaSpar();
+  }
+  /* ---------- Senaste versionerna i Bygge och backend (Niklas 2026-12-27) ---------- */
+  /* Neongrönt med bock när alla enheter på spåret har versionen. alla: [{ namn, har, sen }], mal: numret som krävs. */
+  function sparRad(etikett, varde, mal, alla, tomt) {
+    var kvar = (alla || []).filter(function (x) { return !(x.har >= (x.mal || mal)); }), klar = !!mal && !!alla && alla.length > 0 && !kvar.length, under = tomt;
+    if (mal && alla && alla.length) {
+      under = klar ? 'finns på ' + (alla.length === 1 ? alla[0].namn : alla.length === 2 ? 'båda enheterna' : 'alla ' + alla.length + ' enheter')
+        : (alla.length > 1 ? alla.length - kvar.length + ' av ' + alla.length + ' enheter, ' : '') + 'saknas på ' + kvar.map(function (x) { return x.namn; }).join(', ') + (kvar.every(function (x) { return x.sen; }) ? ', som får den ett dygn senare' : '');
+    }
+    var v = C.el('div', 'value' + (klar ? ' mk-klar' : ''), varde);
+    if (klar) v.appendChild(bock());
+    return nod('div', 'card', [C.el('div', 'label', etikett), v, under ? C.el('div', 'sub', under) : null]);
+  }
+  function bock() {
+    var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'klart');
+    p.setAttribute('d', 'M4 12.5l5.5 5.5L20 6.5'); s.appendChild(p);
+    return s;
+  }
+  function ritaSpar() {
+    var h = $('mk-spar');
+    if (!h || !C) return;
+    // Ett extra konto på samma platta delar app med ägarens konto och räknas inte för sig
+    var tel = D && D.phones.filter(function (p) { return !p.franko && !(p.sekundar && D.phones.some(function (q) { return !q.sekundar && String(q.model).trim().toLowerCase() === String(p.model).trim().toLowerCase(); })); });
+    var hj = HJ && HJ.filter(function (e) { return e.status === 'godkand'; });
+    function app(e, paket) { return Number((e.lage && e.lage.appar || {})[paket]) || 0; }
+    function spar(stabil) { return tel && tel.filter(function (p) { return (p.channel === 'stabil') === stabil; }).map(function (p) { return { namn: p.name, har: p.versionCode || 0 }; }); }
+    function apk(etikett, stabil) {
+      var mal = D && (stabil ? D.stable : D.versions[0] && D.versions[0].versionCode) || 0;
+      return sparRad(etikett, mal ? version(mal) : '–', mal, spar(stabil), !D ? null : !mal ? (stabil ? 'inget bygge är stabilt än' : 'inget bygge i Drive') : 'ingen enhet på ' + (stabil ? 'Stabil' : 'Beta'));
+    }
+    var hjalp = tel && hj && hj.map(function (e) {
+      var p = tel.filter(function (x) { return hjalpEnhet(x) === e; })[0];
+      return { namn: p ? p.name : e.namn || modell({ model: e.modell }), har: app(e, 'se.grutek.hjalp'), sen: e.grupp === 'ronny' && e.kanal !== 'beta' };
+    }).concat(tel.filter(function (p) { var e = hjalpEnhet(p); return !e || e !== 'flera' && e.status !== 'godkand'; }).map(function (p) { return { namn: p.name, har: 0 }; }));
+    var rader = [apk('Senaste stabila APK', true), apk('Senaste beta-APK', false),
+      sparRad('Senaste Fjärrhjälp', HJVER ? 'Fjärrhjälp 1.' + HJVER.kod : '–', HJVER && HJVER.kod, hjalp, 'enheterna hämtar den själva')];
+    // Ronnys Hub visas först när Ronnys platta finns bland enheterna, och jämförs med plattans egen kanal
+    var ronny = (hj || []).filter(function (e) { return e.grupp === 'ronny'; });
+    if (ronny.length) {
+      window.HubHjalp.hamtaRonny(ritaSpar);
+      var mal = ronny.map(function (e) { var v = window.HubHjalp.ronnyMal(e); return v ? v.kod : 0; }), hogst = Math.max.apply(null, mal);
+      rader.push(sparRad(ronny.some(function (e) { return e.kanal === 'beta'; }) ? 'Ronnys Hub, beta' : 'Ronnys Hub, stabil', hogst ? '1.0.' + hogst : '–', hogst,
+        ronny.map(function (e, i) { return { namn: e.namn || 'Ronnys platta', har: app(e, 'se.ronnyhub.launcher'), mal: mal[i] }; }), 'versionen är inte hämtad än'));
+    }
+    var ny = nod('div', null, rader);
+    if (h.innerHTML !== ny.innerHTML) h.replaceChildren.apply(h, rader);
   }
   function gor(params, klart) {
     if (upptagen) return Promise.resolve();
@@ -715,7 +763,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=146';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=148';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
@@ -973,15 +1021,21 @@
     load: function (core) {
       C = core; synlig = true; fel(''); not('Hämtar…');
       if (!$('mk-backend').firstChild) ritaBackend(null);
+      ritaSpar();
       hamtaListan(function () { if (D) rita(); });
       hamtaHjalp();
-      hamtaVersion(function () { if (D && !upptagen && !fraga) ritaEnheter(); });
+      hamtaVersion(function () { ritaSpar(); if (D && !upptagen && !fraga) ritaEnheter(); });
       C.api('mobil', { gor: 'las' }).then(function (s) {
         if (s.configured === false) { not('Inte inställt: LAUNCHER_ADMIN_URL och LAUNCHER_BUILD_KEY saknas i hubben.'); return; }
         ta(s); not(''); rita();
         if (onskad && synlig && enhet(onskad)) oppnaRuta(onskad);
         onskad = '';
       }).catch(function (e) { not(e.message); }).then(kollaNya);
+    },
+    /* När ett APK-bygge blivit klart: versionerna och enheterna läses om. */
+    lasOm: function () {
+      if (!synlig || upptagen) return;
+      C.api('mobil', { gor: 'las' }).then(function (s) { if (upptagen || !synlig) return; ta(s); if (!skriver() && !fraga) rita(); }).catch(function () {});
     },
     /* Till Fjärrhjälp: vilket bygge enheten ska ha enligt sin kanal och spärr. Ägarens konto bestämmer, appen är gemensam för alla konton. */
     uppdatering: function (core, e) {
