@@ -961,6 +961,25 @@
     $('launcher-note').textContent = 'Hämtar status…';
     api('launcherBuildStatus').then(renderLauncher).catch(function (e) { $('launcher-note').textContent = e.message; });
   }
+  /* Uppdateringsknappen i kortets rubrik (Niklas 2026-12-27): bygget, versionerna och launcherns backend kontrolleras på en gång. */
+  function kollaLauncher(e) {
+    var knapp = e.currentTarget.querySelector('.kort-ny'), info = e.currentTarget.querySelector('.kort-info').firstElementChild;
+    if (knapp.classList.contains('snurrar')) return;
+    knapp.classList.remove('klar', 'fel'); knapp.classList.add('snurrar');
+    info.textContent = 'kontrollerar…';
+    byggeHamta();
+    Promise.all([
+      api('launcherBuildStatus').then(function (b) { renderLauncher(b); return true; }).catch(function () { return false; }),
+      window.HubMobil.kolla()
+    ]).then(function (svar) {
+      var ok = svar.every(Boolean), kl = new Date().toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+      info.textContent = ok ? 'kontrollerat ' + kl : 'allt gick inte att kontrollera, försök igen';
+      knapp.title = ok ? 'Kontrollerat ' + kl + '. Tryck för att kontrollera igen.' : 'Allt gick inte att kontrollera. Tryck för att försöka igen.';
+      knapp.classList.remove('snurrar'); knapp.classList.add(ok ? 'klar' : 'fel');
+      if (ok) setTimeout(function () { knapp.classList.remove('klar'); }, 3000);
+    });
+  }
+  $('launcher-cards').closest('.kort').addEventListener('uppdatera', kollaLauncher);
   $('launcher-pair').addEventListener('click', function () {
     var btn = $('launcher-pair');
     btn.disabled = true;

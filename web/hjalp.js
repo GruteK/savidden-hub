@@ -463,8 +463,8 @@
     fetch('hjalp/version.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) { egen = v; if (synlig && !upptagen) rita(); }).catch(function () {});
   }
   /* Ronnys Hubs versioner, nyaste först. Delas med Mobilkontroll, som visar om plattan har rätt version. */
-  function hamtaRonny(klart) {
-    if (Date.now() - versionTid < 600000) return;   // GitHub tillåter 60 frågor i timmen
+  function hamtaRonny(klart, nu) {
+    if (Date.now() - versionTid < (nu ? 120000 : 600000)) return;   // GitHub tillåter 60 frågor i timmen
     versionTid = Date.now();
     fetch('https://api.github.com/repos/GruteK/Ronnyhub/releases?per_page=20').then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (l) {
       versioner = l.map(function (r) {

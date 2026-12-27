@@ -839,8 +839,10 @@
     C.fill('mk-snabb', [C.el('h3', 'adm-grupp', 'Stabilt bygge'), nod('div', 'adm-knappar', [text ? C.el('span', 'muted small', text) : null].concat(knappar)), snabbSvar ? C.el('p', 'small ' + (snabbFel ? 'bad' : 'warn'), snabbSvar) : null].filter(Boolean));
   }
 
+  var backendPa = false, backendVantar = false;   // ett eget tryck i rutan är på väg, eller sidan väntar på att laddas om
   function ritaBackend(b) {
     var delar;
+    backendVantar = !!(b && b.vantar);
     if (!b || b.klart) delar = [b ? C.el('span', 'small good', b.klart) : null, b && b.vantar ? knapp('Ladda om sidan', 'prim', function () { laddaOm(b.klart); }) : knapp('Kontrollera', null, function () { backend('backend', 'Kontrollerar…'); })];
     else {
       var text = b.error ? b.error : (b.message ? b.message + ' ' : '') + (b.github && b.liveSha === b.github.sha ? 'Backenden är aktuell.' : 'Det finns en nyare backend på GitHub' + (b.github && b.github.msg ? ': ' + b.github.msg : '') + '.');
@@ -853,14 +855,25 @@
   }
   function backend(g, t) {
     fel(''); C.fill('mk-backend', [C.el('p', 'muted small', t)]);
+    backendPa = true;
     C.api('mobil', { gor: g }).then(function (s) {
+      backendPa = false;
       var b = s.backend;
       if (g !== 'backendPublicera' || !b || b.error || !b.github || b.liveSha !== b.github.sha) { ritaBackend(b); return; }
       var text = 'Publicerat. ' + (b.message || '');
       if (osparat()) { ritaBackend({ klart: text + ' Ladda om när du är klar med det du håller på med.', vantar: true }); return; }
       ritaBackend({ klart: text + ' Sidan laddas om…' });
       setTimeout(function () { if (osparat()) ritaBackend({ klart: text, vantar: true }); else laddaOm(text); }, 1500);
-    }).catch(function (e) { ritaBackend({ error: e.message }); });
+    }).catch(function (e) { backendPa = false; ritaBackend({ error: e.message }); });
+  }
+  /* Uppdateringsknappen: samma kontroll, men den rör inte rutan medan något där är på väg eller ska bekräftas. */
+  function kollaBackend() {
+    function ledig() { return !backendPa && !backendVantar && !document.querySelector('#mk-backend .mk-ja'); }
+    if (!ledig()) return Promise.resolve(true);
+    return C.api('mobil', { gor: 'backend' }).then(function (s) {
+      if (ledig()) ritaBackend(s.backend);
+      return !!s.backend && !s.backend.error;
+    }).catch(function () { return false; });
   }
   /* Efter en publicering laddas sidan om av sig själv (Niklas 2026-12-27), men aldrig ifrån något som är öppet eller halvskrivet. */
   function osparat() {
@@ -1101,8 +1114,19 @@
     },
     /* När ett APK-bygge blivit klart: versionerna och enheterna läses om. */
     lasOm: function () {
-      if (!synlig || upptagen) return;
-      C.api('mobil', { gor: 'las' }).then(function (s) { if (upptagen || !synlig) return; ta(s); if (!skriver() && !fraga) rita(); }).catch(function () {});
+      if (!synlig || upptagen) return Promise.resolve(true);
+      return C.api('mobil', { gor: 'las' }).then(function (s) {
+        if (upptagen || !synlig) return true;
+        ta(s);
+        if (!skriver() && !fraga && !document.querySelector('.mk-ja')) rita();
+        return true;
+      }).catch(function () { return false; });
+    },
+    /* Uppdateringsknappen i Bygge och backend: allt kortet visar läses om. Svarar true när allt gick att läsa. */
+    kolla: function () {
+      hamtaVersion(ritaSpar);
+      if ((HJ || []).some(function (e) { return e.status === 'godkand' && e.grupp === 'ronny'; })) window.HubHjalp.hamtaRonny(ritaSpar, true);
+      return Promise.all([window.HubMobil.lasOm(), kollaBackend(), hamtaHjalp()]).then(function (s) { return s[0] && s[1]; });
     },
     /* Till Fjärrhjälp: vilket bygge enheten ska ha enligt sin kanal och spärr. Ägarens konto bestämmer, appen är gemensam för alla konton. */
     uppdatering: function (core, e) {
