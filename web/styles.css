@@ -1445,6 +1445,8 @@ html[data-tema="ljus"] #launcher-cards .value.mk-klar { text-shadow: none; }
 .mk-del:first-child { border-top: 0; }
 .mk-del .adm-grupp { margin: 0 0 10px; }
 .mk-del p { margin: 0 0 8px; } .mk-del p:last-child { margin-bottom: 0; }
+/* Savidden-appen är en egen produkt: egen ruta, skild från launcherns delar. */
+.mk-del.mk-appen, .mk-del.mk-appen:first-child { margin: 14px 0; padding: 14px 16px; border: 1px solid var(--kant); border-radius: 12px; }
 .mk-falt { margin-bottom: 12px; } .mk-falt:last-child { margin-bottom: 0; }
 .mk-etikett { margin-bottom: 5px; }
 .mk-falt select, .mk-falt input { display: block; width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); }

@@ -93,6 +93,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   airthingsHistorik: function (params) { return apiAirthingsHistorik_(params); },
   // Nyhetskortet (Nyheter.js, Niklas 2026-12-20): SVT Nyheter och Norrtelje Tidning. Bara läsning, alla inloggade.
   nyheter: function () { return nyheter_(); },
+  // Notiserna och rutan i Androidappen (Savidden.js, Niklas 2026-12-27). Bara läsning, alla inloggade.
+  appnotis: function () { return apiAppnotis_(); },
   // Recept (Niklas 2026-12-19): fliken Recept, samma ark och åtgärder som launcherns receptkort (Recept.js). Alla inloggade.
   recept: function (params, session) { return feedRecept_(params); },
   // Automation (Regler.js, Niklas 2026-12-18): bara ägaren. Reglerna styr bara via nedisSet_ (ikryssade enheter).

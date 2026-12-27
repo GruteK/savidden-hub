@@ -300,6 +300,7 @@
   function rita() { ritaSok(); ritaSparade(); }
 
   window.HubRecept = {
+    ritaOm: function () { hamta(true); },
     render: function (core) {
       C = core;
       if (!HubKort.syns('recept')) return;

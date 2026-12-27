@@ -19,7 +19,8 @@
 
   var GAP = 16, HDR = 54;
   // Standard textstorlek (Niklas 2026-12-17: mindre som standard, går att ändra per kort och flik)
-  var TS = 90;
+  // I Androidappen är grundstorleken större: där läser man på en telefon, och Välj kort håller nere antalet
+  var TS = window.HubAppen ? 105 : 90;
   var IK = {
     blixt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
     sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -64,7 +65,7 @@
   var MAXH = 8;
   function kolumner(rot) {
     var m = laeg(), w = rot.clientWidth || window.innerWidth;
-    if (m === 'mobile') return 2;
+    if (m === 'mobile') return window.HubAppen && w < 300 ? 1 : 2;   // appen med stor text: ett kort i taget
     if (m === 'tablet') return window.innerWidth > window.innerHeight ? 4 : 2;
     if (w < 700) return 1;
     if (w < 1000) return 2;
@@ -528,11 +529,13 @@
     return v.ordning.slice().sort(function (a, b) { return plats(a) - plats(b) || v.ordning.indexOf(a) - v.ordning.indexOf(b); });
   }
   /** Lägger kort utan sparad plats på första lediga ruta, i flikens ordning. En stapel räknas som ett kort. */
+  /** Appen visar inte tomma kort som bara ägaren har något i. */
+  function appDold(v, id) { return !!window.HubAppen && !window.HubAppen.arAgare() && 'agare' in v.kort[id].dataset; }
   function platser(v) {
     var kol = v.kol, s = las(v.vy, kol), g = gemensamt(v.vy), pos = {}, lagda = [];
     v.st = lasStaplar(v, g);
     lasordning(v, g).forEach(function (id) {
-      if (borta(v, id, g)) return;
+      if (borta(v, id, g) || appDold(v, id)) return;
       var st = v.st.av[id], c = s[id] || {}, d;
       if (st) {
         if (pos[st.id]) return;
@@ -708,8 +711,23 @@
       k.style.height = h + 'px';
       botten = Math.max(botten, t + h);
     });
+    if (window.HubAppen && v.kol <= 2 && !v.drar) botten = tatt(v, lista);
     v.rot.style.height = botten + 'px';
     v.colW = colW; v.radH = radH; v.topp = topp;
+  }
+
+  /** Appen: korten tätt under varandra i sin exakta höjd, utan utfyllnad till hela rader. */
+  function tatt(v, lista) {
+    var ned = [];
+    lista.slice().sort(function (a, b) { return a.ey - b.ey || a.x - b.x; }).forEach(function (p) {
+      var k = elFor(v, p.id), t = 0, x;
+      if (k.classList.contains('flyttas') || k.classList.contains('andras')) return;
+      for (x = p.x; x < p.x + p.w; x++) t = Math.max(t, ned[x] || 0);
+      var h = p.min ? HDR : p.h === 'a' && v.auto[p.id] ? v.auto[p.id] : parseFloat(k.style.height);
+      k.style.top = t + 'px'; k.style.height = h + 'px';
+      for (x = p.x; x < p.x + p.w; x++) ned[x] = t + h + GAP;
+    });
+    return Math.max.apply(null, [0].concat(ned.filter(Boolean))) - (ned.length ? GAP : 0);
   }
 
   /* ---------- Flytta och ändra storlek ---------- */
@@ -1084,6 +1102,23 @@
     });
   }
 
+  /** Flikens egna kort till appens Välj kort (appen.js): [{ id, namn, dold }]. Kort som bara ägaren har något i visas bara för ägaren. */
+  function korten(vy, agare) {
+    var v = vyer[vy], g = gemensamt(vy);
+    return v.ordning.filter(function (id) { return !arGast(id) && (agare || !('agare' in v.kort[id].dataset)); }).map(function (id) {
+      return { id: id, namn: rubrik(v, id, g), dold: !!(g[id] || {}).bort };
+    }).concat((g._gaster || []).filter(function (gid) { return v.kort[gid]; }).map(function (gid) { return { id: gid, namn: rubrik(v, gid, g), dold: false }; }));
+  }
+  /** Visar eller döljer ett kort på fliken. Kortet hamnar sist bland de lediga platserna när det kommer tillbaka. */
+  function visa(vy, id, pa) {
+    var v = vyer[vy], g = gemensamt(vy), s;
+    if (arGast(id)) { valjGast(v, id, pa); return; }
+    g[id] = g[id] || {};
+    if (pa) { delete g[id].bort; s = las(vy, v.kol); if (s[id]) { delete s[id].x; delete s[id].y; } spara(vy, v.kol, s); }
+    else g[id].bort = true;
+    sparaGem(vy, g); layout(vy); onAndrad(vy);
+  }
+
   function aterstall(vy) {
     rensaVal(vy);
     standardlayout(vy);
@@ -1147,7 +1182,7 @@
   function layoutVal(vy, id) { return (gemensamt(vy)[id] || {}).lay || ''; }
 
   window.HubKort = {
-    init: init, flyttaVal: flyttaVal, lagg: lagg, layout: layout, aterstall: aterstall, laggTill: laggTill, textSida: textSida, textSidaNu: textSidaNu,
+    init: init, korten: korten, visa: visa, flyttaVal: flyttaVal, lagg: lagg, layout: layout, aterstall: aterstall, laggTill: laggTill, textSida: textSida, textSidaNu: textSidaNu,
     layoutVal: layoutVal, uppdatera: uppdatera, ikon: svg, syns: syns, visad: visad, framfor: framfor,
     flikar: function (o) { flikar = o; }, vila: function (pa) { vilar = pa; },
     onAndrad: function (fn) { onAndrad = fn; },
