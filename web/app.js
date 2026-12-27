@@ -872,7 +872,7 @@
   });
 
   /* ---------- GK Launcher: Bygg APK (bara ägaren; servern kontrollerar också) ---------- */
-  var launcherTimer = null, agareNu = false;
+  var launcherTimer = null, launcherBygger = false, agareNu = false;
   /* Ägarflikarna visas direkt vid start från förra svaret (hub:agare), så Smarta hem inte dyker upp sist.
      Det är bara utseende: servern kontrollerar ägaren vid varje anrop. */
   function visaAgareFlikar(agare) {
@@ -902,27 +902,22 @@
     var btn = $('launcher-build');
     if (!b || !b.configured) {
       btn.disabled = true;
-      fill('launcher-cards', []);
+      fill('launcher-bygg', []);
       $('launcher-note').textContent = 'Inte inställt: lägg in LAUNCHER_ADMIN_URL och LAUNCHER_BUILD_KEY i hubbens Script Properties, och samma nyckel som BUILD_KEY i launcherns skript.';
       return;
     }
     var run = b.run, busy = run && run.status !== 'completed';
     var runText = !run ? 'Inget bygge än' : busy ? 'Bygger… (#' + run.number + ')'
       : run.conclusion === 'success' ? 'Klart (#' + run.number + ')' : 'Misslyckades (#' + run.number + ')';
-    fill('launcher-cards', [
-      card('Senaste bygget', runText, run && run.updated ? new Date(run.updated).toLocaleString('sv-SE') : null,
+    var drive = b.syncError ? 'Drive: ' + b.syncError : b.synced ? 'finns i Drive' : '';
+    fill('launcher-bygg', [
+      card('Senaste bygget', runText, [run && run.updated ? new Date(run.updated).toLocaleString('sv-SE') : '', drive].filter(Boolean).join(' · ') || null,
         run && run.conclusion && run.conclusion !== 'success' ? 'bad' : null),
-      card('Väntar på bygge', b.ahead == null ? '–' : b.ahead + ' ändringar', b.devVersion ? 'version ' + b.devVersion : null),
-      card('Senaste APK', b.latestRelease && b.latestRelease.apk ? b.latestRelease.apk : '–',
-        b.synced ? (b.synced.already ? 'finns i Drive' : 'kopierad till Drive nu') : b.syncError ? 'Drive: ' + b.syncError : null)
+      card('Väntar på bygge', b.ahead == null ? '–' : b.ahead + ' ändringar', b.devVersion ? 'version ' + b.devVersion : null)
     ]);
-    // Fjärrhjälp byggs för sig och ligger bredvid webbappen, så numret läses därifrån (Niklas 2026-12-27)
-    fetch('hjalp/version.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
-      var plats = $('launcher-cards'), rad = v && v.kod && card('Senaste Fjärrhjälp', 'Fjärrhjälp 1.' + v.kod, 'enheterna hämtar den själva');
-      if (!rad) return;
-      rad.id = 'launcher-hjalp';
-      if ($('launcher-hjalp')) plats.replaceChild(rad, $('launcher-hjalp')); else plats.appendChild(rad);
-    }).catch(function () {});
+    // Nytt bygge klart: raderna för Stabil och Beta (mobil.js) läses om
+    if (launcherBygger && !busy) window.HubMobil.lasOm();
+    launcherBygger = !!busy;
     btn.disabled = !!busy || !b.ahead;
     $('launcher-note').textContent = busy ? 'Bygget tar några minuter. APK:n läggs i Drive-mappen när det är klart, sedan hittar telefonen den själv.'
       : !b.ahead ? 'Inget nytt att bygga.' : '';

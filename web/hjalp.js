@@ -8,7 +8,7 @@
   var VARV = 600000, OPPEN_MS = 12 * 3600000;
   var RONNY = 'se.ronnyhub.launcher', GK = 'se.grutek.launcher', JAG = 'se.grutek.hjalp', GRUPPER = [['ronny', 'Ronny'], ['vara', 'Våra enheter']];
   var C = null, D = null, KOPIOR = null, RAPPORTER = null, APPAR = null, timer = null, synlig = false, upptagen = false;
-  var privat = null, oppenTill = 0, kanal = null, lasTimer = null, vald = '', vackt = '', bild = null, svar = '', fraga = '', versioner = null, versionTid = 0, egen = null, korning = 0, sistaN = 0, jobb = null, jobbTimer = null, launchern = {}, visaFraga = false;
+  var privat = null, oppenTill = 0, kanal = null, lasTimer = null, vald = '', vackt = '', bild = null, svar = '', fraga = '', versioner = null, versionTid = 0, egenTid = 0, egen = null, korning = 0, sistaN = 0, jobb = null, jobbTimer = null, launchern = {}, visaFraga = false;
   var apparD = '', apparOppen = {};
   var namnPa = {}, kommando = '', grupp = 'ronny', rapport = null, rapportBort = '', valda = {};
   /* Färdiga kommandon. Rensa cache tar bara bort mellanlagrade filer: inloggningar och inställningar ligger kvar (aldrig hel "pm clear"). */
@@ -447,16 +447,22 @@
       launchern[e.id] = {};
       window.HubMobil.uppdatering(C, e).then(function (u) { launchern[e.id] = u; if (synlig && !upptagen) rita(); }).catch(function () { delete launchern[e.id]; });
     }
+    hamtaRonny(function () { if (synlig && !upptagen) rita(); });
+    if (Date.now() - egenTid < 600000) return;
+    egenTid = Date.now();
+    fetch('hjalp/version.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) { egen = v; if (synlig && !upptagen) rita(); }).catch(function () {});
+  }
+  /* Ronnys Hubs versioner, nyaste först. Delas med Mobilkontroll, som visar om plattan har rätt version. */
+  function hamtaRonny(klart) {
     if (Date.now() - versionTid < 600000) return;   // GitHub tillåter 60 frågor i timmen
     versionTid = Date.now();
     fetch('https://api.github.com/repos/GruteK/Ronnyhub/releases?per_page=20').then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (l) {
       versioner = l.map(function (r) {
         var m = /^launcher-1\.0\.(\d+)$/.exec(r.tag_name), a = (r.assets || []).filter(function (x) { return x.name === 'RonnysLauncher.apk'; })[0], s = a && /^sha256:([0-9a-f]{64})$/.exec(a.digest || '');
         return m && s ? { kod: Number(m[1]), pre: r.prerelease, url: a.browser_download_url, sha256: s[1], tid: r.published_at } : null;
-      }).filter(Boolean);
-      if (synlig && !upptagen) rita();
+      }).filter(Boolean).sort(function (a, b) { return b.kod - a.kod; });
+      klart();
     }).catch(function () {});
-    fetch('hjalp/version.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) { egen = v; if (synlig && !upptagen) rita(); }).catch(function () {});
   }
   /* Appen uppdaterar sig själv från 1.15 (Niklas 2026-12-27). När Ronnys platta får en version avgör hubben (hjalpNy_). */
   function sjalv(e, har) {
@@ -474,6 +480,7 @@
     return nod('div', 'mk-sida', [nod('div', null, [C.el('span', null, 'Versioner'), C.el('div', 'muted small', beta ? 'Varje ny version läggs in direkt, även när skärmen är tänd. Gå tillbaka till Stabil när felet är löst.'
       : 'Ronnys Hub uppdateras på fredagar från kl. 20, när skärmen är släckt.')]), v]);
   }
+  function ronnyMal(e) { return versioner && versioner.filter(function (v) { return !v.pre || e.kanal === 'beta'; })[0] || null; }
   function ritaVersioner(e) {
     var har = e.lage && e.lage.appar || {}, rader = [];
     if (e.grupp !== 'ronny' && har[GK]) {
@@ -482,7 +489,7 @@
         u.mal > har[GK] ? bytKnapp(e, 'gk', 'Installera b' + u.mal, null, function () { installeraLauncher(e, u.mal); }, 'Launchern startar om. Gäller alla konton på enheten.') : null]), ritaForlopp(e, GK));
     }
     if (har[RONNY]) {
-      var nu = har[RONNY], ny = versioner && versioner.filter(function (v) { return !v.pre || e.kanal === 'beta'; })[0];
+      var nu = har[RONNY], ny = ronnyMal(e);
       rader.push(nod('div', 'mk-sida', [C.el('span', null, 'Ronnys Hub 1.0.' + nu + (ny ? ny.kod > nu ? ', 1.0.' + ny.kod + ' finns' : ', senaste' : '')),
         ny && ny.kod >= nu ? bytKnapp(e, 'ronny', ny.kod > nu ? 'Installera senaste' : 'Installera om', { paket: RONNY, url: ny.url, sha256: ny.sha256, om: ny.kod === nu }) : C.el('span', 'muted small', versioner ? '' : 'Kan inte läsa versionerna från GitHub')]), ritaForlopp(e, RONNY));
     } else if (e.grupp === 'ronny') rader.push(C.el('p', 'muted small', 'Ronnys Hub finns inte på enheten.'));
@@ -715,6 +722,8 @@
   window.HubHjalp = {
     /* Till Mobilkontroll: vad som saknas på enheten, och att öppna fliken på rätt enhet. */
     brist: brist, ring: ring,
+    /* Versionen av Ronnys Hub som enheten ska ha enligt sin kanal, null tills listan är hämtad. */
+    ronnyMal: ronnyMal, hamtaRonny: hamtaRonny,
     visa: function (e, vad) {
       if (e.status === 'godkand') { grupp = e.grupp; vald = e.id; byt(); launchern = {}; if (vad) { fraga = 'byt' + vad + e.id; visaFraga = true; } }
       location.hash = 'fjarrhjalp';
