@@ -170,5 +170,12 @@ final class Lokal {
         minns(false);
     }
 
+    /** Provknappen i Mobilkontroll: på för att visa ringarna. Minns att appen slog på den, så att den stängs även om appen startas om. */
+    void prova() {
+        minns(true);
+        anvand = System.currentTimeMillis();
+        slaPa(c.getContentResolver());
+    }
+
     void stangIgen() { try { Settings.Global.putInt(c.getContentResolver(), "adb_wifi_enabled", 0); } catch (Exception ignored) { } }
 }

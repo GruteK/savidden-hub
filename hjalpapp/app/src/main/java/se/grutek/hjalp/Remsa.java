@@ -51,6 +51,11 @@ public class Remsa extends BroadcastReceiver {
     static void dolj() { hjalpTill = 0; rita(); }
     static void adb(Context c, boolean pa) { app = c.getApplicationContext(); if (adbPa != pa) { adbPa = pa; rita(); } }
 
+    static boolean adbSyns() { return adbPa; }
+
+    /** Den röda ringen i slutet av provet i Mobilkontroll. */
+    static void prova(Context c, int sek) { app = c.getApplicationContext(); datorTill = SystemClock.elapsedRealtime() + sek * 1000L; rita(); }
+
     static boolean dator() { return datorTill > SystemClock.elapsedRealtime(); }
 
     private static boolean rita() {

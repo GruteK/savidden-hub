@@ -44,7 +44,6 @@ Android kräver wifi för trådlös felsökning. På ett nytt wifi måste någon
 ```
 adb install Fjarrhjalp.apk
 adb shell pm grant se.grutek.hjalp android.permission.WRITE_SECURE_SETTINGS
-adb shell pm grant se.grutek.hjalp android.permission.POST_NOTIFICATIONS
 adb shell appops set se.grutek.hjalp SYSTEM_ALERT_WINDOW allow
 adb shell dumpsys deviceidle whitelist +se.grutek.hjalp
 adb tcpip 5555
