@@ -252,6 +252,9 @@ tr.nu td { color: var(--stark); font-weight: 700; }
 .kp-rub:focus { border-color: rgb(var(--ink) / .3); }
 .kp-fot { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--meny-kant); display: flex; gap: 10px; flex-wrap: wrap; }
 .kp-lista { display: flex; flex-direction: column; gap: 6px; }
+.kp-layout p { margin: 6px 0 10px; }
+.kp-layout + .kp-del { margin-bottom: 10px; }
+.kp-knappar { display: flex; flex-wrap: wrap; gap: 8px; }
 .kp-post { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--meny-kant); border-radius: 12px; background: rgb(var(--ink) / .03); color: var(--text); text-align: left; }
 .kp-post:hover { border-color: rgb(var(--ink) / .3); }
 .kp-post svg { width: 16px; height: 16px; color: var(--dov); }

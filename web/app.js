@@ -175,6 +175,7 @@
       if (res.now) gotNow(res.now);
       else if (withNow) refreshNow(); // äldre backend utan withNow
       if (changed.length) renderAll();
+      if (!withNow) HubLayout.kolla(res.layout); // vid start sköts det när vi vet vem som är inloggad (checkOwner)
     }).catch(function (e) { setStatus('Offline: visar sparad data'); console.warn(e); });
   }
 
@@ -211,7 +212,7 @@
     // Kom man från en annan avdelning (t.ex. Ekonomi) utan inloggning: tillbaka dit efter inloggningen
     if (new URLSearchParams(location.search).get('till') === 'ekonomi') { location.replace('ekonomi.html'); return; }
     showLogin(false);
-    if (started) { renderAll(); sync(true); return; }
+    if (started) { checkOwner(); renderAll(); sync(true); return; } // ny inloggning i samma flik, kanske någon annan
     started = true;
     checkOwner();
     renderAll();
@@ -862,7 +863,8 @@
   HubKort.onAndrad(function () { renderAll(); });
   $('ts-minus').addEventListener('click', function () { HubKort.textSida(state.view, -1); });
   $('ts-plus').addEventListener('click', function () { HubKort.textSida(state.view, 1); });
-  $('layout-knapp').addEventListener('click', function () { HubKort.laggTill(state.view); });
+  HubLayout.start(api);
+  $('layout-knapp').addEventListener('click', function () { HubLayout.oppna(state.view); });
   $('history-range').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-days]');
     if (!b) return;
@@ -894,6 +896,7 @@
       if (!agare && flik && flik.hidden) visaFlik('now');
       else if (!agare && document.querySelector('main .view[data-view="' + state.view + '"][data-agare]')) visaFlik(flikFor(state.view));
       if (byte) renderAll();
+      HubLayout.kolla(me.layout);
       byggeHamta();
     }).catch(function () {});
   }
