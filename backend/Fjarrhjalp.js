@@ -89,10 +89,12 @@ function fjarrhjalp_(req) {
   var prov = cache.get('hj:pr:' + id);
   if (prov) { ut.prov = Number(prov); cache.remove('hj:pr:' + id); }
   var ny = hjalpNy_(e, req, Number((req.appar || {})[HJALP_APP_]) || 0, las, nu);
-  if (ny && !jobb && req.wifi && !cache.get('hj:a:' + id)) ut.ny = ny;   // aldrig medan någon hjälper till
-  if (!jobb && !ut.ny && !cache.get('hj:a:' + id)) { var gk = hjalpLauncher_(id, e, req, las, nu); if (gk) ut.launcher = gk; }
-  if (!jobb && !ut.ny) { var rh = hjalpRonny_(id, e, req, las, nu); if (rh && (rh.direkt || !cache.get('hj:a:' + id))) ut.ronnyhub = rh; }
-  if (!jobb && !ut.ny && !ut.launcher && !cache.get('hj:a:' + id)) { var sv = hjalpSavidden_(id, e, req, las); if (sv) ut.savidden = sv; }   // hubbens egen app (Savidden.js)
+  // Aldrig medan någon hjälper till. Att enheten bara är öppnad i Fjärrhjälp (hj:a) räknas inte: då dröjde b314 i tio minuter (Niklas 2026-12-27).
+  var hjalps = cache.get('hj:u:' + id) || req.styr === 'hjalp' || req.styr === 'dator';
+  if (ny && !jobb && req.wifi && !hjalps) ut.ny = ny;
+  if (!jobb && !ut.ny && !hjalps) { var gk = hjalpLauncher_(id, e, req, las, nu); if (gk) ut.launcher = gk; }
+  if (!jobb && !ut.ny) { var rh = hjalpRonny_(id, e, req, las, nu); if (rh && (rh.direkt || !hjalps)) ut.ronnyhub = rh; }
+  if (!jobb && !ut.ny && !ut.launcher && !hjalps) { var sv = hjalpSavidden_(id, e, req, las); if (sv) ut.savidden = sv; }   // hubbens egen app (Savidden.js)
   if (jobb) { ut.p = jobb.p; ut.s = jobb.s; cache.put('hj:h:' + id + ':' + jobb.n, '1', 3600); }
   return ut;
 }
@@ -207,7 +209,7 @@ function hjalpRonny_(id, e, req, las, nu) {
   }
 }
 
-/** Det som behövs ur Mobilkontroll för att välja bygge. Delas av enheterna i en kvart, så att launcherns backend inte frågas jämt. */
+/** Det som behövs ur Mobilkontroll för att välja bygge. Delas av enheterna i fem minuter, så att launcherns backend inte frågas jämt. */
 function hjalpByggen_(m) {
   var cache = CacheService.getScriptCache();
   if (!m) {
@@ -218,7 +220,7 @@ function hjalpByggen_(m) {
     ny: (m.versions || []).reduce(function (s, b) { return Math.max(s, Number(b.versionCode) || 0); }, 0), tak: (m.policy || {}).maxVersionCode || 0,
     enheter: (m.phones || []).filter(function (p) { return !p.sekundar; }).map(function (p) { return { id: p.id, m: String(p.model || '').trim().toLowerCase(), beta: p.channel !== 'stabil', tak: p.update ? p.update.maxVersionCode || 0 : null }; })
   };
-  cache.put('hj:gv', JSON.stringify(v), 900);
+  cache.put('hj:gv', JSON.stringify(v), 300);
   return v;
 }
 
@@ -321,6 +323,7 @@ function apiHjalp_(session, params) {
   var gor = String(params.gor || 'las'), id = String(params.id || ''), logg = function (t) { logJob_('fjärrhjälp', 'OK', t + ' (' + session.user + ')'); };
   if (gor === 'svar') {
     CacheService.getScriptCache().put('hj:a:' + id, '1', 300);
+    CacheService.getScriptCache().put('hj:u:' + id, '1', 60);
     var svar = hjalpSvar_(id, Number(params.n));
     return { svar: svar, hamtad: !!svar || !!CacheService.getScriptCache().get('hj:h:' + id + ':' + Number(params.n)) };
   }
@@ -359,6 +362,7 @@ function apiHjalp_(session, params) {
     if (provas.status !== 'godkand' || provas.av) throw httpError_(400, 'Fjärrhjälp är inte på för enheten');
     CacheService.getScriptCache().put('hj:pr:' + id, String(nr), 600);
     CacheService.getScriptCache().put('hj:a:' + id, '1', 300);
+    CacheService.getScriptCache().put('hj:u:' + id, '1', 120);
     logg('prov av ringarna på ' + id);
     return Object.assign(hjalpVy_(), { prov: nr });
   } else if (gor === 'av') {
@@ -384,6 +388,7 @@ function apiHjalp_(session, params) {
       ko.push({ id: id, n: o.n, t: o.t, typ: hjalpText_(o.typ, 12), p: p, s: s });
     });
     CacheService.getScriptCache().put('hj:a:' + id, '1', 600);
+    CacheService.getScriptCache().put('hj:u:' + id, '1', o.typ === 'slut' ? 30 : 300);   // så länge väntar uppdateringarna
     // Skärmen styrs i fem minuter efter senaste uppdraget (REMSA_KVAR i appen)
     if (/^(skarm|tryck|svep|knapp|text|play)$/.test(o.typ)) CacheService.getScriptCache().put('hj:y:' + id, '1', 300);
     else if (o.typ === 'slut') CacheService.getScriptCache().remove('hj:y:' + id);
