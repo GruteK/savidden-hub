@@ -405,17 +405,17 @@
   function app(e, paket) { return (e.lage && e.lage.appar || {})[paket] || 0; }
   /* Enhetens namn överst i varje kort: ett uppdrag har gått till fel enhet förut. */
   function enhetsrad(e) { return nod('div', 'hj-enhet', C.el('strong', null, namnet(e))); }
-  function lasRad() {
-    return privat ? nod('div', 'adm-knappar hj-las', [C.el('span', 'muted small', 'Olåst till ' + new Date(oppenTill).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })), knapp('Lås', null, function () { las(); not('Låst.'); rita(); })]) : null;
-  }
+  function olastTill() { return new Date(oppenTill).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }); }
+  function lasKnapp() { return knapp('Lås', null, function () { las(); not('Låst.'); rita(); }); }
+  function lasRad() { return privat ? nod('div', 'adm-knappar hj-las', [C.el('span', 'muted small', 'Olåst till ' + olastTill()), lasKnapp()]) : null; }
   function ritaEnhet(e) {
     // Enheten ombeds fråga oftare först när det går att hjälpa
     if (privat && !e.av && vackt !== e.id) { vackt = e.id; C.api('hjalpAgare', { gor: 'oppna', id: e.id }).catch(function () { vackt = ''; }); }
     hamtaVersioner();
-    var b = brist(e), info = window.HubMobil.enhetsinfo(C, e, D.enheter, egen);
+    var b = brist(e), info = window.HubMobil.enhetsinfo(C, e, D.enheter, egen, privat && olastTill());
     // Syns här vilken avdelning man än har framme, så länge hjälpen pågår (Niklas 2026-12-27)
-    if (privat && !e.av && e.styr === 'hjalp') info.push(nod('div', 'hj-avsluta', avslutaKnapp(e)));
-    var delar = [nod('div', 'hj-info', nod('div', null, info.concat(lasRad() || []))), ritaForlopp(e, 'slut'), b ? C.el('p', 'warn small', b) : null];
+    if (privat) info.push(nod('div', 'hj-knappar', [!e.av && e.styr === 'hjalp' ? avslutaKnapp(e) : null, lasKnapp()]));
+    var delar = [nod('div', 'hj-info', nod('div', null, info)), ritaForlopp(e, 'slut'), b ? C.el('p', 'warn small', b) : null];
     if (e.av) delar.push(del('Avstängd', [nod('div', 'mk-sida', [C.el('span', 'muted small', 'Enheten får inga uppdrag. När du slår på igen kan det dröja en kvart innan den svarar.'),
       knapp('Slå på', 'prim', function () { gor({ gor: 'av', id: e.id, av: false }, 'Påslagen.'); })])]));
     return delar.filter(Boolean);
