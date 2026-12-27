@@ -105,13 +105,14 @@
   }
   function version(kod, d) { var v = (d || D).versions.filter(function (x) { return x.versionCode === kod; })[0]; return v ? v.versionName + ' (b' + kod + ')' : 'b' + kod; }
 
-  // Två tryck i stället för window.confirm, som i Inställningar.
-  var vantar = null;
-  function bekrafta(msg) {
-    if (vantar === msg) { vantar = null; fel(''); return true; }
-    vantar = msg; fel(msg + ' Tryck igen för att bekräfta.');
-    setTimeout(function () { if (vantar === msg) { vantar = null; fel(''); } }, 8000);
-    return false;
+  /* Två tryck i stället för window.confirm (Niklas 2026-12-27): knappen eller listan byts på plats mot en knapp som säger vad som händer.
+     Den går tillbaka själv efter tio sekunder. Ett dubbelklick räknas inte som ett ja. */
+  function bekrafta(e, ja, info, fn) {
+    var start = Date.now(), k = knapp('', 'mk-ja', function () { if (Date.now() - start < 500) return; ater(); fn(); }), t = setTimeout(ater, 10000);
+    function ater() { clearTimeout(t); var fokus = document.activeElement === k; k.remove(); e.hidden = false; if (fokus) e.focus({ preventScroll: true }); }
+    k.append(C.el('strong', null, ja), C.el('span', null, info));
+    k.addEventListener('keydown', function (x) { if (x.key === 'Escape') { x.stopPropagation(); ater(); } });
+    e.before(k); e.hidden = true; k.focus({ preventScroll: true });
   }
 
   function ta(svar) {
@@ -638,10 +639,10 @@
         nod('td', null, ['b' + v.versionCode + ' · ' + v.versionName, st ? C.el('span', 'good small', ' stabil') : null]),
         C.el('td', null, tid(v.updated)), C.el('td', pa[v.versionCode] ? null : 'mk-ingen', (pa[v.versionCode] || []).join(', ') || '–'),
         nod('td', null, nod('div', 'adm-knappar', st ? knapp('Ta bort som stabil', 'fara', function () {
-          if (bekrafta('Ta bort den stabila versionen? Enheter på Stabil får då inga uppdateringar.')) gor({ gor: 'stabil', versionCode: 0 }, 'Inget bygge är stabilt.');
+          bekrafta(this, 'Ja, ta bort som stabil', 'Enheter på Stabil får då inga uppdateringar.', function () { gor({ gor: 'stabil', versionCode: 0 }, 'Inget bygge är stabilt.'); });
         }) : knapp('Gör stabil', null, function () {
           var till = D.phones.filter(function (p) { return p.channel === 'stabil'; }).map(function (p) { return p.name; });
-          if (bekrafta('Göra bygge ' + v.versionCode + ' till stabil version? ' + (till.length ? 'Går ut till ' + till.join(', ') + '.' : 'Ingen enhet har valt Stabil än.') + ' Enheter med Fjärrhjälp får det även själva på fredag från kl. 20, om de har ett äldre bygge.')) gor({ gor: 'stabil', versionCode: v.versionCode }, 'Bygge ' + v.versionCode + ' är nu stabilt.');
+          bekrafta(this, 'Ja, gör b' + v.versionCode + ' stabilt', (till.length ? 'Går ut till ' + till.join(', ') + '.' : 'Ingen enhet har valt Stabil än.') + ' Enheter med Fjärrhjälp får det även själva på fredag från kl. 20, om de har ett äldre bygge.', function () { gor({ gor: 'stabil', versionCode: v.versionCode }, 'Bygge ' + v.versionCode + ' är nu stabilt.'); });
         })))
       ]);
     })))));
@@ -686,16 +687,16 @@
       var mal = valj([['', 'Återställ till…']].concat(D.phones.map(function (p) { return [p.id, p.name]; })), '', function (id) {
         mal.value = '';
         if (!id) return;
-        if (bekrafta('Ersätta allt på ' + namn(id) + ' med ' + namn(b.deviceId) + ', kopian från ' + tid(b.created) + '? Välj samma enhet en gång till.')) {
+        bekrafta(mal, 'Ja, ersätt allt på ' + namn(id), 'Med ' + namn(b.deviceId) + ', kopian från ' + tid(b.created) + '.', function () {
           gor({ gor: 'aterstall', id: b.id, device: id }, 'Återställningen görs när ' + namn(id) + ' synkar nästa gång.');
-        }
+        });
       }, 'Återställ kopian till');
       var visa = knapp('Visa', null, function () { visaKopia(b); });
       visa.setAttribute('aria-label', 'Visa skärmarna i kopian från ' + tid(b.created));
       delar.push(nod('div', 'mk-kopia', [
         nod('div', null, [C.el('strong', null, tid(b.created)), C.el('span', 'muted small', ' · ' + storlek(b.size)), C.el('div', 'muted small', innehall(b.summary))]),
         nod('div', 'adm-knappar', [inp, visa, mal, knapp('Ta bort', 'fara', function () {
-          if (bekrafta('Ta bort kopian från ' + tid(b.created) + '?')) gor({ gor: 'kopiaTaBort', id: b.id }, 'Kopian är borttagen.');
+          bekrafta(this, 'Ja, ta bort', 'Kopian från ' + tid(b.created) + '.', function () { gor({ gor: 'kopiaTaBort', id: b.id }, 'Kopian är borttagen.'); });
         })])
       ]));
     });
@@ -812,7 +813,7 @@
       var text = b.error ? b.error : (b.message ? b.message + ' ' : '') + (b.github && b.liveSha === b.github.sha ? 'Backenden är aktuell.' : 'Det finns en nyare backend på GitHub' + (b.github && b.github.msg ? ': ' + b.github.msg : '') + '.');
       delar = [C.el('span', 'small' + (b.error ? ' bad' : ''), text), knapp('Kontrollera', null, function () { backend('backend', 'Kontrollerar…'); }),
         knapp('Publicera backend', b.github && b.liveSha !== b.github.sha ? 'prim' : null, function () {
-          if (bekrafta('Publicera launcherns backend från GitHub? Alla telefoner använder den direkt.')) backend('backendPublicera', 'Publicerar, det tar upp till en minut…');
+          bekrafta(this, 'Ja, publicera', 'Alla telefoner använder den direkt.', function () { backend('backendPublicera', 'Publicerar, det tar upp till en minut…'); });
         })];
     }
     C.fill('mk-backend', [nod('div', 'adm-knappar', delar)]);
