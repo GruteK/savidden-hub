@@ -1,5 +1,5 @@
 /**
- * Var hemmet ligger, för tjänster som svarar för en plats (Trafik.js, Solprognos.js). Läget står aldrig i repot och
+ * Var hemmet ligger, för tjänster som svarar för en plats (Trafik.js, Solprognos.js, Pollen.js). Läget står aldrig i repot och
  * skickas aldrig till webbsidan: det kommer ur inställningen HEM_PLATS, annars ur adressen hos Tibber.
  */
 var PLATS_CACHE_ = ['plats:hem'];

@@ -1,7 +1,7 @@
 /**
  * Gemensam HTTP-hjälp för integrationerna (Tibber, VRM, ...). Loggar aldrig headers eller token.
  *
- * - Omförsök med backoff vid 429, 5xx och nätverksfel (respekterar Retry-After, högst ~20 s totalt).
+ * - Omförsök med backoff vid 429, 5xx och nätverksfel (respekterar Retry-After, högst ~20 s totalt). opts.forsok: 1 = inga omförsök.
  * - Fel får en stabil kod per källa: auth | rate_limited | unavailable | bad_response | no_data.
  * - Varje källas senaste lyckade anrop och senaste fel sparas (sourceHealth_) för status-vyn.
  */
@@ -13,9 +13,11 @@ function fetchJson_(url, options, sourceName) {
   var opts = Object.assign({ muteHttpExceptions: true }, options || {});
   var graphql = !!opts.graphql;
   delete opts.graphql;
+  var forsok = opts.forsok || HTTP_MAX_ATTEMPTS_;
+  delete opts.forsok;
   var started = Date.now();
   var lastErr = null;
-  for (var attempt = 1; attempt <= HTTP_MAX_ATTEMPTS_; attempt++) {
+  for (var attempt = 1; attempt <= forsok; attempt++) {
     var res = null;
     try {
       res = UrlFetchApp.fetch(url, opts);
@@ -46,7 +48,7 @@ function fetchJson_(url, options, sourceName) {
       }
       lastErr = sourceError_(sourceName, code === 429 ? 'rate_limited' : 'unavailable', 'svarade ' + code);
     }
-    if (attempt === HTTP_MAX_ATTEMPTS_) break;
+    if (attempt === forsok) break;
     var wait = retryDelayMs_(res, attempt);
     if (Date.now() - started + wait > HTTP_MAX_WAIT_MS_) break;
     Utilities.sleep(wait);

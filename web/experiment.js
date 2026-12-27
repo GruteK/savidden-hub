@@ -4,8 +4,9 @@
   'use strict';
   var FLIK = 'experiment';
   /* [kort, källa, ritar] */
-  var KORT = [['jobbvag', 'trafik', jobbvag], ['trafik', 'trafik', trafik], ['vaglag', 'trafik', vaglag], ['vma', 'kris', vma], ['krisnytt', 'kris', krisnytt], ['solprognos', 'solprognos', solprognos]];
-  var NAMN = { trafik: 'Trafikverket', kris: 'Krisinformation', solprognos: 'Open-Meteo' };
+  var KORT = [['jobbvag', 'trafik', jobbvag], ['trafik', 'trafik', trafik], ['vaglag', 'trafik', vaglag], ['vma', 'kris', vma], ['krisnytt', 'kris', krisnytt], ['solprognos', 'solprognos', solprognos],
+    ['pollen', 'pollen', pollen], ['polisen', 'polisen', polisen]];
+  var NAMN = { trafik: 'Trafikverket', kris: 'Krisinformation', solprognos: 'Open-Meteo', pollen: 'Pollenrapporten', polisen: 'Polisen' };
   var C, timer = null;
 
   function el(tag, cls, text) { return C.el(tag, cls, text); }
@@ -120,6 +121,34 @@
       varde: matt(dagar[0]), under: 'väntas i dag' + (sol(dagar[0]) ? ', ' + sol(dagar[0]) : ''), rader: rader, staplar: true,   // i morgon står redan bland staplarna
      
       delar: dagar.map(function (x) { return { namn: dagText(x.d, true), v: v(x), text: matt(x) + (x.solH == null ? '' : ' · ' + C.nf(1).format(x.solH) + ' h sol'), cls: 'f1' }; })
+    };
+  }
+  /** Källans villkor: dess namn ska stå med, och text och värden får inte ändras. Texten visas därför hel. */
+  function pollen(d) {
+    if (d.saknarPlats) return { tomt: trafikHinder(d) };
+    var i = new Date().toLocaleDateString('sv-SE'), dagar = d.dagar.filter(function (x) { return x.d >= i; }), idag = dagar[0] && dagar[0].d === i ? dagar[0] : null;
+    var finns = function (x) { return x.pollen.filter(function (p) { return p.niva > 0; }); };
+    var text = d.text ? [rad('', 'Prognos', d.text, ['Palynologiska laboratoriet, Naturhistoriska riksmuseet'], 'https://pollenrapporten.se')] : [];
+    if (!dagar.length) return { varde: 'Ingen prognos', under: d.slut ? 'pollensäsongen är slut' : 'för ' + d.station + ' just nu', rader: text, delar: [] };
+    var varst = idag && finns(idag)[0];
+    return {
+      varde: !idag ? 'Ingen prognos' : idag.pollen[0].ord, cls: !idag ? '' : idag.pollen[0].niva >= 3 ? 'lv-exp' : 'lv-cheap',
+      under: (varst ? varst.namn.toLowerCase() + ' ' : '') + 'i dag, mätstation ' + d.station,
+      rader: dagar.map(function (x) {
+        var f = finns(x);
+        return rad(f.length && f[0].niva >= 3 ? 'ins-varning' : 'ins-bra', dagText(x.d, true), f.map(function (p) { return p.namn + ': ' + p.ord.toLowerCase(); }).join(', ') || 'Inga halter', []);
+      }).concat(text), max: 6,
+      delar: idag ? finns(idag).map(function (p) { return { namn: p.namn, v: p.niva, text: p.ord, cls: 'f1' }; }) : []
+    };
+  }
+  function polisen(d) {
+    var h = d.handelser, grupper = {};
+    if (!h.length) return { tomt: 'Polisen har inte lagt ut några händelser i ' + d.kommun + ' de senaste ' + d.dagar + ' dagarna.' };
+    h.forEach(function (x) { grupper[x.typ] = (grupper[x.typ] || 0) + 1; });
+    return {
+      varde: String(h.length), under: (h.length === 1 ? 'händelse' : 'händelser') + ' i ' + d.kommun + ' de senaste ' + d.dagar + ' dagarna',
+      rader: h.map(function (x) { return rad('', x.typ, x.text || x.typ, [x.nar], x.lank); }),
+      delar: Object.keys(grupper).sort(function (a, b) { return grupper[b] - grupper[a]; }).map(function (k) { return { namn: k, v: grupper[k], text: String(grupper[k]) }; })
     };
   }
 
