@@ -31,6 +31,7 @@
   function fel(t) {
     var f = $('mk-fel'); f.hidden = !t; f.textContent = t || '';
     if (ruta) { ruta.fel.textContent = t || ''; if (ruta.dlg.open) return; }
+    if (window.HubByt) window.HubByt.sag(t, true);
     if (t) f.scrollIntoView({ block: 'center' });
   }
   /* Är inte kortet med raden framme (andra kort härifrån på Översikt) visas den överst på sidan. */
@@ -38,6 +39,7 @@
     var framme = !!HubKort.visad('launcher', 'mk1'), topp = $('mk-not-topp');
     $('mk-not').textContent = t || ''; topp.textContent = t || ''; topp.hidden = framme || !t;
     if (ruta) ruta.not.textContent = t || '';
+    if (window.HubByt) window.HubByt.sag(t);
   }
   /* Medan någon skriver eller väljer ritas enheterna inte om. */
   function skriver() {
@@ -453,7 +455,13 @@
   function falt(etikett, ctl, info) { return nod('div', 'mk-falt', [C.el('div', 'mk-etikett', etikett)].concat(ctl, info ? C.el('div', 'muted small', info) : null)); }
 
   /* ---------- Nya enheter ---------- */
+  /* Guiden för byte till ny telefon (bytmobil.js) använder samma knappar, listor och frågor. */
+  function oppnaByt() {
+    window.HubByt.oppna({ C: C, D: function () { return D; }, NYA: function () { return NYA; }, HJ: function () { return HJ; }, nod: nod, knapp: knapp, valj: valj, bekrafta: bekrafta, gor: gor, bock: bock,
+      hjalpEnhet: hjalpEnhet, hamtaHjalp: hamtaHjalp, taHjalp: taHjalp, tid: tid, sedan: sedan, modell: modell, delarna: delarna, visaKopia: visaKopia, lasOm: function () { window.HubMobil.lasOm(); } });
+  }
   function ritaNya() {
+    C.fill('mk-byt', D && D.phones.length ? [nod('div', 'mk-sida', [C.el('span', 'muted small', 'Ska någon byta telefon? Guiden tar med launchern, hemskärmarna och apparna.'), knapp('Byt till ny telefon', null, oppnaByt)])] : []);
     if (!NYA.length) {
       C.fill('mk-nya', [C.el('p', 'muted small', 'Ingen ny enhet väntar. Installera GK Launcher på en telefon eller platta och öppna den, så syns den här av sig själv inom en minut. Den är en ren launcher tills du väljer vad den ska få.')]);
       return;
@@ -722,7 +730,7 @@
 
   /* Skärmarna i en kopia, innan den återställs (Niklas 2026-12-27). Ritas av kopiavisning.js bara ur kopian, inte ur det enheten har nu. */
   var kopiaRuta = null, kopiaSedd = '', kopiaVyer = {};
-  function visaKopia(b) {
+  function visaKopia(b, baraVisa) {
     if (!kopiaRuta) {
       var d = C.el('dialog', 'rc-dlg mk-dlg mk-kv'), x = C.el('button', 'kp-stang', '×');
       kopiaRuta = { dlg: d, vem: C.el('div', 'mk-vem'), kropp: C.el('div', 'mk-dlg-kropp'), fot: C.el('div', 'mk-kv-fot') };
@@ -736,6 +744,7 @@
     kopiaSedd = b.id;
     r.dlg.setAttribute('aria-label', 'Kopian från ' + tid(b.created));
     r.vem.replaceChildren(C.el('strong', null, namn(b.deviceId)), C.el('span', 'muted small', 'Kopian från ' + tid(b.created) + (b.name ? ', ' + b.name : '')));
+    r.fot.hidden = !!baraVisa;   // i guiden för ny telefon läggs kopian in därifrån, bara på den nya
     kopiaFot(b, '', '');
     function rita(vy) { if (kopiaSedd === b.id) r.kropp.replaceChildren(window.KopiaVisning.rita(vy, { platta: PLATTA.test(vy.model + ' ' + namn(b.deviceId)), aldre: !(b.summary && b.summary.omfang >= 2) })); }
     if (kopiaVyer[b.id]) rita(kopiaVyer[b.id]);
@@ -895,6 +904,7 @@
     if (!D) return;
     slaUppModeller();
     ritaSnabb(); ritaKommande(); ritaEnheter(); ritaVersioner(); ritaKopior(); ritaVisning();
+    window.HubByt.rita();
   }
 
   function kollaNya() {
@@ -912,7 +922,7 @@
         if (skriver()) delete s.mobil;
         ta(s);
         if (s.mobil && JSON.stringify(D.phones.map(function (p) { return p.felsok; })) !== foreAdb) ritaEnheter();
-        if (JSON.stringify(NYA.map(function (n) { return [n.ref, n.status]; })) !== fore) { ritaNya(); slaUppModeller(); }
+        if (JSON.stringify(NYA.map(function (n) { return [n.ref, n.status]; })) !== fore) { ritaNya(); slaUppModeller(); window.HubByt.rita(); }
       }).catch(function () {}).then(kollaNya);
     }, 20000);
   }
@@ -1085,7 +1095,7 @@
       ritaKort();
     },
     /* Vid utloggning: inget om enheterna får ligga kvar till nästa inloggning. */
-    glom: function () { K = {}; localStorage.removeItem(KORT_NYCKEL); kortAgare = false; kortForsok = 0; kortFel = ''; onskad = ''; ritaKort(); },
+    glom: function () { window.HubByt.glom(); K = {}; localStorage.removeItem(KORT_NYCKEL); kortAgare = false; kortForsok = 0; kortFel = ''; onskad = ''; ritaKort(); },
     load: function (core) {
       C = core; synlig = true; fel(''); not('Hämtar…');
       var visaKortet = efterPublicering();
@@ -1126,6 +1136,6 @@
         return lika.length === 1 ? Object.assign(nasta(lika[0]), { stabil: D.stable || 0 }) : lika.length ? { text: 'Flera enheter av samma modell, uppdatera på enheten' } : {};
       });
     },
-    stang: function () { synlig = false; $('mk-not-topp').hidden = true; clearTimeout(timer); if (ruta && ruta.dlg.open) ruta.dlg.close(); }
+    stang: function () { synlig = false; $('mk-not-topp').hidden = true; clearTimeout(timer); if (ruta && ruta.dlg.open) ruta.dlg.close(); window.HubByt.stang(); }
   };
 })();

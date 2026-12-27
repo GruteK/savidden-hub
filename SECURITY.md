@@ -87,6 +87,10 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
   Det fungerar bara på en enhet som fått `WRITE_SECURE_SETTINGS` med kabel från en dator, och kan stängas av i launcherns
   inställningar. Enheten hämtar begäran själv, den gäller en gång och högst en timme, och bara datorer som är godkända på
   enheten kan ansluta. Den som har `LAUNCHER_BUILD_KEY` kan också begära den. Ta tillbaka: `adb shell pm revoke`.
+- Byt till ny telefon (2026-12-27, `web/bytmobil.js`): använder bara de åtgärder som redan finns. Guiden visar bara kopior från den telefon
+  som byts ut och lägger bara in dem på en telefon som kommit till sedan bytet började. Kommandot till datorn kontrollerar filernas SHA-256,
+  stannar om telefonen redan har Fjärrhjälp och tömmer en app som just installerats: Android kan annars lägga in den gamla telefonens
+  data ur Googles säkerhetskopia, även dess enhets-id och nycklar. En app som redan fanns töms aldrig.
 - Förhandsvisningen körs i en ram med `sandbox="allow-scripts"` utan egen adress, så den når inte inloggningen.
 
 ## Fjärrhjälp (2026-12-26)
