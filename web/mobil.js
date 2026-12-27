@@ -294,10 +294,11 @@
   function adbKnapp(p) {
     var lage = felsokLage(p);
     if (!lage) return null;
-    var pa = lage === 'pa', text = { av: 'Av', vantar: 'Väntar', stoppas: 'Stängs av' }[lage] || 'till ' + new Date(p.felsok.till).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+    // Fjärrhjälp ser att ADB är på fast launchern inte slog på den: då finns ingen sluttid, men den ska gå att stänga av.
+    var annan = lage === 'av' && (ring(p) || [])[0] === 'adb', pa = lage === 'pa' || annan, text = annan ? 'utan tid' : { av: 'Av', vantar: 'Väntar', stoppas: 'Stängs av' }[lage] || 'till ' + new Date(p.felsok.till).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
     // Listan är webbläsarens egen och ligger genomskinlig över knappen: den klipps inte av kortet och går att styra med tangentbord och finger.
     var s = C.el('select');
-    var val = [['', 'ADB: ' + text]].concat(adbTider(p).map(function (t) { return [String(t[0]), (pa ? 'Ny tid: ' : 'På i ') + t[1]]; }), pa ? [['av', 'Stäng av']] : lage === 'vantar' ? [['av', 'Avbryt']] : []);
+    var val = [['', 'ADB: ' + text]].concat(adbTider(p).map(function (t) { return [String(t[0]), (annan ? 'Stäng av om ' : pa ? 'Ny tid: ' : 'På i ') + t[1]]; }), pa ? [['av', 'Stäng av']] : lage === 'vantar' ? [['av', 'Avbryt']] : []);
     val.forEach(function (v, i) { var o = C.el('option', null, v[1]); o.value = v[0]; if (!i) o.disabled = o.selected = true; s.appendChild(o); });
     s.disabled = upptagen; s.title = 'Trådlös felsökning';
     s.setAttribute('aria-label', 'Trådlös felsökning på ' + p.name);
@@ -305,7 +306,7 @@
       var av = s.value === 'av';
       gor({ gor: 'felsok', device: p.id, hjalp: hjalpId(p), pa: !av, min: av ? undefined : Number(s.value) }, !av ? begard(p) : pa ? 'Stängs av när ' + p.name + ' hör av sig.' : 'Avbrutet.');
     });
-    return nod('div', 'mk-adb ' + lage, [C.el('span', 'mk-rubrik', pa ? 'ADB på' : 'ADB'), C.el('span', 'mk-adb-lage', text), s]);
+    return nod('div', 'mk-adb ' + (annan ? 'pa' : lage), [C.el('span', 'mk-rubrik', pa ? 'ADB på' : 'ADB'), C.el('span', 'mk-adb-lage', text), s]);
   }
   /* Äldre byggen kan bara 30 minuter. */
   function adbTider(p) { return [[30, '30 minuter'], [120, '2 timmar'], [480, '8 timmar']].slice(0, p.versionCode >= 295 ? 3 : 1); }
@@ -563,7 +564,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=130';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=131';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
