@@ -154,8 +154,8 @@ final class Uppdrag {
         return uppdatera(c.getPackageName(), Plats.APPAR + "Fjarrhjalp-" + kod + ".apk", summa, false, 0);
     }
 
-    /** GK Launchers stabila bygge, en natt i veckan. Hubben ger länken, men paketet är fast, versionen måste vara högre och signaturen vår. */
-    Svar launchern(String url, String summa) throws Exception { return uppdatera("se.grutek.launcher", url, summa, false, 0); }
+    /** Automatiska byten av GK Launcher och Ronnys Hub. Hubben ger länken, men paketen är fasta, versionen måste vara högre och signaturen vår. */
+    Svar app(String paket, String url, String summa) throws Exception { return uppdatera(paket, url, summa, false, 0); }
 
     /** n = uppdragets nummer, 0 när appen uppdaterar sig själv. */
     private Svar uppdatera(String paket, String url, String summa, boolean om, long n) throws Exception {
@@ -167,33 +167,74 @@ final class Uppdrag {
         File f = new File(c.getExternalFilesDir(null), "ny.apk");
         try {
             hamta(url, summa, f);
-            PackageManager pm = c.getPackageManager();
-            PackageInfo ny = pm.getPackageArchiveInfo(f.getPath(), PackageManager.GET_SIGNING_CERTIFICATES), har;
-            if (ny == null || !paket.equals(ny.packageName)) throw new IOException("Filen är inte " + paket);
-            try { har = pm.getPackageInfo(paket, PackageManager.GET_SIGNING_CERTIFICATES); }
-            catch (PackageManager.NameNotFoundException e) { throw new IOException("Appen är inte installerad på enheten"); }
-            if (!signatur(ny).equals(signatur(har))) throw new IOException("Filen är inte signerad med vår nyckel");
-            long fran = har.getLongVersionCode(), till = ny.getLongVersionCode();
-            if (n == 0 && till <= fran) throw new IOException("Versionen är inte nyare");
-            Svar s = new Svar();
-            if (till == fran && !om) { s.text = "Har redan version " + ny.versionName; return s; }
-            // cat … | : installationen läser filen som shell, och systemet behöver inte komma åt appens mapp
-            String cmd = "cat '" + f.getPath() + "' | pm install -r --user " + android.os.Process.myUid() / 100000 + " " + (till < fran ? "-d " : "") + "-S " + f.length();
-            appstopp.forInstallation(adb);
-            if (paket.equals(c.getPackageName())) {
-                if (n > 0) Plats.sp(c).edit().putLong("nyN", n).putLong("nyKod", till).commit();
-                // Appen dör när den byts ut, så installationen måste leva utan förbindelsen
-                adb.kor("cp '" + f.getPath() + "' /data/local/tmp/hjalp-ny.apk && (nohup sh -c 'sleep 2; pm install -r --user 0 /data/local/tmp/hjalp-ny.apk; rm -f /data/local/tmp/hjalp-ny.apk; " + Appstopp.kommando(0, false) + "' >/dev/null 2>&1 &)", 2000, 30000);
-                s.senare = true;
-                return s;
-            }
-            Adb.Svar r;
-            try { r = adb.kor(cmd, 4000, 120000); } finally { appstopp.efterInstallation(adb); }
-            long nu = pm.getPackageInfo(paket, 0).getLongVersionCode();
-            s.ok = nu == till;
-            s.text = s.ok ? "Bytte version " + fran + " till " + till : "Version " + nu + " är kvar. " + (new String(r.ut) + new String(r.fel)).trim();
-            return s;
+            return installera(f, paket, om, n);
         } finally { f.delete(); }
+    }
+
+    /** Bygget som launchern själv lämnade över (Installera). Filen är redan kontrollerad mot sin summa. */
+    Svar lamnad(File f) throws Exception {
+        try { return installera(f, Installera.LAUNCHERN, false, 0); } finally { f.delete(); }
+    }
+
+    private Svar installera(File f, String paket, boolean om, long n) throws Exception {
+        PackageManager pm = c.getPackageManager();
+        PackageInfo ny = pm.getPackageArchiveInfo(f.getPath(), PackageManager.GET_SIGNING_CERTIFICATES), har;
+        if (ny == null || !paket.equals(ny.packageName)) throw new IOException("Filen är inte " + paket);
+        try { har = pm.getPackageInfo(paket, PackageManager.GET_SIGNING_CERTIFICATES); }
+        catch (PackageManager.NameNotFoundException e) { throw new IOException("Appen är inte installerad på enheten"); }
+        if (!signatur(ny).equals(signatur(har))) throw new IOException("Filen är inte signerad med vår nyckel");
+        long fran = har.getLongVersionCode(), till = ny.getLongVersionCode();
+        if (n == 0 && till <= fran) throw new IOException("Versionen är inte nyare");
+        Svar s = new Svar();
+        if (till == fran && !om) { s.text = "Har redan version " + ny.versionName; return s; }
+        // cat … | : installationen läser filen som shell, och systemet behöver inte komma åt appens mapp
+        String cmd = "cat '" + f.getPath() + "' | pm install -r --user " + android.os.Process.myUid() / 100000 + " " + (till < fran ? "-d " : "") + "-S " + f.length();
+        // Läses före bytet, för launchern stängs under det. Går ADB inte igång kommer felet här, efter ett försök i stället för tre.
+        boolean hem = hemskarm(new String(adb.kor(FRAMME, 20000, 20000).ut), paket);
+        appstopp.forInstallation(adb);
+        if (paket.equals(c.getPackageName())) {
+            if (n > 0) Plats.sp(c).edit().putLong("nyN", n).putLong("nyKod", till).commit();
+            // Appen dör när den byts ut, så installationen måste leva utan förbindelsen
+            adb.kor("cp '" + f.getPath() + "' /data/local/tmp/hjalp-ny.apk && (nohup sh -c 'sleep 2; pm install -r --user 0 /data/local/tmp/hjalp-ny.apk; rm -f /data/local/tmp/hjalp-ny.apk; " + Appstopp.kommando(0, false) + "' >/dev/null 2>&1 &)", 2000, 30000);
+            s.senare = true;
+            return s;
+        }
+        String ut;
+        try {
+            Adb.Svar r = adb.kor(cmd, 4000, 120000);
+            ut = new String(r.ut) + new String(r.fel);
+        } catch (IOException e) { ut = String.valueOf(e.getMessage()); }   // förbindelsen kan brytas fast bytet gick igenom, så versionen nedan avgör
+        finally { appstopp.efterInstallation(adb); }
+        long nu = pm.getPackageInfo(paket, 0).getLongVersionCode();
+        s.ok = nu == till;
+        if (s.ok && hem) hem(paket);
+        s.text = s.ok ? "Bytte version " + fran + " till " + till : "Version " + nu + " är kvar. " + ut.trim();
+        return s;
+    }
+
+    /** Vad som är framme, följt av alla hemskärmar på enheten. */
+    private static final String FRAMME = "dumpsys window displays | grep -m1 mFocusedApp=; cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME";
+
+    /** Var hemskärmen, eller appen som ska bytas, framme? Annars ska ingen avbrytas i det de gör. */
+    static boolean hemskarm(String ut, String paket) {
+        String[] rader = ut.split("\n");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(" u\\d+ ([\\w.]+)/").matcher(rader[0]);
+        if (!m.find()) return false;
+        String framme = m.group(1);
+        if (framme.equals(paket)) return true;
+        if (framme.equals("com.android.settings")) return false;   // har en reservhemskärm, men är nästan alltid inställningarna
+        for (int i = 1; i < rader.length; i++) if (rader[i].trim().startsWith(framme + "/")) return true;
+        return false;
+    }
+
+    /** OnePlus visar sin egen hemskärm när launchern stängs under bytet, tills någon trycker Hem (Niklas 2026-12-27). Hos Ronny får det inte bli så. */
+    private void hem(String paket) {
+        try {
+            Thread.sleep(1500);
+            String nu = new String(adb.kor(FRAMME, 20000, 20000).ut);
+            if (nu.contains("mFocusedApp=ActivityRecord") && !hemskarm(nu, paket)) return;   // någon hann öppna något annat
+            adb.kor("am start --user current -a android.intent.action.MAIN -c android.intent.category.HOME", 1000, 15000);
+        } catch (Exception e) { android.util.Log.w("Fjarrhjalp", "Hemskärmen: " + e); }
     }
 
     /** Tänder skärmen, så att det syns att något installeras (Niklas 2026-12-27). Skärmlåset ligger kvar. Går det inte fortsätter installationen ändå. */
@@ -213,8 +254,13 @@ final class Uppdrag {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(20000);
         h.setReadTimeout(30000);
+        try (InputStream in = h.getInputStream()) { spara(in, summa, f); } finally { h.disconnect(); }
+    }
+
+    /** Sparar filen och kontrollerar att den är den som var menad. */
+    static void spara(InputStream in, String summa, File f) throws Exception {
         MessageDigest d = MessageDigest.getInstance("SHA-256");
-        try (InputStream in = h.getInputStream(); FileOutputStream ut = new FileOutputStream(f)) {
+        try (FileOutputStream ut = new FileOutputStream(f)) {
             byte[] b = new byte[65536];
             long n = 0;
             for (int l; (l = in.read(b)) > 0; ) {
@@ -222,7 +268,7 @@ final class Uppdrag {
                 d.update(b, 0, l);
                 ut.write(b, 0, l);
             }
-        } finally { h.disconnect(); }
+        }
         if (!Plats.hex(d.digest()).equalsIgnoreCase(summa)) throw new IOException("Filen är inte den du valde (fel kontrollsumma)");
     }
 }

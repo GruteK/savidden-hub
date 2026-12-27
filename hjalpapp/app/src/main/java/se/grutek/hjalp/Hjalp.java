@@ -31,11 +31,13 @@ import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.Base64;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Frågar hubben efter uppdrag och kör dem ett i taget. Hubben bestämmer hur ofta: glest i vila, var fjärde sekund under hjälpen. */
 public class Hjalp extends Service {
@@ -52,9 +54,43 @@ public class Hjalp extends Service {
     /** Kontot som hjälpen gäller, om det är ett annat än ägarens. 0 annars. */
     private int annatKonto;
     /** Senaste uppdraget medan någon hjälper till på skärmen, 0 när ingen gör det. */
-    private long hjalpSenast;
+    private volatile long hjalpSenast;
     private final Appstopp appstopp = new Appstopp();
     private final Handler h = new Handler(Looper.getMainLooper());
+
+    /** Tjänsten när den är igång, och bygget som launchern har lämnat över (Installera). */
+    private static volatile Hjalp igang;
+    private static final AtomicReference<Installera.Jobb> LAMNAT = new AtomicReference<>();
+
+    /** Varför launcherns bygge inte kan tas emot nu. Tomt = det går bra. */
+    static String upptagen(Context c) {
+        Hjalp t = igang;
+        if (!Lokal.behorig(c)) return "Fjärrhjälp saknar behörigheten";
+        if (!Lokal.wifi(c)) return "Enheten har inget wifi";
+        return t != null && t.hjalpSenast > 0 || Remsa.dator() ? "Någon hjälper till på enheten" : "";
+    }
+
+    static boolean lamna(Context c, Installera.Jobb j) {
+        if (!LAMNAT.compareAndSet(null, j)) return false;
+        Hjalp t = igang;
+        try { if (t != null) t.vack(); else starta(c); }
+        catch (RuntimeException e) { LAMNAT.compareAndSet(j, null); return false; }   // Android lät inte tjänsten starta
+        return true;
+    }
+
+    private void taLamnat() {
+        Installera.Jobb j = LAMNAT.getAndSet(null);
+        if (j == null || !j.borja()) return;
+        boolean ok = false;
+        String text;
+        try {
+            Uppdrag.Svar s = new Uppdrag(this, adb, false, appstopp).lamnad(j.fil);
+            ok = s.ok; text = s.text;
+        } catch (Exception e) { text = e.getMessage() == null ? e.toString() : e.getMessage(); }
+        Log.i(LOGG, "Launcherns bygge: " + text);
+        j.klar(ok, text);
+        if (hjalpSenast == 0) adb.stang();
+    }
 
     /** I andra konton än ägarens visar appen bara remsan. */
     static void starta(Context c) { if (Remsa.konto() == 0) c.startForegroundService(new Intent(c, Hjalp.class)); }
@@ -68,6 +104,7 @@ public class Hjalp extends Service {
         m.createNotificationChannel(new NotificationChannel("hjalp", "Någon hjälper till", NotificationManager.IMPORTANCE_LOW));
         visaNotis(false);
         adb = new Lokal(this);
+        igang = this;
         startaSlingan();
         Livlina.satt(this);
         registerReceiver(tand, new IntentFilter(Intent.ACTION_SCREEN_ON));
@@ -123,6 +160,7 @@ public class Hjalp extends Service {
     }
 
     @Override public void onDestroy() {
+        igang = null;
         slut = true;
         unregisterReceiver(tand);
         getContentResolver().unregisterContentObserver(adbByte);
@@ -159,6 +197,9 @@ public class Hjalp extends Service {
         JSONObject svar = egenUppdateringKlar(sp), rapport = null, applista = null;
         JSONArray andra = null;
         long rapportTid = 0, apparTid = 0;
+        // Filer från ett bygge som avbröts när appen stängdes
+        File[] gamla = getExternalFilesDir(null).listFiles((d, namn) -> namn.endsWith(".apk"));
+        if (gamla != null) for (File f : gamla) if (System.currentTimeMillis() - f.lastModified() > 3600000) f.delete();
         // Ny version: prova ADB om fem minuter. Hubben släpper den till Ronnys platta först när provet gått bra på våra.
         if (sp.getInt("kordKod", 0) != BuildConfig.VERSION_CODE)
             sp.edit().putInt("kordKod", BuildConfig.VERSION_CODE).putLong("adbProvad", System.currentTimeMillis() - DYGN + 5 * 60000).remove("autoFel").apply();
@@ -167,6 +208,7 @@ public class Hjalp extends Service {
             long vanta;
             vaken.acquire(5 * 60000);
             larm(LIVLINA);   // stängs appen mitt i arbetet startar larmet den igen
+            taLamnat();
             try {
                 JSONObject r = fraga(svar, rapport, applista, andra);
                 svar = rapport = applista = null;
@@ -194,7 +236,8 @@ public class Hjalp extends Service {
                     if (!l.getString("d").equals(r.getString("applista"))) { applista = l; vanta = 0; }
                 }
                 if (vanta > 0 && r.has("ny")) nyVersion(sp, r.getJSONObject("ny"));
-                if (vanta > 0 && r.has("launcher")) nyLauncher(r.getJSONObject("launcher"));
+                if (vanta > 0 && r.has("launcher")) nyApp(Installera.LAUNCHERN, r.getJSONObject("launcher"));
+                if (vanta > 0 && r.has("ronnyhub")) nyApp("se.ronnyhub.launcher", r.getJSONObject("ronnyhub"));
                 if (vanta > 0 && r.has("andra") && (andra = andraKonton(sp, r.getJSONObject("andra"))) != null) vanta = 0;
             } catch (Exception e) {
                 Log.w(LOGG, "Hubben: " + e);
@@ -285,12 +328,17 @@ public class Hjalp extends Service {
         adb.stang();
     }
 
-    /** Hubben väljer natten och bygget (hjalpLauncher_). Används enheten just nu får det vänta till nästa försök. */
-    private void nyLauncher(JSONObject ny) {
-        if (hjalpSenast > 0 || Remsa.dator() || !Lokal.wifi(this) || !Lokal.behorig(this) || getSystemService(PowerManager.class).isInteractive()) return;
-        try { Log.i(LOGG, "Launchern: " + new Uppdrag(this, adb, false, appstopp).launchern(ny.getString("url"), ny.getString("sha256")).text); }
-        catch (Exception e) { Log.w(LOGG, "Launchern uppdaterades inte: " + e); }
-        adb.stang();
+    /**
+     * Hubben väljer när och vilket bygge (hjalpLauncher_, hjalpRonny_). Används enheten just nu får det vänta till nästa försök, utom när hubben
+     * säger direkt: Ronnys platta på Beta, där någon sitter vid den och felsöker.
+     */
+    private void nyApp(String paket, JSONObject ny) {
+        boolean direkt = ny.optBoolean("direkt");
+        if (!Lokal.wifi(this) || !Lokal.behorig(this)) return;
+        if (!direkt && (hjalpSenast > 0 || Remsa.dator() || getSystemService(PowerManager.class).isInteractive())) return;
+        try { Log.i(LOGG, paket + ": " + new Uppdrag(this, adb, false, appstopp).app(paket, ny.getString("url"), ny.getString("sha256")).text); }
+        catch (Exception e) { Log.w(LOGG, paket + " uppdaterades inte: " + e); }
+        if (hjalpSenast == 0) adb.stang();
     }
 
     private JSONObject egenUppdateringKlar(SharedPreferences sp) {
