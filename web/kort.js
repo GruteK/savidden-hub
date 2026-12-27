@@ -43,7 +43,8 @@
     spela: '<path d="M7 4v16l13-8z"/>',
     tidning: '<path d="M4 5h13v13a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2zM17 9h3v9a2 2 0 0 1-4 0M7 9h7M7 13h7M7 16h4"/>',
     bock: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
-    pil: '<path d="m6 9 6 6 6-6"/>'
+    pil: '<path d="m6 9 6 6 6-6"/>',
+    uppdatera: '<path d="M20 11a8 8 0 0 0-14.3-4L3 9.5M3 4v5.5h5.5M4 13a8 8 0 0 0 14.3 4l2.7-2.5M21 20v-5.5h-5.5"/>'
   };
   function svg(namn) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IK[namn] || IK.lista) + '</svg>';
@@ -314,6 +315,14 @@
     hv.innerHTML = '<span class="kort-ik">' + svg(k.dataset.ikon) + '</span><span class="kort-rub"></span><span class="kort-info"></span>' +
       '<button type="button" class="kort-min" title="Fäll ihop">' + svg('pil') + '</button>' +
       '<button type="button" class="kort-kugg" title="Inställningar för kortet">' + svg('kugg') + '</button>';
+    // data-uppdatera: ikonen är en knapp som läser om kortet. Den som äger kortet lyssnar på händelsen "uppdatera".
+    if (k.dataset.uppdatera) {
+      var ny = document.createElement('button');
+      ny.type = 'button'; ny.className = 'kort-ny'; ny.title = k.dataset.uppdatera; ny.setAttribute('aria-label', k.dataset.uppdatera);
+      ny.innerHTML = svg('uppdatera');
+      ny.addEventListener('click', function (e) { e.stopPropagation(); k.dispatchEvent(new Event('uppdatera')); });
+      hv.querySelector('.kort-ik').replaceWith(ny);
+    }
     if (h2) {
       var info = h2.querySelector('small, .small');
       if (info) { hv.querySelector('.kort-info').appendChild(info); }
