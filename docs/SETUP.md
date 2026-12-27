@@ -54,7 +54,7 @@ Lösenordet byts mot en hash (`HUB_HASH_<namn>`) vid nästa inloggning.
 
 ## Fliken Experiment
 
-VMA, krisnyheter och solprognos fungerar utan nyckel. Trafiken behöver det här, under *Inställningar > Nycklar*:
+VMA, krisnyheter, solprognos, pollen och Polisens händelser fungerar utan nyckel. Trafiken behöver det här, under *Inställningar > Nycklar*:
 
 | Nyckel | Vad |
 | --- | --- |

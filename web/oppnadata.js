@@ -1,11 +1,11 @@
-/* Hämtningen av öppna data (Niklas 2026-12-27): Trafikverket, Krisinformation och Open-Meteo. Bara data, inget utseende, så att
+/* Hämtningen av öppna data (Niklas 2026-12-27): Trafikverket, Krisinformation, Open-Meteo, Pollenrapporten och Polisen. Bara data, inget utseende, så att
  * vilken del av hubben som helst kan använda dem: HubOppnaData.las('kris') ger { data, fel } direkt ur minnet, och
  * HubOppnaData.hamta(core, 'kris', klar) hämtar när det är dags och ropar på klar. Källorna är åtgärder i backend med samma namn
- * (Trafik.js, Kris.js, Solprognos.js). Svaren sparas lokalt (hub:oppna:<källa>) och visas direkt vid nästa besök. */
+ * (Trafik.js, Kris.js, Solprognos.js, Pollen.js, Polisen.js). Svaren sparas lokalt (hub:oppna:<källa>) och visas direkt vid nästa besök. */
 (function () {
   'use strict';
   var FORE = 'hub:oppna:', MIN = 60000;
-  var ALDER = { trafik: 5 * MIN, kris: 5 * MIN, solprognos: 60 * MIN };   // så länge backend ändå svarar ur sitt lager
+  var ALDER = { trafik: 5 * MIN, kris: 5 * MIN, solprognos: 60 * MIN, pollen: 60 * MIN, polisen: 15 * MIN };   // så länge backend ändå svarar ur sitt lager
   var minne = {};
 
   function post(kalla) {

@@ -40,7 +40,7 @@ function settingNum_(key, dflt, min, max) {
 /**
  * Gemensam HTTP-hjälp för integrationerna (Tibber, VRM, ...). Loggar aldrig headers eller token.
  *
- * - Omförsök med backoff vid 429, 5xx och nätverksfel (respekterar Retry-After, högst ~20 s totalt).
+ * - Omförsök med backoff vid 429, 5xx och nätverksfel (respekterar Retry-After, högst ~20 s totalt). opts.forsok: 1 = inga omförsök.
  * - Fel får en stabil kod per källa: auth | rate_limited | unavailable | bad_response | no_data.
  * - Varje källas senaste lyckade anrop och senaste fel sparas (sourceHealth_) för status-vyn.
  */
@@ -52,9 +52,11 @@ function fetchJson_(url, options, sourceName) {
   var opts = Object.assign({ muteHttpExceptions: true }, options || {});
   var graphql = !!opts.graphql;
   delete opts.graphql;
+  var forsok = opts.forsok || HTTP_MAX_ATTEMPTS_;
+  delete opts.forsok;
   var started = Date.now();
   var lastErr = null;
-  for (var attempt = 1; attempt <= HTTP_MAX_ATTEMPTS_; attempt++) {
+  for (var attempt = 1; attempt <= forsok; attempt++) {
     var res = null;
     try {
       res = UrlFetchApp.fetch(url, opts);
@@ -85,7 +87,7 @@ function fetchJson_(url, options, sourceName) {
       }
       lastErr = sourceError_(sourceName, code === 429 ? 'rate_limited' : 'unavailable', 'svarade ' + code);
     }
-    if (attempt === HTTP_MAX_ATTEMPTS_) break;
+    if (attempt === forsok) break;
     var wait = retryDelayMs_(res, attempt);
     if (Date.now() - started + wait > HTTP_MAX_WAIT_MS_) break;
     Utilities.sleep(wait);
@@ -2607,9 +2609,9 @@ function apiAdminSetKey_(session, params) {
   return apiAdminOverview_(session);
 }
 
-/** Nyckel, läge eller avstånd har ändrats: hämta öppna data på nytt (Trafik.js, Kris.js, Solprognos.js, Plats.js). */
+/** Nyckel, läge eller avstånd har ändrats: hämta öppna data på nytt (Trafik.js, Kris.js, Solprognos.js, Pollen.js, Plats.js). */
 function oppnaDataRensa_() {
-  var alla = PLATS_CACHE_.concat(TRAFIK_CACHE_, KRIS_CACHE_, SOLPROGNOS_CACHE_);
+  var alla = PLATS_CACHE_.concat(TRAFIK_CACHE_, KRIS_CACHE_, SOLPROGNOS_CACHE_, POLLEN_CACHE_);
   CacheService.getScriptCache().removeAll(alla.concat(alla.map(function (k) { return k + ':ok'; })));
 }
 
@@ -11615,10 +11617,12 @@ var OWNER_ACTIONS_ = Object.freeze({
   // Nyhetskortet (Nyheter.js, Niklas 2026-12-20): SVT Nyheter och Norrtelje Tidning. Bara läsning, alla inloggade.
   nyheter: function () { return nyheter_(); },
   // Fliken Experiment (Niklas 2026-12-27): öppna data, en åtgärd per källa så att korten kan flyttas var för sig.
-  // Trafik.js, Kris.js och Solprognos.js. Bara läsning, alla inloggade.
+  // Trafik.js, Kris.js, Solprognos.js, Pollen.js och Polisen.js. Bara läsning, alla inloggade.
   trafik: function () { return apiTrafik_(); },
   kris: function () { return apiKris_(); },
   solprognos: function () { return apiSolprognos_(); },
+  pollen: function () { return apiPollen_(); },
+  polisen: function () { return apiPolisen_(); },
   // Notiserna och rutan i Androidappen (Savidden.js, Niklas 2026-12-27). Bara läsning, alla inloggade. Felrapporterna följer bara med till ägaren.
   appnotis: function (params, session) { return apiAppnotis_(session); },
   // Brandlarmet i Androidappen (Brand.js, Niklas 2026-12-27): telefonen anmäler sig, eller beställer ett prov till sig själv. Alla inloggade.
@@ -11810,7 +11814,7 @@ function krisPost_(rad, lan) {
 
 // ===== Plats.js =====
 /**
- * Var hemmet ligger, för tjänster som svarar för en plats (Trafik.js, Solprognos.js). Läget står aldrig i repot och
+ * Var hemmet ligger, för tjänster som svarar för en plats (Trafik.js, Solprognos.js, Pollen.js). Läget står aldrig i repot och
  * skickas aldrig till webbsidan: det kommer ur inställningen HEM_PLATS, annars ur adressen hos Tibber.
  */
 var PLATS_CACHE_ = ['plats:hem'];
@@ -12109,4 +12113,104 @@ function trafikVaglag_(rader) {
       varning: trafikText_(r.Warning), punkter: trafikPunkter_(r.Geometry)
     };
   }).filter(function (r) { return r.punkter.length; });
+}
+
+// ===== Polisen.js =====
+/**
+ * Polisens händelser i kommunen (Niklas 2026-12-27, fliken Experiment). Bara läsning, ingen nyckel.
+ *
+ * Polisens regler: minst 10 s mellan anropen, högst 60 i timmen, appen ska ange vem den är i User-Agent, och svarar adressen 404
+ * ska den inte frågas igen. Därför inga omförsök, svaret sparas en kvart, och efter 404 frågas de inte på sex timmar.
+ *
+ * Svar: { t, kommun, dagar, handelser: [{ id, typ, text, nar, t, lank }] }, senast publicerad först. nar är Polisens egen tidsangivelse.
+ */
+var POLISEN_KOMMUN_ = 'Norrtälje';
+var POLISEN_DAGAR_ = 30;
+var POLISEN_CACHE_ = ['polisen1'];
+
+function apiPolisen_() {
+  var cache = CacheService.getScriptCache();
+  // Två enheter samtidigt: den andra väntar på den förstas svar i stället för att fråga själv
+  for (var i = 0; i < 10 && !cache.get('polisen1') && cache.get('polisen:fragad'); i++) Utilities.sleep(1000);
+  return senasteOk_('polisen1', 900, function () {
+    if (cache.get('polisen:404')) throw sourceError_('Polisen', 'unavailable', 'har flyttat eller stängt sin tjänst (404)');
+    cache.put('polisen:fragad', '1', 10);
+    var svar;
+    try {
+      svar = fetchJson_('https://polisen.se/api/events?locationname=' + encodeURIComponent(POLISEN_KOMMUN_),
+        { method: 'get', headers: { Accept: 'application/json', 'User-Agent': 'SaviddenHub/1.0' }, forsok: 1 }, 'Polisen');
+    } catch (e) {
+      if (/svarade 404/.test(e && e.message)) cache.put('polisen:404', '1', 21600);
+      throw e;
+    }
+    if (!Array.isArray(svar)) throw sourceError_('Polisen', 'bad_response', 'svarade inte med en lista');
+    var fran = Date.now() - POLISEN_DAGAR_ * 864e5;
+    return {
+      kommun: POLISEN_KOMMUN_, dagar: POLISEN_DAGAR_,
+      handelser: svar.map(polisenPost_).filter(function (p) { return p && p.t >= fran; }).sort(function (a, b) { return b.t - a.t; }).slice(0, 40)
+    };
+  });
+}
+
+/** Namnet är "23 december 17.10, Trafikolycka, personskada, Norrtälje". null när orten är en annan: hela länets händelser följer också med. */
+function polisenPost_(p) {
+  var delar = String(p && p.name || '').split(', ');
+  if (delar.length < 3 || delar[delar.length - 1].trim() !== POLISEN_KOMMUN_) return null;
+  var m = /^(\d{4}-\d\d-\d\d) (\d{1,2}):(\d\d):(\d\d) ([+-]\d\d:\d\d)$/.exec(p.datetime || '');
+  if (!m) return null;
+  return {
+    id: String(p.id), typ: String(p.type || delar[1]), text: String(p.summary || ''), nar: delar[0],
+    t: Date.parse(m[1] + 'T' + ('0' + m[2]).slice(-2) + ':' + m[3] + ':' + m[4] + m[5]),
+    lank: /^\/[^/]/.test(p.url || '') ? 'https://polisen.se' + p.url : null
+  };
+}
+
+// ===== Pollen.js =====
+/**
+ * Pollenprognosen (Niklas 2026-12-27, fliken Experiment) från Palynologiska laboratoriet, Naturhistoriska riksmuseet. Bara läsning, ingen nyckel.
+ * Villkor: källan ska anges, och prognosens text och värden får inte ändras (CC BY-ND 4.0). Texten skickas därför vidare orörd.
+ * Närmaste mätstation räknas ut här med hemmets läge (Plats.js). Läget skickas inte till källan.
+ *
+ * Svar: { t, station, text, slut (säsongen är över), dagar: [{ d, pollen: [{ namn, niva, ord }] }] }, eller { saknarPlats }.
+ * niva: 0 (inga halter) till 7 (mycket höga). ord är källans egen benämning.
+ */
+var POLLEN_API_ = 'https://api.pollenrapporten.se/v1/';
+var POLLEN_CACHE_ = ['pollen1'];
+
+function apiPollen_() {
+  return senasteOk_('pollen1', 7200, function () {
+    var hem = hemPlats_();
+    if (!hem) return { saknarPlats: true };
+    // Stationerna och namnen ändras nästan aldrig
+    var l = cached_('pollen:listor', 21600, function () {
+      return {
+        stationer: pollenHamta_('regions').filter(function (r) { return r.latitude && r.longitude; }).map(function (r) { return { id: r.id, namn: r.name, lat: Number(r.latitude), lon: Number(r.longitude) }; }),
+        sorter: pollenHamta_('pollen-types').map(function (p) { return [p.id, p.name]; }),
+        nivaer: pollenHamta_('pollen-level-definitions').map(function (n) { return [n.level, n.name]; })
+      };
+    });
+    if (!l.stationer.length) throw sourceError_('Pollenrapporten', 'no_data', 'har inga mätstationer');
+    var bort = function (s) { var x = (s.lon - hem.lon) * Math.cos(hem.lat * Math.PI / 180), y = s.lat - hem.lat; return x * x + y * y; };
+    var st = l.stationer.reduce(function (a, b) { return bort(b) < bort(a) ? b : a; });
+    var prognos = pollenHamta_('forecasts?region_id=' + encodeURIComponent(st.id) + '&current=true')
+      .sort(function (a, b) { return String(b.startDate).localeCompare(String(a.startDate)); })[0];
+    if (!prognos) return { station: st.namn, text: '', slut: true, dagar: [] };
+    var namn = {}, ord = {}, dagar = {};
+    l.sorter.forEach(function (x) { namn[x[0]] = x[1]; });
+    l.nivaer.forEach(function (x) { ord[x[0]] = x[1]; });
+    (prognos.levelSeries || []).forEach(function (x) {
+      var d = String(x.time).slice(0, 10);
+      (dagar[d] = dagar[d] || []).push({ namn: namn[x.pollenId] || 'Okänd sort', niva: x.level, ord: ord[x.level] || String(x.level) });
+    });
+    return {
+      station: st.namn, text: String(prognos.text || ''), slut: !!prognos.isEndOfSeason,
+      dagar: Object.keys(dagar).sort().map(function (d) { return { d: d, pollen: dagar[d].sort(function (a, b) { return b.niva - a.niva; }) }; })
+    };
+  });
+}
+
+function pollenHamta_(vad) {
+  var svar = fetchJson_(POLLEN_API_ + vad, { method: 'get', headers: { Accept: 'application/json' } }, 'Pollenrapporten');
+  if (!svar || !Array.isArray(svar.items)) throw sourceError_('Pollenrapporten', 'bad_response', 'svarade inte med en lista');
+  return svar.items;
 }
