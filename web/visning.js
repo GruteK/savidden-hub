@@ -3,7 +3,7 @@
  * valet hamnar i article.kort[data-vald]). Kortets egen kod bygger en modell och anropar HubVisning.rita,
  * som ritar vald visning, eller returnerar false så att kortet ritar sin vanliga (Auto) visning.
  *
- * Modell: { varde, under, cls, graf: [{v, cls, title, label}], rader: [{tagg, text, detalj, cls}],
+ * Modell: { varde, under, cls, graf: [{v, cls, title, label}], rader: [{tagg, text, detalj, cls, oppna}],
  *           delar: [{namn, v, text, cls}], matare: {andel, borde} }
  */
 (function () {
@@ -34,13 +34,21 @@
     if (m.matare.borde != null) { var p = el('div', 'eko-matare-takt'); p.style.left = Math.min(100, m.matare.borde * 100) + '%'; b.appendChild(p); }
     host.appendChild(b);
   }
+  /** Radens text. Med r.oppna blir den en knapp som gäller hela raden. */
+  function radText(r, cls) {
+    if (!r.oppna) return el('div', cls, r.text);
+    var b = el('button', (cls ? cls + ' ' : '') + 'rad-oppna', r.text);
+    b.type = 'button'; b.setAttribute('aria-haspopup', 'dialog');
+    b.addEventListener('click', r.oppna);
+    return b;
+  }
   function lista(host, rader, max) {
     var ul = el('ul', 'insikt-lista');
     rader.slice(0, max || 99).forEach(function (r) {
       var li = el('li', r.cls || '');
       li.appendChild(el('span', 'ins-tag', r.tagg || '·'));
       var d = el('div');
-      d.appendChild(el('div', null, r.text));
+      d.appendChild(radText(r));
       if (r.detalj) d.appendChild(el('div', 'ins-detalj', r.detalj));
       li.appendChild(d);
       ul.appendChild(li);
@@ -123,7 +131,7 @@
         delar.push(function (d) {
           var b = el('div', 'vx-stor ' + (r.cls || ''));
           b.appendChild(el('span', 'ins-tag', r.tagg || '·'));
-          b.appendChild(el('div', 'vx-stor-text', r.text));
+          b.appendChild(radText(r, 'vx-stor-text'));
           if (r.detalj) b.appendChild(el('div', 'ins-detalj', r.detalj));
           d.appendChild(b);
         });
@@ -134,5 +142,5 @@
     return true;
   }
 
-  window.HubVisning = { rita: rita, vald: vald, lista: lista, staplar: staplar, ring: ring };
+  window.HubVisning = { rita: rita, vald: vald, lista: lista, radText: radText, staplar: staplar, ring: ring };
 })();
