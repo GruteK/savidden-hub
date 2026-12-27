@@ -264,6 +264,12 @@ sensorType t.ex. radonShortTermAvg, temp, humidity, co2, voc, pressure, pm1, pm2
 `{ sn, period, upplosning, t: [ms…], serier: { temp|radonShortTermAvg|humidity|co2: [tal|null…] }, units, hamtad }`.
 Bara läsning, cachas 10 min–6 h per period, högst 120 anrop i timmen.
 
+## action "pollen" (2026-12-27)
+
+`{ action: "pollen", feedKey }` ger `{ t, station, text, slut, dagar: [{ d, pollen: [{ namn, niva, ord }] }] }` eller
+`{ saknarPlats: true }`. Samma svar som webbens action (Pollen.js, cache 2 h). `slut` = säsongen är över. Källan ska visas,
+och text och värden får inte ändras (CC BY-ND). Högst 120 anrop i timmen.
+
 ## include "nyheter" (2026-12-20)
 
 Rubriker från SVT Nyheter (`svt`) och Norrtelje Tidning (`nt`) via deras RSS (backend/Nyheter.js, cache 15 min).

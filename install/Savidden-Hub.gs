@@ -11531,6 +11531,7 @@ function brandFel_(text) {
  *  - "recept" kräver FEED_KEY och läser/skriver bara arket "Recept" (Recept.js). FEED_RECEPT=0 stänger av.
  *  - "kamera" kräver FEED_KEY och ger bara en tillfällig videoadress för ikryssade kameror. FEED_KAMERA=0 stänger av.
  *  - "luftHistorik" kräver FEED_KEY och läser bara Airthings-historik (Airthings.js, cachad). Bara läsning.
+ *  - "pollen" med FEED_KEY läser bara pollenprognosen (Pollen.js, cachad). Bara läsning.
  *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
  *  - "fjarrhjalp" är hjälpappens brevlåda (Fjarrhjalp.js). Uppdragen signeras i ägarens webbläsare, inte här.
  *  - "ronnyrapport" får hubben att läsa Ronnys felrapporter ur hans ark (Felrapport.js). Öppen, men tar inte emot eller lämnar ut något.
@@ -11714,6 +11715,13 @@ function doPost(e) {
       requireFeedKey_(req.feedKey, 'luft');
       feedRateLimit_('luft', 120);
       return json_({ ok: true, data: apiAirthingsHistorik_(req.params) });
+    }
+    if (action === 'pollen' && req.feedKey) {
+      // Launcherns väderprognos (Niklas 2026-12-27): samma cachade pollenprognos som fliken Experiment (Pollen.js). Bara läsning.
+      // Bara med feednyckel: webben går via OWNER_ACTIONS_.pollen nedan. Hemortens läge skickas aldrig med, bara mätstationens namn.
+      requireFeedKey_(req.feedKey);
+      feedRateLimit_('pollen', 120);
+      return json_({ ok: true, data: apiPollen_() });
     }
     if (action === 'kameraBildUpp') {
       // Plattans förhandsbilder för kamerorna (Kamerabild.js). Skriver bara data/kameror/<id>.b64.
