@@ -9698,8 +9698,9 @@ function apiMobil_(session, params) {
   // Snabbknappen (Niklas 2026-12-27): det stabila bygget går ut till våra enheter direkt, inte först på fredag (hjalpLauncher_)
   var direkt = gor === 'stabil' && params.direkt === true && Number(params.versionCode) > 0;
   if (direkt) PropertiesService.getScriptProperties().setProperty('HJALP_NU', JSON.stringify({ k: Number(params.versionCode), t: Date.now() + 86400000, d: {} }));
-  // Begäran om trådlös felsökning gäller i en timme. Launchern sover ofta, så Fjärrhjälp på samma enhet får väcka den.
-  if (gor === 'felsok' && /^[0-9a-f]{16}$/.test(params.hjalp || '')) CacheService.getScriptCache().put('hj:v:' + params.hjalp, '1', 3600);
+  // Begäran om trådlös felsökning gäller i en timme. Launchern sover ofta, så Fjärrhjälp på samma enhet får väcka den när ADB ska på.
+  // När ADB ska av stänger Fjärrhjälp den själv (från 1.17): att väcka launchern kräver ADB, så då slogs den på igen.
+  if (gor === 'felsok' && /^[0-9a-f]{16}$/.test(params.hjalp || '')) CacheService.getScriptCache().put('hj:v:' + params.hjalp, params.pa === true ? 'pa' : 'av', 3600);
   if (gor === 'las' && svar.mobil) feedStada_(svar.mobil.phones || []);
   if (gor !== 'las' && gor !== 'visning' && gor !== 'backend') logJob_('mobil', 'OK', gor + ' (' + session.user + ')');
   return { configured: true, direkt: direkt, mobil: svar.mobil || null, visning: svar.preview || null, backend: svar.backend || null, nya: parVy_(), modeller: modellVy_() };
@@ -9864,7 +9865,8 @@ function fjarrhjalp_(req) {
   if (be) ut.rapport = be;   // Ronny har rapporterat ett fel (Felrapport.js)
   ut.applista = apparHar_(id, appar);   // appen svarar med listan om den har ändrats (Ronnyappar.js)
   ut.andra = apparHarAndra_(id, appar);
-  if (cache.get('hj:v:' + id)) { ut.vack = true; cache.remove('hj:v:' + id); }   // ADB-knappen i Mobilkontroll: väck launchern (från 1.12)
+  var adb = cache.get('hj:v:' + id);   // ADB-knappen i Mobilkontroll: väck launchern (från 1.12) eller stäng av direkt (från 1.17)
+  if (adb) { ut[adb === 'av' ? 'stang' : 'vack'] = true; cache.remove('hj:v:' + id); }
   var ny = hjalpNy_(e, req, Number((req.appar || {})[HJALP_APP_]) || 0, las, nu);
   if (ny && !jobb && req.wifi && !cache.get('hj:a:' + id)) ut.ny = ny;   // aldrig medan någon hjälper till
   if (!jobb && !ut.ny && !cache.get('hj:a:' + id)) { var gk = hjalpLauncher_(id, e, req, las, nu); if (gk) ut.launcher = gk; }

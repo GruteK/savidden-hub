@@ -75,7 +75,8 @@ function fjarrhjalp_(req) {
   if (be) ut.rapport = be;   // Ronny har rapporterat ett fel (Felrapport.js)
   ut.applista = apparHar_(id, appar);   // appen svarar med listan om den har ändrats (Ronnyappar.js)
   ut.andra = apparHarAndra_(id, appar);
-  if (cache.get('hj:v:' + id)) { ut.vack = true; cache.remove('hj:v:' + id); }   // ADB-knappen i Mobilkontroll: väck launchern (från 1.12)
+  var adb = cache.get('hj:v:' + id);   // ADB-knappen i Mobilkontroll: väck launchern (från 1.12) eller stäng av direkt (från 1.17)
+  if (adb) { ut[adb === 'av' ? 'stang' : 'vack'] = true; cache.remove('hj:v:' + id); }
   var ny = hjalpNy_(e, req, Number((req.appar || {})[HJALP_APP_]) || 0, las, nu);
   if (ny && !jobb && req.wifi && !cache.get('hj:a:' + id)) ut.ny = ny;   // aldrig medan någon hjälper till
   if (!jobb && !ut.ny && !cache.get('hj:a:' + id)) { var gk = hjalpLauncher_(id, e, req, las, nu); if (gk) ut.launcher = gk; }

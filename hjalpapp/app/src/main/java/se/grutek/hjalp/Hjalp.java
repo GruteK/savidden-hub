@@ -121,11 +121,20 @@ public class Hjalp extends Service {
 
     /** Hubben visar en ring runt enheten när trådlös felsökning är på, så den får veta det direkt. */
     private final ContentObserver adbByte = new ContentObserver(h) {
-        @Override public void onChange(boolean egen) { adbSokt = 0; vack(); }
+        @Override public void onChange(boolean egen) { kollaRingen(); }
     };
 
     private volatile long adbSokt;
-    private boolean adbSyns;
+    /** Porten där enhetens ADB svarade senast (Android 17), 0 = den är av. */
+    private int adbPort;
+    private final Runnable kollaIgen = () -> { adbSokt = 0; vack(); };
+
+    /** Kollar nu och en gång till strax efter: Android behöver några sekunder för att starta eller stänga ADB. */
+    private void kollaRingen() {
+        kollaIgen.run();
+        h.removeCallbacks(kollaIgen);
+        h.postDelayed(kollaIgen, 6000);
+    }
 
     /** Är trådlös felsökning på av någon annan anledning än att appen själv arbetar? Visar eller tar bort den orange ringen. */
     private boolean kollaAdb() {
@@ -133,10 +142,16 @@ public class Hjalp extends Service {
         if (!pa && Build.VERSION.SDK_INT >= 37) {
             long nu = SystemClock.elapsedRealtime();
             // Letar på nätet högst var tredje minut, och bara när någon kan se ringen
-            if ((adbSokt == 0 || nu - adbSokt > 170000) && getSystemService(PowerManager.class).isInteractive()) { adbSokt = nu; adbSyns = Lokal.wifi(this) && adb.syns(); }
-            pa = adbSyns;
+            if ((adbSokt == 0 || nu - adbSokt > 170000) && getSystemService(PowerManager.class).isInteractive()) { adbSokt = nu; adbPort = Lokal.wifi(this) ? adb.syns() : 0; }
+            else if (adbPort > 0 && !Lokal.svarar(adbPort)) adbPort = 0;
+            pa = adbPort > 0;
         }
-        boolean visa = pa && !adb.egen();
+        // Ringen är för den som medvetet har slagit på ADB (Niklas 2026-12-27). Appens egna korta arbeten ska aldrig synas, inte heller medan Android stänger efter dem.
+        long sedan = System.currentTimeMillis() - adb.stangd;
+        boolean nyss = sedan >= 0 && sedan < 60000;
+        if (pa && nyss && sedan < 10000 && !adb.egen()) adb.stangIgen();
+        boolean visa = pa && !adb.egen() && !nyss;
+        if (pa && nyss) h.postDelayed(kollaIgen, 61000 - sedan);
         h.post(() -> Remsa.adb(this, visa));
         return visa;
     }
@@ -167,6 +182,7 @@ public class Hjalp extends Service {
         getSystemService(ConnectivityManager.class).unregisterNetworkCallback(wifiAter);
         trad.interrupt();
         remsa(false);
+        h.removeCallbacks(kollaIgen);
         h.post(() -> Remsa.adb(this, false));
         super.onDestroy();
     }
@@ -228,6 +244,7 @@ public class Hjalp extends Service {
                     vanta = 0;
                 }
                 else dagligKoll(sp);
+                if (r.optBoolean("stang")) { adb.stangAv(hjalpSenast > 0); kollaRingen(); }   // Stäng av i Mobilkontroll
                 if (r.optBoolean("vack")) vackLaunchern();
                 // Hubben har en äldre lista över apparna än den som gäller
                 if (vanta > 0 && r.has("applista") && (apparTid == 0 || SystemClock.elapsedRealtime() - apparTid > APPAR_GLEST)) {
@@ -370,12 +387,17 @@ public class Hjalp extends Service {
     /** OnePlus kan ta tillbaka undantaget från batterisparandet, t.ex. efter en systemuppdatering. Därför ges det igen varje dygn. */
     private static final String BATTERI = "(dumpsys deviceidle whitelist +se.grutek.hjalp; cmd appops set se.grutek.hjalp RUN_ANY_IN_BACKGROUND allow) >/dev/null 2>&1; ";
 
+    /** Appens egna kontroller väntar tills skärmen är släckt, högst ett halvt dygn: Android visar en notis medan ADB är ansluten. */
+    private boolean dags(long sedan, long glest) {
+        return sedan >= glest && (sedan >= glest + DYGN / 2 || !getSystemService(PowerManager.class).isInteractive());
+    }
+
     /** En gång per dygn: fungerar ADB fortfarande? Då syns ett fel i hubben innan hjälpen behövs. */
     private void dagligKoll(SharedPreferences sp) {
         long nu = System.currentTimeMillis();
         // Precis efter godkännandet startar ADB om, och då kan provet misslyckas fast allt är rätt: prova igen tills det går.
         boolean igen = !sp.getString("adbFel", "").isEmpty() && nu - sp.getLong("adbGodkand", 0) < 15 * 60000;
-        if (!Lokal.behorig(this) || !igen && nu - sp.getLong("adbProvad", 0) < DYGN) return;
+        if (!Lokal.behorig(this) || !igen && !dags(nu - sp.getLong("adbProvad", 0), DYGN)) return;
         sp.edit().putLong("adbProvad", nu).apply();
         String fel = "";
         try { if (adb.kor(BATTERI + "echo hej", 2000, 15000).kod != 0) fel = "ADB svarar fel"; } catch (Exception e) { fel = String.valueOf(e.getMessage()); }
@@ -385,13 +407,14 @@ public class Hjalp extends Service {
 
     /**
      * ADB-knappen i Mobilkontroll går via launchern, och den får inte fråga hubben medan enheten sover. Här körs dess egen fråga nu.
-     * Felsökningen lämnas på bara om launchern har ställt sitt larm för avstängning, annars stängs den av som vanligt.
+     * Felsökningen lämnas på bara om launchern har ställt sitt larm för avstängning, annars stängs den av som vanligt. Bara väntande larm räknas: de
+     * har raden "tag=" för sig, medan avbrutna larm och statistiken nämner samma namn långt efteråt (Jessis telefon 2026-12-27).
      */
     private void vackLaunchern() {
         if (!Lokal.behorig(this) || !Lokal.wifi(this)) return;
         try {
             String svar = new String(adb.kor("cmd deviceidle tempwhitelist -u 0 -d 120000 se.grutek.launcher >/dev/null 2>&1; cmd jobscheduler run -f -u 0 se.grutek.launcher 4712 >/dev/null 2>&1; "
-                    + "for i in 1 2 3 4 5 6 7 8; do sleep 3; dumpsys alarm | grep -q se.grutek.launcher.FELSOKNING_AV && { sleep 3; echo tagen; break; }; done", 500, 60000).ut);
+                    + "for i in 1 2 3 4 5 6 7 8; do sleep 3; dumpsys alarm | grep -q '^ *tag=[*]walarm[*]:se.grutek.launcher.FELSOKNING_AV' && { sleep 3; echo tagen; break; }; done", 500, 60000).ut);
             if (svar.contains("tagen")) { adb.lamnaPa(); return; }
         } catch (Exception e) { Log.w(LOGG, "Launchern: " + e); }   // stänger launchern av felsökningen bryts förbindelsen här
         if (hjalpSenast == 0) adb.stang();
@@ -400,7 +423,7 @@ public class Hjalp extends Service {
     /** Apparna i enhetens andra konton, där en skadlig app också kan hamna. Det kräver ADB, så det görs var sjätte timme, och en gång per dygn om enheten bara har ett konto. */
     private JSONArray andraKonton(SharedPreferences sp, JSONObject har) {
         long nu = System.currentTimeMillis(), glest = sp.getBoolean("andraFinns", false) ? DYGN / 4 : DYGN;
-        if (!Lokal.behorig(this) || !Lokal.wifi(this) || Math.abs(nu - sp.getLong("andraTid", 0)) < glest) return null;
+        if (!Lokal.behorig(this) || !Lokal.wifi(this) || !dags(Math.abs(nu - sp.getLong("andraTid", 0)), glest)) return null;
         JSONArray ut = new JSONArray();
         try {
             JSONArray l = Appar.andra(adb);

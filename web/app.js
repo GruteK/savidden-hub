@@ -879,6 +879,13 @@
       card('Senaste APK', b.latestRelease && b.latestRelease.apk ? b.latestRelease.apk : '–',
         b.synced ? (b.synced.already ? 'finns i Drive' : 'kopierad till Drive nu') : b.syncError ? 'Drive: ' + b.syncError : null)
     ]);
+    // Fjärrhjälp byggs för sig och ligger bredvid webbappen, så numret läses därifrån (Niklas 2026-12-27)
+    fetch('hjalp/version.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
+      var plats = $('launcher-cards'), rad = v && v.kod && card('Senaste Fjärrhjälp', 'Fjärrhjälp 1.' + v.kod, 'enheterna hämtar den själva');
+      if (!rad) return;
+      rad.id = 'launcher-hjalp';
+      if ($('launcher-hjalp')) plats.replaceChild(rad, $('launcher-hjalp')); else plats.appendChild(rad);
+    }).catch(function () {});
     btn.disabled = !!busy || !b.ahead;
     $('launcher-note').textContent = busy ? 'Bygget tar några minuter. APK:n läggs i Drive-mappen när det är klart, sedan hittar telefonen den själv.'
       : !b.ahead ? 'Inget nytt att bygga.' : '';
