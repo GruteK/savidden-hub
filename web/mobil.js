@@ -221,9 +221,10 @@
     return grupp('Trådlös felsökning', [nod('div', 'mk-sida', [C.el('span', vantar ? 'mk-vantar small' : 'muted small', text), k])], 'hel');
   }
   /* Fjärrhjälp är en egen app med eget id. Den hör till enheten med samma modell. Finns två av samma modell gissas inget. */
-  function hjalpEnhet(p) {
-    if (!HJ) return null;
-    var m = String(p.model || '').trim().toLowerCase(), lika = m ? HJ.filter(function (e) { return e.modell.trim().toLowerCase() === m; }) : [];
+  function hjalpEnhet(p, lista) {
+    lista = lista || HJ;
+    if (!lista) return null;
+    var m = String(p.model || '').trim().toLowerCase(), lika = m ? lista.filter(function (e) { return e.modell.trim().toLowerCase() === m; }) : [];
     var vara = lika.filter(function (e) { return e.status === 'godkand' && e.grupp !== 'ronny'; });
     if (vara.length) lika = vara;
     return lika.length > 1 ? 'flera' : lika[0] || null;
@@ -260,8 +261,8 @@
     return C.el('span', l[1] + ' small', 'Fjärrhjälp: ' + l[0].toLowerCase());
   }
   /* Ringen runt enhetens ruta: röd när någon styr den, orange när ADB är på. Launchern och Fjärrhjälp vet var för sig om ADB är på. */
-  function ring(p) {
-    var e = hjalpEnhet(p), r = e && e !== 'flera' ? window.HubHjalp.ring(e) : null;
+  function ring(p, lista) {
+    var e = hjalpEnhet(p, lista), r = e && e !== 'flera' ? window.HubHjalp.ring(e) : null;
     return r || (/^(pa|stoppas)$/.test(felsokLage(p)) ? ['adb', 'ADB är på'] : null);
   }
   function hjalpGrupp(p) {
@@ -667,7 +668,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=138';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=139';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
@@ -753,16 +754,135 @@
     }, 20000);
   }
 
+  /* ---------- Kortet Uppkopplade enheter på Översikt (Niklas 2026-12-27) ---------- */
+  /* Egen kopia av listorna, så att Mobilkontroll aldrig ritas om eller får gamla svar härifrån. Sparas lokalt utan platser och
+     nycklar, så att kortet syns direkt. Launcherns lista är långsam och hämtas högst var tionde minut, Fjärrhjälps varannan. */
+  var KORT_NYCKEL = 'hub:enheter', K = null, kortTimer = null, kortVy = '', kortAgare = false, kortHamtar = false, kortForsok = 0, kortFel = '', onskad = '';
+  try { K = JSON.parse(localStorage.getItem(KORT_NYCKEL) || 'null'); } catch (e) { K = null; }
+  K = K || {};
+  function hamtaListan(klart) {
+    if (listan) return;
+    fetch('enheter/modeller.json?v=1').then(function (r) { return r.ok ? r.json() : {}; }).then(function (m) { MODELLER = m; }).catch(function () {}).then(function () { listan = true; klart(); });
+  }
+  function plocka(o, falt) { var ut = {}; falt.forEach(function (f) { if (o[f] !== undefined) ut[f] = o[f]; }); return ut; }
+  /* En rad per apparat: Fjärrhjälp hör av sig oftast, launchern vet namnet. Ett extra konto på samma platta är ingen egen apparat. */
+  function kortRader() {
+    var tel = K.tel || [], hj = K.hj || [], tagna = {};
+    function lika(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); }
+    function radAv(namnet, p, e, r, oppna) {
+      var l = e && e.lage, h = e && (l ? l.tid : e.sedd) || 0, t = p && p.seen ? new Date(p.seen).getTime() || 0 : 0;
+      var senast = Math.max(h, t), alder = Date.now() - senast, ur = l && h >= t && l.batteri >= 0;
+      // Fjärrhjälp säger själv när den frågar igen (upp till en kvart i vila), launchern har ingen sådan tid
+      var uppe = alder < Math.max(15 * 60000, l ? (l.nasta || 180) * 1000 + 180000 : 0);
+      var brist = e && !e.av && window.HubHjalp.brist(e);
+      return {
+        namn: namnet, bildAv: p || { model: e.modell, name: namnet }, uppe: uppe, tyst: alder > 864e5, senast: senast,
+        batteri: ur ? l.batteri : p ? p.battery : null, laddar: ur ? l.laddar : !!(p && p.charging), ring: r,
+        obs: p && p.franko ? 'Kopplas från' : brist ? 'Fjärrhjälp behöver ses över' : '', oppna: oppna
+      };
+    }
+    var rader = tel.filter(function (p) {
+      return !p.sekundar || !tel.some(function (q) { return !q.sekundar && lika(q.model, p.model); });
+    }).map(function (p) {
+      var e = hjalpEnhet(p, hj);
+      if (e === 'flera' || e && e.status !== 'godkand') e = null;
+      if (e) tagna[e.id] = true;
+      return radAv(p.name, p, e, ring(p, hj), function () { onskad = p.id; location.hash = 'launcher'; });
+    });
+    // Ronnys platta har ingen GK Launcher och finns bara i Fjärrhjälp
+    hj.forEach(function (e) {
+      if (e.status !== 'godkand' || tagna[e.id] || e.grupp !== 'ronny' && tel.some(function (p) { return lika(p.model, e.modell); })) return;
+      rader.push(radAv(e.namn || modell({ model: e.modell }), null, e, window.HubHjalp.ring(e), function () { window.HubHjalp.visa(e); }));
+    });
+    return rader;
+  }
+  function kortStatus(r) { return r.uppe ? 'Uppkopplad' : r.senast ? 'Hördes av ' + sedan(r.senast) : 'Har inte hört av sig'; }
+  function ritaKort() {
+    var h = document.querySelector('[data-view="now"] .kort[data-id="enheter"] .ovs');
+    if (!h || !C) return;
+    var kort = h.closest('.kort'), rader = kortAgare ? kortRader() : [];
+    var text = !kortAgare ? 'Bara ägaren ser enheterna.' : rader.length ? '' : kortFel || (K.telTid || K.hjTid ? 'Ingen enhet är kopplad än.' : 'Hämtar enheterna …');
+    var liten = kort.dataset.storlek === 'liten', vald = window.HubVisning.vald(h);
+    var marke = JSON.stringify([text, kortFel, liten, vald, rader.map(function (r) { return [r.namn, modell(r.bildAv), kortStatus(r), r.tyst, r.batteri, r.laddar, r.ring, r.obs]; })]);
+    if (h.dataset.marke === marke && h.firstChild) return;   // inget nytt: låt fokus och animationer vara
+    h.dataset.marke = marke;
+    if (text) { if (window.HubDiagram) window.HubDiagram.stoppaVaxla(h); h.replaceChildren(C.el('p', 'muted', text)); return; }
+    var uppe = rader.filter(function (r) { return r.uppe; }).length;
+    var under = 'av ' + rader.length + (rader.length === 1 ? ' enhet uppkopplad' : ' enheter uppkopplade');
+    function batt(r) { return r.batteri == null ? '' : 'Batteri ' + r.batteri + ' %' + (r.laddar ? ', laddar' : ''); }
+    var m = { varde: String(uppe), under: under, rader: rader.map(function (r) {
+      return { cls: r.ring || r.obs || r.tyst ? 'ins-varning' : r.uppe ? 'ins-bra' : '', tagg: r.uppe ? 'Uppe' : 'Vilar', text: r.namn,
+        detalj: [r.uppe ? '' : kortStatus(r), r.ring && r.ring[1], r.obs, batt(r)].filter(Boolean).join(' · ') };
+    }) };
+    if (window.HubVisning.rita(h, liten ? { varde: m.varde, under: under, rader: m.rader } : m, liten && vald !== 'växlande' ? 'nyckeltal' : vald)) return;
+    h.replaceChildren(nod('div', 'mk-ov', rader.map(function (r) {
+      var b = nod('button', 'mk-ov-rad' + (r.ring ? ' ring-' + r.ring[0] : ''), [
+        bild(r.bildAv),
+        nod('span', 'mk-ov-vem', [
+          C.el('strong', null, r.namn),
+          nod('span', 'mk-ov-lage small ' + (r.uppe ? 'good' : r.tyst ? 'warn' : 'muted'), [C.el('i', 'mk-ov-prick'), kortStatus(r)]),
+          r.ring ? C.el('span', 'small mk-ringtext ' + r.ring[0], r.ring[1]) : null,
+          r.obs ? C.el('span', 'small warn', r.obs) : null
+        ]),
+        r.batteri == null ? null : nod('span', 'mk-ov-batt mk-varde', [batteri({ battery: r.batteri }), r.laddar ? C.el('span', 'good small', 'laddar') : null])
+      ]);
+      b.type = 'button'; b.title = 'Öppna ' + r.namn;
+      b.addEventListener('click', r.oppna);
+      return b;
+    })), C.el('div', 'muted small', uppe + ' ' + under + (kortFel ? '. ' + kortFel : '')));
+  }
+  function hamtaKort() {
+    var nu = Date.now(), tel = nu - (K.telTid || 0) > 10 * 60000, hj = nu - (K.hjTid || 0) > 2 * 60000;
+    if (kortHamtar || !tel && !hj || nu - kortForsok < 60000) return;
+    kortHamtar = true; kortForsok = nu;
+    var lopp = K, fel = '';   // efter en utloggning är K en annan, då kastas svaret
+    function klart(fn) { return function (s) { if (K === lopp) { fn(s); ritaKort(); } }; }
+    function miss(e) { fel = 'Gick inte att hämta: ' + e.message; }
+    Promise.all([
+      hj && C.api('hjalpAgare', { gor: 'las' }).then(klart(function (s) {
+        K.hjTid = Date.now();
+        K.hj = (s.enheter || []).map(function (e) { return plocka(e, ['id', 'namn', 'grupp', 'modell', 'status', 'av', 'sedd', 'lage', 'styr']); });
+      })).catch(miss),
+      tel && C.api('mobil', { gor: 'las' }).then(klart(function (s) {
+        K.telTid = Date.now();
+        if (s.modeller) K.namn = s.modeller;
+        K.tel = (s.mobil && s.mobil.phones || []).map(function (p) { return plocka(p, ['id', 'name', 'model', 'seen', 'battery', 'charging', 'sekundar', 'felsok', 'franko']); });
+        Object.assign(NAMN, K.namn);
+      })).catch(miss)
+    ]).then(function () {
+      kortHamtar = false;
+      if (K !== lopp) return;
+      kortFel = fel;
+      try { localStorage.setItem(KORT_NYCKEL, JSON.stringify(K)); } catch (e) { /* fullt */ }
+      ritaKort();
+      if (kortVy === 'now' && window.HubKort) window.HubKort.layout('now');   // höjden följer antalet rader
+    });
+  }
+
   window.HubMobil = {
+    kort: function (core, vy, agare) {
+      C = core; kortVy = vy; kortAgare = agare;
+      if (vy !== 'now') return;
+      if (agare) {
+        NAMN = Object.assign({}, K.namn, NAMN);
+        hamtaListan(ritaKort); hamtaKort();
+        if (!kortTimer) kortTimer = setInterval(function () { if (!document.hidden && kortVy === 'now' && kortAgare) { hamtaKort(); ritaKort(); } }, 60000);
+      }
+      ritaKort();
+    },
+    /* Vid utloggning: inget om enheterna får ligga kvar till nästa inloggning. */
+    glom: function () { K = {}; localStorage.removeItem(KORT_NYCKEL); kortAgare = false; kortForsok = 0; kortFel = ''; onskad = ''; ritaKort(); },
     load: function (core) {
       C = core; synlig = true; fel(''); not('Hämtar…');
       if (!$('mk-backend').firstChild) ritaBackend(null);
-      if (!listan) fetch('enheter/modeller.json?v=1').then(function (r) { return r.ok ? r.json() : {}; }).then(function (m) { MODELLER = m; }).catch(function () {}).then(function () { listan = true; if (D) rita(); });
+      hamtaListan(function () { if (D) rita(); });
       hamtaHjalp();
       fetch('hjalp/version.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) { HJVER = v; if (D && !upptagen && !fraga) ritaEnheter(); }).catch(function () {});
       C.api('mobil', { gor: 'las' }).then(function (s) {
         if (s.configured === false) { not('Inte inställt: LAUNCHER_ADMIN_URL och LAUNCHER_BUILD_KEY saknas i hubben.'); return; }
         ta(s); not(''); rita();
+        if (onskad && synlig && enhet(onskad)) oppnaRuta(onskad);
+        onskad = '';
       }).catch(function (e) { not(e.message); }).then(kollaNya);
     },
     /* Till Fjärrhjälp: vilket bygge enheten ska ha enligt sin kanal och spärr. Ägarens konto bestämmer, appen är gemensam för alla konton. */
