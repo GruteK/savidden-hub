@@ -49,7 +49,10 @@
       "P=$(nummer); am force-stop --user $U $A; sleep 1; [ -n \"$P\" ] && [ \"$(nummer)\" = \"$P\" ] && { echo '" + namn + " gick inte att stänga.'; F=1; }",
       "H=$(cmd package resolve-activity --user $U --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -1)",
       "case \"$H\" in $A/*) am start -W -a android.intent.action.MAIN -c android.intent.category.HOME;; *) am start -W -n \"$(cmd package resolve-activity --user $U --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER $A | tail -1)\";; esac >/dev/null 2>&1",
-      "sleep 2; if [ -n \"$(nummer)\" ] && dumpsys activity activities 2>/dev/null | grep -E 'ResumedActivity' | grep -q \" $A/\"; then echo '" + namn + " är igång och syns på skärmen.'; else echo '" + namn + " syns inte på skärmen. Tryck på Visa skärmen och titta.'; F=1; fi"
+      // Låsskärmen kan ligga över fast appen är främst (sett på plattan 2026-12-27). Utan PIN-kod går den att ta bort härifrån.
+      "akt() { dumpsys activity activities 2>/dev/null; }; last() { D=$(akt); echo \"$D\" | grep -q 'KeyguardShowing=true' && ! echo \"$D\" | grep -q 'Occluded=true'; }",
+      "sleep 2; last && { input keyevent 224; wm dismiss-keyguard; sleep 2; }",
+      "if [ -z \"$(nummer)\" ] || ! akt | grep 'ResumedActivity' | grep -q \" $A/\"; then echo '" + namn + " syns inte på skärmen. Tryck på Visa skärmen och titta.'; F=1; elif last; then echo '" + namn + " är igång, men låsskärmen ligger över.'; F=1; else echo '" + namn + " är igång och syns på skärmen.'; fi"
     ].join('\n');
   }
   /* Gör som vanligt (Niklas 2026-12-26): väcker skärmen, höjer ljudet till minst 60 %, ställer ljusstyrkan, startar om appen och går till
