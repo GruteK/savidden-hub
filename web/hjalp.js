@@ -408,11 +408,22 @@
   function olastTill() { return new Date(oppenTill).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }); }
   function lasKnapp() { return knapp('Lås', null, function () { las(); not('Låst.'); rita(); }); }
   function lasRad() { return privat ? nod('div', 'adm-knappar hj-las', [C.el('span', 'muted small', 'Olåst till ' + olastTill()), lasKnapp()]) : null; }
+  /* PIN-koden till inställningarna på Ronnys platta, samma som på familjens sida (Niklas 2026-12-27). Finns bara i minnet medan fliken är framme. */
+  var PIN = null;
+  function pinkod(e) {
+    if (e.grupp !== 'ronny') return null;
+    if (!PIN || PIN.id !== e.id || Date.now() - PIN.tid > (PIN.fel ? 60000 : 600000)) {
+      var ny = PIN = { id: e.id, tid: Date.now(), pin: PIN && PIN.id === e.id ? PIN.pin : '', test: PIN && PIN.test };
+      C.api('hjalpAgare', { gor: 'pin', id: e.id }).then(function (s) { ny.pin = s.pin; ny.test = s.test; }, function () { ny.pin = ''; ny.fel = true; })
+        .then(function () { if (PIN === ny && synlig && !upptagen) rita(); });
+    }
+    return { varde: PIN.pin || (PIN.fel ? '–' : '…'), under: PIN.fel ? 'svarar inte' : PIN.pin && PIN.test ? 'testplattans' : '' };
+  }
   function ritaEnhet(e) {
     // Enheten ombeds fråga oftare först när det går att hjälpa
     if (privat && !e.av && vackt !== e.id) { vackt = e.id; C.api('hjalpAgare', { gor: 'oppna', id: e.id }).catch(function () { vackt = ''; }); }
     hamtaVersioner();
-    var b = brist(e), info = window.HubMobil.enhetsinfo(C, e, D.enheter, egen, privat && olastTill());
+    var b = brist(e), info = window.HubMobil.enhetsinfo(C, e, D.enheter, egen, privat && olastTill(), pinkod(e));
     // Syns här vilken avdelning man än har framme, så länge hjälpen pågår (Niklas 2026-12-27)
     if (privat) info.push(nod('div', 'hj-knappar', [!e.av && e.styr === 'hjalp' ? avslutaKnapp(e) : null, lasKnapp()]));
     var delar = [nod('div', 'hj-info', nod('div', null, info)), ritaForlopp(e, 'slut'), b ? C.el('p', 'warn small', b) : null];
@@ -915,7 +926,7 @@
       C.api('hjalpAgare', { gor: 'kopior' }).then(function (s) { ta(s); if (!upptagen) rita(); }).catch(function () {});
     },
     /* Lämnar man fliken avbryts väntan och skärmbilden glöms. Nyckeln är öppen tills tiden går ut, man låser eller loggar ut. */
-    stang: function () { synlig = false; $('hj-val').hidden = true; clearTimeout(timer); korning++; upptagen = false; jobb = null; bild = null; svar = ''; vackt = ''; rapport = null; rapportBort = ''; },
+    stang: function () { synlig = false; PIN = null; $('hj-val').hidden = true; clearTimeout(timer); korning++; upptagen = false; jobb = null; bild = null; svar = ''; vackt = ''; rapport = null; rapportBort = ''; },
     las: las
   };
 })();

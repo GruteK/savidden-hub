@@ -1272,7 +1272,7 @@
     },
     /* Till Vald enhet i Fjärrhjälp: samma uppgifter som Uppkopplade enheter visar (Niklas 2026-12-27), men med Fjärrhjälps egna färska lista
        och senaste version. Launcherns del kommer med svaret i uppdatering ovan, så inget extra hämtas. */
-    enhetsinfo: function (core, e, lista, version, olast) {
+    enhetsinfo: function (core, e, lista, version, olast, pin) {
       C = core; HJVER = version || HJVER;
       NAMN = Object.assign({}, K.namn, NAMN);
       var namnet = e.namn || modell({ model: e.modell }), r = kortRader(lista).filter(function (x) { return x.e && x.e.id === e.id; })[0] || radAv(namnet, null, e, window.HubHjalp.ring(e));
@@ -1280,6 +1280,7 @@
       r.obs = r.p && r.p.franko ? 'Kopplas från' : '';   // vad som är fel står i klartext under
       r.mer = [r.uppe ? 'hördes av ' + sedan(r.senast) : '', e.lage ? e.lage.wifi ? 'wifi' : 'inget wifi, bara mobilnät' : ''].filter(Boolean).join(' · ');
       var delar = enhetsdelar(r, true);
+      if (pin) delar[1].appendChild(fakta('PIN-kod', pin.varde, pin.under && C.el('span', 'warn small', pin.under)));
       if (olast) delar[1].appendChild(fakta('Olåst till', olast));
       return delar;
     },
