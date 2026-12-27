@@ -62,3 +62,7 @@ html[data-tema="grafit"] .stapel-rad { --meny: #26272a; } /* mörkare än korten
 .kp-ordning button:hover:not(:disabled) { color: var(--stark); background: rgb(var(--ink) / .07); } .kp-ordning button:disabled { opacity: .3; cursor: default; }
 .kp-ordning button svg { width: 15px; height: 15px; } .kp-ordning .upp svg { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .stapel, .stapel-namn { transition: none; } }
+
+/* Små steg för bredd och höjd i kugghjulet. Här och inte i styles.css, eftersom GK Admin bara laddar den här filen */
+.kp-stegar { display: inline-flex; align-items: center; } .kp-stegar span { min-width: 40px; }
+.kp-val button:disabled { opacity: .35; pointer-events: none; }
