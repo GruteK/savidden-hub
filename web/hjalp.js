@@ -1089,8 +1089,12 @@
     C.fill('hj-kopior', [del('Ronnys data', delar)]);
   }
 
+  /* Det som syns utan att något görs: svaren från hubben, och minuten eftersom tiderna står som "3 min sedan". */
+  var ritat = '';
+  function lage() { return JSON.stringify([Math.floor(Date.now() / 60000), D, RAPPORTER, APPAR, KOPIOR]); }
   function rita() {
     if (!D) return;
+    ritat = lage();
     $('hj-rapporter').hidden = grupp !== 'ronny';   // bara Ronnys
     $('hj-kopior').closest('.kort').toggleAttribute('data-dold', grupp !== 'ronny');
     if (!borjat) {   // öppna på en grupp som har en enhet
@@ -1128,7 +1132,7 @@
     timer = setTimeout(function () {
       var i = document.activeElement, skriver = i.matches('.kort[data-hem="fjarrhjalp"] input:not([type=checkbox])') || Array.from(document.querySelectorAll('.kort[data-hem="fjarrhjalp"] input[type=password]')).some(function (x) { return x.value; });
       if (document.hidden || upptagen || skriver || bild || svar || fraga || rapport) { kolla(); return; }
-      C.api('hjalpAgare', { gor: 'las' }).then(function (s) { ta(s); return kollaRapporter(); }).then(function () { if (!upptagen) rita(); }).catch(function () {}).then(kolla);
+      C.api('hjalpAgare', { gor: 'las' }).then(function (s) { ta(s); return kollaRapporter(); }).then(function () { if (!upptagen && lage() !== ritat) rita(); }).catch(function () {}).then(kolla);
     }, 20000);
   }
 
@@ -1156,8 +1160,8 @@
       C = core; synlig = true; launchern = {};
       window.HubMobil.hamtaListan(function () { if (synlig && !upptagen) rita(); });   // modellernas namn
       C.api('hjalpAgare', { gor: 'las' }).then(function (s) { ta(s); return minns(); }).then(rita).catch(function (e) { not(e.message, true); }).then(kolla);
-      C.api('hjalpAgare', { gor: 'rapporter', hamta: true }).then(function (s) { ta(s); if (!upptagen) rita(); }).catch(function () {});
-      C.api('hjalpAgare', { gor: 'kopior' }).then(function (s) { ta(s); if (!upptagen) rita(); }).catch(function () {});
+      C.api('hjalpAgare', { gor: 'rapporter', hamta: true }).then(function (s) { ta(s); if (D && !upptagen) ritaRapporter(); }).catch(function () {});
+      C.api('hjalpAgare', { gor: 'kopior' }).then(function (s) { ta(s); if (D && !upptagen) ritaKopior(); }).catch(function () {});
     },
     /* Lämnar man fliken avbryts väntan och skärmbilden glöms. Nyckeln är öppen tills tiden går ut, man låser eller loggar ut. */
     stang: function () { synlig = false; stangPop(); PIN = null; $('hj-val').hidden = true; clearTimeout(timer); korning++; upptagen = false; jobb = null; bild = null; svar = ''; vackt = ''; rapport = null; rapportBort = ''; },

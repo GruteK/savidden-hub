@@ -24,8 +24,12 @@ var FB_REGLER_ = { rules: { '.read': false, '.write': false, fh: { $id: {
  * Används bara när kontrollen av nycklarna och reglerna har gått bra. Enheten behöver Fjärrhjälp 1.22. */
 var FB_APP_FRAN_ = 22;
 
-function fbVag_() { return { val: prop_('HJALP_VAG') === 'apps' ? 'apps' : 'firebase', redo: / ok$/.test(prop_('FIREBASE_KOLL')) }; }
-function fbPa_() { var v = fbVag_(); return v.redo && v.val === 'firebase'; }
+/** alla: egenskaperna när de redan är lästa (hjalpLasAlla_), annars läses de en i taget. */
+function fbVag_(alla) {
+  var las = function (k) { return alla ? alla[k] || '' : prop_(k); };
+  return { val: las('HJALP_VAG') === 'apps' ? 'apps' : 'firebase', redo: / ok$/.test(las('FIREBASE_KOLL')) };
+}
+function fbPa_(alla) { var v = fbVag_(alla); return v.redo && v.val === 'firebase'; }
 
 /** Det webbläsaren eller enheten behöver för att komma åt sin del av databasen. */
 function fbTill_(uid, claims, timmar) {
@@ -34,8 +38,8 @@ function fbTill_(uid, claims, timmar) {
 }
 
 /** Delen av svaret till appen som gäller Firebase. req.fb: 0 = behöver en inloggning, 1 = har en, 2 = lyssnar. aktiv = någon hjälper till. */
-function fbEnhet_(id, e, req, ut, aktiv) {
-  if (Number((req.appar || {})[FB_HJALP_]) < FB_APP_FRAN_ || !fbPa_()) return;
+function fbEnhet_(id, e, req, ut, aktiv, alla) {
+  if (Number((req.appar || {})[FB_HJALP_]) < FB_APP_FRAN_ || !fbPa_(alla)) return;
   try {
     if (aktiv && req.wifi) {
       ut.snabb = true;
@@ -43,14 +47,14 @@ function fbEnhet_(id, e, req, ut, aktiv) {
       if (req.fb === 2 && ut.nasta === 4) ut.nasta = 15;   // uppdragen kommer direkt, frågan hit är bara reserven
     }
     // Adressen för väckningen. Enheten hämtar den när värdena är nya, och skickar den när den ändrats.
-    var push = fbPush_(), f = String(req.push || '');
+    var push = fbPush_(alla), f = String(req.push || '');
     if (push && req.pushK !== push.k) ut.push = push;
     if (/^[\w:.-]{60,400}$/.test(f) && e.f !== f) hjalpAndra_('HJALP_ENHETER', {}, function (alla) { if (alla[id]) alla[id].f = f; });
   } catch (x) { console.error('Firebase: ' + x.message); }   // reserven fungerar ändå
 }
 
-function fbPush_() {
-  var g = JSON.parse(prop_('FIREBASE_APP') || 'null');
+function fbPush_(alla) {
+  var g = JSON.parse((alla ? alla.FIREBASE_APP : prop_('FIREBASE_APP')) || 'null');
   var c = g && g.client.filter(function (k) { return k.client_info.android_client_info.package_name === FB_HJALP_; })[0];
   if (!c) return null;
   var p = { projekt: g.project_info.project_id, avsandare: g.project_info.project_number, app: c.client_info.mobilesdk_app_id, nyckel: c.api_key[0].current_key };

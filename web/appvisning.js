@@ -48,7 +48,13 @@
   document.getElementById('av-borja').addEventListener('click', function () { localStorage.removeItem('hub:appvy'); ladda(); });
   ram.addEventListener('appvy', function (e) { not.textContent = e.detail; });
 
-  new IntersectionObserver(function (l) { if (l[l.length - 1].isIntersecting && !ram.hasAttribute('src')) { passa(); ladda(); } }).observe(telefon);
+  // Appen i ramen laddas när fliken har ritats klart, annars känns bytet till fliken segt
+  var vila = window.requestIdleCallback || function (f) { setTimeout(f, 300); };
+  new IntersectionObserver(function (l) {
+    if (!l[l.length - 1].isIntersecting || ram.hasAttribute('src')) return;
+    passa();
+    vila(function () { if (telefon.offsetParent && !ram.hasAttribute('src')) ladda(); }, { timeout: 1500 });
+  }).observe(telefon);
   var vakt = new ResizeObserver(function () {
     var dold = !telefon.parentNode.clientWidth;
     clearTimeout(tom);

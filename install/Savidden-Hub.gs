@@ -1526,6 +1526,13 @@ function clampInt_(v, min, max, dflt) {
 
 /** Översiktens insiktskort: Ronnys dag (Ronny.js, bara ägaren) och månadens budget (Ekonomi.js). Delarna felar var för sig. */
 function apiOversikt_(session) {
+  // Allt som brukar ligga i cachen hämtas i ett anrop
+  var idag = Utilities.formatDate(new Date(), 'Europe/Stockholm', 'yyyy-MM-dd'), fore = elManadFore_(idag.slice(0, 7));
+  return medForhamtat_(['feed:ronny', 'oversikt:ronnyFamilj2', 'feed:budget3', EL_RAKNINGAR_NYCKEL_, feedFjolNyckel_(idag)]
+    .concat(partNycklar_(['daily/' + idag.slice(0, 7), 'daily/' + fore])), function () { return oversiktSvar_(session); });
+}
+
+function oversiktSvar_(session) {
   var out = { t: Date.now(), ronny: null, familj: null, budget: null, el: null, fel: {} };
   if (session.user === hubOwner_()) {
     try { out.ronny = feedRonny_(); } catch (e) { out.fel.ronny = 'Ronnys hub svarar inte'; }
@@ -10446,7 +10453,9 @@ function hjalpAndra_(nyckel, dflt, fn) {
 /** Flera av fjärrhjälpens värden i ett enda anrop till Script Properties. */
 function hjalpLasAlla_() {
   var alla = PropertiesService.getScriptProperties().getProperties();
-  return function (nyckel, dflt) { try { return JSON.parse(alla[nyckel] || '') || dflt; } catch (e) { return dflt; } };
+  var las = function (nyckel, dflt) { try { return JSON.parse(alla[nyckel] || '') || dflt; } catch (e) { return dflt; } };
+  las.alla = alla;   // texterna, till fbVag_ och fbPush_
+  return las;
 }
 function hjalpText_(v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').slice(0, n); }
 
@@ -10506,7 +10515,7 @@ function hjalpSvara_(req, id, e, cache, nu) {
   if (req.andra && !e.av) apparTaAndra_(id, req.andra);   // från 1.10
   var las = hjalpLasAlla_(), ut = { status: 'godkand', publik: las('HJALP_NYCKEL', {}).publik || '', nasta: nasta };   // efter det som sparats ovan
   if (e.av) return ut;   // avstängd i hubben: inga uppdrag, och enheten frågar bara en gång i kvarten
-  fbEnhet_(id, e, req, ut, !!cacheText_('hj:a:' + id));   // snabbvägen (Firebase.js)
+  fbEnhet_(id, e, req, ut, !!cacheText_('hj:a:' + id), las.alla);   // snabbvägen (Firebase.js)
   var appar = las('APPAR_LAGE', {}), jobb = las('HJALP_KO', []).filter(function (j) { return j.id === id && j.t > nu; })[0];
   var be = rapportBe_(id, las('RAPPORT_LAGE', {}));
   if (be) ut.rapport = be;   // Ronny har rapporterat ett fel (Felrapport.js)
@@ -10737,7 +10746,7 @@ function hjalpVy_() {
   Object.keys(alla).forEach(function (id) { nycklar.push('hj:s:' + id, 'hj:y:' + id); });
   var cachat = nycklar.length ? CacheService.getScriptCache().getAll(nycklar) : {};
   return {
-    vag: fbVag_(), nyckel: las('HJALP_NYCKEL', null), nya: las('RAPPORT_LAGE', {}).nya || 0,
+    vag: fbVag_(las.alla), nyckel: las('HJALP_NYCKEL', null), nya: las('RAPPORT_LAGE', {}).nya || 0,
     enheter: Object.keys(alla).map(function (id) {
       var e = alla[id], s = null;
       try { s = JSON.parse(cachat['hj:s:' + id] || 'null'); } catch (x) { /* visas som okänt */ }
@@ -11542,8 +11551,7 @@ function brandKolla_(enheter) {
 
 function brandKollaNu_(enheter) {
   var nu = Date.now(), varnare = enheter.filter(reglerArBrand_), larmar = varnare.filter(reglerBrandLarm_), cache = CacheService.getScriptCache();
-  cache.put('brand:last', String(nu), 21600);
-  cache.put('brand:antal', String(varnare.length), 21600);
+  cache.putAll({ 'brand:last': String(nu), 'brand:antal': String(varnare.length) }, 21600);
   var l = brandLas_('BRAND_LAGE'), fore = l.larm || {}, prov = l.prov || {};
   if (!larmar.length && !Object.keys(fore).length && !Object.keys(prov).length && !l.tyst) return;
 
@@ -12559,8 +12567,12 @@ var FB_REGLER_ = { rules: { '.read': false, '.write': false, fh: { $id: {
  * Används bara när kontrollen av nycklarna och reglerna har gått bra. Enheten behöver Fjärrhjälp 1.22. */
 var FB_APP_FRAN_ = 22;
 
-function fbVag_() { return { val: prop_('HJALP_VAG') === 'apps' ? 'apps' : 'firebase', redo: / ok$/.test(prop_('FIREBASE_KOLL')) }; }
-function fbPa_() { var v = fbVag_(); return v.redo && v.val === 'firebase'; }
+/** alla: egenskaperna när de redan är lästa (hjalpLasAlla_), annars läses de en i taget. */
+function fbVag_(alla) {
+  var las = function (k) { return alla ? alla[k] || '' : prop_(k); };
+  return { val: las('HJALP_VAG') === 'apps' ? 'apps' : 'firebase', redo: / ok$/.test(las('FIREBASE_KOLL')) };
+}
+function fbPa_(alla) { var v = fbVag_(alla); return v.redo && v.val === 'firebase'; }
 
 /** Det webbläsaren eller enheten behöver för att komma åt sin del av databasen. */
 function fbTill_(uid, claims, timmar) {
@@ -12569,8 +12581,8 @@ function fbTill_(uid, claims, timmar) {
 }
 
 /** Delen av svaret till appen som gäller Firebase. req.fb: 0 = behöver en inloggning, 1 = har en, 2 = lyssnar. aktiv = någon hjälper till. */
-function fbEnhet_(id, e, req, ut, aktiv) {
-  if (Number((req.appar || {})[FB_HJALP_]) < FB_APP_FRAN_ || !fbPa_()) return;
+function fbEnhet_(id, e, req, ut, aktiv, alla) {
+  if (Number((req.appar || {})[FB_HJALP_]) < FB_APP_FRAN_ || !fbPa_(alla)) return;
   try {
     if (aktiv && req.wifi) {
       ut.snabb = true;
@@ -12578,14 +12590,14 @@ function fbEnhet_(id, e, req, ut, aktiv) {
       if (req.fb === 2 && ut.nasta === 4) ut.nasta = 15;   // uppdragen kommer direkt, frågan hit är bara reserven
     }
     // Adressen för väckningen. Enheten hämtar den när värdena är nya, och skickar den när den ändrats.
-    var push = fbPush_(), f = String(req.push || '');
+    var push = fbPush_(alla), f = String(req.push || '');
     if (push && req.pushK !== push.k) ut.push = push;
     if (/^[\w:.-]{60,400}$/.test(f) && e.f !== f) hjalpAndra_('HJALP_ENHETER', {}, function (alla) { if (alla[id]) alla[id].f = f; });
   } catch (x) { console.error('Firebase: ' + x.message); }   // reserven fungerar ändå
 }
 
-function fbPush_() {
-  var g = JSON.parse(prop_('FIREBASE_APP') || 'null');
+function fbPush_(alla) {
+  var g = JSON.parse((alla ? alla.FIREBASE_APP : prop_('FIREBASE_APP')) || 'null');
   var c = g && g.client.filter(function (k) { return k.client_info.android_client_info.package_name === FB_HJALP_; })[0];
   if (!c) return null;
   var p = { projekt: g.project_info.project_id, avsandare: g.project_info.project_number, app: c.client_info.mobilesdk_app_id, nyckel: c.api_key[0].current_key };

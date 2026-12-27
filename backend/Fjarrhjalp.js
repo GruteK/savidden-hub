@@ -26,7 +26,9 @@ function hjalpAndra_(nyckel, dflt, fn) {
 /** Flera av fjärrhjälpens värden i ett enda anrop till Script Properties. */
 function hjalpLasAlla_() {
   var alla = PropertiesService.getScriptProperties().getProperties();
-  return function (nyckel, dflt) { try { return JSON.parse(alla[nyckel] || '') || dflt; } catch (e) { return dflt; } };
+  var las = function (nyckel, dflt) { try { return JSON.parse(alla[nyckel] || '') || dflt; } catch (e) { return dflt; } };
+  las.alla = alla;   // texterna, till fbVag_ och fbPush_
+  return las;
 }
 function hjalpText_(v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').slice(0, n); }
 
@@ -86,7 +88,7 @@ function hjalpSvara_(req, id, e, cache, nu) {
   if (req.andra && !e.av) apparTaAndra_(id, req.andra);   // från 1.10
   var las = hjalpLasAlla_(), ut = { status: 'godkand', publik: las('HJALP_NYCKEL', {}).publik || '', nasta: nasta };   // efter det som sparats ovan
   if (e.av) return ut;   // avstängd i hubben: inga uppdrag, och enheten frågar bara en gång i kvarten
-  fbEnhet_(id, e, req, ut, !!cacheText_('hj:a:' + id));   // snabbvägen (Firebase.js)
+  fbEnhet_(id, e, req, ut, !!cacheText_('hj:a:' + id), las.alla);   // snabbvägen (Firebase.js)
   var appar = las('APPAR_LAGE', {}), jobb = las('HJALP_KO', []).filter(function (j) { return j.id === id && j.t > nu; })[0];
   var be = rapportBe_(id, las('RAPPORT_LAGE', {}));
   if (be) ut.rapport = be;   // Ronny har rapporterat ett fel (Felrapport.js)
@@ -317,7 +319,7 @@ function hjalpVy_() {
   Object.keys(alla).forEach(function (id) { nycklar.push('hj:s:' + id, 'hj:y:' + id); });
   var cachat = nycklar.length ? CacheService.getScriptCache().getAll(nycklar) : {};
   return {
-    vag: fbVag_(), nyckel: las('HJALP_NYCKEL', null), nya: las('RAPPORT_LAGE', {}).nya || 0,
+    vag: fbVag_(las.alla), nyckel: las('HJALP_NYCKEL', null), nya: las('RAPPORT_LAGE', {}).nya || 0,
     enheter: Object.keys(alla).map(function (id) {
       var e = alla[id], s = null;
       try { s = JSON.parse(cachat['hj:s:' + id] || 'null'); } catch (x) { /* visas som okänt */ }

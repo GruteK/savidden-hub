@@ -94,8 +94,7 @@ function brandKolla_(enheter) {
 
 function brandKollaNu_(enheter) {
   var nu = Date.now(), varnare = enheter.filter(reglerArBrand_), larmar = varnare.filter(reglerBrandLarm_), cache = CacheService.getScriptCache();
-  cache.put('brand:last', String(nu), 21600);
-  cache.put('brand:antal', String(varnare.length), 21600);
+  cache.putAll({ 'brand:last': String(nu), 'brand:antal': String(varnare.length) }, 21600);
   var l = brandLas_('BRAND_LAGE'), fore = l.larm || {}, prov = l.prov || {};
   if (!larmar.length && !Object.keys(fore).length && !Object.keys(prov).length && !l.tyst) return;
 
