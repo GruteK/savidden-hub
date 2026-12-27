@@ -14,6 +14,9 @@
     <!-- Applistan för Ronnys enheter (Appar.java). Appen ligger inte på Play. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
 
+    <!-- Firebase vill ha rätten att visa notiser. Appen ska inte ha den (Niklas 2026-12-27). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" tools:node="remove" />
+
     <application
         android:allowBackup="false"
         android:icon="@drawable/ikon"
@@ -38,6 +41,13 @@
         <receiver android:name=".Ljud" android:exported="true" android:permission="android.permission.DUMP" />
         <!-- Bara GK Launcher med samma signatur släpps in (Installera.kollaAnropare) -->
         <provider android:name=".Installera" android:authorities="se.grutek.hjalp.installera" android:exported="true" tools:ignore="ExportedContentProvider" />
+        <!-- Väckningen (Push). Inget startas förrän hubben har lämnat värdena. -->
+        <service android:name=".Push" android:exported="false">
+            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+        </service>
+        <provider android:name="com.google.firebase.provider.FirebaseInitProvider" android:authorities="${applicationId}.firebaseinitprovider" tools:node="remove" />
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="delivery_metrics_exported_to_big_query_enabled" android:value="false" />
         <service android:name=".Livlina" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".Start" android:exported="false">
             <intent-filter>
