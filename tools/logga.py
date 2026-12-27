@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Genererar hubbens logga: texten "savidden." med blinkande understreck (Niklas 2026-12-27: utan "hub"). Kretsmärket S och H togs bort ur
+"""Genererar hubbens logga: texten "savidden" med blinkande understreck (Niklas 2026-12-27: utan ".hub"). Kretsmärket S och H togs bort ur
 loggan 2026-12-26 (Niklas: texten räcker) och finns bara kvar i appikonen.
 
 Skriver web/icons/logo.svg (statisk, fasta färger), web/icons/logo-anim.svg (läggs in i sidan av web/logga.js
@@ -14,7 +14,7 @@ from fontTools.pens.transformPen import TransformPen
 
 ROT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web', 'icons')
 TTF = sys.argv[1] if len(sys.argv) > 1 else '/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Medium.ttf'
-TEXT, STORLEK, X0, BAS = 'savidden.', 27, 72, 40
+TEXT, STORLEK, X0, BAS = 'savidden', 27, 72, 40
 GRON, VIT = '#39FF88', '#F2F2F2'
 
 # Kretsmärket (bara appikonen): S och H som ledningsbanor; noderna är ringar och banorna slutar vid ringkanten
@@ -40,9 +40,8 @@ bokst, x = [], X0
 for ch in TEXT:
     d, w = bokstav(ch, x)
     bokst.append((ch, d)); x += w
-MARK_X = x + 4          # markören efter texten
+MARK_X = x + 2          # markören efter texten
 BREDD = MARK_X + 14
-punkt = TEXT.index('.')
 VB = '%d 3 %.1f 54' % (X0, BREDD - X0)
 
 def krets(farg, nodfyll='none'):
@@ -52,16 +51,16 @@ def krets(farg, nodfyll='none'):
 
 # Statisk logga (img-reserv och ekonomisidan om skriptet inte hinner)
 stat = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="%s" role="img" aria-label="Savidden Hub">' % VB]
-for i, (ch, d) in enumerate(bokst):
-    stat.append('<path fill="%s" d="%s"/>' % (GRON if i >= punkt else VIT, d))
+for ch, d in bokst:
+    stat.append('<path fill="%s" d="%s"/>' % (VIT, d))
 stat.append('<rect x="%.1f" y="35" width="11" height="3.4" rx="1" fill="%s"/></svg>' % (MARK_X, GRON))
 open(os.path.join(ROT, 'logo.svg'), 'w').write(''.join(stat) + '\n')
 
 # Animerad logga: klasser styrs av styles.css (färger följer temat)
 anim = ['<svg xmlns="http://www.w3.org/2000/svg" class="logga-svg" viewBox="%s" role="img" aria-label="Savidden Hub">' % VB,
         '<g class="lbokst">']
-for i, (ch, d) in enumerate(bokst):
-    anim.append('<path class="lb%s" d="%s"/>' % (' hub' if i >= punkt else '', d))
+for ch, d in bokst:
+    anim.append('<path class="lb" d="%s"/>' % d)
 anim.append('</g><rect class="lmark" x="%.1f" y="35" width="11" height="3.4" rx="1"/></svg>' % MARK_X)
 open(os.path.join(ROT, 'logo-anim.svg'), 'w').write(''.join(anim) + '\n')
 
