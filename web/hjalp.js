@@ -787,9 +787,9 @@
     var valt = valda[l.konto] || {}, v = Object.keys(valt), kan = !!privat && !e.av && har >= 10, id = 'apparBort' + l.konto + e.id;
     if (nya.length) delar.push(nod('div', 'mk-sida', [C.el('span', 'warn small', nya.length === 1 ? 'En app är ny eller har fått en ny rätt.' : nya.length + ' appar är nya eller har fått en ny rätt.'),
       knapp(nya.length === 1 ? 'Den är okej' : 'Alla är okej', null, function () { apparKalla(e, { gor: 'apparOk', konto: l.konto, paket: nya.map(function (a) { return a.p; }) }); })]));
-    delar = delar.concat(nya.map(function (a) { return apparRad(e, l, a, kan); }));
+    if (nya.length) delar.push(nod('div', 'hj-applista', nya.map(function (a) { return apparRad(e, l, a, kan); })));
     var mer = C.el('details', 'hj-fler'); mer.open = !!apparOppen[l.konto]; mer.addEventListener('toggle', function () { apparOppen[l.konto] = mer.open; });
-    mer.appendChild(C.el('summary', 'small', (l.vakta ? 'Alla kända appar (' : 'Alla appar (') + gamla.length + ')')); gamla.forEach(function (a) { mer.appendChild(apparRad(e, l, a, kan)); }); delar.push(mer);
+    mer.appendChild(C.el('summary', 'small', (l.vakta ? 'Alla kända appar (' : 'Alla appar (') + gamla.length + ')')); mer.appendChild(nod('div', 'hj-applista', gamla.map(function (a) { return apparRad(e, l, a, kan); }))); delar.push(mer);
     if (v.length) {
       delar.push(fraga === id
         ? nod('div', 'mk-sida hj-fraga', [C.el('span', 'small', 'Ta bort ' + v.map(function (p) { return valt[p]; }).join(', ') + (l.konto ? ' från kontot ' + kontoNamn(l) : '') + '? Det som finns sparat i ' + (v.length === 1 ? 'appen' : 'apparna') + ' försvinner och går inte att få tillbaka. Andra konton på enheten berörs inte.'),
@@ -814,7 +814,7 @@
     var ruta = C.el('details', 'hj-fler'), oppen = 'bort' + l.konto; ruta.open = !!apparOppen[oppen]; ruta.addEventListener('toggle', function () { apparOppen[oppen] = ruta.open; });
     ruta.appendChild(C.el('summary', 'small', 'Borttagna appar (' + alla.length + ')'));
     ruta.appendChild(C.el('p', 'muted small', 'Installerar du en app igen från Play Butik kommer appen tillbaka, men inte det som bara fanns sparat i den.'));
-    alla.forEach(function (r) {
+    ruta.appendChild(nod('div', 'hj-applista', alla.map(function (r) {
       var nar = new Date(r.tid).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' });
       var vad = { borta: 'Borttagen via Fjärrhjälp ', redan: 'Var redan borta ', vantar: 'Skickat, inget svar än, ', kvar: 'Blev inte borttagen ', oklart: 'Oklart om den togs bort ', annat: 'Försvann från listan ' }[r.s] + nar + '.';
       var rad = [C.el('strong', null, r.n || r.p), C.el('div', (r.s === 'kvar' || r.s === 'oklart' ? 'warn' : 'muted') + ' small', vad + (r.igen ? ' Finns på enheten igen.' : '') + (r.text ? ' ' + r.text : '')),
@@ -822,8 +822,8 @@
       if (r.v === 'com.android.vending' && !r.igen && r.s !== 'kvar' && r.s !== 'vantar') {
         var a = C.el('a', 'small', 'Visa i Play Butik'); a.href = 'https://play.google.com/store/apps/details?id=' + encodeURIComponent(r.p); a.target = '_blank'; a.rel = 'noopener noreferrer'; rad.push(a);
       }
-      ruta.appendChild(nod('div', 'hj-app', [nod('div', null, rad)]));
-    });
+      return nod('div', 'hj-app', [nod('div', null, rad)]);
+    })));
     return ruta;
   }
   function kontoNamn(l) { return l.namn || 'nummer ' + l.konto; }
