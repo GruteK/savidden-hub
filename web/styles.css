@@ -139,6 +139,16 @@ body.kort-drar, body.kort-drar * { cursor: grabbing !important; user-select: non
 .kort:hover .kort-min, .kort:hover .kort-kugg { opacity: 1; }
 .kort-min:hover, .kort-kugg:hover { color: var(--stark); }
 .kort.ihop .kort-min { transform: rotate(-90deg); }
+/* Uppdateringsknappen i ikonens ställe (data-uppdatera). Större tryckyta än ikonen utan att flytta rubriken. */
+.kort-ny { all: unset; cursor: pointer; position: relative; display: grid; color: var(--dov); transition: color .15s; }
+.kort-ny::after { content: ""; position: absolute; inset: -12px; }
+.kort-ny svg { width: 17px; height: 17px; }
+.kort-ny:hover { color: var(--stark); }
+.kort-ny:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 4px; }
+.kort-ny.klar { color: var(--neon); } .kort-ny.fel { color: var(--bad); }
+.kort-ny.snurrar svg { animation: kort-snurr 1s linear infinite; }
+@keyframes kort-snurr { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .kort-ny.snurrar svg { animation: none; opacity: .4; } }
 .kort-inne { flex: 1; min-height: 0; overflow: auto; padding: 0 20px 18px; font-size: calc(14px * var(--ts, 1)); display: flex; flex-direction: column; gap: 12px; scrollbar-width: none; }
 .kort-inne::-webkit-scrollbar { display: none; }
 .kort.ihop .kort-inne { display: none; }
