@@ -49,7 +49,7 @@ Två skilda anläggningar som **aldrig blandas**:
   "stale": false,                           // true om nu-läget är äldre än 10 min (VRM nere)
   "price": {
     "currency": "SEK", "unit": "kr/kWh", "stepMin": 15,
-    "now":  { "t": "2026-12-16T19:30:00+01:00", "p": 1.234, "l": "EXPENSIVE" },
+    "now":  { "t": "2026-12-16T19:30:00+01:00", "p": 1.234, "l": "EXPENSIVE" },   // l: Tibbers nivå, men under 1 kr alltid CHEAP eller VERY_CHEAP
     "today":    [ { "t": "…", "p": 0.91, "l": "NORMAL" } ],
     "tomorrow": [ ],                        // tom före ca 13:00
     "cheapest": { "1h": { "start": "…", "avgPrice": 0.41 }, "3h": { "start": "…", "avgPrice": 0.48 } },
