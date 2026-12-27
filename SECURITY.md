@@ -125,3 +125,7 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
     - Avsändare, etikett och person ligger i `data/eko/mejlkonfig.json` i ägarens Drive, inte i repot. Utan filen är importen av.
     - Importloggen (`data/eko/importlogg.json`) har bara filnamn, konto, antal rader och period, inga transaktioner.
     - Avsändaren måste stämma exakt och Gmail ha godkänt den (`dmarc=pass`). Rader hamnar bara på den personens konton.
+
+11. **Layouten** (`backend/Layout.js`, knappen Layout).
+    - Alla inloggade kan spara sin egen (`data/layout/min-<användare>.json`). Bara ägaren kan skicka ut en till alla eller ångra utskicket.
+    - Filerna har bara kortens plats, storlek, visning och egna rubriker. Formen kontrolleras på servern och storleken är begränsad.

@@ -20,11 +20,13 @@
 
 var OWNER_ACTIONS_ = Object.freeze({
   me: function (params, session) {
-    return { user: session.user, device: session.device, owner: session.user === hubOwner_(), settings: clientSettings_() };
+    return { user: session.user, device: session.device, owner: session.user === hubOwner_(), settings: clientSettings_(), layout: layoutLv_() };
   },
   logout: function (params, session, req) { return logout_(req.token); },
   now: function () { return apiNow_(); },
-  sync: function (params) { return apiSync_(params); },
+  // layout: numret på den layout ägaren senast skickat ut (Layout.js), så att en öppen sida märker ett nytt utskick
+  sync: function (params) { var r = apiSync_(params); r.layout = layoutLv_(); return r; },
+  layout: function (params, session) { return apiLayout_(params, session); },
   archive: function (params) { return apiArchive_(params); },
   archiveIndex: function () { return apiArchiveIndex_(); },
   vrmCodes: function () { return vrmCodes_(); },
@@ -112,6 +114,8 @@ function doPost(e) {
     if (body.length > 10000 && !(body.length <= 1500000 && /^\{"action":"eko(Import|SparaRegler|SparaBudget)"/.test(body)) &&
       // 40 övertidspass med text i samma anrop (telefonens kö) blir mer än 10 000 tecken
       !(body.length <= 60000 && /^\{"action":"overtid"/.test(body)) &&
+      // Hela hubbens layout, alla flikar (Layout.js)
+      !(body.length <= 210000 && /^\{"action":"layout"/.test(body)) &&
       !(body.length <= 450000 && /^\{"action":"kameraBildUpp"/.test(body)) &&
       // Hjälpappens svar kan vara en skärmbild eller en logg
       !(body.length <= 700000 && /^\{"action":"fjarrhjalp"/.test(body))) throw httpError_(413, 'För stort anrop');

@@ -485,11 +485,18 @@
     }
     return { w: dw, h: dh };
   }
+  /** Flikens ordning, eller den som följde med en layout från en skärm med annan bredd (_ordning, se layout.js). */
+  function lasordning(v, g) {
+    var o = g._ordning;
+    if (!o) return v.ordning;
+    function plats(id) { var i = o.indexOf(id); return i < 0 ? o.length : i; }
+    return v.ordning.slice().sort(function (a, b) { return plats(a) - plats(b) || v.ordning.indexOf(a) - v.ordning.indexOf(b); });
+  }
   /** Lägger kort utan sparad plats på första lediga ruta, i flikens ordning. En stapel räknas som ett kort. */
   function platser(v) {
     var kol = v.kol, s = las(v.vy, kol), g = gemensamt(v.vy), pos = {}, lagda = [];
     v.st = lasStaplar(v, g);
-    v.ordning.forEach(function (id) {
+    lasordning(v, g).forEach(function (id) {
       if ((g[id] || {}).bort) return;
       var st = v.st.av[id], c = s[id] || {}, d;
       if (st) {
@@ -960,13 +967,20 @@
   }
 
   /* ---------- Lägg till kort ---------- */
-  function laggTill(vy) {
+  /** topp (valfri): { rubrik, nod } visas överst i rutan (layout.js). */
+  function laggTill(vy, topp) {
     var v = vyer[vy], g = gemensamt(vy);
     var bg = document.createElement('div');
     bg.className = 'kp-bg';
     var ruta = document.createElement('div');
     ruta.className = 'kp';
     ruta.innerHTML = '<div class="kp-huv"><b>Lägg till kort</b><button type="button" class="kp-stang" aria-label="Stäng">×</button></div>';
+    if (topp) {
+      ruta.querySelector('b').textContent = topp.rubrik;
+      var del = document.createElement('div');
+      del.className = 'kp-del'; del.textContent = 'Lägg till kort';
+      ruta.append(topp.nod, del);
+    }
     var borta = v.ordning.filter(function (id) { return (g[id] || {}).bort; });
     var lista = document.createElement('div');
     lista.className = 'kp-lista';
@@ -1037,9 +1051,52 @@
 
   function aterstall(vy) {
     rensaVal(vy);
+    standardlayout(vy);
     layout(vy);
     onAndrad(vy);
   }
+
+  /* ---------- För layout.js: spara och byta hela hubbens layout ---------- */
+  var standardlayout = function () {};
+  /** Det som ligger på fliken i läsordning: [{ id, w, kort: [id, …] }], även om den inte har visats än. null när fliken inte finns här. */
+  function utlagt(vy) {
+    var v = vyer[vy], a = aktiv();
+    if (!v || !a || !a.kol) return null;
+    if (v !== a) v.kol = a.kol;
+    var g = gemensamt(vy), s = las(vy, v.kol), pos = platser(v), sedda = {};
+    knuffa(v, pos);
+    var ut = Object.keys(pos).map(function (id) {
+      var st = v.st.lista.filter(function (x) { return x.id === id; })[0], p = pos[id];
+      return { id: id, w: p.w, x: p.x, y: p.y, kort: st ? st.kort : [id] };
+    });
+    ut.forEach(function (p) { p.kort.forEach(function (id) { sedda[id] = true; }); });
+    // Kort från andra flikar flyttas hit först när fliken visas: ta deras sparade plats
+    function sist(id, kort) {
+      kort = kort.filter(function (x) { return !sedda[x]; });
+      if (!kort.length) return;
+      var c = s[id] || {};
+      kort.forEach(function (x) { sedda[x] = true; });
+      ut.push({ id: id, w: c.w, x: c.x || 0, y: c.y == null ? 1e6 : c.y, kort: kort });
+    }
+    var gaster = valdaGaster(v, g);
+    (g._staplar || []).forEach(function (st) {
+      var k = st.kort.filter(function (id) { return gaster.indexOf(id) >= 0; });
+      if (k.length > 1) sist(st.id, k);
+    });
+    gaster.forEach(function (id) { sist(id, [id]); });
+    return ut.sort(function (a, b) { return a.y - b.y || a.x - b.x; });
+  }
+  /** Flikarna på sidan: [{ vy, lv, agarkort: kort som bara ägaren har något i (data-agare) }]. */
+  function sidans() {
+    return Object.keys(vyer).map(function (vy) {
+      var v = vyer[vy];
+      return { vy: vy, lv: lv(vy), agarkort: v.ordning.filter(function (id) { return !arGast(id) && 'agare' in v.kort[id].dataset; }) };
+    });
+  }
+  /** Kan den inloggade se kortet från den här fliken? Flikar som inte finns på sidan prövas där de visas. */
+  function far(vy) { return !vyer[vy] || flikar.far(vy); }
+  /** Det sparade har bytts ut: lägg ut fliken som visas på nytt. De andra läses när de öppnas. */
+  function omrita() { var a = aktiv(); if (a) { layout(a.vy); onAndrad(a.vy); } }
 
   /** Textstorlek för hela fliken: sätter alla kort på fliken och nollar kortens egna. */
   function textSida(vy, steg) {
@@ -1059,6 +1116,8 @@
     layoutVal: layoutVal, ikon: svg, syns: syns, visad: visad,
     flikar: function (o) { flikar = o; }, vila: function (pa) { vilar = pa; },
     onAndrad: function (fn) { onAndrad = fn; },
+    utlagt: utlagt, sidans: sidans, far: far, omrita: omrita, kol: function () { var a = aktiv(); return a && a.kol || 0; }, rensaVal: rensaVal,
+    standardlayout: function (fn) { standardlayout = fn; },
     reduceraRorelse: function () { return reducera.matches; }
   };
 })();

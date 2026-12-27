@@ -780,7 +780,8 @@
   HubKort.onAndrad(function () { renderAll(); });
   $('ts-minus').addEventListener('click', function () { HubKort.textSida(state.view, -1); });
   $('ts-plus').addEventListener('click', function () { HubKort.textSida(state.view, 1); });
-  $('layout-knapp').addEventListener('click', function () { HubKort.laggTill(state.view); });
+  HubLayout.start(api);
+  $('layout-knapp').addEventListener('click', function () { HubLayout.oppna(state.view); });
   $('uppdatera').addEventListener('click', function () { laddaAllt(true); });
   var d = new Date().toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' });
   $('page-date').textContent = d.charAt(0).toUpperCase() + d.slice(1);
