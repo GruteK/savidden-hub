@@ -630,7 +630,8 @@
     return nod('div', 'mk-sida', [nod('div', null, [C.el('span', null, 'Versioner'), C.el('div', 'muted small', beta ? 'Varje ny version läggs in direkt, även när skärmen är tänd. Gå tillbaka till Stabil när felet är löst.'
       : 'Ronnys Hub uppdateras på fredagar från kl. 20, när skärmen är släckt.')]), v]);
   }
-  function ronnyMal(e) { return versioner && versioner.filter(function (v) { return !v.pre || e.kanal === 'beta'; })[0] || null; }
+  /* Betan provas på våra egna enheter. Ronnys platta får den bara om kanalen är satt till Beta här i hubben. */
+  function ronnyMal(e) { return versioner && versioner.filter(function (v) { return !v.pre || e.grupp === 'vara' || e.grupp === 'ronny' && e.kanal === 'beta'; })[0] || null; }
   function ritaVersioner(e) {
     var har = e.lage && e.lage.appar || {}, rader = [];
     if (e.grupp !== 'ronny' && har[GK]) {
@@ -640,7 +641,7 @@
     }
     if (har[RONNY]) {
       var nu = har[RONNY], ny = ronnyMal(e);
-      rader.push(nod('div', 'mk-sida', [C.el('span', null, 'Ronnys Hub 1.0.' + nu + (ny ? ny.kod > nu ? ', 1.0.' + ny.kod + ' finns' : ', senaste' : '')),
+      rader.push(nod('div', 'mk-sida', [C.el('span', null, 'Ronnys Hub 1.0.' + nu + (ny ? ny.kod > nu ? ', 1.0.' + ny.kod + (ny.pre ? ' beta' : '') + ' finns' : ny.pre && ny.kod === nu ? ' beta, senaste' : ', senaste' : '')),
         ny && ny.kod >= nu ? bytKnapp(e, 'ronny', ny.kod > nu ? 'Installera senaste' : 'Installera om', { paket: RONNY, url: ny.url, sha256: ny.sha256, om: ny.kod === nu }) : C.el('span', 'muted small', versioner ? '' : 'Kan inte läsa versionerna från GitHub')]), ritaForlopp(e, RONNY));
     } else if (e.grupp === 'ronny') rader.push(C.el('p', 'muted small', 'Ronnys Hub finns inte på enheten.'));
     if (e.grupp === 'ronny' && e.kanal) rader.unshift(ritaKanal(e));
