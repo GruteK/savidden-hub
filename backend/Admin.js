@@ -23,6 +23,9 @@ var ADMIN_KEYS_ = Object.freeze({
   AIRTHINGS_CLIENT_ID: { label: 'Airthings client id', re: /^[\w-]{8,100}$/ },
   AIRTHINGS_CLIENT_SECRET: { label: 'Airthings client secret', secret: true, re: /^\S{8,300}$/ },
   KALENDER_ICS: { label: 'Kalender till launchern (hemlig iCal-adress)', secret: true, re: /^https:\/\/calendar\.google\.com\/calendar\/ical\/[^\/\s?#]+\/private-[0-9a-f]+\/basic\.ics$/ },
+  // Hela innehållet i Firebases två filer (Brand.js). Radbrytningar försvinner i fältet, men filerna är giltiga ändå.
+  FIREBASE_NYCKEL: { label: 'Firebase, tjänstkontots nyckelfil (brandlarmet i appen)', secret: true, re: /^\{(?=[\s\S]*"private_key")(?=[\s\S]*"client_email")(?=[\s\S]*"project_id")[\s\S]{500,4500}\}$/ },
+  FIREBASE_APP: { label: 'Firebase, google-services.json (brandlarmet i appen)', secret: true, re: /^\{(?=[\s\S]*"mobilesdk_app_id")(?=[\s\S]*"se\.grutek\.savidden")[\s\S]{200,8000}\}$/ },
   NEDIS_KAMEROR: { label: 'Nedis-kameror som får visas (id, kommaseparerade)', re: /^[A-Za-z0-9]{6,40}(,[A-Za-z0-9]{6,40}){0,19}$/ }
 });
 
@@ -119,6 +122,7 @@ function apiAdminSetKey_(session, params) {
   }
   // Rensa cachade svar som byggts med den gamla nyckeln
   CacheService.getScriptCache().removeAll(['tibber:homeId', 'tibber:prices', 'vrm:diag', 'kalender:ics'].concat(AIRTHINGS_CACHE_NYCKLAR_));
+  if (key === 'FIREBASE_NYCKEL') CacheService.getScriptCache().remove('brand:token');
   if (key === 'AIRTHINGS_CLIENT_ID') props.deleteProperty('AIRTHINGS_ACCOUNT_ID');
   adminAudit_(session, what);
   return apiAdminOverview_(session);

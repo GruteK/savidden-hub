@@ -71,6 +71,7 @@ function logoutUser_(props, user, keepKey) {
     if (k !== keepKey && sessionUser_(s) === user) { props.deleteProperty(k); keys.push(k); }
   });
   if (keys.length) CacheService.getScriptCache().removeAll(keys);
+  brandTaBort_(function (t) { return t.u === user && t.s !== keepKey; });
 }
 
 /** Sessioner från före flera användare saknar user och hör till första användaren. */
@@ -169,6 +170,7 @@ function logout_(token) {
     var s = verifySession_(token);
     PropertiesService.getScriptProperties().deleteProperty(s.key);
     CacheService.getScriptCache().remove(s.key);
+    brandTaBort_(function (t) { return t.s === s.key; });
   } catch (e) { /* redan utloggad */ }
   return { ok: true };
 }

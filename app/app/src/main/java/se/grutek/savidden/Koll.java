@@ -12,7 +12,6 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.os.Bundle;
 import android.util.Log;
 
 import org.json.JSONArray;
@@ -28,7 +27,7 @@ import java.util.Set;
 
 /**
  * Notiserna. Android kör jobbet ungefär varje halvtimme när det finns nät, glesare när telefonen vilar. Det duger för batteriet och elpriset
- * men inte för brandvarnare, så de ingår inte. Körs bara när någon notis är påslagen i appens inställningar.
+ * men inte för brandvarnare: de kommer som push (Brand, Push) och jobbet är bara reserv. Körs bara när någon notis är påslagen i appens inställningar.
  */
 public class Koll extends JobService {
     private static final int JOBB = 1, NOTIS_PRIS = 1;
@@ -36,7 +35,7 @@ public class Koll extends JobService {
     static void planera(Context c) {
         SharedPreferences sp = Installningar.sp(c);
         JobScheduler s = c.getSystemService(JobScheduler.class);
-        if (!sp.getBoolean("notisLarm", false) && !sp.getBoolean("notisPris", false) && !sp.getBoolean("notisRapport", false)) { s.cancel(JOBB); return; }
+        if (!sp.getBoolean("notisLarm", false) && !sp.getBoolean("notisPris", false) && !sp.getBoolean("notisRapport", false) && !sp.getBoolean("notisBrand", false)) { s.cancel(JOBB); return; }
         if (s.getPendingJob(JOBB) != null) return;
         s.schedule(new JobInfo.Builder(JOBB, new ComponentName(c, Koll.class)).setPeriodic(30 * 60000).setPersisted(true).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build());
     }
@@ -56,8 +55,10 @@ public class Koll extends JobService {
         SharedPreferences sp = Installningar.sp(c);
         String nyckel = sp.getString("token", "");
         if (nyckel.isEmpty()) return;
+        if (sp.getBoolean("notisBrand", false)) try { Brand.anmal(c, false); } catch (Exception e) { Log.w("Savidden", "Brandlarmet: " + e); }
         JSONObject r = fraga(new JSONObject().put("action", "appnotis").put("token", nyckel));
         if (r.optInt("status") == 401) {   // utloggad: sluta fråga tills någon loggat in i appen igen
+            Brand.utloggad(c);
             if (nyckel.equals(sp.getString("token", ""))) sp.edit().remove("token").apply();
             return;
         }
@@ -69,7 +70,7 @@ public class Koll extends JobService {
         if (sp.getBoolean("notisPris", false)) pris(c, sp);
     }
 
-    private static JSONObject fraga(JSONObject q) throws Exception {
+    static JSONObject fraga(JSONObject q) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(BuildConfig.API).openConnection();
         h.setConnectTimeout(20000);
         h.setReadTimeout(40000);
@@ -130,11 +131,12 @@ public class Koll extends JobService {
         return m;
     }
 
+    static PendingIntent oppna(Context c, String flik) {
+        return PendingIntent.getActivity(c, flik.hashCode(), new Intent(c, Skarm.class).putExtra("flik", flik), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
     private static Notification notis(Context c, String kanal, String rubrik, String text, String flik) {
-        Bundle b = new Bundle();
-        b.putString("flik", flik);
-        PendingIntent p = PendingIntent.getActivity(c, flik.hashCode(), new Intent(c, Skarm.class).putExtras(b), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(c, kanal).setSmallIcon(R.drawable.blixt).setContentTitle(rubrik).setContentText(text)
-                .setStyle(new Notification.BigTextStyle().bigText(text)).setContentIntent(p).setAutoCancel(true).build();
+                .setStyle(new Notification.BigTextStyle().bigText(text)).setContentIntent(oppna(c, flik)).setAutoCancel(true).build();
     }
 }

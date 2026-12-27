@@ -97,6 +97,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   nyheter: function () { return nyheter_(); },
   // Notiserna och rutan i Androidappen (Savidden.js, Niklas 2026-12-27). Bara läsning, alla inloggade. Felrapporterna följer bara med till ägaren.
   appnotis: function (params, session) { return apiAppnotis_(session); },
+  // Brandlarmet i Androidappen (Brand.js, Niklas 2026-12-27): telefonen anmäler sig, eller beställer ett prov till sig själv. Alla inloggade.
+  brand: function (params, session) { return apiBrand_(params, session); },
   // Recept (Niklas 2026-12-19): fliken Recept, samma ark och åtgärder som launcherns receptkort (Recept.js). Alla inloggade.
   recept: function (params, session) { return feedRecept_(params); },
   // Automation (Regler.js, Niklas 2026-12-18): bara ägaren. Reglerna styr bara via nedisSet_ (ikryssade enheter).
