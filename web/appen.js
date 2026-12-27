@@ -24,9 +24,17 @@
     hem: '<path d="M3 11 12 4l9 7M5 10v10h14V10"/>', el: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
     lampa: '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/>',
     admin: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
-    ekonomi: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/>', mer: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    ekonomi: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/>', annat: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>',
     uttag: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>', kamera: '<path d="M15 10l5-3v10l-5-3z"/><rect x="2" y="6" width="13" height="12" rx="2"/>',
-    platta: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M11 16h2"/>', pil: '<path d="m9 6 6 6-6 6"/>'
+    platta: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M11 16h2"/>', pil: '<path d="m9 6 6 6-6 6"/>', varning: '<path d="M12 4 2.5 20h19zM12 10v4.5M12 17v.5"/>',
+    sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    mane: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
+    halvklart: '<path d="M8.5 3v1.5M3 8.5h1.5M4.6 4.6l1 1M12.4 4.6l-1 1M5.8 10.6a3.6 3.6 0 0 1 6-3.8"/><path d="M9.5 20a3.8 3.8 0 0 1 0-7.6 5 5 0 0 1 9.4 1.2A3.2 3.2 0 0 1 18.2 20z"/>',
+    moln: '<path d="M7 19a4.5 4.5 0 0 1 0-9 6 6 0 0 1 11.3 1.4A3.8 3.8 0 0 1 17.5 19z"/>', dimma: '<path d="M4 8h12M7 12h13M4 16h11M18 16h2"/>',
+    regn: '<path d="M7 14.5a4 4 0 0 1 0-8 5.6 5.6 0 0 1 10.6 1.3 3.4 3.4 0 0 1-.6 6.7zM8.5 18l-1 3M12.5 18l-1 3M16.5 18l-1 3"/>',
+    slask: '<path d="M7 14.5a4 4 0 0 1 0-8 5.6 5.6 0 0 1 10.6 1.3 3.4 3.4 0 0 1-.6 6.7zM8 18l-1 3M16.5 18l-1 3M12 18v3M10.7 18.8l2.6 1.4M13.3 18.8l-2.6 1.4"/>',
+    sno: '<path d="M7 14.5a4 4 0 0 1 0-8 5.6 5.6 0 0 1 10.6 1.3 3.4 3.4 0 0 1-.6 6.7zM8 18v.01M12 18v.01M16 18v.01M10 21v.01M14 21v.01"/>',
+    aska: '<path d="M7 14.5a4 4 0 0 1 0-8 5.6 5.6 0 0 1 10.6 1.3 3.4 3.4 0 0 1-.6 6.7zM12.5 12.5 10 17h3.5L11 21.5"/>'
   };
   function ikon(n) { var s = document.createElement('span'); s.className = 'ap-ik'; s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + IK[n] + '</svg>'; return s; }
   function el(tag, cls, barn) {
@@ -43,18 +51,36 @@
   }
 
   /* ---------- Raden längst ner ---------- */
-  var ADMINVYER = ['launcher', 'fjarrhjalp', 'installningar'], rad = null;
+  var ADMINVYER = ['launcher', 'fjarrhjalp', 'installningar'], rad = null, ritad = '', grepp = null;
+  /* Menyn (alla flikar, avdelningar, tema) dras upp ur raden. Strecket visar var, och går också att trycka på (Niklas 2026-12-27). */
   function ritaRad() {
-    if (!rad) { rad = el('nav', 'ap-rad'); rad.setAttribute('aria-label', 'Meny'); document.body.appendChild(rad); }
-    var eko = !pahubben();
-    var poster = [['now', 'hem', 'Översikt'], ['el', 'el', 'El'], ['smart', 'lampa', 'Hemma'], agare ? ['launcher', 'admin', 'Admin'] : ['ekonomi', 'ekonomi', 'Ekonomi']];
-    rad.replaceChildren.apply(rad, poster.map(function (p) {
+    if (!rad) {
+      rad = el('nav', 'ap-rad'); rad.setAttribute('aria-label', 'Meny');
+      grepp = knapp('ap-grepp', el('i'), function () { window.HubSvepmeny.oppna(); }); grepp.setAttribute('aria-label', 'Öppna hela menyn');
+      document.body.appendChild(rad);
+      window.HubSvepmeny.drag(rad);
+    }
+    var eko = !pahubben(), nyckel = [vy, agare, eko].join();
+    if (nyckel === ritad) return;
+    ritad = nyckel;
+    var poster = [['now', 'hem', 'Översikt'], ['el', 'el', 'El'], ['smart', 'lampa', 'Hemma'], ['kameror', 'annat', 'Annat'], agare ? ['launcher', 'admin', 'Admin'] : ['ekonomi', 'ekonomi', 'Ekonomi']];
+    rad.replaceChildren.apply(rad, [grepp].concat(poster.map(function (p) {
       var b = knapp('ap-flik', [ikon(p[1]), el('span', null, p[2])], function () { tillFlik(p[0]); });
-      var nu = eko ? p[0] === 'ekonomi' : vy === p[0] || p[0] === 'el' && vy === 'elanalys' || p[0] === 'smart' && (vy === 'regler' || vy === 'kameror') || p[0] === 'launcher' && ADMINVYER.indexOf(vy) >= 0 || p[0] === 'ekonomi' && vy === 'ekoanalys';
+      var nu = eko ? p[0] === 'ekonomi' : vy === p[0] || p[0] === 'el' && vy === 'elanalys' || p[0] === 'smart' && vy === 'regler' || p[0] === 'launcher' && ADMINVYER.indexOf(vy) >= 0 || p[0] === 'ekonomi' && vy === 'ekoanalys';
       if (nu) b.setAttribute('aria-current', 'page');
       return b;
-    }).concat(knapp('ap-flik', [ikon('mer'), el('span', null, 'Mer')], function () { window.HubSvepmeny.oppna(); })));
+    })));
   }
+  /* Fliken Kameror heter Annat i appen och har även vädret (Niklas 2026-12-27). Kort från andra flikar går att välja dit, som på Översikt.
+     Körs när sidan är läst men före app.js, som visar flikens namn. */
+  document.addEventListener('readystatechange', function () {
+    if (document.readyState !== 'interactive') return;
+    var b = document.getElementById('tab-kameror'), sek = document.querySelector('main .view[data-view="kameror"]');
+    if (!b || !sek) return;
+    b.querySelector('span').textContent = 'Annat'; b.querySelector('svg').innerHTML = IK.annat;
+    sek.dataset.gaster = '';
+    sek.querySelector('[data-id="egna"]').dataset.agare = '';   // bara ägaren ser kamerorna hemma
+  });
 
   /** Appens egen del överst på en flik, ovanför korten. */
   function del(flik) {
@@ -73,7 +99,8 @@
   var EGNA = {
     now: [['ap-nu', 'Just nu', 'klocka']],
     el: [['ap-pris', 'Elpriset just nu', 'blixt'], ['ap-tid', 'Bästa tid att köra', 'klocka'], ['ap-dygn', 'I dag och i morgon', 'diagram']],
-    smart: [['ap-lampor', 'Lampor', 'lampa'], ['ap-kameror', 'Kameror', 'kamera', true], ['ap-uttag', 'Stickproppar', 'uttag'], ['ap-forbruk', 'Förbrukning', 'diagram']]
+    smart: [['ap-lampor', 'Lampor', 'lampa'], ['ap-kameror', 'Kameror', 'kamera', true], ['ap-uttag', 'Stickproppar', 'uttag'], ['ap-forbruk', 'Förbrukning', 'diagram']],
+    kameror: [['ap-varning', 'Vädervarningar', 'varning'], ['ap-vader', 'Väderprognos', 'sol']]
   };
   function egnaKort(flik, sek) {
     (EGNA[flik] || []).slice().reverse().forEach(function (x) {
@@ -270,6 +297,82 @@
     plats('smart');
   }
 
+  /* ---------- Annat: vädervarningar och prognos (backend/Vader.js) ---------- */
+  var NIVA = { RED: 'Röd varning', ORANGE: 'Orange varning', YELLOW: 'Gul varning', MESSAGE: 'Meddelande' }, oppnaVarningar = {};
+  function vaderord(k, ljust) {
+    return k === 0 ? [ljust ? 'sol' : 'mane', ljust ? 'Sol' : 'Klart'] : k === 1 ? [ljust ? 'sol' : 'mane', 'Mest klart'] : k === 2 ? [ljust ? 'halvklart' : 'moln', 'Halvklart'] :
+      k === 45 || k === 48 ? ['dimma', 'Dimma'] : k >= 95 ? ['aska', 'Åska'] : k === 56 || k === 57 || k === 66 || k === 67 ? ['slask', 'Blötsnö eller underkylt regn'] :
+      k >= 71 && k <= 77 ? ['sno', 'Snö'] : k === 85 || k === 86 ? ['sno', 'Snöbyar'] : k >= 80 ? ['regn', 'Regnskurar'] : k >= 61 ? ['regn', 'Regn'] : k >= 51 ? ['regn', 'Duggregn'] : ['moln', 'Mulet'];
+  }
+  function grader(v) { v = Math.round(v); return (v < 0 ? '\u2212' + -v : v) + '°'; }
+  function mm(v) { return C.nf(1).format(v) + ' mm'; }
+  function dagOrd(t) {
+    var n = Math.round((new Date(t).setHours(12, 0, 0, 0) - new Date().setHours(12, 0, 0, 0)) / 864e5);
+    return n === 0 ? 'i dag' : n === 1 ? 'i morgon' : n === -1 ? 'i går' : n > 1 && n < 7 ? new Date(t).toLocaleDateString('sv-SE', { weekday: 'long' }) : C.dayName(t);
+  }
+  function versal(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function varningstid(v) {
+    if (v.start && v.start > Date.now()) return versal(dagOrd(v.start)) + ' ' + C.hhmm(v.start) + (v.slut ? ' till ' + (dagOrd(v.slut) === dagOrd(v.start) ? '' : dagOrd(v.slut) + ' ') + C.hhmm(v.slut) : '');
+    return v.slut ? 'Pågår till ' + dagOrd(v.slut) + ' ' + C.hhmm(v.slut) : 'Gäller tills vidare';
+  }
+  /** Det som sägs i stället för innehåll när en källa saknas, eller null. */
+  function hinder(s, vad) {
+    if (s.data && s.data.saknarPlats) return el('p', 'dov', 'Hemmets läge är inte känt. Ägaren fyller i det under Inställningar, i listan Nycklar.');
+    if (s.data) return null;
+    return el('p', s.fel ? 'ap-fel' : 'dov', s.fel ? versal(vad) + ' gick inte att hämta: ' + s.fel : 'Hämtar ' + vad + ' …');
+  }
+  function gammal(s) { return s.fel && s.data ? el('p', 'dov small', 'Kunde inte uppdateras. Hämtat ' + dagOrd(s.data.t) + ' ' + C.hhmm(s.data.t) + '.') : null; }
+  function ritaVarning() {
+    var s = window.HubOppnaData.las('varningar'), h = hinder(s, 'varningarna');
+    if (h) { fyll('ap-varning', '', h); return; }
+    var lista = s.data.varningar.filter(function (v) { return !v.slut || v.slut > Date.now(); });
+    fyll('ap-varning', '', [
+      lista.length ? null : el('div', 'ap-lugnt', [ikon('sol'), el('span', null, [el('b', null, 'Inga varningar'), el('small', 'dov', 'Inget att se upp med här hemma')])]),
+      el('div', 'ap-varningar', lista.map(function (v) {
+        var id = v.namn + v.start, d = el('details', 'ap-varning ' + v.niva.toLowerCase(), [
+          el('summary', null, [ikon('varning'), el('span', null, [el('small', 'ap-niv', NIVA[v.niva] || 'Varning'), el('b', null, v.namn), el('small', 'dov', varningstid(v) + (v.omrade ? ', ' + v.omrade : ''))]), v.texter.length ? ikon('pil') : null])
+        ].concat(v.texter.map(function (t) { return el('p', null, [t[0] ? el('b', null, t[0]) : null, t[1]]); })));
+        d.open = !!oppnaVarningar[id];
+        d.addEventListener('toggle', function () { if (oppnaVarningar[id] !== d.open) { oppnaVarningar[id] = d.open; window.HubKort.layout(vy); } });
+        return d;
+      })), gammal(s), el('p', 'dov small', 'Källa: SMHI')
+    ]);
+  }
+  function ritaVader() {
+    var s = window.HubOppnaData.las('vader'), h = hinder(s, 'prognosen');
+    if (h) { fyll('ap-vader', '', h); return; }
+    var tim = s.data.timmar.filter(function (x) { return x.t > Date.now() - H; }).slice(0, 24), idag = dagnyckel(Date.now()), dagar = s.data.dagar.filter(function (d) { return d.d >= idag; });
+    if (!tim.length || !dagar.length) { fyll('ap-vader', '', el('p', 'dov', 'Prognosen är för gammal, väntar på en ny.')); return; }
+    var nu = tim[0], o = vaderord(nu.kod, nu.ljust), lo = Math.min.apply(null, dagar.map(function (d) { return d.min; })), hi = Math.max(lo + 1, Math.max.apply(null, dagar.map(function (d) { return d.max; })));
+    var gamla = document.querySelector('.ap-timmar'), x = gamla ? gamla.scrollLeft : 0;
+    var rulle = el('div', 'ap-timmar', tim.map(function (t, i) {
+      var v = vaderord(t.kod, t.ljust);
+      var r = el('div', null, [el('span', 'dov', i ? ('0' + new Date(t.t).getHours()).slice(-2) : 'Nu'), ikon(v[0]), el('b', null, grader(t.temp)), el('span', 'ap-mm', t.regn >= 0.05 ? C.nf(1).format(t.regn) : ''), el('span', 'dov', t.vind == null ? '' : t.vind + ' m/s')]);
+      r.setAttribute('role', 'img'); r.setAttribute('aria-label', 'Klockan ' + C.hhmm(t.t) + ', ' + v[1] + ', ' + grader(t.temp) + (t.regn >= 0.05 ? ', ' + mm(t.regn) : ''));
+      return r;
+    }));
+    fyll('ap-vader', '', [
+      el('div', 'ap-vadernu', [ikon(o[0]), el('span', 'ap-tal', grader(nu.temp)), el('span', null, [el('b', null, o[1]),
+        el('span', 'dov', [nu.kanns == null ? '' : 'Känns som ' + grader(nu.kanns), nu.vind == null ? '' : 'vind ' + nu.vind + ' m/s' + (nu.byar > nu.vind ? ' (' + nu.byar + ')' : '')].filter(Boolean).join(', '))])]),
+      rulle,
+      el('div', 'ap-dagar', dagar.map(function (d) {
+        var v = vaderord(d.kod, true), i = el('i'), t = Date.parse(d.d + 'T12:00');
+        i.style.left = (d.min - lo) / (hi - lo) * 100 + '%'; i.style.right = (hi - d.max) / (hi - lo) * 100 + '%';
+        var mer = [d.regn >= 0.2 ? mm(d.regn) : '', d.byar >= 10 ? 'byar ' + d.byar + ' m/s' : ''].filter(Boolean).join(', ');
+        var ik = ikon(v[0]); ik.title = v[1];
+        return el('div', null, [ik, el('span', 'ap-dagnamn', [versal(dagOrd(t)), mer ? el('small', null, mer) : null]), el('span', 'dov', grader(d.min)), el('span', 'ap-spann', i), el('b', null, grader(d.max))]);
+      })),
+      gammal(s), el('p', 'dov small', 'Blå siffror är nederbörd i millimeter. Källa: ' + s.data.kalla + '.')
+    ]);
+    rulle.scrollLeft = x;
+  }
+  function ritaAnnat() {
+    if (!C || !window.HubOppnaData || !framme('kameror')) return;
+    plats('kameror');
+    ritaVarning(); ritaVader();
+    ['varningar', 'vader'].forEach(function (k) { window.HubOppnaData.hamta(C, k, ritaAnnat); });
+  }
+
   /* ---------- Översikt: det viktigaste på en rad ---------- */
   function ritaNu() {
     var slots = C.prices(), nu = C.currentSlot(slots), nuL = C.now(), sol = nuL && nuL.vrm, idag = dagnyckel(Date.now());
@@ -321,7 +424,7 @@
 
   /* ---------- Välj kort: gäller bara i appen ---------- */
   function valjKort() {
-    var bg = el('div', 'kp-bg ap-kortval'), lista = el('div', 'ap-kortlista'), fler = pahubben() && vy === 'now';
+    var bg = el('div', 'kp-bg ap-kortval'), lista = el('div', 'ap-kortlista'), fler = pahubben() && (vy === 'now' || vy === 'kameror');
     function stang() { bg.remove(); document.removeEventListener('keydown', esc); }
     function esc(e) { if (e.key === 'Escape') stang(); }
     var flik = window.HubKort.sidans().map(function (s) { return s.vy; }).filter(function (v) { var s = document.querySelector('main .view[data-view="' + v + '"]'); return s && !s.hidden; })[0];
@@ -378,7 +481,7 @@
     render: function (core, v, ag) {
       C = core; vy = v; agare = !!ag;
       ritaRad(); visaDelar();
-      ritaPris(); ritaSmart(); if (ADMINVYER.indexOf(v) >= 0) ritaAdmin(del('launcher'));
+      ritaPris(); ritaSmart(); ritaAnnat(); if (ADMINVYER.indexOf(v) >= 0) ritaAdmin(del('launcher'));
     },
     /* Recept delat från en annan app. Adressen kommer utifrån: bara https, och servern avgör vilka sidor som går att läsa. */
     delad: function (url) {
@@ -419,5 +522,5 @@
     if (l) { var k = knapp('knapp', 'Välj kort', valjKort); k.id = 'ap-valj'; l.after(k); }
   });
   // Priset och tiderna ska stämma när timmen byts, även om sidan bara ligger framme
-  setInterval(function () { if (!document.hidden && C && !document.getElementById('app').hidden) ritaPris(); }, 60000);
+  setInterval(function () { if (!document.hidden && C && !document.getElementById('app').hidden) { ritaPris(); ritaAnnat(); } }, 60000);
 })();

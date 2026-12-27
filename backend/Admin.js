@@ -133,9 +133,9 @@ function apiAdminSetKey_(session, params) {
   return apiAdminOverview_(session);
 }
 
-/** Nyckel, läge eller avstånd har ändrats: hämta öppna data på nytt (Trafik.js, Kris.js, Solprognos.js, Pollen.js, Plats.js). */
+/** Nyckel, läge eller avstånd har ändrats: hämta öppna data på nytt (Trafik.js, Kris.js, Solprognos.js, Pollen.js, Vader.js, Plats.js). */
 function oppnaDataRensa_() {
-  var alla = PLATS_CACHE_.concat(TRAFIK_CACHE_, KRIS_CACHE_, SOLPROGNOS_CACHE_, POLLEN_CACHE_);
+  var alla = PLATS_CACHE_.concat(TRAFIK_CACHE_, KRIS_CACHE_, SOLPROGNOS_CACHE_, POLLEN_CACHE_, VADER_CACHE_);
   CacheService.getScriptCache().removeAll(alla.concat(alla.map(function (k) { return k + ':ok'; })));
 }
 

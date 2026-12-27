@@ -133,32 +133,33 @@
     satt(null, true);
   }
 
-  // Dra handtaget uppåt (eller tryck) för att öppna
+  /* Dra uppåt i e för att öppna: panelen följer fingret. Fingret fångas först när det är ett drag, så att knappar i e går att trycka på.
+     Används av handtaget och av raden i Androidappen (appen.js). */
   var drag = null;
-  handtag.addEventListener('pointerdown', function (e) {
-    drag = { y0: e.clientY, dy: 0, fran: 'handtag' };
-    handtag.setPointerCapture(e.pointerId);
-  });
-  handtag.addEventListener('pointermove', function (e) {
-    if (!drag || drag.fran !== 'handtag') return;
-    drag.dy = e.clientY - drag.y0;
-    if (drag.dy < -8) {
-      // Panelen följer fingret upp
-      document.documentElement.classList.add('svep-drar');
-      var h = panel.offsetHeight;
-      if (!inne.children.length) bygg();
-      satt(h + drag.dy, false);
-    }
-  });
-  handtag.addEventListener('pointerup', function () {
-    if (!drag) return;
-    var dy = drag.dy;
-    drag = null;
-    document.documentElement.classList.remove('svep-drar');
-    if (dy < -40 || Math.abs(dy) < 8) oppna();
-    else satt(null, true);
-  });
-  handtag.addEventListener('pointercancel', function () { drag = null; document.documentElement.classList.remove('svep-drar'); satt(null, true); });
+  function dragbar(e) {
+    function slut() { drag = null; document.documentElement.classList.remove('svep-drar'); }
+    e.addEventListener('pointerdown', function (h) { if (h.isPrimary && !oppen) drag = { y0: h.clientY, dy: 0, fran: e, id: h.pointerId }; });
+    window.addEventListener('pointermove', function (h) {
+      if (!drag || drag.fran !== e) return;
+      drag.dy = h.clientY - drag.y0;
+      if (!drag.fangad && drag.dy < -8) {
+        drag.fangad = true; e.setPointerCapture(drag.id);
+        bygg(); drag.h = panel.offsetHeight;
+        document.documentElement.classList.add('svep-drar');
+      }
+      if (drag.fangad) satt(drag.h + drag.dy, false);
+    });
+    window.addEventListener('pointerup', function () {
+      if (!drag || drag.fran !== e) return;
+      var dy = drag.dy, fangad = drag.fangad;
+      slut();
+      if (!fangad) return;
+      if (dy < -40) oppna(); else satt(null, true);
+    });
+    window.addEventListener('pointercancel', function () { if (drag && drag.fran === e) { slut(); satt(null, true); } });
+  }
+  dragbar(handtag);
+  handtag.addEventListener('click', oppna);
 
   // Dra panelen nedåt för att stänga (från greppet, eller var som helst när innehållet är överst)
   panel.addEventListener('pointerdown', function (e) {
@@ -196,5 +197,5 @@
   new MutationObserver(function () { if (!mobil()) stang(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-mode'] });
   aktivNamn();
 
-  window.HubSvepmeny = { oppna: oppna, stang: stang };
+  window.HubSvepmeny = { oppna: oppna, stang: stang, drag: dragbar };
 })();

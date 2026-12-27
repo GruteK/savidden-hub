@@ -2,7 +2,7 @@
    Storlekarna är för fingrar: minst 44 px att trycka på. Större text på telefonen förstorar hela sidan, se appen.js. */
 nav.ap-rad { display: none; }
 #ap-valj { display: none; }
-html.appen { --ap-rad: 64px; -webkit-tap-highlight-color: transparent; }
+html.appen { --ap-rad: 76px; -webkit-tap-highlight-color: transparent; }
 /* Förhandsvisningen på datorn (appvy.js): telefonen har ingen rullningslist som tar plats */
 html.appvy { scrollbar-width: none; }
 html.appen body { font-size: 15px; overscroll-behavior-y: contain; }
@@ -21,9 +21,13 @@ html.appen[data-mode="mobile"] .sidhuvud > .filter { order: 1; flex: 1 1 100%; }
 html.appen body.ap-admin #underflikar { display: none !important; }
 html.appen[data-mode="mobile"] .rut-fot { display: none; }
 
-nav.ap-rad { will-change: transform; position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; height: var(--ap-rad); padding: 0 4px; background: var(--meny); border-top: 1px solid var(--meny-kant); }
+nav.ap-rad { will-change: transform; position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; height: var(--ap-rad); padding: 12px 4px 0; touch-action: none; user-select: none; background: var(--meny); border-top: 1px solid var(--meny-kant); }
 /* Menyfärgen är genomskinlig i de rörliga temana: texten bakom fick lysa igenom */
 html[data-tema="jessi"] nav.ap-rad { background: linear-gradient(var(--meny), var(--meny)) #1a1029; } html[data-tema="dyn"] nav.ap-rad { background: linear-gradient(var(--meny), var(--meny)) #15151b; }
+/* Strecket som drar upp menyn. Ytan att trycka på är större än strecket och sticker upp en bit ovanför raden. */
+.ap-grepp { all: unset; position: absolute; left: 50%; top: -20px; width: 104px; height: 44px; margin-left: -52px; cursor: grab; }
+.ap-grepp i { position: absolute; left: 50%; top: 27px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: rgb(var(--ink) / .38); }
+.ap-grepp:active i { background: var(--stark); }
 .ap-flik { all: unset; box-sizing: border-box; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--meny-text); font: 600 min(11.5px, 3.7vw)/1.1 Inter, sans-serif; cursor: pointer; }
 .ap-flik > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ap-flik[aria-current] { color: var(--stark); }
@@ -102,6 +106,28 @@ button.ap-enhet-topp { cursor: pointer; }
 .ap-topp { display: grid; gap: 11px; margin-top: 16px; } .ap-topp > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; font-size: 14px; } .ap-topp b { font-weight: 600; }
 .ap-streck { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: rgb(var(--ink) / .09); overflow: hidden; } .ap-streck i { display: block; height: 100%; border-radius: 3px; background: var(--grid); }
 
+/* Annat: vädret */
+.ap-lugnt { display: flex; align-items: center; gap: 13px; } .ap-lugnt .ap-ik { color: var(--dov); } .ap-lugnt > span:last-child { display: grid; gap: 2px; } .ap-lugnt b { font: 600 15.5px/1.3 Inter, sans-serif; color: var(--stark); } .ap-lugnt small { font-size: 13px; }
+.ap-varningar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; } .ap-varningar:empty { display: none; }
+.ap-varning { --niv: #6CB8FF; border: 1px solid var(--kant); border-left: 5px solid var(--niv); border-radius: 14px; padding: 0 14px; }
+.ap-varning.yellow { --niv: #FFD43B; } .ap-varning.orange { --niv: #FF9A3C; } .ap-varning.red { --niv: #FF4D4D; }
+.ap-varning summary { list-style: none; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 0; box-sizing: border-box; cursor: pointer; } .ap-varning summary::-webkit-details-marker { display: none; }
+.ap-varning summary > span:nth-child(2) { flex: 1; min-width: 0; display: grid; gap: 2px; } .ap-varning summary b { font: 600 15.5px/1.3 Inter, sans-serif; color: var(--stark); overflow-wrap: anywhere; } .ap-varning small { font-size: 12.5px; }
+.ap-varning .ap-niv { font-weight: 600; color: var(--stark); } .ap-varning summary .ap-ik:first-child { color: var(--niv); }
+html.appen[data-tema="ljus"] .ap-varning.yellow { --niv: #b58900; } html.appen[data-tema="ljus"] .ap-varning.orange { --niv: #d0650a; } html.appen[data-tema="ljus"] .ap-varning.red { --niv: #c92a2a; }
+.ap-varning summary .ap-ik:last-child { color: var(--dov); transform: rotate(90deg); } .ap-varning[open] summary .ap-ik:last-child { transform: rotate(-90deg); }
+.ap-varning p { margin: 0 0 12px; font-size: 14px; line-height: 1.5; white-space: pre-line; } .ap-varning p b { display: block; color: var(--stark); font-weight: 600; }
+.ap-vadernu { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; } .ap-vadernu > .ap-ik { color: var(--stark); } .ap-vadernu > .ap-ik svg { width: 48px; height: 48px; stroke-width: 1.3; }
+.ap-vadernu > span:last-child { flex: 1 1 130px; display: grid; gap: 2px; font-size: 13.5px; } .ap-vadernu b { font: 600 17px/1.25 Inter, sans-serif; color: var(--stark); }
+.ap-timmar { display: flex; overflow-x: auto; scrollbar-width: none; margin: 16px -14px 0; padding: 0 10px; overscroll-behavior-x: contain; }
+.ap-timmar > div { flex: 0 0 54px; display: grid; justify-items: center; gap: 7px; font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; } .ap-timmar b { font: 600 16px/1 Inter, sans-serif; color: var(--stark); } .ap-timmar .ap-ik { color: var(--text); }
+.ap-mm { min-height: 1.2em; color: var(--grid); }
+.ap-dagar { margin-top: 14px; }
+.ap-dagar > div { display: grid; grid-template-columns: 22px minmax(0, 1.5fr) 30px minmax(14px, 1fr) 30px; align-items: center; gap: 9px; min-height: 48px; border-top: 1px solid var(--kant); font-size: 14px; font-variant-numeric: tabular-nums; }
+.ap-dagnamn { display: grid; gap: 1px; color: var(--stark); font-weight: 500; } .ap-dagnamn small { font-size: 12.5px; font-weight: 400; color: var(--grid); }
+.ap-dagar > div > .dov { text-align: right; } .ap-dagar b { font-weight: 600; color: var(--stark); }
+.ap-spann { position: relative; height: 6px; border-radius: 3px; background: rgb(var(--ink) / .1); } .ap-spann i { position: absolute; top: 0; bottom: 0; min-width: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--grid), var(--solar)); }
+
 /* Admin */
 .ap-val { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; padding: 4px; border-radius: 16px; background: var(--falt); border: 1px solid var(--kant); }
 .ap-val button { all: unset; box-sizing: border-box; min-height: 42px; border-radius: 12px; text-align: center; font: 600 14px Inter, sans-serif; color: var(--dov); cursor: pointer; } .ap-val button[aria-pressed="true"] { background: rgb(var(--ink) / .12); color: var(--stark); }
@@ -120,7 +146,7 @@ html.appen .kp { padding: 16px 16px 18px; } html.appen .kp-stang { min-width: 44
 .ap-kortlista { margin: 10px 0 16px; }
 .ap-kortpost { all: unset; box-sizing: border-box; width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 14px; border-top: 1px solid var(--kant); cursor: pointer; font-size: 15px; } .ap-kortpost:first-child { border-top: 0; }
 .ap-kortval .kp-fot { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; } .ap-kortval .kp-fot .knapp { min-height: 46px; }
-html.appen :is(.ap-flik, .ap-bricka, .ap-hjalp, .ap-stapel, .ap-kamera, .ap-kortpost, button.ap-enhet-topp, .ap-val button):focus-visible { outline: 2px solid var(--gron); outline-offset: -2px; }
+html.appen :is(.ap-flik, .ap-grepp, .ap-varning summary, .ap-bricka, .ap-hjalp, .ap-stapel, .ap-kamera, .ap-kortpost, button.ap-enhet-topp, .ap-val button):focus-visible { outline: 2px solid var(--gron); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { .ap-vaxel, .ap-vaxel::after { transition: none; } }
 
 /* ---------- Lätt att rita (Niklas 2026-12-27: appen var laggig, ta bort oskärpan) ----------
