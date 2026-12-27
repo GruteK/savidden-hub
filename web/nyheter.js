@@ -66,9 +66,10 @@
     h.appendChild(ram);
     var s = { p: 0, mal: 0, bend: 0, boost: 0, paus: false, sist: 0, raf: 0, steg: 0, drag: null };
     trumma = s;
-    var n = noder.length, steg = 0;
+    var n = noder.length, steg = 100;
 
-    function mat() { steg = (noder[0] ? noder[0].offsetHeight : 90) + 8; }
+    // Ett dolt kort (annan flik, hopfällt) har höjden 0: behåll då förra måttet, vakten mäter om när kortet syns igen
+    function mat() { var h = noder[0] ? noder[0].offsetHeight : 0; if (h) steg = h + 8; }
     function rita2() {
       var H = ram.clientHeight, mid = H / 2, r = Math.max(1, mid / 1.18);
       noder.forEach(function (a, i) {
@@ -112,7 +113,7 @@
     }
     function vak() { if (s === trumma && !s.raf) { s.sist = 0; s.raf = requestAnimationFrame(loop); } }
     mat(); rita2();
-    var ro = new ResizeObserver(vak); ro.observe(ram); noder.forEach(function (a) { ro.observe(a); });
+    var ro = new ResizeObserver(function () { mat(); vak(); }); ro.observe(ram); noder.forEach(function (a) { ro.observe(a); });
     if (n > 1) s.steg = setInterval(function () { if (!s.paus && !document.hidden && !s.drag && ram.offsetParent) { s.mal = Math.round(s.mal) + 1; vak(); } }, 6000);
     ram.addEventListener('mouseenter', function () { s.paus = true; });
     ram.addEventListener('mouseleave', function () { s.paus = false; });
