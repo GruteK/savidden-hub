@@ -196,6 +196,11 @@ function apiMobil_(session, params) {
     logJob_('mobil', 'OK', 'Savidden-appen ' + (params.pa === true ? 'på' : 'av') + ' (' + session.user + ')');
     return { configured: true, mobil: saviddenMarkera_(medApp), nya: parVy_() };
   }
+  if (gor === 'appenNu') {   // knappen Uppdatera nu i rutan Savidden-appen
+    var nuMobil = saviddenNu_(String(params.device || ''));
+    logJob_('mobil', 'OK', 'Savidden-appen uppdateras nu (' + session.user + ')');
+    return { configured: true, mobil: saviddenMarkera_(nuMobil), nya: parVy_() };
+  }
   if (!Object.prototype.hasOwnProperty.call(MOBIL_OPS_, gor)) throw httpError_(400, 'Okänd åtgärd');
   var def = MOBIL_OPS_[gor], extra = {};
   def[1].forEach(function (k) { if (params[k] !== undefined) extra[k] = params[k]; });

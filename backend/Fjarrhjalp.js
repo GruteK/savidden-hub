@@ -58,7 +58,7 @@ function fjarrhjalp_(req) {
   }
   feedRateLimit_('hjalp:' + id, 1500);
   // Allt appens fråga läser ur cachen, i ett anrop i stället för upp till nio
-  return medForhamtat_(['hj:a:', 'hj:v:', 'hj:pr:', 'hj:u:', 'sv:p:'].map(function (k) { return k + id; }).concat('hj:ny', 'hj:gv', 'sv:ny'), function () {
+  return medForhamtat_(['hj:a:', 'hj:v:', 'hj:pr:', 'hj:u:', 'sv:p:', 'sv:nu:'].map(function (k) { return k + id; }).concat('hj:ny', 'hj:gv', 'sv:ny'), function () {
     return hjalpSvara_(req, id, e, cache, nu);
   });
 }

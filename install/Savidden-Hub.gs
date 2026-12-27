@@ -10166,6 +10166,11 @@ function apiMobil_(session, params) {
     logJob_('mobil', 'OK', 'Savidden-appen ' + (params.pa === true ? 'på' : 'av') + ' (' + session.user + ')');
     return { configured: true, mobil: saviddenMarkera_(medApp), nya: parVy_() };
   }
+  if (gor === 'appenNu') {   // knappen Uppdatera nu i rutan Savidden-appen
+    var nuMobil = saviddenNu_(String(params.device || ''));
+    logJob_('mobil', 'OK', 'Savidden-appen uppdateras nu (' + session.user + ')');
+    return { configured: true, mobil: saviddenMarkera_(nuMobil), nya: parVy_() };
+  }
   if (!Object.prototype.hasOwnProperty.call(MOBIL_OPS_, gor)) throw httpError_(400, 'Okänd åtgärd');
   var def = MOBIL_OPS_[gor], extra = {};
   def[1].forEach(function (k) { if (params[k] !== undefined) extra[k] = params[k]; });
@@ -10473,7 +10478,7 @@ function fjarrhjalp_(req) {
   }
   feedRateLimit_('hjalp:' + id, 1500);
   // Allt appens fråga läser ur cachen, i ett anrop i stället för upp till nio
-  return medForhamtat_(['hj:a:', 'hj:v:', 'hj:pr:', 'hj:u:', 'sv:p:'].map(function (k) { return k + id; }).concat('hj:ny', 'hj:gv', 'sv:ny'), function () {
+  return medForhamtat_(['hj:a:', 'hj:v:', 'hj:pr:', 'hj:u:', 'sv:p:', 'sv:nu:'].map(function (k) { return k + id; }).concat('hj:ny', 'hj:gv', 'sv:ny'), function () {
     return hjalpSvara_(req, id, e, cache, nu);
   });
 }
@@ -11322,7 +11327,8 @@ function layoutLage_(s, egen) {
  *
  * Appen har bara en version, ingen Stabil och Beta, och Fjärrhjälp sköter alla uppdateringar (Niklas 2026-12-27). Valet görs per enhet i Mobilkontroll,
  * i en egen ruta, och är urkryssat tills ägaren kryssar i det, även på ägarens egna enheter (Niklas samma dag). Ronnys platta får den aldrig: den saknas i launcherns lista, och gruppen kontrolleras här.
- * SAVIDDEN_VAL: { launcherns enhets-id: true | false }. SAVIDDEN_UT: { fjärrhjälpens id: { k: version, n: försök, i: har haft appen } }.
+ * SAVIDDEN_VAL: { launcherns enhets-id: true | false }. SAVIDDEN_UT: { fjärrhjälpens id: { k: version, n: försök, i: har haft appen, t: senaste försöket } }.
+ * Knappen Uppdatera nu i Mobilkontroll (sv:nu:<id>, i en kvart) lägger in den direkt, även med skärmen tänd.
  */
 var SAVIDDEN_APP_ = 'se.grutek.savidden', SAVIDDEN_SIDA_ = 'https://grutek.github.io/savidden-hub/app/';
 var SAVIDDEN_HJALP_ = 20;   // första Fjärrhjälp som kan lägga in appen på en enhet som saknar den
@@ -11349,7 +11355,34 @@ function saviddenRapporter_() {
 /** Lägger valet på varje enhet i svaret till Mobilkontroll. */
 function saviddenMarkera_(mobil) {
   var val = hjalpLas_('SAVIDDEN_VAL', {});
-  (mobil.phones || []).forEach(function (p) { p.appen = val[p.id] === true; });
+  var ut = hjalpLas_('SAVIDDEN_UT', {}), enheter = hjalpLas_('HJALP_ENHETER', {});
+  (mobil.phones || []).forEach(function (p) {
+    p.appen = val[p.id] === true;
+    var id = p.appen && saviddenHjalp_(p, enheter)[0], u = id && ut[id];
+    if (u && u.k) p.appenUt = { k: u.k, n: u.n, t: u.t || 0 };
+  });
+  return mobil;
+}
+
+/** Fjärrhjälpens id för en av launcherns enheter, som bara har modellen gemensamt. */
+function saviddenHjalp_(p, enheter) {
+  var modell = String(p.model || '').trim().toLowerCase();
+  return !modell ? [] : Object.keys(enheter).filter(function (id) {
+    var e = enheter[id];
+    return e.status === 'godkand' && e.grupp === 'vara' && !e.av && String(e.modell || '').trim().toLowerCase() === modell;
+  });
+}
+
+/** Knappen Uppdatera nu: enheten får den senaste versionen nästa gång den frågar, även med skärmen tänd, och försöken räknas om. */
+function saviddenNu_(device) {
+  var mobil = mobilHook_('mobil').mobil, p = (mobil.phones || []).filter(function (x) { return x.id === device; })[0], cache = CacheService.getScriptCache();
+  if (!p) throw httpError_(404, 'Enheten finns inte kvar');
+  if (hjalpLas_('SAVIDDEN_VAL', {})[p.id] !== true) throw httpError_(400, 'Kryssa först i att appen ska finnas på enheten');
+  var ids = saviddenHjalp_(p, hjalpLas_('HJALP_ENHETER', {}));
+  if (!ids.length) throw httpError_(400, 'Fjärrhjälp är inte igång på enheten');
+  hjalpAndra_('SAVIDDEN_UT', {}, function (u) { ids.forEach(function (id) { if (u[id]) u[id].n = 0; }); });
+  cache.removeAll(ids.map(function (id) { return 'sv:p:' + id; }).concat('sv:ny'));
+  ids.forEach(function (id) { cache.put('sv:nu:' + id, '1', 900); });
   return mobil;
 }
 
@@ -11382,23 +11415,30 @@ function saviddenVersion_() {
   try { var v = JSON.parse(text); return v.kod > 0 && /^[0-9a-f]{64}$/.test(v.sha256) ? { kod: Number(v.kod), sha256: v.sha256 } : null; } catch (x) { return null; }
 }
 
-/** Det Fjärrhjälp ska installera nu, eller null. Skärmen ska vara släckt, och högst tre försök görs per version. */
+/**
+ * Det Fjärrhjälp ska installera nu, eller null. Skärmen ska vara släckt, utom efter Uppdatera nu. Enheten säger inte om det gick, det syns först på
+ * versionen den har nästa gång. Tre försök görs med tio minuter emellan, sedan ett var sjätte timme: en enhet som används mycket hann förr
+ * göra slut på försöken och fick aldrig versionen (Niklas telefon 2026-12-27).
+ */
 function hjalpSavidden_(id, e, req, las) {
   var appar = req.appar || {}, har = Number(appar[SAVIDDEN_APP_]) || 0;
-  if (e.grupp !== 'vara' || !(Number(appar[HJALP_APP_]) >= SAVIDDEN_HJALP_) || req.skarm !== false || !req.wifi || !req.behorig || !(req.laddar || Number(req.batteri) >= 30)) return null;
+  if (e.grupp !== 'vara' || !(Number(appar[HJALP_APP_]) >= SAVIDDEN_HJALP_) || !req.wifi || !req.behorig) return null;
+  var direkt = !!cacheText_('sv:nu:' + id);
+  if (!direkt && (req.skarm !== false || !(req.laddar || Number(req.batteri) >= 30))) return null;
   var cache = CacheService.getScriptCache(), rad = las('SAVIDDEN_UT', {})[id] || {};
-  if (har && !rad.i) hjalpAndra_('SAVIDDEN_UT', {}, function (u) { u[id] = { k: rad.k || 0, n: rad.n || 0, i: 1 }; });
+  if (har && !rad.i) hjalpAndra_('SAVIDDEN_UT', {}, function (u) { u[id] = { k: rad.k || 0, n: rad.n || 0, i: 1, t: rad.t || 0 }; });
   if (!har && rad.i) return null;   // borttagen för hand på enheten: kommer inte tillbaka förrän krysset sätts igen
   var v = saviddenVersion_();
-  if (!v || har >= v.kod || rad.k === v.kod && rad.n >= 3 || cacheText_('sv:p:' + id)) return null;
+  if (!v || har >= v.kod || rad.k === v.kod && rad.n >= 3 && Date.now() - (rad.t || 0) < 6 * 3600000 || cacheText_('sv:p:' + id)) return null;
   try {
     var modell = String(e.modell || '').trim().toLowerCase(), val = las('SAVIDDEN_VAL', {});
     var lika = hjalpByggen_().enheter.filter(function (p) { return p.m === modell; });
     if (!lika.length || !lika.every(function (p) { return p.id && val[p.id] === true; })) return null;
     cache.put('sv:p:' + id, '1', 600);
-    hjalpAndra_('SAVIDDEN_UT', {}, function (u) { u[id] = { k: v.kod, n: rad.k === v.kod ? rad.n + 1 : 1, i: har ? 1 : 0 }; });
-    logJob_('fjärrhjälp', 'OK', 'Savidden 1.' + v.kod + ' till ' + id);
-    return { kod: v.kod, url: SAVIDDEN_SIDA_ + 'Savidden-' + v.kod + '.apk', sha256: v.sha256 };
+    if (direkt) cache.remove('sv:nu:' + id);
+    hjalpAndra_('SAVIDDEN_UT', {}, function (u) { u[id] = { k: v.kod, n: rad.k === v.kod ? rad.n + 1 : 1, i: har ? 1 : 0, t: Date.now() }; });
+    logJob_('fjärrhjälp', 'OK', 'Savidden 1.' + v.kod + ' till ' + id + (direkt ? ' direkt' : ''));
+    return { direkt: direkt, kod: v.kod, url: SAVIDDEN_SIDA_ + 'Savidden-' + v.kod + '.apk', sha256: v.sha256 };
   } catch (x) {
     if (!cache.get('sv:f')) { cache.put('sv:f', '1', 3600); logJob_('fjärrhjälp', 'FEL', 'Savidden: ' + x.message); }
     return null;
