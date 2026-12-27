@@ -1396,11 +1396,24 @@ html[data-tema="ljus"] #launcher-cards .value.mk-klar { text-shadow: none; }
 .ri-svar li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid var(--meny-kant); border-radius: 12px; }
 .ri-svar .ratt { border-color: var(--cheap-ink); } .ri-svar .ratt span { flex: none; color: var(--cheap-ink); font-size: .85em; }
 .ri-mer { margin: 10px 0 0; } .ri-minne { margin: 4px 0; font-size: 18px; line-height: 1.5; }
+/* Guiden Byt till ny telefon (bytmobil.js) */
+#mk-byt { margin-top: 12px; }
+.mk-byt .mk-vem { display: grid; gap: 2px; } .mk-byt .mk-vem strong { color: var(--stark); font-size: 15px; }
+.mb-steg { border-bottom: 1px solid var(--kant); }
+.mb-steg summary { display: flex; gap: 12px; align-items: center; min-height: 52px; cursor: pointer; list-style: none; color: var(--dov); } .mb-steg summary::-webkit-details-marker { display: none; }
+.mb-steg summary strong { font-weight: 500; } .mb-steg.nu summary strong, .mb-steg[open] summary strong { color: var(--stark); }
+.mb-nr { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--meny-kant); border-radius: 50%; font-size: 13px; }
+.mb-steg.nu .mb-nr { border-color: var(--accent); color: var(--stark); } .mb-steg.klar .mb-nr { border-color: var(--cheap-ink); color: var(--cheap-ink); }
+.mb-nr svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.mb-inne { padding: 0 0 16px 38px; } .mb-inne > p { margin: 8px 0; } .mb-inne ol { padding-left: 18px; } .mb-inne li { margin: 6px 0; }
+.mb-inne select, .mb-inne input[type=password] { font: inherit; padding: 9px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); max-width: 100%; }
+.hj-svar.mb-kommando { max-height: 150px; }
+@container mk-kort (max-width: 600px) { .mb-inne { padding-left: 0; } }
 /* Skärmarna i en säkerhetskopia (kopiavisning.js) */
 .rc-dlg.mk-kv { width: min(1080px, 94vw); }
 .mk-kv .mk-vem { display: grid; gap: 2px; } .mk-kv .mk-vem strong { color: var(--stark); font-size: 15px; }
 .mk-kv-fot { flex: none; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; padding: 12px 20px; border-top: 1px solid var(--meny-kant); }
-.mk-kv-fot select { font: inherit; padding: 9px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); max-width: 100%; }
+.mk-kv-fot[hidden] { display: none; } .mk-kv-fot select { font: inherit; padding: 9px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); max-width: 100%; }
 .kv-info { margin: 14px 0 0; } .kv-not { margin: 0 0 16px; padding-left: 18px; } .kv-not:empty { display: none; } .kv-not li { margin: 3px 0; }
 .kv-skarmar { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; margin: 16px 0; align-items: start; }
 .kv-skarmar.platta { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); }

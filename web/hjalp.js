@@ -204,6 +204,16 @@
       upptagen = false; if (synlig) rita();
     });
   }
+  /* Ett uppdrag från guiden Byt till ny telefon (bytmobil.js). Svaret går dit och ritas inte här. */
+  function utfor(e, typ, a) {
+    if (upptagen) return Promise.reject(new Error('Ett annat uppdrag pågår. Prova igen om en stund.'));
+    if (!privat || Date.now() > oppenTill) { las(); return Promise.reject(new Error('Lås upp med lösenfrasen igen.')); }
+    var n = sistaN = Math.max(Date.now(), sistaN + 1), denna = ++korning, t = n + 5 * 60000, p = JSON.stringify({ v: 1, e: e.id, n: n, t: t, typ: typ, a: a });
+    upptagen = true;
+    function klart() { if (denna === korning) upptagen = false; }
+    return crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privat, utf8(p)).then(function (s) { return C.api('hjalpAgare', { gor: 'skicka', id: e.id, p: p, s: b64(s) }); })
+      .then(function () { return vanta(e, n, t + 150000, denna, t); }).then(function (r) { klart(); return r; }, function (x) { klart(); throw x; });
+  }
   function vanta(e, n, slut, denna, giltig) {
     return new Promise(function (ok, fel) {
       (function igen() {
@@ -722,6 +732,12 @@
   window.HubHjalp = {
     /* Till Mobilkontroll: vad som saknas på enheten, och att öppna fliken på rätt enhet. */
     brist: brist, ring: ring,
+    /* Till guiden Byt till ny telefon: öppen = lösenfrasen är redan angiven i den här webbläsaren. */
+    oppen: function (core) { C = core; return C.api('hjalpAgare', { gor: 'las' }).then(ta).then(minns).then(function () { return !!privat; }); },
+    olast: function () { return !!privat && Date.now() < oppenTill; },
+    lasUpp: function (fras) { return D && D.nyckel ? lasUpp(fras) : Promise.reject(new Error('Skapa lösenfrasen i fliken Fjärrhjälp först.')); },
+    utfor: utfor, slappUtfor: function () { korning++; upptagen = false; },
+    android: function (a) { return a.v === 'com.android.vending' && ANDROID.test(a.p); },
     /* Versionen av Ronnys Hub som enheten ska ha enligt sin kanal, null tills listan är hämtad. */
     ronnyMal: ronnyMal, hamtaRonny: hamtaRonny,
     visa: function (e, vad) {
