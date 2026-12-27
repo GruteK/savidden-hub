@@ -90,6 +90,7 @@
     mem = null;
     if (window.HubEkoflik) window.HubEkoflik.glom();
     if (window.HubHjalp) window.HubHjalp.las();
+    if (window.HubMobil) window.HubMobil.stang();   // en öppen popup får inte ligga över inloggningen
     clearTimeout(nowTimer); nowTimer = null;
     showLogin(true, message);
   }

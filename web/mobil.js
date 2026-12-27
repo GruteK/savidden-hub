@@ -17,14 +17,21 @@
   var PLATTA = /pad|tab|platta|surf|\bopd\d{3,4}|\bsm-[tx]\d|\btb-?[a-z]?\d{3}/i;
   var C = null, D = null, HJ = null, HJVER = null, NYA = [], synlig = false, timer = null, upptagen = false;
   var oppenEnhet = '', kopiaEnhet = '', kopiaAntal = 5, utkast = {}, namnPa = {}, fraga = '', visad = null, visning = {}, visningKlar = false;
+  var ruta = null;   // popupen med en enhets inställningar
 
   function $(id) { return document.getElementById(id); }
   /* Raden ligger högst upp: rulla fram den, annars syns varken fel eller frågor från korten längre ner. */
   function fel(t) {
     var f = $('mk-fel'); f.hidden = !t; f.textContent = t || '';
+    if (ruta) { ruta.fel.textContent = t || ''; if (ruta.dlg.open) return; }
     if (t) f.scrollIntoView({ block: 'center' });
   }
-  function not(t) { $('mk-not').textContent = t || ''; }
+  function not(t) { $('mk-not').textContent = t || ''; if (ruta) ruta.not.textContent = t || ''; }
+  /* Medan någon skriver eller väljer ritas enheterna inte om. */
+  function skriver() {
+    var a = document.activeElement;
+    return !!a && /^(INPUT|SELECT)$/.test(a.tagName) && ($('mk-enheter').contains(a) || !!ruta && ruta.dlg.contains(a));
+  }
   function nod(tag, cls, barn) {
     var e = C.el(tag, cls);
     [].concat(barn || []).forEach(function (b) { if (b != null && b !== false) e.appendChild(typeof b === 'string' ? document.createTextNode(b) : b); });
@@ -274,8 +281,7 @@
   function taHjalp(enheter) {
     if (upptagen || !synlig) return;
     var fore = JSON.stringify(HJ); HJ = enheter || [];
-    var skriver = $('mk-enheter').contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName);
-    if (D && !skriver && !fraga && JSON.stringify(HJ) !== fore) ritaEnheter();
+    if (D && !skriver() && !fraga && JSON.stringify(HJ) !== fore) ritaEnheter();
   }
   function paKnappar(p, fore) {
     return adbTider(p).map(function (t) { return knapp(fore + t[1], null, function () { gor({ gor: 'felsok', device: p.id, hjalp: hjalpId(p), pa: true, min: t[0] }, begard(p)); }); });
@@ -404,12 +410,13 @@
   function takVal(arv) {
     return (arv ? [['arv', 'Som alla enheter']] : []).concat([['', 'Ingen spärr']], D.versions.map(function (v) { return [v.versionCode, 'Högst b' + v.versionCode]; }));
   }
-  /* En rad per enhet, en öppen åt gången, så att det alltid syns vems inställningar det är (Niklas 2026-12-25). */
+  /* En rad per enhet. Inställningarna öppnas i en popup (Niklas 2026-12-27) där enhetens namn alltid syns, så att man inte ändrar på fel enhet. */
   function ritaEnheter() {
+    ritaRuta();
     if (!D.phones.length) { C.fill('mk-enheter', [C.el('p', 'muted small', 'Ingen enhet har synkat än.')]); return; }
     var delar = [];
     D.phones.forEach(function (p) {
-      var oppen = oppenEnhet === p.id, n = nasta(p), r = ring(p);
+      var n = nasta(p), r = ring(p);
       var kopia = D.backups.filter(function (x) { return x.deviceId === p.id; })[0];
       var b = nod('button', 'mk-grupp mk-telefon', [
         bild(p),
@@ -422,17 +429,45 @@
           fakta('Kopia', kopia ? sedan(kopia.created) : 'ingen')
         ])
       ]);
-      b.type = 'button'; b.setAttribute('aria-expanded', String(oppen));
-      b.addEventListener('click', function () {
-        fraga = ''; delete utkast[oppenEnhet];   // ett val som inte sparats följer inte med till nästa gång
-        oppenEnhet = oppen ? '' : p.id; ritaEnheter();
-        var g = document.querySelectorAll('#mk-enheter .mk-grupp')[D.phones.indexOf(p)];
-        if (g) { g.focus({ preventScroll: true }); if (g.getBoundingClientRect().top < 80) g.scrollIntoView({ block: 'center' }); }
-      });
+      b.type = 'button'; b.setAttribute('aria-haspopup', 'dialog');
+      b.addEventListener('click', function () { oppnaRuta(p.id); });
       delar.push(nod('div', 'mk-enhetsrad' + (r ? ' ring-' + r[0] : ''), [b, adbKnapp(p)]));
-      if (oppen) delar.push(enhetVal(p));
     });
     C.fill('mk-enheter', delar);
+  }
+  function oppnaRuta(id) {
+    if (!ruta) {
+      var dlg = C.el('dialog', 'rc-dlg mk-dlg'), x = C.el('button', 'kp-stang', '×');
+      ruta = { dlg: dlg, vem: C.el('div', 'mk-dlg-vem'), not: C.el('p', 'muted small'), fel: C.el('p', 'error small'), kropp: C.el('div', 'mk-dlg-kropp') };
+      x.type = 'button'; x.setAttribute('aria-label', 'Stäng');
+      x.addEventListener('click', function () { dlg.close(); });
+      ruta.not.setAttribute('role', 'status'); ruta.fel.setAttribute('role', 'alert');
+      dlg.append(nod('div', 'mk-dlg-topp', [ruta.vem, x, ruta.not, ruta.fel]), ruta.kropp);
+      dlg.addEventListener('close', function () {
+        var p = enhet(oppenEnhet);
+        fraga = ''; delete utkast[oppenEnhet];   // ett val som inte sparats följer inte med till nästa gång
+        oppenEnhet = '';
+        if (!synlig) return;
+        ritaEnheter();
+        var g = document.querySelectorAll('#mk-enheter .mk-telefon')[D.phones.indexOf(p)];
+        if (g) g.focus({ preventScroll: true });
+      });
+      document.body.appendChild(dlg);
+    }
+    fraga = ''; fel(''); not(''); oppenEnhet = id; ritaRuta();
+    ruta.dlg.showModal(); ruta.kropp.scrollTop = 0;
+  }
+  function ritaRuta() {
+    if (!ruta || !oppenEnhet) return;
+    var p = enhet(oppenEnhet);
+    if (!p) { ruta.dlg.close(); return; }   // borttagen ur listan
+    var y = ruta.kropp.scrollTop;
+    ruta.dlg.setAttribute('aria-label', 'Inställningar för ' + p.name);
+    ruta.vem.replaceChildren(bild(p), nod('div', 'mk-vem', [
+      nod('span', 'mk-namn', [C.el('strong', null, p.name), C.el('span', 'mk-beta' + (p.channel === 'stabil' ? ' mk-stabil' : ''), p.channel === 'stabil' ? 'Stabil' : 'Beta')]),
+      modell(p) !== p.name ? C.el('span', 'muted small', modell(p)) : null]));
+    ruta.kropp.replaceChildren(enhetVal(p));
+    ruta.kropp.scrollTop = y;
   }
   function enhetVal(p) {
     var kopior = D.backups.filter(function (b) { return b.deviceId === p.id; }), n = nasta(p), gammal = p.versionCode && p.versionCode < NY_APP;
@@ -564,7 +599,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=131';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=132';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
@@ -642,8 +677,7 @@
         if (s.hjalp) taHjalp(s.hjalp); else if (!vantarAdb) hamtaHjalp();   // en äldre backend svarar utan
         var fore = JSON.stringify(NYA.map(function (n) { return [n.ref, n.status]; })), foreAdb = D && JSON.stringify(D.phones.map(function (p) { return p.felsok; }));
         if (upptagen) return;   // ett tryck under tiden har ett nyare svar på väg
-        var skriver = $('mk-enheter').contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName);
-        if (skriver) delete s.mobil;
+        if (skriver()) delete s.mobil;
         ta(s);
         if (s.mobil && JSON.stringify(D.phones.map(function (p) { return p.felsok; })) !== foreAdb) ritaEnheter();
         if (JSON.stringify(NYA.map(function (n) { return [n.ref, n.status]; })) !== fore) { ritaNya(); slaUppModeller(); }
@@ -671,6 +705,6 @@
         return lika.length === 1 ? Object.assign(nasta(lika[0]), { stabil: D.stable || 0 }) : lika.length ? { text: 'Flera enheter av samma modell, uppdatera på enheten' } : {};
       });
     },
-    stang: function () { synlig = false; clearTimeout(timer); }
+    stang: function () { synlig = false; clearTimeout(timer); if (ruta && ruta.dlg.open) ruta.dlg.close(); }
   };
 })();
