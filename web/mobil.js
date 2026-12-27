@@ -179,9 +179,13 @@
     var rader = [apk('Senaste stabila APK', true), apk('Senaste beta-APK', false),
       sparRad('Senaste Fjärrhjälp', HJVER ? 'Fjärrhjälp 1.' + HJVER.kod : '–', HJVER && HJVER.kod, hjalp, 'enheterna hämtar den själva')];
     // Savidden-appen räknas bara på enheter där den är ikryssad (Niklas 2026-12-27)
-    if (D && D.phones.some(function (p) { return p.appen !== undefined; })) rader.push(sparRad('Senaste Savidden', APPVER ? 'Savidden 1.' + APPVER.kod : '–', APPVER && APPVER.kod, hj && tel.filter(function (p) { return p.appen; }).map(function (p) {
-      var e = hjalpEnhet(p); return { namn: p.name, har: e && e !== 'flera' ? app(e, 'se.grutek.savidden') : 0 };
-    }), 'ingen enhet är ikryssad'));
+    if (D && D.phones.some(function (p) { return p.appen !== undefined; })) {
+      var medApp = tel.filter(function (p) { return p.appen; }), harApp = function (p) { var e = hjalpEnhet(p); return e && e !== 'flera' ? app(e, 'se.grutek.savidden') : 0; };
+      var kort = sparRad('Senaste Savidden', APPVER ? 'Savidden 1.' + APPVER.kod : '–', APPVER && APPVER.kod, hj && medApp.map(function (p) { return { namn: p.name, har: harApp(p) }; }), 'ingen enhet är ikryssad');
+      var efter = hj && APPVER ? medApp.filter(function (p) { return harApp(p) < APPVER.kod; }) : [];
+      if (efter.length) kort.append(C.el('div', 'sub', 'Läggs in när skärmen har varit släckt några minuter, med wifi.'), knapp('Uppdatera nu', null, function () { appenNu(efter); }));
+      rader.push(kort);
+    }
     // Ronnys Hub visas först när Ronnys platta finns bland enheterna, och jämförs med plattans egen kanal
     var ronny = (hj || []).filter(function (e) { return e.grupp === 'ronny'; });
     if (ronny.length) {
@@ -229,6 +233,10 @@
   /* Androidappen Savidden (app/): en egen produkt, skild från launcherns widgetar och synkval (Niklas 2026-12-27). Urkryssad tills ägaren väljer den.
      Fjärrhjälp lägger in den och sköter uppdateringarna när skärmen är släckt. Bara en version, ingen Stabil och Beta. */
   var HJALP_MED_APPEN = 20;
+  /** Enheterna får appen nästa gång Fjärrhjälp frågar hubben, även med skärmen tänd. En i taget, eftersom hubben sparar valet för varje. */
+  function appenNu(enheter) {
+    enheter.reduce(function (kedja, p) { return kedja.then(function (ok) { return ok && gor({ gor: 'appenNu', device: p.id }, 'Skickat. Appen byts inom ett par minuter om enheten är på och har wifi. Är den öppen stängs den.'); }); }, Promise.resolve(true));
+  }
   function appGrupp(p) {
     if (p.appen === undefined || p.franko || p.sekundar) return null;
     var e = hjalpEnhet(p), lage = e && e !== 'flera' && e.status === 'godkand' && e.lage && e.lage.appar || {}, har = Number(lage['se.grutek.savidden']) || 0;
@@ -236,12 +244,20 @@
       : !p.appen ? 'Inte vald. Kryssa i så lägger Fjärrhjälp in den.'
       : !lage['se.grutek.hjalp'] ? 'Kräver Fjärrhjälp på enheten.'
       : lage['se.grutek.hjalp'] < HJALP_MED_APPEN ? 'Väntar på Fjärrhjälp 1.' + HJALP_MED_APPEN + '.' : 'Läggs in när skärmen är släckt och enheten har wifi.';
+    // En nyare version finns: vad den väntar på, och knappen som inte väntar på att skärmen släcks
+    var ny = p.appen && APPVER && har < APPVER.kod && lage['se.grutek.hjalp'] >= HJALP_MED_APPEN, u = p.appenUt && ny && p.appenUt.k === APPVER.kod && p.appenUt.n > 0 ? p.appenUt : null;
+    if (ny && har) text = 'Version 1.' + har + ' är installerad.';
+    var vantar = ny && nod('div', 'mk-sida', [
+      C.el('span', 'muted small', 'Version 1.' + APPVER.kod + (u ? ' har skickats ' + (u.n === 1 ? 'en gång' : u.n + ' gånger') + (u.t ? ', senast ' + C.hhmm(u.t) : '') + ', men enheten har inte svarat att den är inne.' : ' läggs in när skärmen har varit släckt några minuter.')),
+      knapp('Uppdatera nu', null, function () { appenNu([p]); })
+    ]);
     var c = C.el('input'); c.type = 'checkbox'; c.checked = p.appen; c.disabled = upptagen;
     c.setAttribute('aria-label', 'Savidden-appen på ' + p.name);
     c.addEventListener('change', function () { gor({ gor: 'appen', device: p.id, pa: c.checked }, c.checked ? 'Sparat. Appen läggs in när skärmen är släckt.' : 'Sparat. Appen skickas inte till enheten.'); });
     var g = grupp('Savidden-appen', [
       C.el('p', 'muted small', 'Hubben som egen app på enheten. Hör inte ihop med GK Launcher eller det som synkas ovanför.'),
-      nod('div', 'mk-delar', [nod('label', null, [c, nod('span', null, ['Ska finnas på enheten', C.el('span', 'muted small', ' ' + text)])])])
+      nod('div', 'mk-delar', [nod('label', null, [c, nod('span', null, ['Ska finnas på enheten', C.el('span', 'muted small', ' ' + text)])])]),
+      vantar || null
     ], 'hel');
     g.classList.add('mk-appen');
     return g;
