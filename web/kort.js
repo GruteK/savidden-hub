@@ -308,6 +308,23 @@
     layout(v.vy); onAndrad(v.vy);
   }
 
+  /** Uppdateringsknappen (data-uppdatera): kor() läser om kortet och lovar true när allt gick att läsa. */
+  function uppdatera(k, kor) {
+    k.addEventListener('uppdatera', function () {
+      var ny = k.querySelector('.kort-ny'), info = k.querySelector('.kort-info').firstElementChild;
+      if (ny.classList.contains('snurrar')) return;
+      ny.classList.remove('klar', 'fel'); ny.classList.add('snurrar');
+      info.textContent = 'kontrollerar…';
+      kor().then(function (ok) {
+        var kl = new Date().toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+        info.textContent = ok ? 'kontrollerat ' + kl : 'allt gick inte att kontrollera, försök igen';
+        ny.title = ok ? 'Kontrollerat ' + kl + '. Tryck för att kontrollera igen.' : 'Allt gick inte att kontrollera. Tryck för att försöka igen.';
+        ny.classList.remove('snurrar'); ny.classList.add(ok ? 'klar' : 'fel');
+        if (ok) setTimeout(function () { ny.classList.remove('klar'); }, 3000);
+      });
+    });
+  }
+
   /** v är kortets egen flik. Knapparna frågar plats(k), eftersom kortet kan ligga på en annan flik. */
   function bygg(v, k) {
     var h2 = k.querySelector('h2');
@@ -1157,7 +1174,7 @@
 
   window.HubKort = {
     init: init, korten: korten, visa: visa, flyttaVal: flyttaVal, lagg: lagg, layout: layout, aterstall: aterstall, laggTill: laggTill, textSida: textSida, textSidaNu: textSidaNu,
-    layoutVal: layoutVal, ikon: svg, syns: syns, visad: visad,
+    layoutVal: layoutVal, uppdatera: uppdatera, ikon: svg, syns: syns, visad: visad,
     flikar: function (o) { flikar = o; }, vila: function (pa) { vilar = pa; },
     onAndrad: function (fn) { onAndrad = fn; },
     utlagt: utlagt, sidans: sidans, far: far, omrita: omrita, kol: function () { var a = aktiv(); return a && a.kol || 0; }, rensaVal: rensaVal,

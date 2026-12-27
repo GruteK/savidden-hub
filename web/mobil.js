@@ -408,7 +408,7 @@
       .catch(function (x) { not(''); fel(x.message); }).then(function () { upptagen = false; rita(); });
   }
   function hamtaHjalp() {
-    return C.api('hjalpAgare', { gor: 'las' }).then(function (s) { taHjalp(s.enheter); }).catch(function () {});
+    return C.api('hjalpAgare', { gor: 'las' }).then(function (s) { taHjalp(s.enheter); return true; }).catch(function () { return false; });
   }
   function taHjalp(enheter) {
     if (upptagen || !synlig) return;
@@ -551,19 +551,45 @@
     return (arv ? [['arv', 'Som alla enheter']] : []).concat([['', 'Ingen spärr']], D.versions.map(function (v) { return [v.versionCode, 'Högst b' + v.versionCode]; }));
   }
   /* En rad per enhet. Inställningarna öppnas i en popup (Niklas 2026-12-27) där enhetens namn alltid syns, så att man inte ändrar på fel enhet. */
+  /* När enheten senast hördes av: Fjärrhjälp frågar hubben var tredje minut även i vila, launchern mest när den används. */
+  function hordes(p) {
+    var e = hjalpEnhet(p), l = e && e !== 'flera' && e.status === 'godkand' && e.lage, t = p.seen ? new Date(p.seen).getTime() || 0 : 0;
+    return { tid: Math.max(t, l ? l.tid : 0), lage: l && l.tid >= t && l.batteri >= 0 ? l : null, nasta: l && !e.av ? l.tid + (l.nasta || 180) * 1000 : 0 };
+  }
+  /* Uppdateringsknappen på Enheter (Niklas 2026-12-27). Enheterna går inte att ropa på, de hör av sig själva. Efter trycket följs därför
+     varje enhet tills den har svarat eller borde ha gjort det. fore: { enhet: när den hördes av vid trycket }. */
+  var avstamning = null;
+  function svarat(p) { var h = hordes(p); return h.tid > avstamning.fore[p.id] || avstamning.start - h.tid < 60000; }
+  function avstamd(p) {
+    var h = hordes(p), nar = 'hördes av ' + (h.tid ? sedan(new Date(h.tid).toISOString()) : 'aldrig');
+    if (!avstamning || avstamning.fore[p.id] === undefined) return C.el('span', 'muted small', nar);
+    if (svarat(p)) return C.el('span', 'good small', 'har svarat, ' + nar);
+    if (!h.nasta) return C.el('span', 'muted small', nar + ', hör av sig när den används');
+    var kvar = Math.ceil((h.nasta - Date.now()) / 60000);
+    return kvar > -1 ? C.el('span', 'small', nar + ', svarar ' + (kvar > 1 ? 'inom ' + kvar + ' min' : 'strax')) : C.el('span', 'warn small', nar + ', svarar inte just nu');
+  }
+  function foljAvstamning() {
+    clearTimeout(avstamning.timer);
+    if (!synlig) { avstamning = null; return; }
+    var vantar = D.phones.some(function (p) { return avstamning.fore[p.id] !== undefined && hordes(p).nasta && !svarat(p); });
+    if (!skriver() && !fraga && !upptagen) ritaEnheter();
+    // Listan läses om av kollaNya. Efter tolv minuter har även en enhet på mobilnät haft tid att svara.
+    if (vantar && Date.now() - avstamning.start < 720000) avstamning.timer = setTimeout(foljAvstamning, 10000);
+    else avstamning.timer = setTimeout(function () { avstamning = null; if (synlig && !skriver() && !fraga && !upptagen) ritaEnheter(); }, 60000);
+  }
   function ritaEnheter() {
     ritaRuta();
     if (!D.phones.length) { C.fill('mk-enheter', [C.el('p', 'muted small', 'Ingen enhet har synkat än.')]); return; }
     var delar = [];
     D.phones.forEach(function (p) {
-      var n = nasta(p), r = ring(p);
+      var n = nasta(p), r = ring(p), l = hordes(p).lage;   // batteriet från den som hördes av sist
       var kopia = D.backups.filter(function (x) { return x.deviceId === p.id; })[0];
       var b = nod('button', 'mk-grupp mk-telefon', [
         bild(p),
-        nod('span', 'mk-vem', [nod('span', 'mk-namn', [C.el('strong', null, p.name), p.channel === 'stabil' ? C.el('span', 'mk-beta mk-stabil', 'Stabil') : C.el('span', 'mk-beta', 'Beta')]), modell(p) !== p.name ? C.el('span', 'muted small', modell(p)) : null, C.el('span', 'muted small', 'hördes av ' + sedan(p.seen)), hjalpRad(p), r ? C.el('span', 'small mk-ringtext ' + r[0], r[1]) : null,
+        nod('span', 'mk-vem', [nod('span', 'mk-namn', [C.el('strong', null, p.name), p.channel === 'stabil' ? C.el('span', 'mk-beta mk-stabil', 'Stabil') : C.el('span', 'mk-beta', 'Beta')]), modell(p) !== p.name ? C.el('span', 'muted small', modell(p)) : null, avstamd(p), hjalpRad(p), r ? C.el('span', 'small mk-ringtext ' + r[0], r[1]) : null,
           p.franko ? C.el('span', 'bad small', 'kopplas från') : null]),
         nod('span', 'mk-data', [
-          fakta('Batteri', batteri(p), p.charging ? C.el('span', 'good small', 'laddar') : null),
+          fakta('Batteri', batteri(l ? { battery: l.batteri } : p), (l ? l.laddar : p.charging) ? C.el('span', 'good small', 'laddar') : null),
           fakta('Bygge', p.versionCode ? 'b' + p.versionCode : '–', n.mal ? C.el('span', 'warn small', 'b' + n.mal + ' väntar') : n.bra ? C.el('span', 'good small', 'senaste') : null),
           hjalpFakta(p),
           fakta('Android', String(p.android || '–').replace(/\s*\(.*/, '')),
@@ -1143,6 +1169,19 @@
       hamtaVersion(ritaSpar);
       if ((HJ || []).some(function (e) { return e.status === 'godkand' && e.grupp === 'ronny'; })) window.HubHjalp.hamtaRonny(ritaSpar, true);
       return Promise.all([window.HubMobil.lasOm(), kollaBackend(), hamtaHjalp()]).then(function (s) { return s[0] && s[1]; });
+    },
+    /* Uppdateringsknappen på Enheter: läser läget nu och följer sedan enheterna tills de har hört av sig. */
+    stamAv: function () {
+      hamtaVersion(function () { if (D && !skriver() && !fraga && !upptagen) ritaEnheter(); });
+      var start = Date.now();
+      return Promise.all([window.HubMobil.lasOm(), hamtaHjalp()]).then(function (s) {
+        if (!synlig || !D) return false;
+        if (avstamning) clearTimeout(avstamning.timer);
+        avstamning = { start: start, fore: {}, timer: null };
+        D.phones.forEach(function (p) { avstamning.fore[p.id] = hordes(p).tid; });
+        foljAvstamning();
+        return s[0] && s[1];
+      });
     },
     /* Till Fjärrhjälp: vilket bygge enheten ska ha enligt sin kanal och spärr. Ägarens konto bestämmer, appen är gemensam för alla konton. */
     uppdatering: function (core, e) {
