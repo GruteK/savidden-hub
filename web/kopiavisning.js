@@ -9,7 +9,7 @@
   var WIDGETAR = { clock: 'Klocka', weather: 'Väder', solar: 'Solceller', tibber: 'Elpris', energy: 'Månadsanalys', elstund: 'Bästa elstunden', elprognos: 'Månadsprognos el',
     budget: 'Budget', todo: 'Att göra', kalender: 'Kalender', ronny: 'Ronnys platta', matlista: 'Ronnys mat', dag: 'Dagen', styrning: 'Styrning', forbrukning: 'Förbrukning',
     kamera: 'Kameror', smarthub: 'Hemmet', hemel: 'Elen i hemmet', garden: 'Gården', luft: 'Luftkvalitet', lufthistorik: 'Lufthistorik', recept_sparade: 'Sparade recept',
-    eltips: 'Bästa eltider', eltext: 'Elråd', vrmanalysis: 'Victron-analys', tibberanalysis: 'Tibber-analys', enheter: 'Enheter' };
+    eltips: 'Bästa eltider', eltext: 'Elråd', vrmanalysis: 'Victron-analys', tibberanalysis: 'Tibber-analys', enheter: 'Enheter', arbetsdag: 'Arbetsdagen' };
   var KORT = { lampor: 'Smart hem', recept: 'Recept', musik: 'Musik', billigast: 'Billigaste timmarna', morgon: 'Morgonvy', radar: 'Väderradar', paket: 'Paket', luft: 'Luftkvalitet', nyheter: 'Nyheter',
     'sol:nu': 'Sol: just nu', 'sol:idag': 'Sol: idag', 'sol:sparat': 'Sol: sparade pengar', 'sol:dagar': 'Sol: senaste dagarna', 'sol:prognos': 'Sol: prognos', 'sol:analys': 'Sol: analys', 'sol:dc': 'Sol: DC-förbrukning',
     'eko:stora': 'Största utgifterna', 'eko:flode': 'Inkomster och utgifter', 'eko:stallen': 'Vanligaste ställena',
