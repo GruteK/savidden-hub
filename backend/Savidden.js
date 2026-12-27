@@ -50,7 +50,7 @@ function saviddenSatt_(device, pa) {
 }
 
 function saviddenVersion_() {
-  var cache = CacheService.getScriptCache(), text = cache.get('sv:ny');
+  var cache = CacheService.getScriptCache(), text = cacheText_('sv:ny');
   if (text === null) {
     text = '';
     try {
@@ -58,6 +58,7 @@ function saviddenVersion_() {
       if (r.getResponseCode() === 200) text = r.getContentText();
     } catch (x) { /* nytt försök om tio minuter */ }
     cache.put('sv:ny', text, 600);
+    delaText_('sv:ny', text);
   }
   try { var v = JSON.parse(text); return v.kod > 0 && /^[0-9a-f]{64}$/.test(v.sha256) ? { kod: Number(v.kod), sha256: v.sha256 } : null; } catch (x) { return null; }
 }
@@ -70,7 +71,7 @@ function hjalpSavidden_(id, e, req, las) {
   if (har && !rad.i) hjalpAndra_('SAVIDDEN_UT', {}, function (u) { u[id] = { k: rad.k || 0, n: rad.n || 0, i: 1 }; });
   if (!har && rad.i) return null;   // borttagen för hand på enheten: kommer inte tillbaka förrän krysset sätts igen
   var v = saviddenVersion_();
-  if (!v || har >= v.kod || rad.k === v.kod && rad.n >= 3 || cache.get('sv:p:' + id)) return null;
+  if (!v || har >= v.kod || rad.k === v.kod && rad.n >= 3 || cacheText_('sv:p:' + id)) return null;
   try {
     var modell = String(e.modell || '').trim().toLowerCase(), val = las('SAVIDDEN_VAL', {});
     var lika = hjalpByggen_().enheter.filter(function (p) { return p.m === modell; });

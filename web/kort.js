@@ -219,7 +219,15 @@
       vantar = true;
       requestAnimationFrame(function () { vantar = false; layout(vy); });
     };
-    new MutationObserver(v.snart).observe(rot, { childList: true, subtree: true, characterData: true });
+    v.vakt = new MutationObserver(function (poster) { if (poster.some(andrarHojd)) v.snart(); });
+    v.vakt.observe(rot, { childList: true, subtree: true, characterData: true });
+  }
+  /** Kan ändringen påverka utläggningen? Bara kort som följer innehållet ändrar höjd. _utanHojd: text som räknas upp eller följer ett reglage. */
+  function andrarHojd(m) {
+    var e = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+    if (!e || e._utanHojd) return false;
+    var k = e.closest('.kort');
+    return !k || k.classList.contains('folj') || !!e.closest('.kort-huv');
   }
 
   /* Lägg till ett kort efter start (t.ex. ett per enhet i Smarta hem). Finns id redan returneras det kortet. */
@@ -733,6 +741,8 @@
     if (window.HubAppen && v.kol <= 2 && !v.drar) botten = tatt(v, lista);
     v.rot.style.height = botten + 'px';
     v.colW = colW; v.toppar = toppar;
+    if (!tillfallig) v.vakt.takeRecords();   // allt som ändrats hittills är redan mätt här
+    if (window.HubDiagram && window.HubDiagram.sena) window.HubDiagram.sena();
   }
 
   /** Appen: korten tätt under varandra i sin exakta höjd, utan utfyllnad till hela rader. */

@@ -199,7 +199,7 @@
     sl.setAttribute('aria-label', 'Ljusstyrka ' + d.name);
     function fyll() { sl.style.setProperty('--p', sl.value + '%'); }
     fyll();
-    sl.addEventListener('input', function () { fyll(); var v = sl.closest('.smh-ruta').querySelector('.smh-ruta-tal'); if (v) v.firstChild.textContent = sl.value; });
+    sl.addEventListener('input', function () { fyll(); var v = sl.closest('.smh-ruta').querySelector('.smh-ruta-tal'); if (v) { v._utanHojd = v.firstChild._utanHojd = true; v.firstChild.textContent = sl.value; } });
     sl.addEventListener('change', function () { dimma(d, Number(sl.value)); });
     return sl;
   }

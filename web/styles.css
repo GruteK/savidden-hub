@@ -283,7 +283,8 @@ tr.nu td { color: var(--stark); font-weight: 700; }
 .kp-flik .kp-post[aria-pressed="true"] svg:last-child { visibility: visible; }
 
 /* ---------- Inloggning ---------- */
-body:has(#login:not([hidden])) { display: grid; place-items: center; }
+/* Lägena är klasser på body, inte body:has(): den räknade om hela sidans stil vid varje ändrad text. :not(#_) och :is(#_, …) ger samma tyngd som förut. */
+body.inlogg:not(#_) { display: grid; place-items: center; }
 .login { width: min(400px, 92vw); margin: 10vh auto; text-align: center; padding: 32px 30px 26px; background: var(--meny); border: 1px solid var(--meny-kant); border-radius: 18px; box-shadow: var(--skugga); }
 .login h1 { margin: 0 0 6px; font: 600 22px Inter, sans-serif; letter-spacing: .2px; }
 #login-form { display: flex; flex-direction: column; gap: 6px; margin: 18px 0 10px; text-align: left; }
@@ -407,16 +408,19 @@ html:not([data-mode="mobile"]) .kort[data-storlek="bred"] .kort-inne:has(> #toda
 @keyframes bar-in { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes linje-in { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes tona-in { from { opacity: 0; } }
-.chart .bar.cur { animation: puls-bar 2.4s ease-in-out infinite; }
-.anim .bar.cur { animation: bar-in .6s cubic-bezier(.2,.8,.2,1) both, puls-bar 2.4s ease-in-out .8s infinite; animation-delay: var(--f, 0ms), .8s; }
-@keyframes puls-bar { 50% { filter: drop-shadow(0 0 7px rgb(var(--ink) / .55)); } }
+.bar-sken { fill: rgb(var(--ink) / .55); filter: blur(7px); opacity: 0; pointer-events: none; }
+.chart .bar-sken { stroke: rgb(var(--ink) / .55); stroke-width: 2; }
+.spark .bar-sken { stroke: none; fill: rgb(var(--ink) / .4); }
+.chart .bar-sken { animation: puls-sken 2.4s ease-in-out infinite; }
+.anim .bar-sken { animation: puls-sken 2.4s ease-in-out .8s infinite; }
+@keyframes puls-sken { 50% { opacity: 1; } }
 .punkt.nu, .chart .punkt.cur { transform-box: fill-box; transform-origin: center; animation: puls-punkt 2s ease-in-out infinite; }
 @keyframes puls-punkt { 50% { transform: scale(1.5); opacity: .7; } }
 .meter > div { position: relative; overflow: hidden; transition: width .8s cubic-bezier(.2,.8,.2,1); }
 .meter > div::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(var(--ink) / .35), transparent); transform: translateX(-100%); animation: skimmer 3.2s ease-in-out infinite; }
 @keyframes skimmer { 60%, 100% { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) {
-  .anim .bar, .anim .linje, .anim .yta, .anim .punkt, .chart .bar.cur, .punkt.nu, .chart .punkt.cur, .meter > div::after { animation: none !important; }
+  .anim .bar, .anim .linje, .anim .yta, .anim .punkt, .bar-sken, .punkt.nu, .chart .punkt.cur, .meter > div::after { animation: none !important; }
   .anim .linje { stroke-dasharray: none; }
 }
 /* Insikter (analyskortet på varje sida) */
@@ -496,7 +500,7 @@ html:not([data-mode="mobile"]) .kort[data-storlek="bred"] .kort-inne:has(> #toda
 html[data-mode="mobile"] .menyrad { display: none !important; }
 html[data-mode="mobile"] body { overflow-x: clip; }
 .svep-handtag, .svep-bak, .svep-panel { display: none; }
-html[data-mode="mobile"] body:has(#side:not([hidden])) .svep-handtag { display: flex; }
+html[data-mode="mobile"] body.inne:not(#_) .svep-handtag { display: flex; }
 html[data-mode="mobile"] .svep-bak, html[data-mode="mobile"] .svep-panel { display: block; }
 .svep-handtag { all: unset; box-sizing: border-box; position: fixed; z-index: 60; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%);
   min-width: 190px; max-width: calc(100% - 32px); height: 52px; padding: 8px 26px 0; border-radius: 26px; flex-direction: column; align-items: center; gap: 7px; cursor: grab; touch-action: none;
@@ -725,9 +729,9 @@ html:is([data-tema="dyn"], [data-tema="jessi"]) .tema-knapp-prov { background: c
 /* Inställningar är en ikon på datorn. Mobilkontroll visas med sitt namn (Niklas 2026-12-25). */
 html:not([data-mode="tablet"]):not([data-mode="mobile"]) #tab-installningar svg { display: block !important; }
 html:not([data-mode="tablet"]):not([data-mode="mobile"]) #tab-installningar span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (max-width: 1520px) { body:has(#tab-smart:not([hidden])) .meny .mv { letter-spacing: .9px; } body:has(#tab-smart:not([hidden])) .meny .sida > * + *::before { margin: 0 10px; } }
-@media (max-width: 1380px) { body:has(#tab-smart:not([hidden])) .meny .mv { font-size: 10.5px; letter-spacing: .5px; } body:has(#tab-smart:not([hidden])) .meny .sida > * + *::before { margin: 0 7px; } }
-@media (max-width: 1250px) { body:has(#tab-smart:not([hidden])) .meny .mv { font-size: 10px; letter-spacing: .3px; } body:has(#tab-smart:not([hidden])) .meny .sida > * + *::before { margin: 0 5px; } }
+@media (max-width: 1520px) { body.hubb:not(#_) .meny .mv { letter-spacing: .9px; } body.hubb:not(#_) .meny .sida > * + *::before { margin: 0 10px; } }
+@media (max-width: 1380px) { body.hubb:not(#_) .meny .mv { font-size: 10.5px; letter-spacing: .5px; } body.hubb:not(#_) .meny .sida > * + *::before { margin: 0 7px; } }
+@media (max-width: 1250px) { body.hubb:not(#_) .meny .mv { font-size: 10px; letter-spacing: .3px; } body.hubb:not(#_) .meny .sida > * + *::before { margin: 0 5px; } }
 
 /* Smarta hem: nyckeltalskort per enhet (Niklas 2026-12-18). Fyller kortet; animeras när läget byts. */
 .smh { flex: 1; min-height: 0; }
@@ -1027,8 +1031,8 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
   .rc-rutnat { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 }
 /* Recept-fliken (2026-12-19): med ägarens flikar behöver menyn bli tätare tidigare */
-@media (max-width: 1560px) { body:has(#tab-launcher:not([hidden])) .meny .mv { font-size: 10.5px; letter-spacing: .5px; } body:has(#tab-launcher:not([hidden])) .meny .sida > * + *::before { margin: 0 7px; } }
-@media (max-width: 1400px) { body:has(#tab-launcher:not([hidden])) .meny .mv { font-size: 10px; letter-spacing: .2px; } body:has(#tab-launcher:not([hidden])) .meny .sida > * + *::before { margin: 0 4px; } body:has(#tab-launcher:not([hidden])) .meny .mv svg:not(.pil) { display: none; } body:has(#tab-launcher:not([hidden])) .meny { padding: 0 14px; } }
+@media (max-width: 1560px) { body.agare:not(#_) .meny .mv { font-size: 10.5px; letter-spacing: .5px; } body.agare:not(#_) .meny .sida > * + *::before { margin: 0 7px; } }
+@media (max-width: 1400px) { body.agare:not(#_) .meny .mv { font-size: 10px; letter-spacing: .2px; } body.agare:not(#_) .meny .sida > * + *::before { margin: 0 4px; } body.agare:not(#_) .meny .mv svg:not(.pil) { display: none; } body.agare:not(#_) .meny { padding: 0 14px; } }
 
 /* ===== Visningar i kugghjulet (Niklas 2026-12-19): insikt, mätare, topplista, växlande, ring, flöde, reglage ===== */
 .vx-insikt { display: flex; flex-direction: column; gap: 12px; }
@@ -1519,7 +1523,7 @@ html:not([data-mode="tablet"], [data-mode="mobile"]) #side .meny .sida.hoger .av
 @media (max-width: 560px) { .wk-rad { grid-template-columns: auto minmax(0, 1fr) auto; } .wk-rad .wk-adress { grid-column: 1 / -1; grid-row: 2; } }
 .smh-rutor.breda { grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); }
 /* Med fliken Kameror behöver menyn bli tätare på smala fönster */
-@media (max-width: 980px) { html:not([data-mode="tablet"], [data-mode="mobile"]) body:has(#tab-kameror) .meny .mv { font-size: 9.5px; letter-spacing: 0; } html:not([data-mode="tablet"], [data-mode="mobile"]) body:has(#tab-kameror) #tabs > * + *::before { margin: 0 3px; } }
+@media (max-width: 980px) { html:not([data-mode="tablet"], [data-mode="mobile"]) body:is(#_, .hubb) .meny .mv { font-size: 9.5px; letter-spacing: 0; } html:not([data-mode="tablet"], [data-mode="mobile"]) body:is(#_, .hubb) #tabs > * + *::before { margin: 0 3px; } }
 
 /* Karusellen för kamerorna (karusell.js). Raden med pilar och namn är samma som ovanför staplade kort (stapel.css) */
 .karusell { display: flex; flex-direction: column; gap: 12px; min-width: 0; outline: none; border-radius: 17px; }

@@ -186,7 +186,7 @@ function medForhamtat_(nycklar, fn) {
   try {
     // En nyckel som saknas i svaret blir null: då vet läsaren det utan att fråga igen.
     var svar = unika.length ? CacheService.getScriptCache().getAll(unika) : {};
-    unika.forEach(function (k) { FORHAMTAT_[k] = svar[k] || null; });
+    unika.forEach(function (k) { FORHAMTAT_[k] = svar[k] === undefined ? null : svar[k]; });   // en tom text är ett svar
     return fn();
   } finally { FORHAMTAT_ = null; }
 }
