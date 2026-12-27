@@ -9695,11 +9695,14 @@ function apiMobil_(session, params) {
   var def = MOBIL_OPS_[gor], extra = {};
   def[1].forEach(function (k) { if (params[k] !== undefined) extra[k] = params[k]; });
   var svar = mobilHook_(def[0], extra);
+  // Snabbknappen (Niklas 2026-12-27): det stabila bygget går ut till våra enheter direkt, inte först natten till måndag (hjalpLauncher_)
+  var direkt = gor === 'stabil' && params.direkt === true && Number(params.versionCode) > 0;
+  if (direkt) PropertiesService.getScriptProperties().setProperty('HJALP_NU', JSON.stringify({ k: Number(params.versionCode), t: Date.now() + 86400000, d: {} }));
   // Begäran om trådlös felsökning gäller i en timme. Launchern sover ofta, så Fjärrhjälp på samma enhet får väcka den.
   if (gor === 'felsok' && /^[0-9a-f]{16}$/.test(params.hjalp || '')) CacheService.getScriptCache().put('hj:v:' + params.hjalp, '1', 3600);
   if (gor === 'las' && svar.mobil) feedStada_(svar.mobil.phones || []);
   if (gor !== 'las' && gor !== 'visning' && gor !== 'backend') logJob_('mobil', 'OK', gor + ' (' + session.user + ')');
-  return { configured: true, mobil: svar.mobil || null, visning: svar.preview || null, backend: svar.backend || null, nya: parVy_(), modeller: modellVy_() };
+  return { configured: true, direkt: direkt, mobil: svar.mobil || null, visning: svar.preview || null, backend: svar.backend || null, nya: parVy_(), modeller: modellVy_() };
 }
 
 /**
@@ -9906,6 +9909,7 @@ function hjalpNy_(e, req, har, las, nu) {
  * GK Launchers senaste stabila bygge läggs in en gång i veckan (Niklas 2026-12-27): från natten till måndag, klockan 2 till 5, med skärmen
  * släckt och wifi. Går det inte då prövas de följande nätterna, högst tre försök per vecka. Betor läggs aldrig in, och en enhet med ett
  * nyare bygge lämnas i fred. Spärren i Mobilkontroll gäller. HJALP_VECKA: { enhet: { v: veckan, n: försök, k: klar } }.
+ * Knappen Gör nyaste stabil i Mobilkontroll skickar ut det direkt: så fort skärmen är släckt, i ett dygn. HJALP_NU: { k: bygge, t: gäller till, d: { enhet: försök } }.
  */
 var HJALP_GK_ = 'se.grutek.launcher';
 
@@ -9913,23 +9917,26 @@ function hjalpLauncher_(id, e, req, las, nu) {
   var har = Number((req.appar || {})[HJALP_GK_]) || 0, app = Number((req.appar || {})[HJALP_APP_]) || 0;
   if (!har || app < 15 || e.grupp !== 'vara' || req.skarm !== false || !req.wifi || !req.behorig || !(req.laddar || Number(req.batteri) >= 30)) return null;
   var tim = Number(Utilities.formatDate(new Date(nu), 'Europe/Stockholm', 'H'));
-  if (tim < 2 || tim > 4) return null;
+  var ut = las('HJALP_NU', {}), direkt = ut.k > har && ut.t > nu && !((ut.d || {})[id] >= 3);
+  if (!direkt && (tim < 2 || tim > 4)) return null;
   var vecka = Math.floor((nu / HJALP_DYGN_ + 3) / 7), rad = las('HJALP_VECKA', {})[id] || {}, cache = CacheService.getScriptCache();   // 1970-01-01 var en torsdag, så talet byts natten till måndag
-  if (rad.v === vecka && (rad.k || rad.n >= 3) || cache.get('hj:gk:' + id)) return null;
-  cache.put('hj:gk:' + id, '1', 3600);   // högst en fråga i timmen till launcherns backend
+  var sparr = (direkt ? 'hj:gd:' + ut.k + ':' : 'hj:gk:') + id;
+  if (!direkt && rad.v === vecka && (rad.k || rad.n >= 3) || cache.get(sparr)) return null;
+  cache.put(sparr, '1', direkt ? 600 : 3600);   // launcherns backend ska inte frågas var tredje minut
   try {
     var m = mobilHook_('mobil').mobil, modell = String(e.modell || '').trim().toLowerCase(), mal = Number(m.stable) || 0;
-    if (!mal) return null;
+    if (!mal || direkt && mal !== ut.k) return null;
     var lika = m.phones.filter(function (p) { return !p.sekundar && String(p.model || '').trim().toLowerCase() === modell; });
     var last = har < mal && (lika.length ? lika : [{}]).some(function (p) { var tak = (p.update || m.policy || {}).maxVersionCode; return tak && mal > tak; });
     var lank = har < mal && !last ? mobilHook_('mobilApk', { versionCode: mal }).apk : null;
-    hjalpAndra_('HJALP_VECKA', {}, function (v) {
+    if (direkt) hjalpAndra_('HJALP_NU', {}, function (v) { if (v.k === mal) v.d[id] = lank ? (v.d[id] || 0) + 1 : 3; });
+    else hjalpAndra_('HJALP_VECKA', {}, function (v) {
       var r = v[id] && v[id].v === vecka ? v[id] : { v: vecka, n: 0 };
       if (lank) r.n++; else r.k = 1;
       v[id] = r;
     });
     if (!lank) return null;
-    logJob_('fjärrhjälp', 'OK', 'veckans launcher b' + mal + ' till ' + id);
+    logJob_('fjärrhjälp', 'OK', (direkt ? 'launcher direkt b' : 'veckans launcher b') + mal + ' till ' + id);
     return { kod: mal, url: lank.url, sha256: lank.sha256 };
   } catch (x) { logJob_('fjärrhjälp', 'FEL', 'veckans launcher: ' + x.message); return null; }
 }
