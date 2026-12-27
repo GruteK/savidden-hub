@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Genererar hubbens logga: texten "savidden.hub" med blinkande markör. Kretsmärket S och H togs bort ur
+"""Genererar hubbens logga: texten "savidden." med blinkande understreck (Niklas 2026-12-27: utan "hub"). Kretsmärket S och H togs bort ur
 loggan 2026-12-26 (Niklas: texten räcker) och finns bara kvar i appikonen.
 
 Skriver web/icons/logo.svg (statisk, fasta färger), web/icons/logo-anim.svg (läggs in i sidan av web/logga.js
-och animeras med CSS i styles.css) och web/icons/icon.svg (appikon). Texten "savidden.hub" görs om till path
+och animeras med CSS i styles.css) och web/icons/icon.svg (appikon). Texten görs om till path
 från JetBrains Mono Medium (OFL, se web/icons/logo-jetbrainsmono-OFL.txt) så att inga webbfonter behövs.
 Kör: pip install fonttools && python3 tools/logga.py [sökväg till JetBrainsMono-Medium.ttf]
 """
@@ -14,7 +14,7 @@ from fontTools.pens.transformPen import TransformPen
 
 ROT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web', 'icons')
 TTF = sys.argv[1] if len(sys.argv) > 1 else '/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Medium.ttf'
-TEXT, STORLEK, X0, BAS = 'savidden.hub', 27, 72, 40
+TEXT, STORLEK, X0, BAS = 'savidden.', 27, 72, 40
 GRON, VIT = '#39FF88', '#F2F2F2'
 
 # Kretsmärket (bara appikonen): S och H som ledningsbanor; noderna är ringar och banorna slutar vid ringkanten
