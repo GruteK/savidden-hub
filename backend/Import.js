@@ -184,6 +184,16 @@ function importDaily_(days) {
   return changed;
 }
 
+/**
+ * Tibbers nivå jämför bara med de senaste dygnen, så 32 öre kunde heta dyrt en billig dag. Allt under en krona är billigt
+ * (Niklas 2026-12-27). Priset är Tibbers total: elpris med skatt och moms, utan nätavgift. Samma gräns finns i web/app.js (BILLIGT),
+ * appens Elpris.java och launcherns Tibber.kt. Arket tibber_priser behåller Tibbers egen nivå.
+ */
+var PRIS_BILLIGT_ = 1;
+function prisNiva_(pris, niva) {
+  return typeof pris === 'number' && pris < PRIS_BILLIGT_ && niva !== 'VERY_CHEAP' ? 'CHEAP' : niva || null;
+}
+
 /** Hämtar priser. Från webbanrop och nu-triggern hoppas den över om ett importjobb redan kör. */
 function importPrices_() {
   withIndexLock_(5000, importPricesLocked_);
@@ -196,7 +206,7 @@ function importPricesLocked_() {
   upsertSheet_('tibber_priser', p.today.concat(p.tomorrow).map(function (x) {
     return [x.startsAt, num_(x.total), num_(x.energy), num_(x.tax), x.level || '', now];
   }));
-  var slim = function (x) { return { t: x.startsAt, p: num_(x.total), l: x.level || null }; };
+  var slim = function (x) { var pris = num_(x.total); return { t: x.startsAt, p: pris, l: prisNiva_(pris, x.level) }; };
   var index = readIndex_();
   setPart_('prices', { today: p.today.map(slim), tomorrow: p.tomorrow.map(slim) }, index);
   // Kvartspriserna sparas per dag så att ösystemets kostnad kan räknas med rätt pris i efterhand.

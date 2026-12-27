@@ -54,6 +54,11 @@ public class SkalTest {
         Elpris.Pris nu = e.nu(java.time.OffsetDateTime.parse("2026-12-27T17:20:00+01:00").toInstant().toEpochMilli());
         assertEquals(1.7, nu.p, 1e-9);
         assertEquals("dyrt", e.niva(nu));
+        // Under en krona är aldrig dyrt, inte ens dygnets dyraste timme (Niklas 2026-12-27)
+        Elpris billig = new Elpris(o.toString().replace("1.7", "0.32").replace("0.8", "0.1").replace("0.25", "0.05"));
+        Elpris.Pris topp = billig.nu(java.time.OffsetDateTime.parse("2026-12-27T17:20:00+01:00").toInstant().toEpochMilli());
+        assertEquals(.32, topp.p, 1e-9);
+        assertEquals("billigt", billig.niva(topp));
         assertNull(e.nu(java.time.OffsetDateTime.parse("2026-12-30T17:20:00+01:00").toInstant().toEpochMilli()));
         assertEquals("", new Elpris("").imorgon(idag));
         o.put("tomorrow", new JSONArray());

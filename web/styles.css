@@ -196,6 +196,7 @@ body.kort-drar, body.kort-drar * { cursor: grabbing !important; user-select: non
 .chip { border-radius: 999px; padding: 5px 12px; font: 600 11px Inter, sans-serif; letter-spacing: .4px; border: 1px solid; }
 .chip-cheap { color: var(--cheap-ink); border-color: rgba(60,200,180,.45); background: rgba(60,200,180,.08); }
 .chip-exp { color: var(--exp-ink); border-color: rgba(242,133,58,.45); background: rgba(242,133,58,.08); }
+.chip-lugn { color: rgb(var(--ink) / .75); border-color: rgb(var(--ink) / .25); }
 .chip-err { color: var(--roda); border-color: rgba(224,145,138,.45); }
 
 .kv { display: grid; grid-template-columns: 1fr auto; gap: 9px 12px; margin: 0; align-items: baseline; }

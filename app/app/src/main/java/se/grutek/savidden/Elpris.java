@@ -15,6 +15,9 @@ import java.util.Locale;
 final class Elpris {
     static final ZoneId ZON = ZoneId.of("Europe/Stockholm");
 
+    /** Under en krona per kWh är elen alltid billig (Niklas 2026-12-27). Med skatt och moms, utan nätavgift. */
+    static final double BILLIGT = 1;
+
     static final class Pris {
         final long t; final double p;
         Pris(long t, double p) { this.t = t; this.p = p; }
@@ -56,7 +59,7 @@ final class Elpris {
 
     String niva(Pris x) {
         double m = snitt(dag(Instant.ofEpochMilli(x.t).atZone(ZON).toLocalDate())), d = x.p - m;
-        return Math.abs(d) < 0.05 ? "normalt" : d < -0.12 * Math.abs(m) ? "billigt" : d > 0.12 * Math.abs(m) ? "dyrt" : "normalt";
+        return x.p < BILLIGT ? "billigt" : Math.abs(d) < 0.05 ? "normalt" : d < -0.12 * Math.abs(m) ? "billigt" : d > 0.12 * Math.abs(m) ? "dyrt" : "normalt";
     }
 
     static String ore(double p) { return Math.round(p * 100) + " öre"; }
