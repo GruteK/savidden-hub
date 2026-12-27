@@ -90,6 +90,7 @@
     mem = null;
     if (window.HubEkoflik) window.HubEkoflik.glom();
     if (window.HubHjalp) window.HubHjalp.las();
+    if (window.HubReflektion) window.HubReflektion.glom();
     if (window.HubMobil) { window.HubMobil.glom(); window.HubMobil.stang(); }   // en öppen popup får inte ligga över inloggningen
     clearTimeout(nowTimer); nowTimer = null;
     showLogin(true, message);
@@ -735,6 +736,7 @@
       if (window.HubEkoflik) window.HubEkoflik.render(core, state.view);
       if (state.view === 'now' && window.HubOversikt) window.HubOversikt.render(core);
       if (window.HubMobil) window.HubMobil.kort(core, state.view, agareNu);
+      if (window.HubReflektion) window.HubReflektion.render(core, state.view, agareNu);
       if (window.HubSmart) window.HubSmart.render(core, state.view, agareNu);
       if (window.HubLuft) window.HubLuft.render(core, state.view);
       if (window.HubWebbkam) window.HubWebbkam.render(core, state.view, agareNu);

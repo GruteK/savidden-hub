@@ -31,6 +31,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   status: function () { return apiStatus_(); },
   // Översikten (Niklas 2026-12-17): Ronnys dag och månadens budget i ett anrop. Bara läsning; Ronnys data bara för ägaren.
   oversikt: function (params, session) { return apiOversikt_(session); },
+  // Kortet AI-reflektioner (Reflektion.js, Niklas 2026-12-27). Bara ägaren, bara läsning.
+  reflektion: function (params, session) { return apiReflektion_(session); },
   // Bygg APK till GK Launcher (bara ägaren, se Launcher.js). Styr ingen enhet.
   launcherBuildStatus: function (params, session) { return apiLauncherBuildStatus_(session); },
   launcherBygge: function (params, session) { return apiLauncherBygge_(session); },
