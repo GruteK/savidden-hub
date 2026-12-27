@@ -344,18 +344,27 @@
     }
   };
   /** Reglerna gäller datorns meny och inloggningen. Menyn syns inte i appen, och inloggningen har en egen klass i appen.css. */
-  function utanHas() {
+  function forenkla() {
+    // Ljusa toningar på kort blandas med --platta. Den är genomskinlig (samma utseende som i webben) utom i Grafit, där allt ska vara täckande.
+    function tackande(st, namn) {
+      var v = st.getPropertyValue(namn);
+      if (v.indexOf('var(--ink)') < 0) return;
+      st.setProperty(namn, v.replace(/rgb\(var\(--ink\)\s*\/\s*([\d.]+)\)/g, function (_, a) { return 'color-mix(in srgb, rgb(var(--ink)) ' + +(a * 100).toFixed(1) + '%, var(--platta))'; }), st.getPropertyPriority(namn));
+    }
     function rensa(l) {
       for (var i = l.cssRules.length - 1; i >= 0; i--) {
         var r = l.cssRules[i];
-        if (r.selectorText) { if (/\bbody:has\(/.test(r.selectorText)) l.deleteRule(i); } else if (r.cssRules) rensa(r);
+        if (r.selectorText) {
+          if (/\bbody:has\(/.test(r.selectorText)) { l.deleteRule(i); continue; }
+          tackande(r.style, 'background'); tackande(r.style, 'background-color');
+        } else if (r.cssRules) rensa(r);
       }
     }
     Array.prototype.forEach.call(document.styleSheets, function (m) { try { rensa(m); } catch (e) { /* stilmallen är inte hämtad */ } });
   }
   document.addEventListener('DOMContentLoaded', function () {
     // Klasser i stället för body:has() i stilmallen, som annars räknar om hela sidan vid varje ändrad text (mätt: 17 ms mot 0,5)
-    utanHas();
+    forenkla();
     [['side', 'ap-inne'], ['login', 'ap-inlogg']].forEach(function (x) {
       var e = document.getElementById(x[0]), satt = function () { document.body.classList.toggle(x[1], !!e && !e.hidden); };
       satt(); if (e) new MutationObserver(satt).observe(e, { attributes: true, attributeFilter: ['hidden'] });
