@@ -178,7 +178,7 @@ function apiMobil_(session, params) {
   var def = MOBIL_OPS_[gor], extra = {};
   def[1].forEach(function (k) { if (params[k] !== undefined) extra[k] = params[k]; });
   var svar = mobilHook_(def[0], extra);
-  // Snabbknappen (Niklas 2026-12-27): det stabila bygget går ut till våra enheter direkt, inte först natten till måndag (hjalpLauncher_)
+  // Snabbknappen (Niklas 2026-12-27): det stabila bygget går ut till våra enheter direkt, inte först på fredag (hjalpLauncher_)
   var direkt = gor === 'stabil' && params.direkt === true && Number(params.versionCode) > 0;
   if (direkt) PropertiesService.getScriptProperties().setProperty('HJALP_NU', JSON.stringify({ k: Number(params.versionCode), t: Date.now() + 86400000, d: {} }));
   // Begäran om trådlös felsökning gäller i en timme. Launchern sover ofta, så Fjärrhjälp på samma enhet får väcka den.

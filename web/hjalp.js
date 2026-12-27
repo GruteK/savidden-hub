@@ -471,13 +471,13 @@
     v.value = e.kanal; v.disabled = upptagen; v.setAttribute('aria-label', 'Versioner till ' + namnet(e));
     v.addEventListener('change', function () { gor({ gor: 'kanal', id: e.id, kanal: v.value }, v.value === 'beta' ? 'Beta är på. Plattan tar varje ny version direkt.' : 'Stabil. Plattan ligger kvar på sin version tills en nyare stabil finns.'); });
     return nod('div', 'mk-sida', [nod('div', null, [C.el('span', null, 'Versioner'), C.el('div', 'muted small', beta ? 'Varje ny version läggs in direkt, även när skärmen är tänd. Gå tillbaka till Stabil när felet är löst.'
-      : 'Ronnys Hub uppdateras natten till måndag, när skärmen är släckt.')]), v]);
+      : 'Ronnys Hub uppdateras på fredagar från kl. 20, när skärmen är släckt.')]), v]);
   }
   function ritaVersioner(e) {
     var har = e.lage && e.lage.appar || {}, rader = [];
     if (e.grupp !== 'ronny' && har[GK]) {
       var u = launchern[e.id] || {};
-      rader.push(nod('div', 'mk-sida', [nod('div', null, [C.el('span', null, 'GK Launcher b' + har[GK] + (u.mal > har[GK] ? ', b' + u.mal + ' finns' : u.mal || u.bra ? ', senaste' : '')), !u.mal && !u.bra && u.text ? C.el('div', 'muted small', u.text + '.') : null, har[JAG] >= 15 && u.stabil !== undefined ? C.el('div', 'muted small', u.stabil ? 'Stabila byggen läggs in av sig själva natten till måndag. Stabilt nu: b' + u.stabil + '.' : 'Inget bygge är stabilt än, så inget läggs in av sig självt.') : null]),
+      rader.push(nod('div', 'mk-sida', [nod('div', null, [C.el('span', null, 'GK Launcher b' + har[GK] + (u.mal > har[GK] ? ', b' + u.mal + ' finns' : u.mal || u.bra ? ', senaste' : '')), !u.mal && !u.bra && u.text ? C.el('div', 'muted small', u.text + '.') : null, har[JAG] >= 15 && u.stabil !== undefined ? C.el('div', 'muted small', u.stabil ? 'Stabila byggen läggs in av sig själva på fredagar från kl. 20. Stabilt nu: b' + u.stabil + '.' : 'Inget bygge är stabilt än, så inget läggs in av sig självt.') : null]),
         u.mal > har[GK] ? bytKnapp(e, 'gk', 'Installera b' + u.mal, null, function () { installeraLauncher(e, u.mal); }, 'Launchern startar om. Gäller alla konton på enheten.') : null]), ritaForlopp(e, GK));
     }
     if (har[RONNY]) {

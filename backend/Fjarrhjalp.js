@@ -119,14 +119,17 @@ function hjalpNy_(e, req, har, las, nu) {
 }
 
 /**
- * GK Launchers senaste stabila bygge läggs in en gång i veckan (Niklas 2026-12-27): från natten till måndag, klockan 2 till 5, med skärmen
- * släckt och wifi. Går det inte då prövas de följande nätterna, högst tre försök per vecka. Betor läggs aldrig in, och en enhet med ett
+ * GK Launchers senaste stabila bygge läggs in en gång i veckan (Niklas 2026-12-27): fredag från klockan 20, när Niklas är hemma och kan
+ * hjälpa till, med skärmen släckt och wifi. Går det inte då prövas igen lördag och söndag, klockan 9 till 20, aldrig på en vardag. Högst sex försök. Betor läggs aldrig in, och en enhet med ett
  * nyare bygge lämnas i fred. Spärren i Mobilkontroll gäller. HJALP_VECKA: { enhet: { v: veckan, n: försök, k: klar } }.
  * Knappen Gör nyaste stabil i Mobilkontroll skickar ut det direkt: så fort skärmen är släckt, i ett dygn. HJALP_NU: { k: bygge, t: gäller till, d: { enhet: försök } }.
  */
 var HJALP_GK_ = 'se.grutek.launcher', HJALP_RONNY_ = 'se.ronnyhub.launcher';
 
-function hjalpNatt_(nu) { var tim = Number(Utilities.formatDate(new Date(nu), 'Europe/Stockholm', 'H')); return tim >= 2 && tim <= 4; }
+function hjalpHelg_(nu) {
+  var d = new Date(nu), dag = Number(Utilities.formatDate(d, 'Europe/Stockholm', 'u')), tim = Number(Utilities.formatDate(d, 'Europe/Stockholm', 'H'));
+  return dag === 5 ? tim >= 20 && tim < 23 : dag > 5 && tim >= 9 && tim < 20;
+}
 function hjalpVecka_(nu) { return Math.floor((nu / HJALP_DYGN_ + 3) / 7); }   // 1970-01-01 var en torsdag, så talet byts natten till måndag
 function hjalpVeckaKlar_(id, vecka, klar) {
   hjalpAndra_('HJALP_VECKA', {}, function (v) {
@@ -153,16 +156,16 @@ function ronnyVersioner_(farsk) {
 }
 
 /**
- * Ronnys Hub på Ronnys platta, från app 1.16. Kanalen väljs bara här i hubben, av ägaren (Niklas 2026-12-27). Stabil: som launchern, natten till måndag.
+ * Ronnys Hub på Ronnys platta, från app 1.16. Kanalen väljs bara här i hubben, av ägaren (Niklas 2026-12-27). Stabil: som launchern, fredag kväll.
  * Beta: för den som sitter vid plattan och felsöker. Varje ny version läggs in direkt, även med skärmen tänd, högst tre försök per version.
  */
 function hjalpRonny_(id, e, req, las, nu) {
   var har = Number((req.appar || {})[HJALP_RONNY_]) || 0, app = Number((req.appar || {})[HJALP_APP_]) || 0, beta = e.kanal === 'beta';
   if (e.grupp !== 'ronny' || !har || app < 16 || !req.wifi || !req.behorig) return null;
   var vecka = hjalpVecka_(nu), rad = las('HJALP_VECKA', {})[id] || {}, cache = CacheService.getScriptCache();
-  if (!beta && (req.skarm !== false || !(req.laddar || Number(req.batteri) >= 30) || !hjalpNatt_(nu) || rad.v === vecka && (rad.k || rad.n >= 3) || cache.get('hj:gk:' + id))) return null;
+  if (!beta && (req.skarm !== false || !(req.laddar || Number(req.batteri) >= 30) || !hjalpHelg_(nu) || rad.v === vecka && (rad.k || rad.n >= 6) || cache.get('hj:gk:' + id))) return null;
   try {
-    if (!beta) cache.put('hj:gk:' + id, '1', 3600);
+    if (!beta) cache.put('hj:gk:' + id, '1', 7200);
     var alla = ronnyVersioner_(beta), mal = beta ? alla.beta : alla.stabil;
     if (!mal) return null;
     if (har >= mal.kod) { if (!beta) hjalpVeckaKlar_(id, vecka, true); return null; }
@@ -184,11 +187,11 @@ function hjalpLauncher_(id, e, req, las, nu) {
   var har = Number((req.appar || {})[HJALP_GK_]) || 0, app = Number((req.appar || {})[HJALP_APP_]) || 0;
   if (!har || app < 15 || e.grupp !== 'vara' || req.skarm !== false || !req.wifi || !req.behorig || !(req.laddar || Number(req.batteri) >= 30)) return null;
   var ut = las('HJALP_NU', {}), direkt = ut.k > har && ut.t > nu && !((ut.d || {})[id] >= 3);
-  if (!direkt && !hjalpNatt_(nu)) return null;
+  if (!direkt && !hjalpHelg_(nu)) return null;
   var vecka = hjalpVecka_(nu), rad = las('HJALP_VECKA', {})[id] || {}, cache = CacheService.getScriptCache();
   var sparr = (direkt ? 'hj:gd:' + ut.k + ':' : 'hj:gk:') + id;
-  if (!direkt && rad.v === vecka && (rad.k || rad.n >= 3) || cache.get(sparr)) return null;
-  cache.put(sparr, '1', direkt ? 600 : 3600);   // launcherns backend ska inte frågas var tredje minut
+  if (!direkt && rad.v === vecka && (rad.k || rad.n >= 6) || cache.get(sparr)) return null;
+  cache.put(sparr, '1', direkt ? 600 : 7200);   // launcherns backend ska inte frågas var tredje minut
   try {
     var m = mobilHook_('mobil').mobil, modell = String(e.modell || '').trim().toLowerCase(), mal = Number(m.stable) || 0;
     if (!mal || direkt && mal !== ut.k) return null;
