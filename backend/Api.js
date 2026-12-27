@@ -122,6 +122,13 @@ function clampInt_(v, min, max, dflt) {
 
 /** Översiktens insiktskort: Ronnys dag (Ronny.js, bara ägaren) och månadens budget (Ekonomi.js). Delarna felar var för sig. */
 function apiOversikt_(session) {
+  // Allt som brukar ligga i cachen hämtas i ett anrop
+  var idag = Utilities.formatDate(new Date(), 'Europe/Stockholm', 'yyyy-MM-dd'), fore = elManadFore_(idag.slice(0, 7));
+  return medForhamtat_(['feed:ronny', 'oversikt:ronnyFamilj2', 'feed:budget3', EL_RAKNINGAR_NYCKEL_, feedFjolNyckel_(idag)]
+    .concat(partNycklar_(['daily/' + idag.slice(0, 7), 'daily/' + fore])), function () { return oversiktSvar_(session); });
+}
+
+function oversiktSvar_(session) {
   var out = { t: Date.now(), ronny: null, familj: null, budget: null, el: null, fel: {} };
   if (session.user === hubOwner_()) {
     try { out.ronny = feedRonny_(); } catch (e) { out.fel.ronny = 'Ronnys hub svarar inte'; }
