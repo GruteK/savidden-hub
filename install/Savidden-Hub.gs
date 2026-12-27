@@ -9994,6 +9994,25 @@ function parVy_() {
   });
 }
 
+/**
+ * Någon annans telefon (Övriga enheter i Fjärrhjälp) börjar på Stabil även i launchern, som annars har Beta som förval (Niklas 2026-12-27).
+ * Körs en gång, när telefonen kopplas eller läggs i gruppen, så att kanalen går att byta för hand efteråt. Enheterna paras ihop på modell:
+ * har någon av våra eller två telefoner samma modell rörs inget. Svarar launcherns lista efter bytet, annars null.
+ */
+function mobilOvrigStabil_(modell, phones) {
+  var lika = function (m) { return String(m || '').trim().toLowerCase() === String(modell || '').trim().toLowerCase(); };
+  try {
+    var alla = hjalpLas_('HJALP_ENHETER', {}), hj = Object.keys(alla).filter(function (id) { return alla[id].status === 'godkand' && lika(alla[id].modell); });
+    if (!modell || !hj.length || hj.some(function (id) { return alla[id].grupp !== 'ovriga'; })) return null;
+    var tel = (phones || mobilHook_('mobil').mobil.phones || []).filter(function (p) { return !p.sekundar && lika(p.model); });
+    if (tel.length !== 1 || tel[0].channel === 'stabil') return null;
+    var ny = mobilHook_('mobilPhone', { device: tel[0].id, channel: 'stabil' }).mobil || null;
+    if (ny) { hjalpByggen_(ny); enheterSpara_(ny); }
+    logJob_('mobil', 'OK', 'Stabil som förval för ' + modell);
+    return ny;
+  } catch (x) { logJob_('mobil', 'FEL', 'Stabil som förval: ' + x.message); return null; }   // godkännandet gäller ändå
+}
+
 function mobilSvaraNy_(session, gor, params) {
   var ref = String(params.ref || '');
   if (!/^[0-9a-f]{16}$/.test(ref)) throw httpError_(400, 'Okänd anmälan');
@@ -10014,7 +10033,10 @@ function mobilSvaraNy_(session, gor, params) {
   }
   logJob_('mobil', 'OK', (gor === 'godkann' ? 'Ny enhet godkänd: ' : 'Ny enhet nekad: ') + rad.modell + ' ' + parKod_(rad.hash) + ' (' + session.user + ')');
   var out = { configured: true, nya: parVy_() };
-  if (gor === 'godkann') out.mobil = svar.mobil ? saviddenMarkera_(svar.mobil) : svar.mobil;
+  if (gor === 'godkann') {
+    var mobil = svar.mobil && mobilOvrigStabil_(rad.modell, svar.mobil.phones) || svar.mobil;
+    out.mobil = mobil ? saviddenMarkera_(mobil) : mobil;
+  }
   return out;
 }
 
@@ -10486,6 +10508,7 @@ function apiHjalp_(session, params) {
       if (gor === 'godkann') { alla[id].status = 'godkand'; alla[id].grupp = params.grupp === 'ronny' || params.grupp === 'ovriga' ? params.grupp : 'vara'; delete alla[id].kanal; if (params.grupp === 'ovriga') delete alla[id].vakta; }
     });
     logg(gor + ' ' + id);
+    if (gor === 'godkann' && params.grupp === 'ovriga' && prop_('LAUNCHER_ADMIN_URL')) mobilOvrigStabil_((hjalpLas_('HJALP_ENHETER', {})[id] || {}).modell);
   } else if (gor === 'kanal') {
     var beta = params.kanal === 'beta';
     hjalpAndra_('HJALP_ENHETER', {}, function (alla) {

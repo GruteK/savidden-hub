@@ -344,6 +344,7 @@ function apiHjalp_(session, params) {
       if (gor === 'godkann') { alla[id].status = 'godkand'; alla[id].grupp = params.grupp === 'ronny' || params.grupp === 'ovriga' ? params.grupp : 'vara'; delete alla[id].kanal; if (params.grupp === 'ovriga') delete alla[id].vakta; }
     });
     logg(gor + ' ' + id);
+    if (gor === 'godkann' && params.grupp === 'ovriga' && prop_('LAUNCHER_ADMIN_URL')) mobilOvrigStabil_((hjalpLas_('HJALP_ENHETER', {})[id] || {}).modell);
   } else if (gor === 'kanal') {
     var beta = params.kanal === 'beta';
     hjalpAndra_('HJALP_ENHETER', {}, function (alla) {
