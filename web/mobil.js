@@ -22,7 +22,7 @@
   function delarna(p) { return p.delar || FORVAL; }
   function arForval(l) { return l.length === FORVAL.length && FORVAL.every(function (id) { return l.indexOf(id) >= 0; }); }
   var PLATTA = /pad|tab|platta|surf|\bopd\d{3,4}|\bsm-[tx]\d|\btb-?[a-z]?\d{3}/i;
-  var C = null, D = null, HJ = null, HJVER = null, NYA = [], PROV = null, synlig = false, timer = null, upptagen = false;
+  var C = null, D = null, HJ = null, HJVER = null, APPVER = null, NYA = [], PROV = null, synlig = false, timer = null, upptagen = false;
   var oppenEnhet = '', kopiaEnhet = '', kopiaAntal = 5, utkast = {}, namnPa = {}, fraga = '', visad = null, visning = {}, visningKlar = false;
   var ruta = null;   // popupen med en enhets inställningar
 
@@ -178,6 +178,10 @@
     }).concat(tel.filter(function (p) { var e = hjalpEnhet(p); return !e || e !== 'flera' && e.status !== 'godkand'; }).map(function (p) { return { namn: p.name, har: 0 }; }));
     var rader = [apk('Senaste stabila APK', true), apk('Senaste beta-APK', false),
       sparRad('Senaste Fjärrhjälp', HJVER ? 'Fjärrhjälp 1.' + HJVER.kod : '–', HJVER && HJVER.kod, hjalp, 'enheterna hämtar den själva')];
+    // Savidden-appen räknas bara på enheter där den är ikryssad (Niklas 2026-12-27)
+    if (D && D.phones.some(function (p) { return p.appen !== undefined; })) rader.push(sparRad('Senaste Savidden', APPVER ? 'Savidden 1.' + APPVER.kod : '–', APPVER && APPVER.kod, hj && tel.filter(function (p) { return p.appen; }).map(function (p) {
+      var e = hjalpEnhet(p); return { namn: p.name, har: e && e !== 'flera' ? app(e, 'se.grutek.savidden') : 0 };
+    }), 'ingen enhet är ikryssad'));
     // Ronnys Hub visas först när Ronnys platta finns bland enheterna, och jämförs med plattans egen kanal
     var ronny = (hj || []).filter(function (e) { return e.grupp === 'ronny'; });
     if (ronny.length) {
@@ -1015,6 +1019,7 @@
   }
   function hamtaVersion(klart) {
     fetch('hjalp/version.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) { HJVER = v; klart(); }).catch(function () {});
+    fetch('app/version.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) { APPVER = v; klart(); }).catch(function () {});
   }
   function plocka(o, falt) { var ut = {}; falt.forEach(function (f) { if (o[f] !== undefined) ut[f] = o[f]; }); return ut; }
   /* En enhets läge ur launcherns lista (p) och Fjärrhjälp (e). Samma uppgifter i Uppkopplade enheter och i Fjärrhjälps Vald enhet. */
