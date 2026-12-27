@@ -65,7 +65,6 @@ function jobRefreshNow() {
  */
 function jobTick() {
   jobRefreshNow();
-  try { fbKollaVidByte_(); } catch (e) { logJob_('firebase', 'FEL', e.message); }
   jobGithubUpdate();
 }
 
