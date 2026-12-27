@@ -151,6 +151,7 @@ final class Uppdrag {
         if (!url.startsWith("https://")) throw new IOException("Fel adress");
         // Ronnys platta har mobilnät med lite data, och utan wifi går installationen ändå inte
         if (!Lokal.wifi(c)) throw new IOException("Enheten har inget wifi, så inget hämtades");
+        tand();
         File f = new File(c.getExternalFilesDir(null), "ny.apk");
         try {
             hamta(url, summa, f);
@@ -180,6 +181,11 @@ final class Uppdrag {
             s.text = s.ok ? "Bytte version " + fran + " till " + till : "Version " + nu + " är kvar. " + (new String(r.ut) + new String(r.fel)).trim();
             return s;
         } finally { f.delete(); }
+    }
+
+    /** Tänder skärmen, så att det syns att något installeras (Niklas 2026-12-27). Skärmlåset ligger kvar. Går det inte fortsätter installationen ändå. */
+    private void tand() {
+        try { adb.kor("input keyevent 224", 0, 15000); } catch (Exception e) { android.util.Log.w("Fjarrhjalp", "Skärmen tändes inte: " + e); }
     }
 
     private static Set<String> signatur(PackageInfo p) throws Exception {
