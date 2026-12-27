@@ -15,9 +15,8 @@
   var namnPa = {}, kommando = '', grupp = 'ronny', rapport = null, rapportBort = '', valda = {};
   /* Uppdrag från 1.19 som inte är fjärrstyrning: remsan visas inte på enheten. */
   var EGET = { ring: 1, medd: 1, halsa: 1, drar: 1 }, meddText = '', drar = null;
-  /* Färdiga kommandon. Rensa cache tar bara bort mellanlagrade filer: inloggningar och inställningar ligger kvar (aldrig hel "pm clear"). */
+  /* Färdiga kommandon. Aldrig "pm clear", inte ens med --cache-only: den hänger sig, och på Android 11 och 12 raderar den all data i appen. */
   function starta(app) { return 'am force-stop ' + app + '; am start -W -a android.intent.action.MAIN -c android.intent.category.HOME'; }
-  function cache(app) { return 'pm clear --cache-only ' + app; }
   /* Svaret med Kopiera överst, så att en lång logg inte behöver markeras för hand. */
   /* tekniskt: det långa, ihopfällt under texten. Kopiera tar alltid med allt. */
   function svarsruta(text, rubrik, tekniskt) {
@@ -62,8 +61,8 @@
     ].join('\n');
   }
   var SNABB = {
-    ronny: [['Gör som vanligt', somVanligt(RONNY, 'Ronnys sida')], ['Starta om Ronnys sida', starta(RONNY)], ['Rensa cache', cache(RONNY)], ['Appens logg', applogg(RONNY)]],
-    vara: [['Gör som vanligt', somVanligt(GK, 'Launchern')], ['Starta om launchern', starta(GK)], ['Rensa cache', cache(GK)], ['Appens logg', applogg(GK)]]
+    ronny: [['Gör som vanligt', somVanligt(RONNY, 'Ronnys sida')], ['Starta om Ronnys sida', starta(RONNY)], ['Appens logg', applogg(RONNY)]],
+    vara: [['Gör som vanligt', somVanligt(GK, 'Launchern')], ['Starta om launchern', starta(GK)], ['Appens logg', applogg(GK)]]
   };
   var ALLA = [
     ['Senaste krascherna', "logcat -b crash -d -t 200 | grep -v '^--------- '; true"],
@@ -459,8 +458,8 @@
     function k(s, prim) { return knapp(s[0], prim ? 'prim' : null, function () { bild = null; skicka(e, 'adb', { cmd: s[1], sek: 40 }); }); }
     var S = SNABB[e.grupp];
     return [
-      knappgrupp('Rätta till', [k(S[0], true), k(S[1]), k(S[2]), omstartKnapp(e)]),
-      knappgrupp('Läsa av', [k(S[3])].concat(ALLA.map(function (s) { return k(s); }))),
+      knappgrupp('Rätta till', [k(S[0], true), k(S[1]), omstartKnapp(e)]),
+      knappgrupp('Läsa av', [k(S[2])].concat(ALLA.map(function (s) { return k(s); }))),
       nod('div', 'hj-kgrupp', [C.el('h4', 'hj-under', 'Eget kommando'), ritaKommando(e)]),
       ritaForlopp(e, 'felsok'), svarFran(e, 'felsok')
     ];
