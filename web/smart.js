@@ -163,11 +163,12 @@
   }
   function dimma(d, pct) {
     var l = ljus(d); if (!l || !styrbar(d)) return;
-    var fore = d.status[l.kod], v = Math.round(l.min + (l.max - l.min) * pct / 100), k = paKod(d);
+    var fore = d.status[l.kod], v = pct <= 1 ? l.min : Math.round(l.min + (l.max - l.min) * pct / 100), k = paKod(d), slackt = k && !d.status[k];
     d.status[l.kod] = v;
     var cmds = [{ code: l.kod, value: v }];
-    if (k && !d.status[k]) { d.status[k] = true; cmds.unshift({ code: k, value: true }); }
-    styr(d, cmds, function () { d.status[l.kod] = fore; });
+    // Släckt lampa tänds direkt på det valda värdet: ljusstyrkan först, i samma kommando, så att den inte blinkar till starkt på natten (Niklas 2026-12-27)
+    if (slackt) { d.status[k] = true; cmds.push({ code: k, value: true }); }
+    styr(d, cmds, function () { d.status[l.kod] = fore; if (slackt) d.status[k] = false; });
   }
   function klickbar(node, d) {
     if (!(styrbar(d) && d.online && paKod(d))) return;
