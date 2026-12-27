@@ -11617,13 +11617,13 @@ var OWNER_ACTIONS_ = Object.freeze({
   airthingsHistorik: function (params) { return apiAirthingsHistorik_(params); },
   // Nyhetskortet (Nyheter.js, Niklas 2026-12-20): SVT Nyheter och Norrtelje Tidning. Bara läsning, alla inloggade.
   nyheter: function () { return nyheter_(); },
-  // Fliken Experiment (Niklas 2026-12-27): öppna data, en åtgärd per källa så att korten kan flyttas var för sig.
-  // Trafik.js, Kris.js, Solprognos.js, Pollen.js och Polisen.js. Bara läsning, alla inloggade.
-  trafik: function () { return apiTrafik_(); },
-  kris: function () { return apiKris_(); },
-  solprognos: function () { return apiSolprognos_(); },
-  pollen: function () { return apiPollen_(); },
-  polisen: function () { return apiPolisen_(); },
+  // Avdelningen Experiment (Niklas 2026-12-27): öppna data, en åtgärd per källa så att korten kan flyttas var för sig.
+  // Trafik.js, Kris.js, Solprognos.js, Pollen.js och Polisen.js. Bara läsning, och bara ägaren tills ett kort flyttas ut till hubben.
+  trafik: function (params, session) { requireOwner_(session); return apiTrafik_(); },
+  kris: function (params, session) { requireOwner_(session); return apiKris_(); },
+  solprognos: function (params, session) { requireOwner_(session); return apiSolprognos_(); },
+  pollen: function (params, session) { requireOwner_(session); return apiPollen_(); },
+  polisen: function (params, session) { requireOwner_(session); return apiPolisen_(); },
   // Notiserna och rutan i Androidappen (Savidden.js, Niklas 2026-12-27). Bara läsning, alla inloggade. Felrapporterna följer bara med till ägaren.
   appnotis: function (params, session) { return apiAppnotis_(session); },
   // Brandlarmet i Androidappen (Brand.js, Niklas 2026-12-27): telefonen anmäler sig, eller beställer ett prov till sig själv. Alla inloggade.
@@ -11717,7 +11717,7 @@ function doPost(e) {
       return json_({ ok: true, data: apiAirthingsHistorik_(req.params) });
     }
     if (action === 'pollen' && req.feedKey) {
-      // Launcherns väderprognos (Niklas 2026-12-27): samma cachade pollenprognos som fliken Experiment (Pollen.js). Bara läsning.
+      // Launcherns väderprognos (Niklas 2026-12-27): samma cachade pollenprognos som avdelningen Experiment (Pollen.js). Bara läsning.
       // Bara med feednyckel: webben går via OWNER_ACTIONS_.pollen nedan. Hemortens läge skickas aldrig med, bara mätstationens namn.
       requireFeedKey_(req.feedKey);
       feedRateLimit_('pollen', 120);
@@ -11765,7 +11765,7 @@ function json_(obj) {
 
 // ===== Kris.js =====
 /**
- * Krisinformation.se (Niklas 2026-12-27, fliken Experiment): VMA och krisnyheter från myndigheternas öppna API.
+ * Krisinformation.se (Niklas 2026-12-27, avdelningen Experiment): VMA och krisnyheter från myndigheternas öppna API.
  * Bara läsning, ingen nyckel. Hämtningen är skild från korten: åtgärden "kris" ger samma svar vart korten än flyttas.
  *
  * Svar: { t, lan, vma: [post], nyheter: [post] }, nyast först.
@@ -11856,7 +11856,7 @@ function hemAdress_() {
 
 // ===== Solprognos.js =====
 /**
- * Solprognos från Open-Meteo (Niklas 2026-12-27, fliken Experiment). Bara läsning, ingen nyckel, gratis för privat bruk.
+ * Solprognos från Open-Meteo (Niklas 2026-12-27, avdelningen Experiment). Bara läsning, ingen nyckel, gratis för privat bruk.
  * Gränsen räknas per ip-adress och Apps Script delar adresser med andra, så ibland är den redan slut. Därför hämtas prognosen
  * högst var tredje timme, och i lagret räcker den senaste i sex. Läget skickas avrundat till en decimal, vädermodellen är ändå grövre än så.
  *
@@ -11903,7 +11903,7 @@ function solUtbyte_(gangna) {
 
 // ===== Trafik.js =====
 /**
- * Trafikverkets öppna API (Niklas 2026-12-27, fliken Experiment): olyckor, hinder, vägarbeten och väglag runt hemmet.
+ * Trafikverkets öppna API (Niklas 2026-12-27, avdelningen Experiment): olyckor, hinder, vägarbeten och väglag runt hemmet.
  * Bara läsning. Kräver en egen gratis nyckel, TRAFIKVERKET_NYCKEL, som ägaren lägger in under Inställningar.
  *
  * Svar: { t, konfigurerad, radie, handelser: [...], vaglag: [...], resor: [...], delfel }, närmast eller värst först.
@@ -12125,7 +12125,7 @@ function trafikVaglag_(rader) {
 
 // ===== Polisen.js =====
 /**
- * Polisens händelser i kommunen (Niklas 2026-12-27, fliken Experiment). Bara läsning, ingen nyckel.
+ * Polisens händelser i kommunen (Niklas 2026-12-27, avdelningen Experiment). Bara läsning, ingen nyckel.
  *
  * Polisens regler: minst 10 s mellan anropen, högst 60 i timmen, appen ska ange vem den är i User-Agent, och svarar adressen 404
  * ska den inte frågas igen. Därför inga omförsök, svaret sparas en kvart, och efter 404 frågas de inte på sex timmar.
@@ -12175,7 +12175,7 @@ function polisenPost_(p) {
 
 // ===== Pollen.js =====
 /**
- * Pollenprognosen (Niklas 2026-12-27, fliken Experiment) från Palynologiska laboratoriet, Naturhistoriska riksmuseet. Bara läsning, ingen nyckel.
+ * Pollenprognosen (Niklas 2026-12-27, avdelningen Experiment) från Palynologiska laboratoriet, Naturhistoriska riksmuseet. Bara läsning, ingen nyckel.
  * Villkor: källan ska anges, och prognosens text och värden får inte ändras (CC BY-ND 4.0). Texten skickas därför vidare orörd.
  * Närmaste mätstation räknas ut här med hemmets läge (Plats.js). Läget skickas inte till källan.
  *

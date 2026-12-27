@@ -1,6 +1,6 @@
 /* Savidden Hub – knappen Layout på alla sidor (Niklas 2026-12-27). Spara sin layout, och som ägare skicka ut den till alla.
  *
- * Layouten = vilka kort som syns, plats, storlek, staplar och visning på alla flikar, även avdelningen Ekonomi. Kortmotorn (kort.js)
+ * Layouten = vilka kort som syns, plats, storlek, staplar och visning på alla flikar, även avdelningarna Ekonomi och Experiment. Kortmotorn (kort.js)
  * har den i localStorage per webbläsare. Här görs den till ett paket som sparas i hubben (backend/Layout.js):
  *   { v: 1, kol: 6, val: { flik: hub:kortval }, plats: { "flik[:version]": hub:kort2 för kol kolumner } }
  * Textstorlek och tema följer aldrig med. Platserna gäller skärmbredden de gjordes på. För andra bredder räknas de om: 4 och 6
@@ -14,7 +14,7 @@
 
   var LAGE = 'hub:layout:lage', STANDARD = 'hub:layout:standard';
   var BREDDER = [1, 2, 4, 6];
-  // Hubbens och Ekonomins flikar: layouten sparas och byts för båda sidorna oavsett vilken man står på.
+  // Hubbens, Ekonomins och Experiments flikar: layouten sparas och byts för alla sidorna oavsett vilken man står på.
   // GK Admin har samma adress och egna flikar i samma localStorage, därför en lista och inte alla nycklar.
   var FLIKAR = ['now', 'el', 'elanalys', 'ekonomi', 'ekoanalys', 'smart', 'kameror', 'regler', 'recept', 'experiment', 'launcher', 'fjarrhjalp', 'installningar',
     'eo', 'et', 'eb', 'ei', 'ek', 'es', 'ef', 'ey'];

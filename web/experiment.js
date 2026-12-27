@@ -1,5 +1,6 @@
-/* Fliken Experiment (Niklas 2026-12-27): ny data som ännu inte fått sin plats. Vanliga kort, så de går att välja till Översikt.
- * Hämtningen ligger i oppnadata.js. Ska ett kort flytta till en annan flik flyttas dess article i index.html och hem-fliken i KORT. */
+/* Avdelningen Experiment (Niklas 2026-12-27): ny data som ännu inte fått sin plats, bara för ägaren. Vanliga kort (experiment.html).
+ * Hämtningen ligger i oppnadata.js. Ska ett kort flytta ut till hubben: flytta dess article till index.html,
+ * ladda filen med ritfunktionen där, och ta bort requireOwner_ på källan i backend/Main.js om fler än ägaren ska se kortet. */
 (function () {
   'use strict';
   var FLIK = 'experiment';
@@ -24,8 +25,8 @@
 
   /* ---------- Modellerna: { varde, under, cls, rader, delar, tomt } ---------- */
   function trafikHinder(d) {
-    if (d.konfigurerad === false) return 'Trafikverket är inte kopplat än. Ägaren lägger in nyckeln under Inställningar, i listan Nycklar.';
-    if (d.saknarPlats) return 'Hemmets läge är inte känt. Ägaren fyller i det under Inställningar, i listan Nycklar.';
+    if (d.konfigurerad === false) return 'Trafikverket är inte kopplat än. Ägaren lägger in nyckeln i hubben under Inställningar, i listan Nycklar.';
+    if (d.saknarPlats) return 'Hemmets läge är inte känt. Ägaren fyller i det i hubben under Inställningar, i listan Nycklar.';
     return null;
   }
   function handelseRad(x) {
@@ -39,7 +40,7 @@
   function jobbvag(d) {
     if (trafikHinder(d)) return { tomt: trafikHinder(d) };
     var alla = d.resor || [], resor = alla.filter(function (r) { return r.resa; });
-    if (!alla.length) return { tomt: 'Resan till jobbet är inte inlagd. Ägaren fyller i den under Inställningar, i listan Nycklar.' };
+    if (!alla.length) return { tomt: 'Resan till jobbet är inte inlagd. Ägaren fyller i den i hubben under Inställningar, i listan Nycklar.' };
     var sedda = {}, hinder = [], halt = [], vet = resor.every(function (r) { return r.handelser && r.vaglag && r.vaglag.length; });
     var rader = resor.map(function (r) {
       var h = r.handelser || [], v = (r.vaglag || []).filter(function (x) { return x.kod > 1; }), dag = new Date(r.kl).toDateString() === new Date().toDateString() ? 'i dag ' : 'i morgon ';
@@ -50,7 +51,7 @@
         [!r.handelser ? 'Trafikläget är okänt' : h.length ? flera(h.length, 'händelse', 'händelser') + ' på vägen' : 'Inga händelser på vägen',
           !r.vaglag || !r.vaglag.length ? 'väglaget är okänt' : 'väglag just nu: ' + (v.length ? v[0] : r.vaglag[0]).text.toLowerCase()]);
     });
-    alla.forEach(function (r) { if (r.fel) rader.push(rad('', r.namn, 'Kalendern med arbetspassen är inte kopplad', ['Ägaren lägger in den under Inställningar, i listan Nycklar'])); });
+    alla.forEach(function (r) { if (r.fel) rader.push(rad('', r.namn, 'Kalendern med arbetspassen är inte kopplad', ['Ägaren lägger in den i hubben under Inställningar, i listan Nycklar'])); });
     var n = hinder.length + halt.length;
     if (!resor.length) return { varde: 'Ingen resa', under: 'de närmaste timmarna', rader: rader };
     return {

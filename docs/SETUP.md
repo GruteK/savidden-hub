@@ -52,8 +52,9 @@ Lösenordet byts mot en hash (`HUB_HASH_<namn>`) vid nästa inloggning.
   `HUB_FORSTA_ANVANDARE`), och inloggade enheter fortsätter fungera.
 - Chrome och andra lösenordshanterare erbjuder sig att spara inloggningen efter första lyckade inloggningen.
 
-## Fliken Experiment
+## Avdelningen Experiment
 
+Bara ägaren ser den.
 VMA, krisnyheter, solprognos, pollen och Polisens händelser fungerar utan nyckel. Trafiken behöver det här, under *Inställningar > Nycklar*:
 
 | Nyckel | Vad |

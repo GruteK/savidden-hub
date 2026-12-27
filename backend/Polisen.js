@@ -1,5 +1,5 @@
 /**
- * Polisens händelser i kommunen (Niklas 2026-12-27, fliken Experiment). Bara läsning, ingen nyckel.
+ * Polisens händelser i kommunen (Niklas 2026-12-27, avdelningen Experiment). Bara läsning, ingen nyckel.
  *
  * Polisens regler: minst 10 s mellan anropen, högst 60 i timmen, appen ska ange vem den är i User-Agent, och svarar adressen 404
  * ska den inte frågas igen. Därför inga omförsök, svaret sparas en kvart, och efter 404 frågas de inte på sex timmar.

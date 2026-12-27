@@ -216,6 +216,7 @@
   function start() {
     // Kom man från en annan avdelning (t.ex. Ekonomi) utan inloggning: tillbaka dit efter inloggningen
     if (new URLSearchParams(location.search).get('till') === 'ekonomi') { location.replace('ekonomi.html'); return; }
+    if (new URLSearchParams(location.search).get('till') === 'experiment' || location.hash === '#experiment') { location.replace('experiment.html'); return; }
     showLogin(false);
     if (started) { checkOwner(); renderAll(); sync(true); return; } // ny inloggning i samma flik, kanske någon annan
     started = true;
@@ -758,7 +759,6 @@
       if (window.HubLuft) window.HubLuft.render(core);
       if (window.HubWebbkam) window.HubWebbkam.render(core, agareNu);
       if (window.HubNyheter) window.HubNyheter.render(core, state.view);
-      if (window.HubExperiment) window.HubExperiment.render(core);
       if (window.HubRegler) window.HubRegler.render(core, agareNu);
       if (window.HubRecept) window.HubRecept.render(core);
       if (window.HubInsikt) window.HubInsikt.render(core);
@@ -905,6 +905,7 @@
       agareNu = agare;
       try { localStorage.setItem('hub:agare', agare ? '1' : '0'); } catch (e) { /* fullt */ }
       visaAgareFlikar(agare);
+      if (!agare && window.HubOppnaData) window.HubOppnaData.glom();   // avdelningen Experiment är bara ägarens
       var flik = document.querySelector('#tabs button[data-view="' + flikFor(state.view) + '"]');
       if (!agare && flik && flik.hidden) visaFlik('now');
       else if (!agare && document.querySelector('main .view[data-view="' + state.view + '"][data-agare]')) visaFlik(flikFor(state.view));
