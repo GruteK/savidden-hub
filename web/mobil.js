@@ -579,15 +579,68 @@
           gor({ gor: 'aterstall', id: b.id, device: id }, 'Återställningen görs när ' + namn(id) + ' synkar nästa gång.');
         }
       }, 'Återställ kopian till');
+      var visa = knapp('Visa', null, function () { visaKopia(b); });
+      visa.setAttribute('aria-label', 'Visa skärmarna i kopian från ' + tid(b.created));
       delar.push(nod('div', 'mk-kopia', [
         nod('div', null, [C.el('strong', null, tid(b.created)), C.el('span', 'muted small', ' · ' + storlek(b.size)), C.el('div', 'muted small', innehall(b.summary))]),
-        nod('div', 'adm-knappar', [inp, mal, knapp('Ta bort', 'fara', function () {
+        nod('div', 'adm-knappar', [inp, visa, mal, knapp('Ta bort', 'fara', function () {
           if (bekrafta('Ta bort kopian från ' + tid(b.created) + '?')) gor({ gor: 'kopiaTaBort', id: b.id }, 'Kopian är borttagen.');
         })])
       ]));
     });
     if (alla.length > kopiaAntal) delar.push(knapp('Visa fler (' + (alla.length - kopiaAntal) + ')', null, function () { kopiaAntal += 10; ritaKopior(); }));
     return delar;
+  }
+
+  /* Skärmarna i en kopia, innan den återställs (Niklas 2026-12-27). Ritas av kopiavisning.js bara ur kopian, inte ur det enheten har nu. */
+  var kopiaRuta = null, kopiaSedd = '', kopiaVyer = {};
+  function visaKopia(b) {
+    if (!kopiaRuta) {
+      var d = C.el('dialog', 'rc-dlg mk-dlg mk-kv'), x = C.el('button', 'kp-stang', '×');
+      kopiaRuta = { dlg: d, vem: C.el('div', 'mk-vem'), kropp: C.el('div', 'mk-dlg-kropp'), fot: C.el('div', 'mk-kv-fot') };
+      x.type = 'button'; x.setAttribute('aria-label', 'Stäng');
+      x.addEventListener('click', function () { d.close(); });
+      d.addEventListener('close', function () { kopiaSedd = ''; });
+      d.append(nod('div', 'mk-dlg-topp', [kopiaRuta.vem, x]), kopiaRuta.kropp, kopiaRuta.fot);
+      document.body.appendChild(d);
+    }
+    var r = kopiaRuta;
+    kopiaSedd = b.id;
+    r.dlg.setAttribute('aria-label', 'Kopian från ' + tid(b.created));
+    r.vem.replaceChildren(C.el('strong', null, namn(b.deviceId)), C.el('span', 'muted small', 'Kopian från ' + tid(b.created) + (b.name ? ', ' + b.name : '')));
+    kopiaFot(b, '', '');
+    function rita(vy) { if (kopiaSedd === b.id) r.kropp.replaceChildren(window.KopiaVisning.rita(vy, { platta: PLATTA.test(vy.model + ' ' + namn(b.deviceId)), aldre: !(b.summary && b.summary.omfang >= 2) })); }
+    if (kopiaVyer[b.id]) rita(kopiaVyer[b.id]);
+    else {
+      r.kropp.replaceChildren(C.el('p', 'muted', 'Hämtar kopian…'));
+      C.api('mobil', { gor: 'kopiaVisa', id: b.id }).then(function (s) {
+        if (!s.kopia) throw new Error('Kopian kunde inte läsas.');
+        kopiaVyer[b.id] = s.kopia; rita(s.kopia);
+      }).catch(function (e) {
+        if (kopiaSedd !== b.id) return;
+        // Hubben eller launcherns backend har inte fått den här funktionen än. Kopian går att återställa ändå.
+        var t = /Okänd åtgärd/.test(e.message) ? 'Hubben uppdaterar sig själv just nu. Prova igen om en kvart.'
+          : /för gammal/.test(e.message) ? 'Tryck Publicera backend i kortet Bygge och backend, sedan går kopiorna att visa.' : e.message;
+        r.kropp.replaceChildren(C.el('p', 'muted', t));
+      });
+    }
+    r.dlg.showModal(); r.kropp.scrollTop = 0;
+  }
+  /* Återställ härifrån också: välj enhet, svara på frågan. Frågan och svaret står i rutan. */
+  function kopiaFot(b, id, svar) {
+    var f = kopiaRuta.fot;
+    if (id) {
+      f.replaceChildren(C.el('span', 'small', 'Ersätta allt på ' + namn(id) + ' med den här kopian?'), nod('div', 'adm-knappar', [
+        knapp('Ja, återställ', 'prim', function () {
+          f.replaceChildren(C.el('span', 'muted small', 'Sparar…'));
+          gor({ gor: 'aterstall', id: b.id, device: id }, 'Återställningen görs när ' + namn(id) + ' synkar nästa gång.').then(function (s) {
+            if (kopiaSedd === b.id) kopiaFot(b, '', s ? 'Beställd. Den görs när ' + namn(id) + ' synkar nästa gång.' : $('mk-fel').textContent || 'Gick inte, prova igen.');
+          });
+        }), knapp('Avbryt', null, function () { kopiaFot(b, '', ''); })]));
+      return;
+    }
+    f.replaceChildren(C.el('span', 'muted small', svar), valj([['', 'Återställ till…']].concat(D.phones.map(function (p) { return [p.id, p.name]; })), '', function (v) { if (v) kopiaFot(b, v, ''); }, 'Återställ kopian till'));
+    if (svar) f.firstChild.setAttribute('role', 'status');
   }
 
   /* ---------- Förhandsvisning: gk-admins preview i en ram utan tillgång till hubbens inloggning ---------- */
@@ -599,7 +652,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=133';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=134';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
