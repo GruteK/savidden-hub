@@ -140,7 +140,7 @@
 
     C.fill('an-month-cards', [
       C.card('Hittills', C.kr(costSoFar), C.kwh(sum(cur, 'kwh'), 0) + ' köpt t.o.m. ' + Number(lastDate.slice(8)) + ' ' + ['januari','februari','mars','april','maj','juni','juli','augusti','september','oktober','november','december'][Number(lastDate.slice(5, 7)) - 1]),
-      C.card('Prognos hela månaden', C.kr(forecast), remaining ? 'Resterande ' + remaining + ' dagar à ' + C.kr(perDay) + ' (snitt senaste 7 dagarna)' : 'Månaden är klar'),
+      C.card('Prognos hela månaden', C.kr(forecast), remaining ? 'Köpt el från Tibber, utan nätavgift. Resterande ' + remaining + ' dagar à ' + C.kr(perDay) + ' (snitt senaste 7 dagarna)' : 'Månaden är klar'),
       C.card('Mot förra månaden', diffPrev == null ? '–' : signed(diffPrev, C.kr),
         prev.length ? 'Samma datum. Hela ' + shortMonth(prevYm) + ': ' + C.kr(sum(prev, 'cost')) : 'Ingen data', diffPrev == null ? '' : diffPrev > 0 ? 'bad' : 'good'),
       C.card('Samma månad i fjol', ly.length ? C.kr(sum(ly, 'cost')) : '–',

@@ -1485,12 +1485,13 @@ function clampInt_(v, min, max, dflt) {
 
 /** Översiktens insiktskort: Ronnys dag (Ronny.js, bara ägaren) och månadens budget (Ekonomi.js). Delarna felar var för sig. */
 function apiOversikt_(session) {
-  var out = { t: Date.now(), ronny: null, familj: null, budget: null, fel: {} };
+  var out = { t: Date.now(), ronny: null, familj: null, budget: null, el: null, fel: {} };
   if (session.user === hubOwner_()) {
     try { out.ronny = feedRonny_(); } catch (e) { out.fel.ronny = 'Ronnys hub svarar inte'; }
     try { out.familj = ronnyFamilj_(); } catch (e) { out.fel.familj = 'Ronnys hub svarar inte'; }
   }
   try { out.budget = feedBudget_(); } catch (e) { out.fel.budget = 'Ekonomin svarar inte'; }
+  try { out.el = elRakningOversikt_(); } catch (e) { out.fel.el = 'Elräkningen gick inte att räkna ut'; }
   return out;
 }
 
@@ -1630,7 +1631,7 @@ function feedNycklar_(opts) {
   if (opts.tibber) delar.push('hourly/' + dag(1));
   if (opts.vrm) { delar.push('daily/' + dag(7).slice(0, 7)); ut.push('feed:diag'); }
   if (opts.history) for (var d = 14; d >= 0; d--) delar.push('hourly/' + dag(d));
-  if (opts.prognos) ut.push(feedFjolNyckel_(idag));
+  if (opts.prognos) { ut.push(feedFjolNyckel_(idag), EL_RAKNINGAR_NYCKEL_); delar.push('daily/' + elManadFore_(idag.slice(0, 7))); }
   if (opts.ronny) ut.push('feed:ronny');
   if (opts.budget) ut.push('feed:budget3');
   if (opts.nedis) ut.push('nedis:devices', 'nedis:feedhist:' + idag);
@@ -1692,7 +1693,8 @@ function feedBuildV1_(opts, delar) {
   if (opts.tibber) out.tibber = feedTibberBlock_(todayStr);
   if (opts.history) out.history = feedHistoryBlock_();
   if (opts.cards) out.cards = feedCards_(out);
-  if (opts.prognos) out.prognos = feedPrognos_(todayStr, month);
+  // Räkningen bygger på betalningar i ekonomin: bara till enheter som får ekonomin, och FEED_EKONOMI=0 stänger av.
+  if (opts.prognos) out.prognos = feedPrognos_(todayStr, month, (!delar || delar.indexOf('ekonomi') >= 0) && (prop_('FEED_EKONOMI') || '1') === '1');
   // Ronnys användning av plattan (Ronny.js), läses ur Ronnyhubs arkiv utan att något skrivs dit.
   if (opts.ronny) {
     try { out.ronny = feedRonny_(); } catch (e) { out.ronny = null; out.errors = Object.assign(out.errors || {}, { ronny: { code: 'unavailable', message: 'Ronnyhubs data svarar inte' } }); }
@@ -2036,8 +2038,9 @@ function feedCards_(out) {
 }
 
 /* Månadsprognos för gårdens el (bara Tibber): hittills, prognos för hela månaden och samma månad i fjol.
-   Prognosen = hela dagar hittills + snittet för de senaste (upp till 7) hela dagarna × återstående dagar. */
-function feedPrognos_(todayStr, month) {
+   Prognosen = hela dagar hittills + snittet för de senaste (upp till 7) hela dagarna × återstående dagar. Första veckan i
+   månaden räknas dagar ur förra månaden med i snittet. medRakning = även hela elräkningen med nätavgift (Elrakning.js). */
+function feedPrognos_(todayStr, month, medRakning) {
   var y = +todayStr.slice(0, 4), m = +todayStr.slice(5, 7), dagar = new Date(y, m, 0).getDate(), idag = +todayStr.slice(8, 10);
   var rows = (month.rows || []).filter(function (r) { return r.date && r.date.slice(0, 7) === todayStr.slice(0, 7) && r.kwh !== undefined && r.kwh !== null; })
     .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
@@ -2045,6 +2048,11 @@ function feedPrognos_(todayStr, month) {
   var sum = function (list, f) { return list.reduce(function (a, r) { return a + (Number(f(r)) || 0); }, 0); };
   var hittillsKr = sum(rows, function (r) { return r.cost; }), hittillsKwh = sum(rows, function (r) { return r.kwh; });
   var senaste = hela.slice(-7);
+  if (senaste.length < 7) {
+    var fore = (readPart_('daily/' + elManadFore_(todayStr.slice(0, 7))) || { rows: [] }).rows.filter(function (r) { return r.kwh != null && r.cost != null; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    if (fore.length) senaste = fore.slice(senaste.length - 7).concat(senaste);
+  }
   var snittKr = senaste.length ? sum(senaste, function (r) { return r.cost; }) / senaste.length : null;
   var snittKwh = senaste.length ? sum(senaste, function (r) { return r.kwh; }) / senaste.length : null;
   var rest = dagar - hela.length;
@@ -2064,7 +2072,7 @@ function feedPrognos_(todayStr, month) {
       dagKr: fRows.map(function (r) { return roundTo_(r.cost, 1); })
     };
   }
-  return {
+  var ut = {
     manad: todayStr.slice(0, 7), dagar: dagar, dagarGatt: idag, helaDagar: hela.length,
     hittillsKr: roundTo_(hittillsKr, 0), hittillsKwh: roundTo_(hittillsKwh, 0),
     prognosKr: prognosKr === null ? null : roundTo_(prognosKr, 0), prognosKwh: prognosKwh === null ? null : roundTo_(prognosKwh, 0),
@@ -2072,6 +2080,10 @@ function feedPrognos_(todayStr, month) {
     dagKr: rows.map(function (r) { return roundTo_(r.cost, 1); }),
     ifjol: ifjol
   };
+  if (medRakning) {
+    try { ut.rakning = elRakning_(ut, elRakningar_(), function (ym) { return ym === fKey.slice(6) ? fjol : readPart_('daily/' + ym); }); } catch (e) { ut.rakning = null; }
+  }
+  return ut;
 }
 
 /* Budgetblocket räknas om högst en gång i kvarten (ekonomin ändras bara vid import). */
@@ -2081,6 +2093,100 @@ function feedBudget_() {
   var b = ekoBudgetFeed_();
   CacheService.getScriptCache().put('feed:budget3', JSON.stringify(b), 900);
   return b;
+}
+
+// ===== Elrakning.js =====
+/**
+ * Vad elräkningen blir (Niklas 2026-12-27): elen från Tibber plus elnätet från Vattenfall.
+ *
+ * Nätavgiften finns inte i Tibbers API. Den räknas ur de räkningar som betalats, de ligger i ekonomin (EkoData.js).
+ * Räkningen betalas månaden efter: det som dras mellan den 16:e och den 15:e gäller månaden före.
+ * Bara summan per månad används, inget annat ur ekonomin lämnar den här filen.
+ */
+
+/* Det som varje kWh kostar hos elnätet: Vattenfalls enkeltariff och energiskatten, med moms. Räkningen i botten är den
+ * senast betalda, så det här gäller bara skillnaden i förbrukning mellan månaderna. */
+var ELNAT_KR_KWH_ = 0.9;
+var EL_RAKNINGAR_NYCKEL_ = 'elrakningar1';
+
+/** Månaden som en betalning gäller: "2026-12-26" → "2026-11", "2026-03-01" → "2026-01". */
+function elRakningManad_(datum) {
+  var d = new Date(datum + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() - 15);
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 15)).toISOString().slice(0, 7);
+}
+
+/** Betalda räkningar per månad ur transaktionerna: { "2026-11": { el, nat } } i kronor. */
+function elRakningarUr_(trans) {
+  var ut = {};
+  trans.personer.reduce(function (a, p) { return a.concat(p.rader); }, []).concat(trans.gemensam || []).forEach(function (r) {
+    var slag = /^\W*vattenfall/i.test(r[1]) ? 'nat' : /^\W*tibber/i.test(r[1]) ? 'el' : '';
+    if (!slag || !(r[5] < 0) || r[10]) return;
+    var m = elRakningManad_(r[0]), o = ut[m] || (ut[m] = {});
+    o[slag] = (o[slag] || 0) - r[5];
+  });
+  return ut;
+}
+
+/** Sparas en timme. Tomt när ekonomin inte svarar, och då försöker nästa anrop igen. */
+function elRakningar_() {
+  try {
+    var hit = cacheText_(EL_RAKNINGAR_NYCKEL_);
+    if (hit) return JSON.parse(hit);
+    var ut = elRakningarUr_(ekoTransaktioner_({}));
+    CacheService.getScriptCache().put(EL_RAKNINGAR_NYCKEL_, JSON.stringify(ut), 3600);
+    return ut;
+  } catch (e) { return {}; }
+}
+
+function elManadFore_(ym) { return new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 2, 15)).toISOString().slice(0, 7); }
+function elDagar_(ym) { return new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate(); }
+
+/** Månadens förbrukning och kostnad ur dagsdatan. Saknas högst hälften av dagarna räknas de som en snittdag, annars null. */
+function elManadUrDagar_(ym, part) {
+  var rader = ((part && part.rows) || []).filter(function (r) { return r.kwh != null && r.cost != null; }), dagar = elDagar_(ym);
+  if (rader.length * 2 < dagar) return null;
+  var s = function (k) { return rader.reduce(function (a, r) { return a + Number(r[k]); }, 0) / rader.length * dagar; };
+  return { kwh: s('kwh'), kr: s('cost') };
+}
+
+/**
+ * Räkningen för månaden. p = feedPrognos_, rakningar = elRakningar_(), las(ym) = månadens dagsdata.
+ * nat är null när ingen betald nätavgift hittas, då är summan bara elen.
+ */
+function elRakning_(p, rakningar, las) {
+  if (p.prognosKr === null) return null;
+  var senast = Object.keys(rakningar).filter(function (m) { return rakningar[m].nat && m < p.manad; }).sort().pop();
+  // Äldre än ett halvår säger för lite om i dag
+  if (senast) for (var g = p.manad, i = 0; i < 6 && g !== senast; i++) g = elManadFore_(g);
+  if (senast && g !== senast) senast = null;
+  var bas = senast ? elManadUrDagar_(senast, las(senast)) : null;
+  var nat = function (kwh) {
+    if (!senast) return null;
+    return Math.max(0, rakningar[senast].nat + (bas && kwh != null ? (kwh - bas.kwh) * ELNAT_KR_KWH_ : 0));
+  };
+  /** En tidigare månad: betald räkning om båda finns, annars räknad ur dagarna. */
+  var tidigare = function (ym) {
+    var r = rakningar[ym] || {};
+    if (r.el && (r.nat || !senast)) return { manad: ym, kr: Math.round(r.el + (senast ? r.nat : 0)), betald: true };
+    var d = elManadUrDagar_(ym, las(ym));
+    if (!d) return null;
+    return { manad: ym, kr: Math.round(d.kr + (senast ? r.nat || nat(d.kwh) : 0)), betald: false };
+  };
+  var natKr = nat(p.prognosKwh), hittills = p.hittillsKr + (natKr || 0) * p.helaDagar / p.dagar;
+  return {
+    kr: Math.round(p.prognosKr + (natKr || 0)), elKr: p.prognosKr, natKr: natKr === null ? null : Math.round(natKr),
+    hittillsKr: Math.round(hittills),
+    forra: tidigare(elManadFore_(p.manad)),
+    ifjol: tidigare((+p.manad.slice(0, 4) - 1) + p.manad.slice(4))
+  };
+}
+
+/** Prognosen med räkningen, för kortet på Översikt (apiOversikt_). Alla inloggade i hubben ser ekonomin. */
+function elRakningOversikt_() {
+  var idag = Utilities.formatDate(new Date(), 'Europe/Stockholm', 'yyyy-MM-dd');
+  var p = feedPrognos_(idag, readPart_('daily/' + idag.slice(0, 7)) || { rows: [] }, true);
+  return { manad: p.manad, dagar: p.dagar, dagarGatt: p.dagarGatt, helaDagar: p.helaDagar, prognosKwh: p.prognosKwh, rakning: p.rakning };
 }
 
 // ===== Launcher.js =====
@@ -11596,4 +11702,3 @@ function doPost(e) {
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
-
