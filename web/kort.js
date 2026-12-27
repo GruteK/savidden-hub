@@ -9,6 +9,7 @@
  * välj i kugghjulet. Staplarna sparas i hub:kortval:<vy> under _staplar, platsen per kolumnantal som ett eget kort.
  * data-w gäller 4 kolumner, data-w6 (valfri) 6 kolumner, annars 1→1 och övriga ×1,5. data-layouter: valfria layouter (första = standard).
  * data-stapel: kort på fliken med samma namn ligger i en stapel från början, tills man ändrar någon stapel.
+ * data-dold: modulen sätter det på ett kort som inte gäller just nu. Kortet visas inte, men val, plats och stapel finns kvar.
  * data-gaster på sektionen (Översikt): kort från alla andra flikar går att välja dit (Niklas 2026-12-27). Det är samma kort i
  * sidan, det flyttas dit medan fliken visas och hem igen när dess egen flik öppnas. Där heter det "<flik>.<id>", så val och
  * platser är egna. Listan sparas i hub:kortval:<vy> under _gaster. Moduler hittar sina kort med visad(flik, id), aldrig via sektionen.
@@ -18,7 +19,8 @@
 
   var GAP = 16, HDR = 54;
   // Standard textstorlek (Niklas 2026-12-17: mindre som standard, går att ändra per kort och flik)
-  var TS = 90;
+  // I Androidappen är grundstorleken större: där läser man på en telefon, och Välj kort håller nere antalet
+  var TS = window.HubAppen ? 105 : 90;
   var IK = {
     blixt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
     sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -43,7 +45,8 @@
     spela: '<path d="M7 4v16l13-8z"/>',
     tidning: '<path d="M4 5h13v13a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2zM17 9h3v9a2 2 0 0 1-4 0M7 9h7M7 13h7M7 16h4"/>',
     bock: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
-    pil: '<path d="m6 9 6 6 6-6"/>'
+    pil: '<path d="m6 9 6 6 6-6"/>',
+    uppdatera: '<path d="M20 11a8 8 0 0 0-14.3-4L3 9.5M3 4v5.5h5.5M4 13a8 8 0 0 0 14.3 4l2.7-2.5M21 20v-5.5h-5.5"/>'
   };
   function svg(namn) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IK[namn] || IK.lista) + '</svg>';
@@ -62,7 +65,7 @@
   var MAXH = 8;
   function kolumner(rot) {
     var m = laeg(), w = rot.clientWidth || window.innerWidth;
-    if (m === 'mobile') return 2;
+    if (m === 'mobile') return window.HubAppen && w < 300 ? 1 : 2;   // appen med stor text: ett kort i taget
     if (m === 'tablet') return window.innerWidth > window.innerHeight ? 4 : 2;
     if (w < 700) return 1;
     if (w < 1000) return 2;
@@ -306,6 +309,23 @@
     layout(v.vy); onAndrad(v.vy);
   }
 
+  /** Uppdateringsknappen (data-uppdatera): kor() läser om kortet och lovar true när allt gick att läsa. */
+  function uppdatera(k, kor) {
+    k.addEventListener('uppdatera', function () {
+      var ny = k.querySelector('.kort-ny'), info = k.querySelector('.kort-info').firstElementChild;
+      if (ny.classList.contains('snurrar')) return;
+      ny.classList.remove('klar', 'fel'); ny.classList.add('snurrar');
+      info.textContent = 'kontrollerar…';
+      kor().then(function (ok) {
+        var kl = new Date().toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+        info.textContent = ok ? 'kontrollerat ' + kl : 'allt gick inte att kontrollera, försök igen';
+        ny.title = ok ? 'Kontrollerat ' + kl + '. Tryck för att kontrollera igen.' : 'Allt gick inte att kontrollera. Tryck för att försöka igen.';
+        ny.classList.remove('snurrar'); ny.classList.add(ok ? 'klar' : 'fel');
+        if (ok) setTimeout(function () { ny.classList.remove('klar'); }, 3000);
+      });
+    });
+  }
+
   /** v är kortets egen flik. Knapparna frågar plats(k), eftersom kortet kan ligga på en annan flik. */
   function bygg(v, k) {
     var h2 = k.querySelector('h2');
@@ -314,6 +334,14 @@
     hv.innerHTML = '<span class="kort-ik">' + svg(k.dataset.ikon) + '</span><span class="kort-rub"></span><span class="kort-info"></span>' +
       '<button type="button" class="kort-min" title="Fäll ihop">' + svg('pil') + '</button>' +
       '<button type="button" class="kort-kugg" title="Inställningar för kortet">' + svg('kugg') + '</button>';
+    // data-uppdatera: ikonen är en knapp som läser om kortet. Den som äger kortet lyssnar på händelsen "uppdatera".
+    if (k.dataset.uppdatera) {
+      var ny = document.createElement('button');
+      ny.type = 'button'; ny.className = 'kort-ny'; ny.title = k.dataset.uppdatera; ny.setAttribute('aria-label', k.dataset.uppdatera);
+      ny.innerHTML = svg('uppdatera');
+      ny.addEventListener('click', function (e) { e.stopPropagation(); k.dispatchEvent(new Event('uppdatera')); });
+      hv.querySelector('.kort-ik').replaceWith(ny);
+    }
     if (h2) {
       var info = h2.querySelector('small, .small');
       if (info) { hv.querySelector('.kort-info').appendChild(info); }
@@ -354,12 +382,13 @@
   }
 
   /* ---------- Staplar ---------- */
+  function borta(v, id, g) { return !!(g[id] || {}).bort || 'dold' in v.kort[id].dataset; }
   /** Staplarna på fliken med de kort som finns just nu. Färre än två kort räknas som ett vanligt kort. */
   function lasStaplar(v, g) {
     var ut = { lista: [], av: {} };
     if (!window.HubStapel) return ut;
     (g._staplar || []).forEach(function (st) {
-      var kort = st.kort.filter(function (id) { return v.kort[id] && !(g[id] || {}).bort && !ut.av[id]; });
+      var kort = st.kort.filter(function (id) { return v.kort[id] && !borta(v, id, g) && !ut.av[id]; });
       if (kort.length < 2) return;
       var x = { id: st.id, typ: st.typ, kort: kort, nu: kort.indexOf(st.nu) < 0 ? kort[0] : st.nu, oppna: st.oppna || [] };
       ut.lista.push(x);
@@ -377,6 +406,13 @@
     spara(v.vy, v.kol, s); sparaGem(v.vy, g);
     layout(v.vy);
     if (!tyst) onAndrad(v.vy);
+  }
+  /** Tar fram kortet när det ligger i en stapel. */
+  function framfor(hem, id) {
+    var k = vyer[hem] && vyer[hem].kort[id], v = k && plats(k), st = v && v.st.av[k.dataset.id];
+    if (!st) return;
+    if (st.typ !== 'rader') andraStapel(v, st.id, function (x) { x.nu = k.dataset.id; }, true);
+    else if (st.oppna.indexOf(k.dataset.id) < 0) vaxlaRad(v, st.id, k.dataset.id);
   }
   function vaxlaRad(v, sid, id) {
     andraStapel(v, sid, function (st) {
@@ -485,12 +521,21 @@
     }
     return { w: dw, h: dh };
   }
+  /** Flikens ordning, eller den som följde med en layout från en skärm med annan bredd (_ordning, se layout.js). */
+  function lasordning(v, g) {
+    var o = g._ordning;
+    if (!o) return v.ordning;
+    function plats(id) { var i = o.indexOf(id); return i < 0 ? o.length : i; }
+    return v.ordning.slice().sort(function (a, b) { return plats(a) - plats(b) || v.ordning.indexOf(a) - v.ordning.indexOf(b); });
+  }
   /** Lägger kort utan sparad plats på första lediga ruta, i flikens ordning. En stapel räknas som ett kort. */
+  /** Appen visar inte tomma kort som bara ägaren har något i. */
+  function appDold(v, id) { return !!window.HubAppen && !window.HubAppen.arAgare() && 'agare' in v.kort[id].dataset; }
   function platser(v) {
     var kol = v.kol, s = las(v.vy, kol), g = gemensamt(v.vy), pos = {}, lagda = [];
     v.st = lasStaplar(v, g);
-    v.ordning.forEach(function (id) {
-      if ((g[id] || {}).bort) return;
+    lasordning(v, g).forEach(function (id) {
+      if (borta(v, id, g) || appDold(v, id)) return;
       var st = v.st.av[id], c = s[id] || {}, d;
       if (st) {
         if (pos[st.id]) return;
@@ -666,8 +711,23 @@
       k.style.height = h + 'px';
       botten = Math.max(botten, t + h);
     });
+    if (window.HubAppen && v.kol <= 2 && !v.drar) botten = tatt(v, lista);
     v.rot.style.height = botten + 'px';
     v.colW = colW; v.radH = radH; v.topp = topp;
+  }
+
+  /** Appen: korten tätt under varandra i sin exakta höjd, utan utfyllnad till hela rader. */
+  function tatt(v, lista) {
+    var ned = [];
+    lista.slice().sort(function (a, b) { return a.ey - b.ey || a.x - b.x; }).forEach(function (p) {
+      var k = elFor(v, p.id), t = 0, x;
+      if (k.classList.contains('flyttas') || k.classList.contains('andras')) return;
+      for (x = p.x; x < p.x + p.w; x++) t = Math.max(t, ned[x] || 0);
+      var h = p.min ? HDR : p.h === 'a' && v.auto[p.id] ? v.auto[p.id] : parseFloat(k.style.height);
+      k.style.top = t + 'px'; k.style.height = h + 'px';
+      for (x = p.x; x < p.x + p.w; x++) ned[x] = t + h + GAP;
+    });
+    return Math.max.apply(null, [0].concat(ned.filter(Boolean))) - (ned.length ? GAP : 0);
   }
 
   /* ---------- Flytta och ändra storlek ---------- */
@@ -960,13 +1020,20 @@
   }
 
   /* ---------- Lägg till kort ---------- */
-  function laggTill(vy) {
+  /** topp (valfri): { rubrik, nod } visas överst i rutan (layout.js). */
+  function laggTill(vy, topp) {
     var v = vyer[vy], g = gemensamt(vy);
     var bg = document.createElement('div');
     bg.className = 'kp-bg';
     var ruta = document.createElement('div');
     ruta.className = 'kp';
     ruta.innerHTML = '<div class="kp-huv"><b>Lägg till kort</b><button type="button" class="kp-stang" aria-label="Stäng">×</button></div>';
+    if (topp) {
+      ruta.querySelector('b').textContent = topp.rubrik;
+      var del = document.createElement('div');
+      del.className = 'kp-del'; del.textContent = 'Lägg till kort';
+      ruta.append(topp.nod, del);
+    }
     var borta = v.ordning.filter(function (id) { return (g[id] || {}).bort; });
     var lista = document.createElement('div');
     lista.className = 'kp-lista';
@@ -1035,11 +1102,71 @@
     });
   }
 
+  /** Flikens egna kort till appens Välj kort (appen.js): [{ id, namn, dold }]. Kort som bara ägaren har något i visas bara för ägaren. */
+  function korten(vy, agare) {
+    var v = vyer[vy], g = gemensamt(vy);
+    return v.ordning.filter(function (id) { return !arGast(id) && (agare || !('agare' in v.kort[id].dataset)); }).map(function (id) {
+      return { id: id, namn: rubrik(v, id, g), dold: !!(g[id] || {}).bort };
+    }).concat((g._gaster || []).filter(function (gid) { return v.kort[gid]; }).map(function (gid) { return { id: gid, namn: rubrik(v, gid, g), dold: false }; }));
+  }
+  /** Visar eller döljer ett kort på fliken. Kortet hamnar sist bland de lediga platserna när det kommer tillbaka. */
+  function visa(vy, id, pa) {
+    var v = vyer[vy], g = gemensamt(vy), s;
+    if (arGast(id)) { valjGast(v, id, pa); return; }
+    g[id] = g[id] || {};
+    if (pa) { delete g[id].bort; s = las(vy, v.kol); if (s[id]) { delete s[id].x; delete s[id].y; } spara(vy, v.kol, s); }
+    else g[id].bort = true;
+    sparaGem(vy, g); layout(vy); onAndrad(vy);
+  }
+
   function aterstall(vy) {
     rensaVal(vy);
+    standardlayout(vy);
     layout(vy);
     onAndrad(vy);
   }
+
+  /* ---------- För layout.js: spara och byta hela hubbens layout ---------- */
+  var standardlayout = function () {};
+  /** Det som ligger på fliken i läsordning: [{ id, w, kort: [id, …] }], även om den inte har visats än. null när fliken inte finns här. */
+  function utlagt(vy) {
+    var v = vyer[vy], a = aktiv();
+    if (!v || !a || !a.kol) return null;
+    if (v !== a) v.kol = a.kol;
+    var g = gemensamt(vy), s = las(vy, v.kol), pos = platser(v), sedda = {};
+    knuffa(v, pos);
+    var ut = Object.keys(pos).map(function (id) {
+      var st = v.st.lista.filter(function (x) { return x.id === id; })[0], p = pos[id];
+      return { id: id, w: p.w, x: p.x, y: p.y, kort: st ? st.kort : [id] };
+    });
+    ut.forEach(function (p) { p.kort.forEach(function (id) { sedda[id] = true; }); });
+    // Kort från andra flikar flyttas hit först när fliken visas: ta deras sparade plats
+    function sist(id, kort) {
+      kort = kort.filter(function (x) { return !sedda[x]; });
+      if (!kort.length) return;
+      var c = s[id] || {};
+      kort.forEach(function (x) { sedda[x] = true; });
+      ut.push({ id: id, w: c.w, x: c.x || 0, y: c.y == null ? 1e6 : c.y, kort: kort });
+    }
+    var gaster = valdaGaster(v, g);
+    (g._staplar || []).forEach(function (st) {
+      var k = st.kort.filter(function (id) { return gaster.indexOf(id) >= 0; });
+      if (k.length > 1) sist(st.id, k);
+    });
+    gaster.forEach(function (id) { sist(id, [id]); });
+    return ut.sort(function (a, b) { return a.y - b.y || a.x - b.x; });
+  }
+  /** Flikarna på sidan: [{ vy, lv, agarkort: kort som bara ägaren har något i (data-agare) }]. */
+  function sidans() {
+    return Object.keys(vyer).map(function (vy) {
+      var v = vyer[vy];
+      return { vy: vy, lv: lv(vy), agarkort: v.ordning.filter(function (id) { return !arGast(id) && 'agare' in v.kort[id].dataset; }) };
+    });
+  }
+  /** Kan den inloggade se kortet från den här fliken? Flikar som inte finns på sidan prövas där de visas. */
+  function far(vy) { return !vyer[vy] || flikar.far(vy); }
+  /** Det sparade har bytts ut: lägg ut fliken som visas på nytt. De andra läses när de öppnas. */
+  function omrita() { var a = aktiv(); if (a) { layout(a.vy); onAndrad(a.vy); } }
 
   /** Textstorlek för hela fliken: sätter alla kort på fliken och nollar kortens egna. */
   function textSida(vy, steg) {
@@ -1055,10 +1182,12 @@
   function layoutVal(vy, id) { return (gemensamt(vy)[id] || {}).lay || ''; }
 
   window.HubKort = {
-    init: init, flyttaVal: flyttaVal, lagg: lagg, layout: layout, aterstall: aterstall, laggTill: laggTill, textSida: textSida, textSidaNu: textSidaNu,
-    layoutVal: layoutVal, ikon: svg, syns: syns, visad: visad,
+    init: init, korten: korten, visa: visa, flyttaVal: flyttaVal, lagg: lagg, layout: layout, aterstall: aterstall, laggTill: laggTill, textSida: textSida, textSidaNu: textSidaNu,
+    layoutVal: layoutVal, uppdatera: uppdatera, ikon: svg, syns: syns, visad: visad, framfor: framfor,
     flikar: function (o) { flikar = o; }, vila: function (pa) { vilar = pa; },
     onAndrad: function (fn) { onAndrad = fn; },
+    utlagt: utlagt, sidans: sidans, far: far, omrita: omrita, kol: function () { var a = aktiv(); return a && a.kol || 0; }, rensaVal: rensaVal,
+    standardlayout: function (fn) { standardlayout = fn; },
     reduceraRorelse: function () { return reducera.matches; }
   };
 })();

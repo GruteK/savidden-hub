@@ -75,6 +75,8 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
   Script Property `FEED_ENHETER` ihop med delarna ägaren valt.
 - Valet spärras i hubben, inte bara i appen: bortvalda block hämtas inte och skickas inte, och deras actions ger 403.
   Block utan del i `FEED_DEL_` (Feed.js) skickas aldrig till en enhet med urval. Koppla från drar in båda nycklarna.
+- Enheternas status (2026-12-27, action `enheter`) ingår aldrig i "allt". Den måste kryssas i för just den enheten och kräver
+  enhetens egen nyckel, så `FEED_KEY` räcker inte. Svaret har inga platser, nycklar eller id:n.
 - Enheter från före valet delar `FEED_KEY` och app-nyckeln. Ett urval byter deras läsnyckel på enheten, men den som redan
   känner till `FEED_KEY` kan använda den tills den byts. App-nyckeln byts inte.
 - `mobil` kräver ägaren. `LAUNCHER_BUILD_KEY` kan sedan Mobilkontroll även styra uppdateringar, kopior och hämta app-nyckeln.
@@ -85,6 +87,10 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
   Det fungerar bara på en enhet som fått `WRITE_SECURE_SETTINGS` med kabel från en dator, och kan stängas av i launcherns
   inställningar. Enheten hämtar begäran själv, den gäller en gång och högst en timme, och bara datorer som är godkända på
   enheten kan ansluta. Den som har `LAUNCHER_BUILD_KEY` kan också begära den. Ta tillbaka: `adb shell pm revoke`.
+- Byt till ny telefon (2026-12-27, `web/bytmobil.js`): använder bara de åtgärder som redan finns. Guiden visar bara kopior från den telefon
+  som byts ut och lägger bara in dem på en telefon som kommit till sedan bytet började. Kommandot till datorn kontrollerar filernas SHA-256,
+  stannar om telefonen redan har Fjärrhjälp och tömmer en app som just installerats: Android kan annars lägga in den gamla telefonens
+  data ur Googles säkerhetskopia, även dess enhets-id och nycklar. En app som redan fanns töms aldrig.
 - Förhandsvisningen körs i en ram med `sandbox="allow-scripts"` utan egen adress, så den når inte inloggningen.
 
 ## Fjärrhjälp (2026-12-26)
@@ -108,10 +114,23 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
   Den som kommer åt hubben kan alltså be om den loggen, men inte om något annat. Högst var tredje minut, och inte alls när enheten är avstängd i hubben.
 - Rapporterna (vad Ronny skrev, felkoder och logg) ligger i `data/ronny-rapporter.json` i Drive, högst 30 stycken, tills ägaren tar bort dem.
 - Fjärrhjälp 1.8 skickar listan över tillagda appar när hubben frågar, och hubben frågar bara enheter under Ronny (`backend/Ronnyappar.js`): namn,
-  datum, varifrån appen kom och känsliga rätter. Aldrig vad som görs i dem. Listan ligger i `data/ronny-appar.json` i Drive. Att ta bort appar är ett
+  datum, varifrån appen kom och känsliga rätter. Aldrig vad som görs i dem. Listan ligger i `data/ronny-appar.json` i Drive. Appar som tas bort via Fjärrhjälp loggas i
+  `data/borttagna-appar.json` (enhet, app, tid och resultat, de 500 senaste). Att ta bort appar är ett
   signerat uppdrag. Appen nekar systemappar och våra egna tre.
+- `ronnyInnehall` läser ett inlägg (quiz, bildspel, minne eller veckans fråga) ur Ronnyhubs ark. Bara ägaren, bara läsning, sparas inte i webbläsaren.
+  Bilderna hämtas direkt från Drive utan referrer. De är sedan tidigare delade med länk av Ronnyhub, och inget fil-id finns i repot.
 - `ronnyrapport` är öppen utan nyckel: den får bara hubben att läsa fliken Felrapporter i Ronnyhubs ark. Högst 30 gånger i timmen.
 - `fjarrhjalp` är öppen utan nyckel men lämnar inget ut förrän ägaren godkänt koden. Bara hemlighetens SHA-256 sparas.
 - Appar uppdateras bara om paketet finns i en fast lista, kontrollsumman i det signerade uppdraget stämmer och signaturen är
   samma som på den installerade appen.
 - Återställning av Ronnys data skriver i Ronnyhubs kalkylark. Bara ägaren, med bekräftelse, och nuläget kopieras först.
+
+10. **Kontoutdrag från mejlen** (`EkoMejl.js`, Ekonomi > Import).
+    - Bara läsning i Gmail. Mejl ändras eller raderas aldrig, och deras text sparas inte.
+    - Avsändare, etikett och person ligger i `data/eko/mejlkonfig.json` i ägarens Drive, inte i repot. Utan filen är importen av.
+    - Importloggen (`data/eko/importlogg.json`) har bara filnamn, konto, antal rader och period, inga transaktioner.
+    - Avsändaren måste stämma exakt och Gmail ha godkänt den (`dmarc=pass`). Rader hamnar bara på den personens konton.
+
+11. **Layouten** (`backend/Layout.js`, knappen Layout).
+    - Alla inloggade kan spara sin egen (`data/layout/min-<användare>.json`). Bara ägaren kan skicka ut en till alla eller ångra utskicket.
+    - Filerna har bara kortens plats, storlek, visning och egna rubriker. Formen kontrolleras på servern och storleken är begränsad.

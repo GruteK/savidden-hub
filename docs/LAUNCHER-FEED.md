@@ -276,6 +276,15 @@ kalenderns hemliga iCal-adress (`KALENDER_ICS`, Inställningar → Nycklar). Tv�
 `b`/`e` är ms sedan 1970. `h` = heldag, då är `b`/`e` midnatt i UTC som i Androids kalender. Launchern visar bara dessa när
 telefonens egen kalender med samma namn saknar händelser, så inget visas dubbelt.
 
+## Enheternas status: action `enheter` (2026-12-27)
+
+`{action:"enheter", feedKey, params:{}}`, bara läsning, för widgeten Enheter på telefonen. Kräver enhetens egen nyckel och att
+delen `enheter` är ikryssad för den i Mobilkontroll. FEED_KEY och enheter som får "allt" får 403 (`MOBIL_VALJS_` i Mobil.js).
+Svar: `{asOf, enheter:[{namn, modell, platta, egen, kanal, senast, uppeTill, batteri, laddar, bygge, vantar, senaste, ronnyhub,
+hjalp, hjalpVantar, android, kopia, obs, ring, ringText}]}`. Tider i ms. `egen` = enheten som frågar, `uppeTill` = så länge den
+räknas som uppkopplad, `ring` = `styrs`, `adb` eller saknas. Launcherns lista läses om högst var tionde minut (Enheter.js).
+Högst 120 anrop i timmen per enhet.
+
 ## Koppla en ny telefon: action `parkoppla` (2026-12-25)
 
 Utan nyckel, för en launcher som ännu inte är kopplad. `{action:"parkoppla", id, hemlig, modell, platta, bygge}` där

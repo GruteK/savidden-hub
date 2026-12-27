@@ -71,7 +71,8 @@ function reflBrist_(l) {
 function reflHjalp_(lista, enheter) {
   var pa = enheter.filter(function (e) { return e.status === 'godkand' && !e.av; }), friska = 0;
   pa.forEach(function (e) {
-    var namn = e.namn || e.modell, ronny = e.grupp === 'ronny', tyst = Date.now() - (e.sedd || 0) > (ronny ? 12 : 24) * 3600000, b = reflBrist_(e.lage);
+    var namn = e.namn || e.modell, ronny = e.grupp === 'ronny', tyst = Date.now() - (e.sedd || 0) > (ronny ? 12 : e.grupp === 'ovriga' ? 168 : 24) * 3600000,   // någon annans telefon får vara borta en vecka
+      b = reflBrist_(e.lage);
     if (tyst) refl_(lista, 'varning', ronny ? 9 : 6, 'Tyst', namn + ' har inte svarat i Fjärrhjälp', e.sedd ? 'Hördes av ' + reflSedan_(e.sedd) : '', 'fjarrhjalp');
     else if (b) refl_(lista, 'varning', ronny ? 9 : 7, 'Se över', namn + ': ' + b, 'Mer om vad som behövs står i Fjärrhjälp', 'fjarrhjalp');
     else friska++;
@@ -103,7 +104,7 @@ function reflLauncher_(lista, m, hjalp, optimerad) {
     if (p.sekundar || !p.versionCode) return;   // appen är gemensam, ägarens konto räknas
     // Fjärrhjälp vet vilket bygge som är inlagt även när launchern inte hunnit höra av sig
     var modell = String(p.model || '').trim().toLowerCase(), har = Number(p.versionCode);
-    var lika = hjalp.filter(function (e) { return e.status === 'godkand' && e.grupp === 'vara' && String(e.modell || '').trim().toLowerCase() === modell; });
+    var lika = hjalp.filter(function (e) { return e.status === 'godkand' && e.grupp !== 'ronny' && String(e.modell || '').trim().toLowerCase() === modell; });
     if (lika.length === 1 && lika[0].lage) har = Math.max(har, Number((lika[0].lage.appar || {})[HJALP_GK_]) || 0);
     var mal = p.channel === 'stabil' ? stabil : senaste, tak = (p.update || pol).maxVersionCode;
     if (mal && har < mal && !(tak && mal > tak)) efter.push(p.name + ' har b' + har + ' och ska ha b' + mal);

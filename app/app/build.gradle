@@ -1,0 +1,36 @@
+plugins { id 'com.android.application' }
+
+// Bara för prov mot en låtsad hubb: gradle -PprovHubb=http://10.0.2.2:8077
+def prov = findProperty('provHubb')
+
+android {
+    namespace 'se.grutek.savidden'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'se.grutek.savidden'
+        minSdk 30
+        targetSdk 35
+        versionCode((findProperty('provKod') ?: '1') as int)   // höj för varje version, annars vägrar Android uppdatera
+        versionName "1.$versionCode"
+        buildConfigField 'String', 'BAS', "\"${prov ? prov + '/savidden-hub/' : 'https://grutek.github.io/savidden-hub/'}\""
+        buildConfigField 'String', 'API', "\"${prov ? prov + '/api' : 'https://script.google.com/macros/s/AKfycbwJoIuH3Q32aQP6DGPucxxz2ViX4Yui18nTqiOOaPOZIso9iizkOOxlfh-BJnA_eUd8AA/exec'}\""
+        manifestPlaceholders = [klartext: prov ? 'true' : 'false']
+    }
+    signingConfigs {
+        // Samma fasta nyckel som GK Launcher. Den ligger i det privata repot och aldrig här, se README.
+        fast {
+            storeFile file(System.getenv('HJALP_KEYSTORE') ?: 'saknas.jks')
+            storePassword System.getenv('HJALP_KEYSTORE_LOSEN') ?: ''
+            keyAlias System.getenv('HJALP_NYCKEL_ALIAS') ?: ''
+            keyPassword System.getenv('HJALP_NYCKEL_LOSEN') ?: ''
+        }
+    }
+    buildTypes {
+        release { signingConfig System.getenv('HJALP_KEYSTORE') ? signingConfigs.fast : signingConfigs.debug }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    buildFeatures { buildConfig true }
+    lint { checkReleaseBuilds false }
+}
+
+dependencies { testImplementation 'junit:junit:4.13.2'; testImplementation 'org.json:json:20240303' }

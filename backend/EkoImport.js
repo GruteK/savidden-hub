@@ -41,6 +41,35 @@ function ekoStadaRad_(typ, r) {
   return out;
 }
 
+/* Importloggen (Niklas 2026-12-27): när, hur, vilket konto och hur många rader. Nyast först, i data/eko/importlogg.json.
+ * Rad: { tid, kalla: 'mejl'|'hand', vem, fil, konto, agare, nya, fanns, fran, till, fel }. Inga transaktioner sparas här. */
+var EKO_LOGG_MAX_ = 200;
+function ekoLoggaImport_(rader) {
+  if (!rader.length) return;
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return;   // loggen får aldrig stoppa en import
+  try {
+    var tid = new Date().toISOString(), l = ekoLas_('importlogg', { rader: [] });
+    rader.forEach(function (r) { r.tid = tid; });
+    l.rader = rader.concat(l.rader).slice(0, EKO_LOGG_MAX_);
+    ekoSkriv_('importlogg', l);
+  } finally { lock.releaseLock(); }
+}
+/* Import för hand från webben: samma import, med en rad i loggen. */
+function ekoImportHand_(params, session) {
+  var s = ekoImport_(params);
+  if (params.skriv) {
+    ekoLoggaImport_([{ kalla: 'hand', vem: session.user, fil: ekoTxt_(params.fil).slice(0, 100), konto: s.namn, agare: s.agare, nya: s.nya, fanns: s.dubbletter,
+      fran: s.fran, till: s.till, fel: s.ogiltiga ? s.ogiltiga + ' rader gick inte att läsa.' : undefined }]);
+  }
+  return s;
+}
+/* En fil som webbläsaren inte kunde läsa. */
+function ekoImportFel_(params, session) {
+  ekoLoggaImport_([{ kalla: 'hand', vem: session.user, fil: ekoTxt_(params.fil).slice(0, 100), fel: ekoTxt_(params.fel).slice(0, 200) || 'Filen gick inte att läsa.' }]);
+  return { ok: true };
+}
+
 function ekoImport_(params) {
   var konfig = ekoKonfigJson_(), k = ekoKontoAv_(konfig, ekoTxt_(params.konto));
   var typ = k.typ, rader = Array.isArray(params.rader) ? params.rader : [];
@@ -62,7 +91,7 @@ function ekoImport_(params) {
       if (sedda[key] > 0) { sedda[key]--; dubbletter++; } else nya.push(r);
     });
     var datum = nya.map(function (r) { return r[dk]; }).sort();
-    var svar = { konto: k.id, namn: k.namn, typ: typ, nya: nya.length, dubbletter: dubbletter, ogiltiga: rader.length - rena.length,
+    var svar = { konto: k.id, namn: k.namn, agare: k.agare, typ: typ, nya: nya.length, dubbletter: dubbletter, ogiltiga: rader.length - rena.length,
       fran: datum[0] || '', till: datum[datum.length - 1] || '', senast: senast, exempel: nya.slice(0, 8) };
     if (!params.skriv || !nya.length) return svar;
     fil.rader = finns.concat(nya);

@@ -77,6 +77,7 @@
   }
 
   function deviceName() {
+    if (window.HubAppen) return window.HubAppen.enhet();
     var ua = navigator.userAgent;
     var kind = /iPad|Tablet/i.test(ua) ? 'Surfplatta' : /Mobi|Android|iPhone/i.test(ua) ? 'Mobil' : 'Dator';
     return kind + ' (' + (/Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : 'okänt') + ')';
@@ -176,6 +177,7 @@
       if (res.now) gotNow(res.now);
       else if (withNow) refreshNow(); // äldre backend utan withNow
       if (changed.length) renderAll();
+      if (!withNow) HubLayout.kolla(res.layout); // vid start sköts det när vi vet vem som är inloggad (checkOwner)
     }).catch(function (e) { setStatus('Offline: visar sparad data'); console.warn(e); });
   }
 
@@ -212,7 +214,7 @@
     // Kom man från en annan avdelning (t.ex. Ekonomi) utan inloggning: tillbaka dit efter inloggningen
     if (new URLSearchParams(location.search).get('till') === 'ekonomi') { location.replace('ekonomi.html'); return; }
     showLogin(false);
-    if (started) { renderAll(); sync(true); return; }
+    if (started) { checkOwner(); renderAll(); sync(true); return; } // ny inloggning i samma flik, kanske någon annan
     started = true;
     checkOwner();
     renderAll();
@@ -743,6 +745,7 @@
       }
       if (window.HubEkoflik) window.HubEkoflik.render(core, state.view);
       if (state.view === 'now' && window.HubOversikt) window.HubOversikt.render(core);
+      if (window.HubAppen) window.HubAppen.render(core, state.view, agareNu);
       if (window.HubMobil) window.HubMobil.kort(core, state.view, agareNu);
       if (window.HubReflektion) window.HubReflektion.render(core, state.view, agareNu);
       if (window.HubSmart) window.HubSmart.render(core, state.view, agareNu);
@@ -864,7 +867,8 @@
   HubKort.onAndrad(function () { renderAll(); });
   $('ts-minus').addEventListener('click', function () { HubKort.textSida(state.view, -1); });
   $('ts-plus').addEventListener('click', function () { HubKort.textSida(state.view, 1); });
-  $('layout-knapp').addEventListener('click', function () { HubKort.laggTill(state.view); });
+  HubLayout.start(api);
+  $('layout-knapp').addEventListener('click', function () { HubLayout.oppna(state.view); });
   $('history-range').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-days]');
     if (!b) return;
@@ -874,10 +878,11 @@
   });
 
   /* ---------- GK Launcher: Bygg APK (bara ägaren; servern kontrollerar också) ---------- */
-  var launcherTimer = null, agareNu = false;
+  var launcherTimer = null, launcherBygger = false, launcherSvar = null, launcherLast = 0, agareNu = false;
   /* Ägarflikarna visas direkt vid start från förra svaret (hub:agare), så Smarta hem inte dyker upp sist.
      Det är bara utseende: servern kontrollerar ägaren vid varje anrop. */
   function visaAgareFlikar(agare) {
+    if (window.HubAppen) window.HubAppen.agare(agare);
     $('tab-launcher').hidden = !agare;
     $('tab-installningar').hidden = !agare;
     // Underflikar bara för ägaren (Automation på Smarta hem)
@@ -896,50 +901,86 @@
       if (!agare && flik && flik.hidden) visaFlik('now');
       else if (!agare && document.querySelector('main .view[data-view="' + state.view + '"][data-agare]')) visaFlik(flikFor(state.view));
       if (byte) renderAll();
+      HubLayout.kolla(me.layout);
       byggeHamta();
     }).catch(function () {});
   }
   function renderLauncher(b) {
     clearTimeout(launcherTimer); launcherTimer = null;
+    launcherSvar = b && b.configured ? b : null;
     var btn = $('launcher-build');
     if (!b || !b.configured) {
       btn.disabled = true;
-      fill('launcher-cards', []);
+      fill('launcher-bygg', []);
       $('launcher-note').textContent = 'Inte inställt: lägg in LAUNCHER_ADMIN_URL och LAUNCHER_BUILD_KEY i hubbens Script Properties, och samma nyckel som BUILD_KEY i launcherns skript.';
       return;
     }
     var run = b.run, busy = run && run.status !== 'completed';
-    var runText = !run ? 'Inget bygge än' : busy ? 'Bygger… (#' + run.number + ')'
-      : run.conclusion === 'success' ? 'Klart (#' + run.number + ')' : 'Misslyckades (#' + run.number + ')';
-    fill('launcher-cards', [
-      card('Senaste bygget', runText, run && run.updated ? new Date(run.updated).toLocaleString('sv-SE') : null,
-        run && run.conclusion && run.conclusion !== 'success' ? 'bad' : null),
-      card('Väntar på bygge', b.ahead == null ? '–' : b.ahead + ' ändringar', b.devVersion ? 'version ' + b.devVersion : null),
-      card('Senaste APK', b.latestRelease && b.latestRelease.apk ? b.latestRelease.apk : '–',
-        b.synced ? (b.synced.already ? 'finns i Drive' : 'kopierad till Drive nu') : b.syncError ? 'Drive: ' + b.syncError : null)
+    fill('launcher-bygg', [
+      byggeKlart(run, b),
+      card('Väntar på bygge', b.ahead == null ? '–' : b.ahead + ' ändringar', b.devVersion ? 'version ' + b.devVersion : null)
     ]);
-    // Fjärrhjälp byggs för sig och ligger bredvid webbappen, så numret läses därifrån (Niklas 2026-12-27)
-    fetch('hjalp/version.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
-      var plats = $('launcher-cards'), rad = v && v.kod && card('Senaste Fjärrhjälp', 'Fjärrhjälp 1.' + v.kod, 'enheterna hämtar den själva');
-      if (!rad) return;
-      rad.id = 'launcher-hjalp';
-      if ($('launcher-hjalp')) plats.replaceChild(rad, $('launcher-hjalp')); else plats.appendChild(rad);
-    }).catch(function () {});
+    // Nytt bygge klart: raderna för Stabil och Beta (mobil.js) läses om
+    if (launcherBygger && !busy) window.HubMobil.lasOm();
+    launcherBygger = !!busy;
     btn.disabled = !!busy || !b.ahead;
     $('launcher-note').textContent = busy ? 'Bygget tar några minuter. APK:n läggs i Drive-mappen när det är klart, sedan hittar telefonen den själv.'
       : !b.ahead ? 'Inget nytt att bygga.' : '';
-    if (busy && HubKort.syns('launcher')) launcherTimer = setTimeout(loadLauncher, 20000);
+    // Förloppet följs av byggeHamta och räknas fram här i webbläsaren. Det här är bara reserv om det svaret uteblir.
+    if (busy && HubKort.syns('launcher')) launcherTimer = setTimeout(loadLauncher, 60000);
+    byggeKort();
   }
+  /* Raden Senaste bygget när inget byggs */
+  function byggeKlart(run, b) {
+    var text = !run ? 'Inget bygge än' : run.status !== 'completed' ? 'Bygger… (#' + run.number + ')'
+      : run.conclusion === 'success' ? 'Klart (#' + run.number + ')' : 'Misslyckades (#' + run.number + ')';
+    var drive = b.syncError ? 'Drive: ' + b.syncError : b.synced ? 'finns i Drive' : '';
+    return card('Senaste bygget', text, [run && run.updated ? new Date(run.updated).toLocaleString('sv-SE') : '', drive].filter(Boolean).join(' · ') || null,
+      run && run.conclusion && run.conclusion !== 'success' ? 'bad' : null);
+  }
+  /* Raden Senaste bygget medan ett bygge pågår (Niklas 2026-12-27): samma uppgifter som byggnotisen i Windows. Ritas varje sekund av byggeRita. */
+  function byggeKort() {
+    var b = launcherSvar, d = bygge.data, r = d && d.run, kort = $('launcher-bygg').firstElementChild;
+    if (!b || !kort || !r || b.run && r.number < b.run.number) return;
+    if (r.status === 'completed') {
+      // Svaret från Google är från före bygget blev klart: läs om det en gång
+      if ((!b.run || b.run.number < r.number || b.run.status !== 'completed') && launcherLast !== r.number && HubKort.syns('launcher')) { launcherLast = r.number; loadLauncher(); }
+      return;
+    }
+    launcherBygger = true; $('launcher-build').disabled = true;
+    if (!kort.classList.contains('bygger')) {
+      var ny = el('div', 'card bygger'), stapel = el('div', 'bygg-stapel');
+      stapel.setAttribute('role', 'progressbar'); stapel.setAttribute('aria-label', 'Bygget'); stapel.setAttribute('aria-valuemin', '0'); stapel.setAttribute('aria-valuemax', '100');
+      stapel.appendChild(el('i'));
+      ny.append(el('div', 'label', 'Senaste bygget'), el('div', 'value'), el('div', 'sub'), stapel);
+      kort.replaceWith(ny); kort = ny;
+    }
+    var l = byggeLage(d), dator = d.var === 'dator' ? 'på din dator' : d.var === 'moln' ? 'i GitHubs moln' : '', s = kort.lastChild;
+    kort.children[1].textContent = 'Bygger #' + r.number + (l.ko ? '' : ' · ' + Math.floor(l.pct) + ' %');
+    kort.children[2].textContent = l.ko ? 'i kö, startar när datorn är ledig och på' : [minSek(l.gatt) + ' gått, ' + (l.gatt < l.est ? 'cirka ' + minSek(l.est - l.gatt) + ' kvar' : 'snart klart'), dator].filter(Boolean).join(' · ');
+    s.classList.toggle('ko', l.ko); s.firstChild.style.width = l.pct + '%';
+    if (l.ko) s.removeAttribute('aria-valuenow'); else s.setAttribute('aria-valuenow', String(Math.floor(l.pct)));
+  }
+  function minSek(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function loadLauncher() {
     $('launcher-note').textContent = 'Hämtar status…';
     api('launcherBuildStatus').then(renderLauncher).catch(function (e) { $('launcher-note').textContent = e.message; });
   }
+  /* Uppdateringsknappen i kortets rubrik (Niklas 2026-12-27): bygget, versionerna och launcherns backend kontrolleras på en gång. */
+  HubKort.uppdatera($('launcher-cards').closest('.kort'), function () {
+    byggeHamta();
+    return Promise.all([
+      api('launcherBuildStatus').then(function (b) { renderLauncher(b); return true; }).catch(function () { return false; }),
+      window.HubMobil.kolla()
+    ]).then(function (svar) { return svar.every(Boolean); });
+  });
+  HubKort.uppdatera($('mk-enheter').closest('.kort'), function () { return window.HubMobil.stamAv(); });
   $('launcher-pair').addEventListener('click', function () {
     var btn = $('launcher-pair');
     btn.disabled = true;
-    $('launcher-note').textContent = 'Kopplar…';
+    $('launcher-note').textContent = 'Skickar…';
     api('launcherPair', { url: CFG.apiUrl }).then(function () {
-      $('launcher-note').textContent = 'Klart. Telefonerna ställer in Savidden Hub själva vid nästa synk med admin-sidan (eller tryck Synka nu i launcherns inställningar).';
+      $('launcher-note').textContent = 'Skickat. Telefonerna hämtar adressen och nyckeln vid nästa synk med admin-sidan (eller tryck Synka nu i launcherns inställningar).';
       btn.disabled = false;
     }).catch(function (e) { $('launcher-note').textContent = e.message; btn.disabled = false; });
   });
@@ -960,19 +1001,26 @@
     s = Math.max(0, Math.round(s));
     return s < 60 ? s + ' s' : Math.round(s / 60) + ' min';
   }
+  /* Hur långt bygget har kommit, uppskattat från de senaste byggena. Som i byggnotisen stannar det på 97 % tills det är klart. */
+  function byggeLage(d) {
+    var r = d.run, start = Date.parse(r.started || '') || 0, est = d.est || 360, gatt = Math.max(0, (Date.now() - start) / 1000);
+    if (/^(queued|waiting|pending)$/.test(r.status) || !start) return { ko: true, pct: 0, gatt: 0, est: est };
+    return { ko: false, pct: Math.min(97, gatt / est * 100), gatt: gatt, est: est };
+  }
   function byggeRita() {
+    byggeKort();
     var a = $('bygge'), linje = $('bygge-linje'), d = bygge.data, r = d && d.run;
     var visa = false, kl = '', pct = 0, txt = '', tips = '';
     if (agareNu && r) {
-      var nu = Date.now(), start = Date.parse(r.started || '') || 0, upd = Date.parse(r.updated || '') || 0;
+      var nu = Date.now(), lage = byggeLage(d), upd = Date.parse(r.updated || '') || 0;
       if (r.status !== 'completed') {
         bygge.sett[r.number] = true;
         visa = true;
-        if (r.status === 'queued' || r.status === 'waiting' || r.status === 'pending' || !start) {
+        if (lage.ko) {
           kl = 'ko'; txt = 'APK i kö';
         } else {
-          var gatt = (nu - start) / 1000, est = d.est || 360;
-          pct = Math.min(97, gatt / est * 100);
+          var gatt = lage.gatt, est = lage.est;
+          pct = lage.pct;
           txt = 'APK ' + Math.floor(pct) + ' %' + (gatt < est ? ' · ~' + byggeTid(est - gatt) : '');
           tips = 'Har byggt i ' + byggeTid(gatt) + (gatt < est ? ', ungefär ' + byggeTid(est - gatt) + ' kvar' : ', snart klar');
         }
@@ -1023,7 +1071,7 @@
   setInterval(tick, 15000);
 
   /* ---------- Start ---------- */
-  if ('serviceWorker' in navigator) {
+  if ('serviceWorker' in navigator && !window.HubAppen) {   // Androidappen har filerna själv (Skal.java)
     // När en ny version tar över laddas sidan om en gång, så att gammal och ny kod aldrig blandas
     var hadeKontroll = !!navigator.serviceWorker.controller, omladdad = false;
     navigator.serviceWorker.addEventListener('controllerchange', function () {

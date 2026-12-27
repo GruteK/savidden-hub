@@ -113,21 +113,37 @@
     hamtar = true; senast = Date.now(); tvinga = false;
     C.api('nedisDevices').then(function (lista) {
       data = { t: Date.now(), enheter: Array.isArray(lista) ? lista : [] }; fel = null;
+      data.enheter.forEach(hallKvar);
       try { localStorage.setItem(NYCKEL, JSON.stringify(data)); } catch (e) { /* fullt */ }
     }, function (e) { fel = e && e.message || 'Smarta hem svarar inte'; })
       .then(function () { hamtar = false; rita(); });
   }
   function hamtaSnart() { setTimeout(function () { tvinga = true; hamta(0); }, 1500); }
 
+  /* Smart Life svarar med det gamla värdet en stund efter ett kommando. Utan det här studsar reglaget tillbaka och sedan ut igen
+     (Niklas 2026-12-27). Det man ställde in gäller tills enheten rapporterar samma sak, högst femton sekunder. */
+  var onskat = {}, HALL_MS = 15000;
+  function hallKvar(d) {
+    var o = onskat[d.id];
+    if (!o) return;
+    var s = d.status || (d.status = {}), klar = Object.keys(o.koder).every(function (k) { return s[k] === o.koder[k]; });
+    if (klar || Date.now() > o.till) { delete onskat[d.id]; return; }
+    Object.assign(s, o.koder);
+  }
+
   /* ---------- Styra ---------- */
   function styr(d, cmds, undo, extra) {
+    var o = onskat[d.id] = { till: Date.now() + HALL_MS, koder: Object.assign({}, onskat[d.id] && onskat[d.id].koder) };
+    cmds.forEach(function (c) { o.koder[c.code] = c.value; });
     vantar[d.id] = true; rita();
     var p = { id: d.id, commands: cmds };
     if (extra) Object.keys(extra).forEach(function (k) { p[k] = extra[k]; });
     return C.api('nedisSet', p).then(function () {
-      delete vantar[d.id]; hamtaSnart(); rita();
+      delete vantar[d.id]; if (onskat[d.id]) hamtaSnart(); rita();
     }, function (e) {
-      delete vantar[d.id]; undo(); fel = 'Kunde inte styra ' + d.name + ': ' + (e && e.message || 'okänt fel');
+      delete vantar[d.id];
+      if (onskat[d.id] === o) { delete onskat[d.id]; undo(); }   // annars har ett nyare kommando tagit över
+      fel = 'Kunde inte styra ' + d.name + ': ' + (e && e.message || 'okänt fel');
       rita();
     });
   }
@@ -143,15 +159,16 @@
     if (bekrafta[d.id]) { clearTimeout(bekrafta[d.id]); delete bekrafta[d.id]; }
     fel = null;
     d.status[k] = !fore;
-    styr(d, [{ code: k, value: !fore }], function () { d.status[k] = fore; }, uttag && fore ? { confirm: true } : null);
+    return styr(d, [{ code: k, value: !fore }], function () { d.status[k] = fore; }, uttag && fore ? { confirm: true } : null);
   }
   function dimma(d, pct) {
     var l = ljus(d); if (!l || !styrbar(d)) return;
-    var fore = d.status[l.kod], v = Math.round(l.min + (l.max - l.min) * pct / 100), k = paKod(d);
+    var fore = d.status[l.kod], v = pct <= 1 ? l.min : Math.round(l.min + (l.max - l.min) * pct / 100), k = paKod(d), slackt = k && !d.status[k];
     d.status[l.kod] = v;
     var cmds = [{ code: l.kod, value: v }];
-    if (k && !d.status[k]) { d.status[k] = true; cmds.unshift({ code: k, value: true }); }
-    styr(d, cmds, function () { d.status[l.kod] = fore; });
+    // Släckt lampa tänds direkt på det valda värdet: ljusstyrkan först, i samma kommando, så att den inte blinkar till starkt på natten (Niklas 2026-12-27)
+    if (slackt) { d.status[k] = true; cmds.push({ code: k, value: true }); }
+    styr(d, cmds, function () { d.status[l.kod] = fore; if (slackt) d.status[k] = false; });
   }
   function klickbar(node, d) {
     if (!(styrbar(d) && d.online && paKod(d))) return;
@@ -305,7 +322,7 @@
     var h = Math.floor(m / 60);
     return h < 24 ? 'för ' + h + ' h sedan' : new Date(ms).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' }) + ' ' + klock(ms);
   }
-  function forhandsbild(r, d) {
+  function hamtaBild(d) {
     var b = bilder[d.id];
     if ((!b || Date.now() - b.hamtad > 4 * 60000) && !bildHamtas[d.id] && C) {
       bildHamtas[d.id] = true;
@@ -316,6 +333,10 @@
       }, function () { bilder[d.id] = { at: null, url: null, hamtad: Date.now() }; })
         .then(function () { delete bildHamtas[d.id]; });
     }
+    return b;
+  }
+  function forhandsbild(r, d) {
+    var b = hamtaBild(d);
     if (!b || !b.url) return;
     r.classList.add('med-bild');
     var f = el('div', 'smh-kambild');
@@ -904,7 +925,14 @@
   function rita() {
     try { ritaOversikt(); ritaFlik(); ritaEl(); ritaKameror(kort('kameror', 'egna')); } catch (e) { console.warn('Smarta hem:', e); }
     if (window.HubKort && vy) HubKort.layout(vy);
+    if (window.HubAppen) HubAppen.smart(APP);
   }
+  /* Till Androidappens egen del på Smarta hem (appen.js) */
+  var APP = {
+    enheter: function () { return data ? enheter() : null; }, fel: function () { return fel; }, typ: typ, pa: pa, ljus: ljus, procent: procent, watt: wNu, styrbar: styrbar,
+    vantar: function (d) { return !!vantar[d.id]; }, bekraftas: function (d) { return !!bekrafta[d.id]; }, klick: klick, dimma: dimma, visaKamera: visaKamera,
+    bild: function (d) { var b = hamtaBild(d); return b && { url: b.url, nar: b.at ? sedanText(typeof b.at === 'number' ? b.at : Date.parse(b.at)) : '' }; }
+  };
 
   var timer = null, knapp = null;
   function styrKnapp(syns) {

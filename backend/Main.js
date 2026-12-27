@@ -20,11 +20,13 @@
 
 var OWNER_ACTIONS_ = Object.freeze({
   me: function (params, session) {
-    return { user: session.user, device: session.device, owner: session.user === hubOwner_(), settings: clientSettings_() };
+    return { user: session.user, device: session.device, owner: session.user === hubOwner_(), settings: clientSettings_(), layout: layoutLv_() };
   },
   logout: function (params, session, req) { return logout_(req.token); },
   now: function () { return apiNow_(); },
-  sync: function (params) { return apiSync_(params); },
+  // layout: numret på den layout ägaren senast skickat ut (Layout.js), så att en öppen sida märker ett nytt utskick
+  sync: function (params) { var r = apiSync_(params); r.layout = layoutLv_(); return r; },
+  layout: function (params, session) { return apiLayout_(params, session); },
   archive: function (params) { return apiArchive_(params); },
   archiveIndex: function () { return apiArchiveIndex_(); },
   vrmCodes: function () { return vrmCodes_(); },
@@ -33,6 +35,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   oversikt: function (params, session) { return apiOversikt_(session); },
   // Kortet AI-reflektioner (Reflektion.js, Niklas 2026-12-27). Bara ägaren, bara läsning.
   reflektion: function (params, session) { return apiReflektion_(session); },
+  // Ett quiz, bildspel, minne eller veckans fråga från familjen till Ronny (Ronny.js). Bara läsning, bara ägaren.
+  ronnyInnehall: function (params, session) { return apiRonnyInnehall_(session, params); },
   // Bygg APK till GK Launcher (bara ägaren, se Launcher.js). Styr ingen enhet.
   launcherBuildStatus: function (params, session) { return apiLauncherBuildStatus_(session); },
   launcherBygge: function (params, session) { return apiLauncherBygge_(session); },
@@ -50,7 +54,10 @@ var OWNER_ACTIONS_ = Object.freeze({
   ekoSkatt: function (params) { return ekoSkatt_(params); },
   ekoForetag: function () { return ekoForetag_(); },
   ekoBudget: function (params) { return ekoBudget_(params); },
-  ekoImport: function (params) { return ekoImport_(params); },
+  ekoImport: function (params, session) { return ekoImportHand_(params, session); },
+  // Importloggen (Niklas 2026-12-27). kor: true läser in nya kontoutdrag från mejlen direkt (EkoMejl.js).
+  ekoImportlogg: function (params) { return ekoImportlogg_(params); },
+  ekoImportFel: function (params, session) { return ekoImportFel_(params, session); },
   ekoSparaEgen: function (params) { return ekoSparaEgen_(params); },
   ekoTestaRegel: function (params) { return ekoTestaRegel_(params); },
   ekoSkapaRegel: function (params) { return ekoSkapaRegel_(params); },
@@ -88,6 +95,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   airthingsHistorik: function (params) { return apiAirthingsHistorik_(params); },
   // Nyhetskortet (Nyheter.js, Niklas 2026-12-20): SVT Nyheter och Norrtelje Tidning. Bara läsning, alla inloggade.
   nyheter: function () { return nyheter_(); },
+  // Notiserna och rutan i Androidappen (Savidden.js, Niklas 2026-12-27). Bara läsning, alla inloggade.
+  appnotis: function () { return apiAppnotis_(); },
   // Recept (Niklas 2026-12-19): fliken Recept, samma ark och åtgärder som launcherns receptkort (Recept.js). Alla inloggade.
   recept: function (params, session) { return feedRecept_(params); },
   // Automation (Regler.js, Niklas 2026-12-18): bara ägaren. Reglerna styr bara via nedisSet_ (ikryssade enheter).
@@ -109,6 +118,8 @@ function doPost(e) {
     if (body.length > 10000 && !(body.length <= 1500000 && /^\{"action":"eko(Import|SparaRegler|SparaBudget)"/.test(body)) &&
       // 40 övertidspass med text i samma anrop (telefonens kö) blir mer än 10 000 tecken
       !(body.length <= 60000 && /^\{"action":"overtid"/.test(body)) &&
+      // Hela hubbens layout, alla flikar (Layout.js)
+      !(body.length <= 210000 && /^\{"action":"layout"/.test(body)) &&
       !(body.length <= 450000 && /^\{"action":"kameraBildUpp"/.test(body)) &&
       // Hjälpappens svar kan vara en skärmbild eller en logg
       !(body.length <= 700000 && /^\{"action":"fjarrhjalp"/.test(body))) throw httpError_(413, 'För stort anrop');
@@ -184,6 +195,12 @@ function doPost(e) {
       // Launcherns kamerawidget: tillfällig videoadress för en ikryssad kamera (Nedis.js, feedKamera_).
       requireFeedKey_(req.feedKey, 'kameror');
       return json_({ ok: true, data: feedKamera_(req.params) });
+    }
+    if (action === 'enheter') {
+      // Launcherns widget Enheter (Enheter.js). Bara en enhet där delen är ikryssad. Bara läsning.
+      var fragar = requireFeedKey_(req.feedKey, 'enheter');
+      feedRateLimit_('enheter:' + fragar.hash.slice(0, 12), 120);
+      return json_({ ok: true, data: feedEnheterStatus_(fragar.id) });
     }
     if (action === 'styr') {
       // Launcherns Styrning-widget (Niklas 2026-12-18): samma regler som nedisSet, bara ikryssade enheter.

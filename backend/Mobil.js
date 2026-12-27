@@ -12,7 +12,9 @@
  * Enheter från före valet använder FEED_KEY och får allt, tills ägaren gör ett urval för dem.
  */
 var MOBIL_DELAR_ = Object.freeze(['el', 'sol', 'ekonomi', 'hemmet', 'kameror', 'kalender', 'paket', 'recept', 'luft', 'nyheter',
-  'ronny', 'jobb', 'installningar', 'kopior']);   // samma som Delar.kt och DELAR i launcherns Code.gs
+  'ronny', 'jobb', 'enheter', 'installningar', 'kopior']);   // samma som Delar.kt och DELAR i launcherns Code.gs
+/** Ingår aldrig i "allt" (null): måste kryssas i för just den enheten (Niklas 2026-12-27, enheternas status är bara till ägaren). */
+var MOBIL_VALJS_ = Object.freeze(['enheter']);
 var PAR_BYGGE_ = 268;   // första bygget som förstår ett urval
 var PAR_TECKEN_ = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';   // samma alfabet som Parkoppling.kt
 var PAR_MAX_ = 12;
@@ -167,7 +169,7 @@ function apiMobil_(session, params) {
   if (gor === 'delar' || gor === 'kopplaFran') {
     var s = gor === 'delar' ? mobilSattDelar_(params.device, params.delar) : mobilKopplaFran_(params.device);
     logJob_('mobil', 'OK', gor + ' (' + session.user + ')');
-    return { configured: true, mobil: s.mobil, nya: parVy_() };
+    return { configured: true, mobil: s.mobil ? saviddenMarkera_(s.mobil) : s.mobil, nya: parVy_() };
   }
   if (gor === 'apk') {   // länk till ett bygge åt Fjärrhjälp. Gäller i fem minuter och bara den filen, loggas inte
     var apk = mobilHook_('mobilApk', { versionCode: Number(params.versionCode) || 0 }).apk;
@@ -175,20 +177,29 @@ function apiMobil_(session, params) {
     logJob_('mobil', 'OK', 'apk b' + apk.versionCode + ' (' + session.user + ')');
     return { apk: apk };
   }
+  if (gor === 'appen') {   // ska Androidappen Savidden ligga på enheten? (Savidden.js)
+    var medApp = saviddenSatt_(params.device, params.pa);
+    logJob_('mobil', 'OK', 'Savidden-appen ' + (params.pa === true ? 'på' : 'av') + ' (' + session.user + ')');
+    return { configured: true, mobil: saviddenMarkera_(medApp), nya: parVy_() };
+  }
   if (!Object.prototype.hasOwnProperty.call(MOBIL_OPS_, gor)) throw httpError_(400, 'Okänd åtgärd');
   var def = MOBIL_OPS_[gor], extra = {};
   def[1].forEach(function (k) { if (params[k] !== undefined) extra[k] = params[k]; });
   var svar = mobilHook_(def[0], extra);
-  // Snabbknappen (Niklas 2026-12-27): det stabila bygget går ut till våra enheter direkt, inte först på fredag (hjalpLauncher_)
+  // Skicka ut nu (Niklas 2026-12-27): det stabila bygget går ut till våra enheter direkt. Utan direkt väntar det till fredag (hjalpLauncher_).
   var direkt = gor === 'stabil' && params.direkt === true && Number(params.versionCode) > 0;
   if (direkt) PropertiesService.getScriptProperties().setProperty('HJALP_NU', JSON.stringify({ k: Number(params.versionCode), t: Date.now() + 86400000, d: {} }));
+  else if (gor === 'stabil') {
+    PropertiesService.getScriptProperties().deleteProperty('HJALP_NU');
+    PropertiesService.getScriptProperties().setProperty('HJALP_STABIL', JSON.stringify({ k: Number(params.versionCode) || 0, t: Date.now() }));
+  }
   // Begäran om trådlös felsökning gäller i en timme. Launchern sover ofta, så Fjärrhjälp på samma enhet får väcka den när ADB ska på.
   // När ADB ska av stänger Fjärrhjälp den själv (från 1.17): att väcka launchern kräver ADB, så då slogs den på igen.
   if (gor === 'felsok' && /^[0-9a-f]{16}$/.test(params.hjalp || '')) CacheService.getScriptCache().put('hj:v:' + params.hjalp, params.pa === true ? 'pa' : 'av', 3600);
   if (gor === 'las' && svar.mobil) feedStada_(svar.mobil.phones || []);
-  if (svar.mobil) hjalpByggen_(svar.mobil);   // byten av kanal och nya byggen gäller direkt
+  if (svar.mobil) { hjalpByggen_(svar.mobil); enheterSpara_(svar.mobil); }   // byten av kanal och nya byggen gäller direkt
   if (gor !== 'las' && gor !== 'visning' && gor !== 'kopiaVisa' && gor !== 'backend') logJob_('mobil', 'OK', gor + ' (' + session.user + ')');
-  return { configured: true, direkt: direkt, mobil: svar.mobil || null, visning: svar.preview || null, kopia: svar.view || null, backend: svar.backend || null, nya: parVy_(), modeller: modellVy_() };
+  return { configured: true, direkt: direkt, mobil: svar.mobil ? saviddenMarkera_(svar.mobil) : null, visning: svar.preview || null, kopia: svar.view || null, backend: svar.backend || null, nya: parVy_(), modeller: modellVy_() };
 }
 
 /**
@@ -248,6 +259,25 @@ function parVy_() {
   });
 }
 
+/**
+ * Någon annans telefon (Övriga enheter i Fjärrhjälp) börjar på Stabil även i launchern, som annars har Beta som förval (Niklas 2026-12-27).
+ * Körs en gång, när telefonen kopplas eller läggs i gruppen, så att kanalen går att byta för hand efteråt. Enheterna paras ihop på modell:
+ * har någon av våra eller två telefoner samma modell rörs inget. Svarar launcherns lista efter bytet, annars null.
+ */
+function mobilOvrigStabil_(modell, phones) {
+  var lika = function (m) { return String(m || '').trim().toLowerCase() === String(modell || '').trim().toLowerCase(); };
+  try {
+    var alla = hjalpLas_('HJALP_ENHETER', {}), hj = Object.keys(alla).filter(function (id) { return alla[id].status === 'godkand' && lika(alla[id].modell); });
+    if (!modell || !hj.length || hj.some(function (id) { return alla[id].grupp !== 'ovriga'; })) return null;
+    var tel = (phones || mobilHook_('mobil').mobil.phones || []).filter(function (p) { return !p.sekundar && lika(p.model); });
+    if (tel.length !== 1 || tel[0].channel === 'stabil') return null;
+    var ny = mobilHook_('mobilPhone', { device: tel[0].id, channel: 'stabil' }).mobil || null;
+    if (ny) { hjalpByggen_(ny); enheterSpara_(ny); }
+    logJob_('mobil', 'OK', 'Stabil som förval för ' + modell);
+    return ny;
+  } catch (x) { logJob_('mobil', 'FEL', 'Stabil som förval: ' + x.message); return null; }   // godkännandet gäller ändå
+}
+
 function mobilSvaraNy_(session, gor, params) {
   var ref = String(params.ref || '');
   if (!/^[0-9a-f]{16}$/.test(ref)) throw httpError_(400, 'Okänd anmälan');
@@ -268,6 +298,9 @@ function mobilSvaraNy_(session, gor, params) {
   }
   logJob_('mobil', 'OK', (gor === 'godkann' ? 'Ny enhet godkänd: ' : 'Ny enhet nekad: ') + rad.modell + ' ' + parKod_(rad.hash) + ' (' + session.user + ')');
   var out = { configured: true, nya: parVy_() };
-  if (gor === 'godkann') out.mobil = svar.mobil;
+  if (gor === 'godkann') {
+    var mobil = svar.mobil && mobilOvrigStabil_(rad.modell, svar.mobil.phones) || svar.mobil;
+    out.mobil = mobil ? saviddenMarkera_(mobil) : mobil;
+  }
   return out;
 }

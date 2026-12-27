@@ -90,7 +90,7 @@ function feedRonny_() {
  * Meddelandenas text och ljud skickas aldrig vidare, bara vem och när.
  */
 function ronnyFamilj_() {
-  return cached_('oversikt:ronnyFamilj', 300, function () {
+  return cached_('oversikt:ronnyFamilj2', 300, function () {
     var id = ronnyArkId_();
     if (!id) return null;
     var ss = SpreadsheetApp.openById(id), nu = Date.now(), vecka = nu - 7 * 864e5, tz = 'Europe/Stockholm';
@@ -109,7 +109,7 @@ function ronnyFamilj_() {
       return r[0] && String(r[4]) !== 'ronny' && Math.max(Number(r[9]) || 0, Number(r[10]) || 0) >= vecka && r[6] !== true;
     }).map(function (r) {
       var ny = (Number(r[9]) || 0) >= vecka;
-      return { vem: vem(r[4]), vad: TYP[String(r[1])] || String(r[1]), titel: String(r[2] || '').slice(0, 80), t: Math.max(Number(r[9]) || 0, Number(r[10]) || 0), ny: ny, live: String(r[5]) === 'live' };
+      return { id: String(r[0]), vem: vem(r[4]), vad: TYP[String(r[1])] || String(r[1]), titel: String(r[2] || '').slice(0, 80), t: Math.max(Number(r[9]) || 0, Number(r[10]) || 0), ny: ny, live: String(r[5]) === 'live' };
     }).sort(function (a, b) { return b.t - a.t; });
     // Meddelanden: id, vem, text, skapad (texten läses inte)
     var medd = flik('Meddelanden', 4).filter(function (r) { return r[0] && Number(r[3]) >= vecka && String(r[1]) !== 'ronny'; })
@@ -124,4 +124,40 @@ function ronnyFamilj_() {
     }).sort(function (a, b) { return a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : 0; });
     return { skapat: skapat.slice(0, 12), meddelanden: medd.slice(0, 20), besok: besok.slice(0, 6) };
   });
+}
+
+/**
+ * Ett quiz, bildspel, minne eller veckans fråga, för popupen på Översikten (Niklas 2026-12-27). Bara ägaren, bara läsning:
+ * ingenting räknas som sett eller besvarat hos Ronny. Bilderna skickas som fil-id och visas direkt från Drive, som på Ronnys sida.
+ */
+function apiRonnyInnehall_(session, params) {
+  requireOwner_(session);
+  var id = String((params && params.id) || '');
+  if (!/^[\w-]{1,60}$/.test(id)) throw httpError_(400, 'Ogiltigt id');
+  var ark = ronnyArkId_(), ss = ark && SpreadsheetApp.openById(ark), sh = ss && ss.getSheetByName('Innehall'), n = sh ? sh.getLastRow() - 1 : 0;
+  var i = n > 0 ? sh.getRange(2, 1, n, 1).getValues().map(function (r) { return String(r[0]); }).indexOf(id) : -1;
+  if (i < 0) throw httpError_(404, 'Det finns inte längre. Någon kan ha tagit bort det.');
+  // id, typ, titel, ikon, skapare, status, dold, fast, prio, skapad, andrad, spelad, data
+  var r = sh.getRange(2 + i, 1, 1, 13).getValues()[0], d = {};
+  try { d = JSON.parse(r[12] || '{}') || {}; } catch (e) { throw httpError_(502, 'Innehållet går inte att läsa'); }
+  var anv = ss.getSheetByName('Anvandare'), vem = '';
+  if (anv && anv.getLastRow() > 1) anv.getRange(2, 1, anv.getLastRow() - 1, 2).getValues().forEach(function (a) { if (String(a[0]) === String(r[4])) vem = String(a[1] || a[0]); });
+  var text = function (x) { return String(x == null ? '' : x); }, lista = function (x) { return Array.isArray(x) ? x : []; };
+  var bilder = function (l) {
+    return l.filter(function (b) { return b && /^[\w-]{10,100}$/.test(text(b.id)); }).map(function (b) { return { id: text(b.id), text: text(b.text) }; });
+  };
+  var typ = text(r[1]), ut = { id: id, typ: typ, titel: text(r[2]), vem: vem || 'Någon', t: Math.max(Number(r[9]) || 0, Number(r[10]) || 0), live: text(r[5]) === 'live' };
+  if (typ === 'bildspel') ut.bilder = bilder(lista(d.bilder));
+  else if (typ === 'minne') ut.text = text(d.text);
+  else if (typ === 'veckans') {
+    // Med alternativ är "alt" det rätta och "fel" de andra
+    var alt = text(d.alt), fel = lista(d.fel).map(text);
+    ut.fragor = [{ fraga: text(d.fraga), svar: alt && fel.length ? [alt].concat(fel) : [], ratt: 0, facit: text(d.svar), ledtrad: '', berattelse: text(d.berattelse), bilder: bilder([d.bild]) }];
+  } else {
+    ut.fragor = lista(d.fragor).map(function (f) {
+      f = f || {};
+      return { fraga: text(f.fraga), svar: lista(f.svar).map(text), ratt: Number(f.ratt) || 0, facit: '', ledtrad: text(f.ledtrad), berattelse: text(f.berattelse), bilder: bilder([f.bild].concat(lista(f.fler))) };
+    });
+  }
+  return ut;
 }

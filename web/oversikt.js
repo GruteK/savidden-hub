@@ -33,15 +33,6 @@
     if (iso === imorgon) return 'imorgon';
     return d.toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' });
   }
-  function rad(lista, cls, tagg, text, detalj) {
-    var li = el('li', cls);
-    li.appendChild(el('span', 'ins-tag', tagg));
-    var d = el('div');
-    d.appendChild(el('div', null, text));
-    if (detalj) d.appendChild(el('div', 'ins-detalj', detalj));
-    li.appendChild(d);
-    lista.appendChild(li);
-  }
   function stort(h, varde, under, cls) {
     var k = el('div', 'kpi ovs-kpi');
     var v = el('div', 'kpi-v' + (cls ? ' ' + cls : ''), varde);
@@ -56,13 +47,11 @@
   function tomt(h, text) { h.replaceChildren(el('p', 'muted', text)); }
 
   /* Visning i kugghjulet: Auto | Nyckeltal | Lista | Växlande | Staplar/Ring (web/visning.js). Raderna byggs först
-     som en lista med {cls, tagg, text, detalj}; Auto ritar som förut. */
-  function radObj(rader, cls, tagg, text, detalj) { rader.push({ cls: cls, tagg: tagg, text: text, detalj: detalj }); }
+     som en lista med {cls, tagg, text, detalj, oppna}; Auto ritar som förut. */
+  function radObj(rader, cls, tagg, text, detalj, oppna) { rader.push({ cls: cls, tagg: tagg, text: text, detalj: detalj, oppna: oppna }); }
   function ritaRader(h, rader) {
     if (!rader.length) return;
-    var lista = el('ul', 'insikt-lista');
-    rader.forEach(function (r) { rad(lista, r.cls, r.tagg, r.text, r.detalj); });
-    h.appendChild(lista);
+    HubVisning.lista(h, rader);
   }
   function visning(h, m) { return window.HubVisning && HubVisning.rita(h, m); }
 
@@ -110,7 +99,7 @@
     var rader = [];
     skapat.slice(0, 4).forEach(function (x) {
       radObj(rader, x.live ? 'ins-bra' : '', x.ny ? 'Nytt' : 'Ändrat', x.vem + (x.ny ? ' skapade ' : ' ändrade ') + x.vad + (x.titel ? ': ' + x.titel : ''),
-        tid(x.t) + (x.live ? '' : ' · utkast, syns inte för Ronny ännu'));
+        tid(x.t) + (x.live ? '' : ' · utkast, syns inte för Ronny ännu'), x.id ? function () { oppnaInlagg(x); } : null);
     });
     // Meddelanden per person (texten visas aldrig här)
     var perVem = {}, perPerson = {};
@@ -131,6 +120,106 @@
     stort(h, String(skapat.length + medd.length), under);
     if (liten(h)) return;
     ritaRader(h, rader);
+  }
+
+  /* Popupen med ett quiz, bildspel, minne eller veckans fråga (Niklas 2026-12-27). Bara att titta på: inget skickas till Ronnys sida.
+     Bilderna hämtas direkt från Drive utan referrer. De är redan delade med länk för Ronnys platta. */
+  var inlagg = null, oppet = '', bladdra = null;
+  function oppnaInlagg(x) {
+    if (!inlagg) {
+      var d = el('dialog', 'rc-dlg mk-dlg ri-dlg'), topp = el('div', 'mk-dlg-topp'), stang = el('button', 'kp-stang', '×');
+      inlagg = { dlg: d, vem: el('div', 'mk-vem'), kropp: el('div', 'mk-dlg-kropp ri-kropp') };
+      stang.type = 'button'; stang.setAttribute('aria-label', 'Stäng');
+      stang.addEventListener('click', function () { d.close(); });
+      topp.append(inlagg.vem, stang);
+      d.append(topp, inlagg.kropp);
+      // Ett tryck utanför stänger, men inte ett drag som börjar inne i popupen
+      var utanfor = false;
+      d.addEventListener('pointerdown', function (e) { utanfor = e.target === d; });
+      d.addEventListener('pointercancel', function () { utanfor = false; });
+      d.addEventListener('click', function (e) { var ut = utanfor && e.detail > 0; utanfor = false; if (ut) d.close(); });
+      d.addEventListener('keydown', function (e) {
+        if (!bladdra || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+        e.preventDefault(); bladdra(e.key === 'ArrowRight' ? 1 : -1);
+      });
+      d.addEventListener('close', function () { oppet = ''; bladdra = null; inlagg.kropp.replaceChildren(); });
+      document.body.appendChild(d);
+    }
+    var r = inlagg, nyckel = oppet = x.id + ':' + Date.now();   // ett sent svar ska inte hamna i en annan popup
+    bladdra = null;
+    r.dlg.setAttribute('aria-label', x.titel || x.vad);
+    r.vem.replaceChildren(el('strong', null, x.titel || x.vad), el('span', 'muted small', x.vem + ' · ' + tid(x.t) + (x.live ? '' : ' · utkast')));
+    r.kropp.replaceChildren(el('p', 'muted', 'Hämtar …'));
+    r.dlg.showModal();
+    C.api('ronnyInnehall', { id: x.id }).then(function (s) {
+      if (oppet === nyckel) { r.kropp.replaceChildren(); ritaInlagg(r.kropp, s); r.kropp.scrollTop = 0; }
+    }).catch(function (e) {
+      if (oppet === nyckel) r.kropp.replaceChildren(el('p', 'muted', e.message));
+    });
+  }
+  function ritaInlagg(h, s) {
+    if (s.typ === 'minne') { h.appendChild(el('p', 'ri-minne', s.text)); return; }
+    if (s.typ === 'bildspel') {
+      if (s.bilder.length) bladdra = bildspel(h, s.bilder); else h.appendChild(el('p', 'muted', 'Bildspelet har inga bilder.'));
+      return;
+    }
+    var fr = s.fragor || [];
+    if (!fr.length) h.appendChild(el('p', 'muted', 'Det finns inga frågor.'));
+    fr.forEach(function (f, i) {
+      var b = el('section', 'ri-fraga');
+      if (fr.length > 1) b.appendChild(el('div', 'ins-rub', 'Fråga ' + (i + 1) + ' av ' + fr.length));
+      b.appendChild(el('h3', null, f.fraga));
+      if (f.bilder.length) { var steg = bildspel(b, f.bilder); if (fr.length === 1) bladdra = steg; }
+      if (f.svar.length) {
+        var ul = el('ul', 'ri-svar');
+        f.svar.forEach(function (t, n) {
+          var li = el('li', n === f.ratt ? 'ratt' : '', t);
+          if (n === f.ratt) li.appendChild(el('span', null, 'Rätt svar'));
+          ul.appendChild(li);
+        });
+        b.appendChild(ul);
+      } else if (!f.facit) b.appendChild(el('p', 'muted', 'Öppen fråga, Ronny svarar med egna ord.'));
+      [['Svar', f.facit], ['Ledtråd', f.ledtrad], ['Berättelse', f.berattelse]].forEach(function (p) {
+        if (!p[1]) return;
+        var rad = el('p', 'ri-mer'); rad.append(el('b', null, p[0]), ' ' + p[1]); b.appendChild(rad);
+      });
+      h.appendChild(b);
+    });
+  }
+  /* En bild i taget med knappar, svep och piltangenter. Returnerar steg(±1), eller null när det bara finns en bild. */
+  function bildspel(h, bilder) {
+    var i = 0, box = el('div', 'ri-spel'), ram = el('div', 'ri-ram'), text = el('p', 'ri-text'), rad = el('div', 'ri-rad'), nr = el('span', 'muted small');
+    function bild(n) {
+      var b = new Image(); b.referrerPolicy = 'no-referrer'; b.draggable = false;
+      b.alt = bilder[n].text || 'Bild ' + (n + 1) + ' av ' + bilder.length;
+      b.src = 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(bilder[n].id) + '&sz=w1600';
+      return b;
+    }
+    function visa() {
+      var b = bild(i);
+      b.addEventListener('error', function () { if (b.isConnected) b.replaceWith(el('p', 'muted', 'Bilden gick inte att hämta.')); });
+      ram.replaceChildren(b);
+      text.textContent = bilder[i].text;
+      nr.textContent = (i + 1) + ' av ' + bilder.length;
+      if (bilder.length > 1) bild((i + 1) % bilder.length);   // nästa bild hämtas i förväg
+    }
+    function steg(d) { i = (i + d + bilder.length) % bilder.length; visa(); }
+    box.append(ram, text);
+    if (bilder.length > 1) {
+      [['Förra', -1], ['Nästa', 1]].forEach(function (k) {
+        var b = el('button', 'knapp', k[0]); b.type = 'button';
+        b.addEventListener('click', function () { steg(k[1]); });
+        rad.appendChild(b);
+      });
+      rad.insertBefore(nr, rad.lastChild); nr.setAttribute('aria-live', 'polite');
+      box.appendChild(rad);
+      var x0 = null;
+      ram.addEventListener('pointerdown', function (e) { x0 = e.isPrimary ? e.clientX : null; });
+      ram.addEventListener('pointerup', function (e) { var dx = x0 == null ? 0 : e.clientX - x0; x0 = null; if (Math.abs(dx) > 40) steg(dx < 0 ? 1 : -1); });
+      ram.addEventListener('pointercancel', function () { x0 = null; });
+    }
+    h.appendChild(box); visa();
+    return bilder.length > 1 ? steg : null;
   }
 
   /* ---------- Budgeten ---------- */

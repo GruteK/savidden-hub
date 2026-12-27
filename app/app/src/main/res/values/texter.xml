@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="g_el">Elpriset</string>
+    <string name="g_smart">Lampor</string>
+    <string name="g_ekonomi">Ekonomi</string>
+</resources>
