@@ -905,7 +905,7 @@
       agareNu = agare;
       try { localStorage.setItem('hub:agare', agare ? '1' : '0'); } catch (e) { /* fullt */ }
       visaAgareFlikar(agare);
-      if (!agare && window.HubOppnaData) window.HubOppnaData.glom();   // avdelningen Experiment är bara ägarens
+      if (!agare && window.HubOppnaData) window.HubOppnaData.glom(true);   // avdelningen Experiment är bara ägarens
       var flik = document.querySelector('#tabs button[data-view="' + flikFor(state.view) + '"]');
       if (!agare && flik && flik.hidden) visaFlik('now');
       else if (!agare && document.querySelector('main .view[data-view="' + state.view + '"][data-agare]')) visaFlik(flikFor(state.view));

@@ -103,6 +103,9 @@ var OWNER_ACTIONS_ = Object.freeze({
   solprognos: function (params, session) { requireOwner_(session); return apiSolprognos_(); },
   pollen: function (params, session) { requireOwner_(session); return apiPollen_(); },
   polisen: function (params, session) { requireOwner_(session); return apiPolisen_(); },
+  // Vädret hemma till fliken Annat i Androidappen (Vader.js, Niklas 2026-12-27). Bara läsning, alla inloggade.
+  vader: function () { return apiVader_(); },
+  varningar: function () { return apiVarningar_(); },
   // Notiserna och rutan i Androidappen (Savidden.js, Niklas 2026-12-27). Bara läsning, alla inloggade. Felrapporterna följer bara med till ägaren.
   appnotis: function (params, session) { return apiAppnotis_(session); },
   // Brandlarmet i Androidappen (Brand.js, Niklas 2026-12-27): telefonen anmäler sig, eller beställer ett prov till sig själv. Alla inloggade.
