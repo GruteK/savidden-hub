@@ -76,6 +76,7 @@ function hjalpSvara_(req, id, e, cache, nu) {
     adb: req.adb === true, styr: req.styr === 'hjalp' || req.styr === 'dator' ? req.styr : '',   // från 1.9
     prov: hjalpText_(req.prov, 120),   // provknappen för ringarna, från 1.18: "nummer:pa", "nummer:klar" eller ett fel
     ring: hjalpText_(req.ring, 60), medd: hjalpText_(req.medd, 60), halsa: hjalpHalsa_(req.halsa),   // signalen, meddelandet på skärmen och hälsokollen, från 1.19
+    fb: Number(req.fb) || 0,   // 2 = lyssnar på Firebase, från 1.22
     autoFel: hjalpText_(req.autoFel, 200),   // appens egen uppdatering, från 1.15
     adbFel: hjalpText_(req.adbFel, 200), adbKollad: Number(req.adbKollad) || 0, appar: appar }), 21600);
   if (!ok) return { status: e.status, nasta: nasta };
@@ -85,6 +86,7 @@ function hjalpSvara_(req, id, e, cache, nu) {
   if (req.andra && !e.av) apparTaAndra_(id, req.andra);   // från 1.10
   var las = hjalpLasAlla_(), ut = { status: 'godkand', publik: las('HJALP_NYCKEL', {}).publik || '', nasta: nasta };   // efter det som sparats ovan
   if (e.av) return ut;   // avstängd i hubben: inga uppdrag, och enheten frågar bara en gång i kvarten
+  fbEnhet_(id, e, req, ut, !!cacheText_('hj:a:' + id));   // snabbvägen (Firebase.js)
   var appar = las('APPAR_LAGE', {}), jobb = las('HJALP_KO', []).filter(function (j) { return j.id === id && j.t > nu; })[0];
   var be = rapportBe_(id, las('RAPPORT_LAGE', {}));
   if (be) ut.rapport = be;   // Ronny har rapporterat ett fel (Felrapport.js)
@@ -289,7 +291,7 @@ function hjalpTaSvar_(id, svar, cache) {
   });
   // Före kontrollen: ett avbrutet uppdrag kan enheten redan ha hämtat och utfört
   if (cache.get('hj:b:' + id + ':' + n)) try { borttagSvar_(id, n, svar); } catch (x) { logJob_('fjärrhjälp', 'FEL', 'loggen över borttagna appar: ' + x.message); }
-  if (!fanns) return;   // en uppdatering av hjälpappen tas bort ur kön först när den nya versionen svarar
+  if (!fanns && !cache.get('hj:f:' + id + ':' + n)) return;   // hj:f = kom via Firebase, men svaret fick ta vägen hit. En uppdatering av hjälpappen tas bort ur kön först när den nya versionen svarar
   var bild = /^[A-Za-z0-9+\/=]*$/.test(String(svar.bild || '')) ? String(svar.bild || '') : '', text = String(svar.text || ''), sek = bild ? 900 : 3600, bitar = {};
   var hel = JSON.stringify({ n: n, ok: svar.ok === true, text: text, bild: bild, b: Number(svar.b) || 0, h: Number(svar.h) || 0, tid: Date.now() });
   // Cachen räknar byte och å, ä, ö är två: spara som ren ASCII
@@ -315,7 +317,7 @@ function hjalpVy_() {
   Object.keys(alla).forEach(function (id) { nycklar.push('hj:s:' + id, 'hj:y:' + id); });
   var cachat = nycklar.length ? CacheService.getScriptCache().getAll(nycklar) : {};
   return {
-    nyckel: las('HJALP_NYCKEL', null), nya: las('RAPPORT_LAGE', {}).nya || 0,
+    vag: fbVag_(), nyckel: las('HJALP_NYCKEL', null), nya: las('RAPPORT_LAGE', {}).nya || 0,
     enheter: Object.keys(alla).map(function (id) {
       var e = alla[id], s = null;
       try { s = JSON.parse(cachat['hj:s:' + id] || 'null'); } catch (x) { /* visas som okänt */ }
@@ -324,6 +326,16 @@ function hjalpVy_() {
         applista: Object.keys(appar).filter(function (k) { return k.split('.')[0] === id; }).sort().map(function (k) { return appar[k].d; }).join() };
     })
   };
+}
+
+/** Någon hjälper till på enheten: den frågar tätare, uppdateringar väntar, och skärmen räknas som styrd. */
+function hjalpPagar_(id, typ) {
+  var cache = CacheService.getScriptCache();
+  cache.put('hj:a:' + id, '1', 600);
+  cache.put('hj:u:' + id, '1', typ === 'slut' ? 30 : 300);   // så länge väntar uppdateringarna
+  // Skärmen styrs i fem minuter efter senaste uppdraget (REMSA_KVAR i appen)
+  if (/^(skarm|tryck|svep|knapp|text|play)$/.test(typ)) cache.put('hj:y:' + id, '1', 300);
+  else if (typ === 'slut') cache.remove('hj:y:' + id);
 }
 
 /** Webbens anrop. */
@@ -413,17 +425,30 @@ function apiHjalp_(session, params) {
       for (var i = ko.length - 1; i >= 0; i--) if (ko[i].t < nu) ko.splice(i, 1);
       ko.push({ id: id, n: o.n, t: o.t, typ: hjalpText_(o.typ, 12), p: p, s: s });
     });
-    CacheService.getScriptCache().put('hj:a:' + id, '1', 600);
-    CacheService.getScriptCache().put('hj:u:' + id, '1', o.typ === 'slut' ? 30 : 300);   // så länge väntar uppdateringarna
-    // Skärmen styrs i fem minuter efter senaste uppdraget (REMSA_KVAR i appen)
-    if (/^(skarm|tryck|svep|knapp|text|play)$/.test(o.typ)) CacheService.getScriptCache().put('hj:y:' + id, '1', 300);
-    else if (o.typ === 'slut') CacheService.getScriptCache().remove('hj:y:' + id);
-    logg('uppdrag ' + hjalpText_(o.typ, 12) + ' till ' + id);   // aldrig innehållet
+    hjalpPagar_(id, String(o.typ));
+    fbVack_(id);
+    if (!params.reserv) logg('uppdrag ' + hjalpText_(o.typ, 12) + ' till ' + id);   // aldrig innehållet
     return { n: o.n };
+  } else if (gor === 'skickat') {   // uppdraget gick via Firebase: samma spår här som annars, utan innehållet
+    if (!(Number(params.n) > 0) || (hjalpLas_('HJALP_ENHETER', {})[id] || {}).status !== 'godkand') throw httpError_(400, 'Ogiltigt uppdrag');
+    CacheService.getScriptCache().put('hj:f:' + id + ':' + Number(params.n), '1', 900);
+    hjalpPagar_(id, String(params.typ));
+    logg('uppdrag ' + hjalpText_(params.typ, 12) + ' till ' + id + ' via Firebase');
+    return { n: Number(params.n) };
+  } else if (gor === 'snabb') {   // webbläsarens inloggning i databasen
+    if (!fbPa_()) return { snabb: null };
+    CacheService.getScriptCache().put('hj:a:' + id, '1', 600);
+    fbVack_(id);
+    return { snabb: fbTill_('agare', { agare: true }, FB_AGARE_H_) };
+  } else if (gor === 'vag') {
+    var apps = params.vag === 'apps';
+    PropertiesService.getScriptProperties().setProperty('HJALP_VAG', apps ? 'apps' : 'firebase');
+    logg('uppdragen går via ' + (apps ? 'Apps Script' : 'Firebase'));
   } else if (gor === 'avbryt') {
     hjalpAndra_('HJALP_KO', [], function (ko) { for (var i = ko.length - 1; i >= 0; i--) if (ko[i].id === id) ko.splice(i, 1); });
   } else if (gor === 'oppna') {
     CacheService.getScriptCache().put('hj:a:' + id, '1', 600);
+    fbVack_(id);
   } else if (gor !== 'las') throw httpError_(400, 'Okänd åtgärd');
   return hjalpVy_();
 }
