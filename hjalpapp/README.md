@@ -31,6 +31,11 @@ på familjens egna enheter. Webbdelen är fliken **Mobilkontroll → Fjärrhjäl
 10. Ronnys Hub kan stoppa nya appar när den är enhetsägare. `Appstopp.java` öppnar spärren under en installation och för Play Butik.
 
 Android kräver wifi för trådlös felsökning. På ett nytt wifi måste någon trycka Tillåt på skärmen en gång.
+10. Appen uppdaterar sig själv från 1.15, bara över wifi och aldrig under pågående hjälp (`Hjalp.nyVersion`). Hubben säger vilken version. Våra enheter
+   får den direkt, Ronnys platta när den har fungerat ett dygn på någon av våra (`hjalpNy_`). GK Launchers senaste stabila bygge läggs in
+   en natt i veckan (`hjalpLauncher_`). Det sker utan signerat uppdrag. Skyddet är att adressen till appens egna versioner är fast, att versionen måste
+   vara högre och att filen måste vara signerad med vår nyckel. Den som har både signeringsnyckeln och skrivrätt till repot
+   behöver alltså inte lösenfrasen. Vägen tillbaka från en trasig version är en ny, högre version.
 
 ## Installera på en enhet (en gång, med dator)
 

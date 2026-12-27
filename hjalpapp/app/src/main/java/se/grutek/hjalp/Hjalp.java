@@ -40,7 +40,8 @@ import java.util.Base64;
 /** Frågar hubben efter uppdrag och kör dem ett i taget. Hubben bestämmer hur ofta: glest i vila, var fjärde sekund under hjälpen. */
 public class Hjalp extends Service {
     private static final String LOGG = "Fjarrhjalp";
-    private static final long REMSA_KVAR = 5 * 60000, ADB_KVAR = 10 * 60000, DYGN = 24 * 3600000L, RAPPORT_GLEST = 3 * 60000, LIVLINA = 7 * 60000, APPAR_GLEST = 150000;
+    static final long ADB_KVAR = 10 * 60000;
+    private static final long REMSA_KVAR = 5 * 60000, DYGN = 24 * 3600000L, RAPPORT_GLEST = 3 * 60000, LIVLINA = 7 * 60000, APPAR_GLEST = 150000;
 
     private final Object vakt = new Object();
     private boolean vackt;
@@ -158,6 +159,9 @@ public class Hjalp extends Service {
         JSONObject svar = egenUppdateringKlar(sp), rapport = null, applista = null;
         JSONArray andra = null;
         long rapportTid = 0, apparTid = 0;
+        // Ny version: prova ADB om fem minuter. Hubben släpper den till Ronnys platta först när provet gått bra på våra.
+        if (sp.getInt("kordKod", 0) != BuildConfig.VERSION_CODE)
+            sp.edit().putInt("kordKod", BuildConfig.VERSION_CODE).putLong("adbProvad", System.currentTimeMillis() - DYGN + 5 * 60000).remove("autoFel").apply();
         int fel = 0;
         while (!slut) {
             long vanta;
@@ -189,6 +193,8 @@ public class Hjalp extends Service {
                     JSONObject l = Appar.lista(this);
                     if (!l.getString("d").equals(r.getString("applista"))) { applista = l; vanta = 0; }
                 }
+                if (vanta > 0 && r.has("ny")) nyVersion(sp, r.getJSONObject("ny"));
+                if (vanta > 0 && r.has("launcher")) nyLauncher(r.getJSONObject("launcher"));
                 if (vanta > 0 && r.has("andra") && (andra = andraKonton(sp, r.getJSONObject("andra"))) != null) vanta = 0;
             } catch (Exception e) {
                 Log.w(LOGG, "Hubben: " + e);
@@ -259,6 +265,32 @@ public class Hjalp extends Service {
             ut.put("ok", false).put("text", e.getMessage() == null ? e.toString() : e.getMessage());
         }
         return ut;
+    }
+
+    /** Byter till en nyare version av appen: bara över wifi, aldrig medan någon hjälper till, och högst tre försök per version med sex timmar emellan. */
+    private void nyVersion(SharedPreferences sp, JSONObject ny) {
+        int kod = ny.optInt("kod");
+        long nu = System.currentTimeMillis();
+        int forsok = sp.getInt("autoKod", 0) == kod ? sp.getInt("autoForsok", 0) : 0;
+        if (kod <= BuildConfig.VERSION_CODE || hjalpSenast > 0 || Remsa.dator() || !Lokal.wifi(this) || !Lokal.behorig(this)) return;
+        if (forsok >= 3 || forsok > 0 && Math.abs(nu - sp.getLong("autoTid", 0)) < DYGN / 4) return;
+        sp.edit().putInt("autoKod", kod).putInt("autoForsok", forsok + 1).putLong("autoTid", nu).commit();   // sparas först: en trasig version ska inte kunna gå runt
+        String fel = "Versionen byttes inte ut";
+        try {
+            Log.i(LOGG, "Uppdaterar mig själv till " + kod);
+            if (new Uppdrag(this, adb, false, appstopp).sjalv(kod, ny.optString("sha256")).senare) Thread.sleep(60000);   // appen startas om här
+        } catch (Exception e) { fel = e.getMessage() == null ? e.toString() : e.getMessage(); }
+        Log.w(LOGG, "Egen uppdatering: " + fel);
+        sp.edit().putString("autoFel", "1." + kod + ": " + fel).apply();
+        adb.stang();
+    }
+
+    /** Hubben väljer natten och bygget (hjalpLauncher_). Används enheten just nu får det vänta till nästa försök. */
+    private void nyLauncher(JSONObject ny) {
+        if (hjalpSenast > 0 || Remsa.dator() || !Lokal.wifi(this) || !Lokal.behorig(this) || getSystemService(PowerManager.class).isInteractive()) return;
+        try { Log.i(LOGG, "Launchern: " + new Uppdrag(this, adb, false, appstopp).launchern(ny.getString("url"), ny.getString("sha256")).text); }
+        catch (Exception e) { Log.w(LOGG, "Launchern uppdaterades inte: " + e); }
+        adb.stang();
     }
 
     private JSONObject egenUppdateringKlar(SharedPreferences sp) {
@@ -348,7 +380,7 @@ public class Hjalp extends Service {
                 .put("wifi", Lokal.wifi(this)).put("behorig", Lokal.behorig(this)).put("remsa", Settings.canDrawOverlays(this))
                 .put("skarm", getSystemService(PowerManager.class).isInteractive()).put("adb", kollaAdb()).put("sovNat", sovNat())
                 .put("styr", hjalpSenast > 0 ? "hjalp" : Remsa.dator() ? "dator" : "").put("batteriUndantag", getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()))
-                .put("adbFel", sp.getString("adbFel", "")).put("adbKollad", sp.getLong("adbKollad", 0)).put("appar", appar);
+                .put("autoFel", sp.getString("autoFel", "")).put("adbFel", sp.getString("adbFel", "")).put("adbKollad", sp.getLong("adbKollad", 0)).put("appar", appar);
         if (svar != null) q.put("svar", svar);
         if (rapport != null) q.put("rapport", rapport);
         if (applista != null) q.put("applista", applista);

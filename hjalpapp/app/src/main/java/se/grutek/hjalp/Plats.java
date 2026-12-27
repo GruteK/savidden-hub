@@ -10,6 +10,8 @@ import java.security.SecureRandom;
 final class Plats {
     /** Hubbens adress, samma som i web/config.js (app/build.gradle). Den är offentlig. */
     static final String HUBB = BuildConfig.HUBB;
+    /** Här ligger appens egna versioner (web/hjalp). Fast i appen, så att hubben inte kan peka någon annanstans. */
+    static final String APPAR = "https://grutek.github.io/savidden-hub/hjalp/";
 
     static SharedPreferences sp(Context c) { return c.getSharedPreferences("hjalp", Context.MODE_PRIVATE); }
 

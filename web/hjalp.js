@@ -457,11 +457,17 @@
     }).catch(function () {});
     fetch('hjalp/version.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) { egen = v; if (synlig && !upptagen) rita(); }).catch(function () {});
   }
+  /* Appen uppdaterar sig själv från 1.15 (Niklas 2026-12-27). När Ronnys platta får en version avgör hubben (hjalpNy_). */
+  function sjalv(e, har) {
+    if (har < 15) return 'Uppdatera en gång till, sedan sköter den det själv.';
+    if (e.lage.autoFel && egen.kod > har) return 'Uppdaterade inte sig själv. ' + e.lage.autoFel;
+    return e.grupp === 'ronny' ? 'Uppdaterar sig själv när versionen har fungerat ett dygn på våra enheter.' : 'Uppdaterar sig själv.';
+  }
   function ritaVersioner(e) {
     var har = e.lage && e.lage.appar || {}, rader = [];
     if (e.grupp !== 'ronny' && har[GK]) {
       var u = launchern[e.id] || {};
-      rader.push(nod('div', 'mk-sida', [nod('div', null, [C.el('span', null, 'GK Launcher b' + har[GK] + (u.mal > har[GK] ? ', b' + u.mal + ' finns' : u.mal || u.bra ? ', senaste' : '')), !u.mal && !u.bra && u.text ? C.el('div', 'muted small', u.text + '.') : null]),
+      rader.push(nod('div', 'mk-sida', [nod('div', null, [C.el('span', null, 'GK Launcher b' + har[GK] + (u.mal > har[GK] ? ', b' + u.mal + ' finns' : u.mal || u.bra ? ', senaste' : '')), !u.mal && !u.bra && u.text ? C.el('div', 'muted small', u.text + '.') : null, har[JAG] >= 15 && u.stabil !== undefined ? C.el('div', 'muted small', u.stabil ? 'Stabila byggen läggs in av sig själva natten till måndag. Stabilt nu: b' + u.stabil + '.' : 'Inget bygge är stabilt än, så inget läggs in av sig självt.') : null]),
         u.mal > har[GK] ? bytKnapp(e, 'gk', 'Installera b' + u.mal, null, function () { installeraLauncher(e, u.mal); }, 'Launchern startar om. Gäller alla konton på enheten.') : null]), ritaForlopp(e, GK));
     }
     if (har[RONNY]) {
@@ -469,7 +475,7 @@
       rader.push(nod('div', 'mk-sida', [C.el('span', null, 'Ronnys Hub 1.0.' + nu + (ny ? ny.kod > nu ? ', 1.0.' + ny.kod + ' finns' : ', senaste' : '')),
         ny && ny.kod >= nu ? bytKnapp(e, 'ronny', ny.kod > nu ? 'Installera senaste' : 'Installera om', { paket: RONNY, url: ny.url, sha256: ny.sha256, om: ny.kod === nu }) : C.el('span', 'muted small', versioner ? '' : 'Kan inte läsa versionerna från GitHub')]), ritaForlopp(e, RONNY));
     } else if (e.grupp === 'ronny') rader.push(C.el('p', 'muted small', 'Ronnys Hub finns inte på enheten.'));
-    if (egen && har[JAG]) rader.push(nod('div', 'mk-sida', [C.el('span', null, 'Fjärrhjälp 1.' + har[JAG] + (egen.kod > har[JAG] ? ', 1.' + egen.kod + ' finns' : ', senaste')),
+    if (egen && har[JAG]) rader.push(nod('div', 'mk-sida', [nod('div', null, [C.el('span', null, 'Fjärrhjälp 1.' + har[JAG] + (egen.kod > har[JAG] ? ', 1.' + egen.kod + ' finns' : ', senaste')), C.el('div', 'muted small', sjalv(e, har[JAG]))]),
       egen.kod > har[JAG] ? bytKnapp(e, 'jag', 'Uppdatera', { paket: JAG, url: new URL('hjalp/Fjarrhjalp-' + egen.kod + '.apk', location.href.split('#')[0]).href, sha256: egen.sha256 }) : null]), ritaForlopp(e, JAG));
     return del('Appar', rader);
   }
