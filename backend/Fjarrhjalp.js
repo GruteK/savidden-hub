@@ -340,8 +340,8 @@ function apiHjalp_(session, params) {
   if (/^appar/.test(gor)) return apiAppar_(gor, id, params);
   if (gor === 'pin') {
     var ron = hjalpLas_('HJALP_ENHETER', {})[id] || {};
-    if (ron.status !== 'godkand' || ron.grupp !== 'ronny') throw httpError_(404, 'PIN-koden finns bara för Ronnys platta');
-    return ronnyPin_();
+    if (ron.status !== 'godkand') throw httpError_(404, 'Enheten är inte godkänd');
+    return ronnyPin_(ron.modell, ron.grupp !== 'ronny');   // våra egna plattor provar betan, Ronnys kör live
   }
   if (gor === 'kopior') return { kopior: ronnyKopior_() };
   if (gor === 'kopiera') { ronnyKopia_('hand'); logg('säkerhetskopia av Ronnys data'); return { kopior: ronnyKopior_() }; }
@@ -416,20 +416,20 @@ function apiHjalp_(session, params) {
   return hjalpVy_();
 }
 
-/* ---------- PIN-koden till inställningarna på Ronnys platta (Niklas 2026-12-27) ----------
- * Samma kod som familjens sida visar. Den läses från Ronnys backend (Koppla.gs i Ronnyhub) varje gång och sparas eller loggas aldrig här.
+/* ---------- PIN-koden till inställningarna i Ronnys Hub, för varje enhet som har den (Niklas 2026-12-27) ----------
+ * Koden är olika på varje platta och byts varje vecka. Den läses från Ronnys backend (Koppla.gs i Ronnyhub) varje gång och sparas eller loggas aldrig här.
  * Ingen hemlighet delas: hubben skickar med ett engångsvärde, och Ronnys backend frågar hubben ('ronnypin') om det är hubbens innan den svarar.
  * Live först. Betan läser samma kod och används så länge live inte kan svara. */
 var RONNY_ADRESSER_ = ['AKfycbyHfTOauQrsrPCYVBgx9ejNmlIY4ga07fIqKV3jp-KSdLHXg1LKmoZSjfxK6b-YxsG3EA', 'AKfycbzq_qi4p9eiEF-8U3xrIOzrVEAeLDp5VS9rTbagiD3iVhKc5FumTj-WYn8VEqkuW_vjYw'];
 
-function ronnyPin_() {
+function ronnyPin_(modell, beta) {
   var cache = CacheService.getScriptCache();
   for (var i = 0; i < RONNY_ADRESSER_.length; i++) {
     var fraga = nyLasnyckel_(), svar = null;
     cache.put('rpin:' + fraga, '1', 60);
     try {
       svar = JSON.parse(UrlFetchApp.fetch('https://script.google.com/macros/s/' + RONNY_ADRESSER_[i] + '/exec', { method: 'post', contentType: 'text/plain', muteHttpExceptions: true,
-        payload: JSON.stringify({ action: 'pin', fraga: fraga }) }).getContentText());
+        payload: JSON.stringify({ action: 'pin', fraga: fraga, modell: modell, beta: beta }) }).getContentText());
     } catch (x) { /* en version utan svaret ger en webbsida: prova nästa */ }
     cache.remove('rpin:' + fraga);
     if (svar && svar.ok === true && svar.data && /^\d{4,8}$/.test(String(svar.data.pin))) return { pin: String(svar.data.pin), test: svar.data.test === true };
