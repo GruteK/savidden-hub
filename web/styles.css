@@ -1569,6 +1569,8 @@ html[data-mode="mobile"] .kort:not(.folj) .kar-ram { width: min(82%, 177.78cqh);
 .hj-teknisk { margin-top: 8px; } .hj-teknisk summary { cursor: pointer; padding: 8px 0; }
 .hj-app { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid var(--kant); overflow-wrap: anywhere; } .hj-app.ny { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
 .hj-app input, .hj-tomt { flex: none; width: 16px; margin: 3px 0 0; } .hj-app > div { min-width: 0; } .hj-fler { margin: 10px 0; } .hj-fler summary { cursor: pointer; }
+.hj-drar > div { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; padding: 6px 0; font-size: 13px; overflow-wrap: anywhere; } .hj-drar b { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: rgb(var(--ink) / .14); } .hj-drar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.hj-under { margin: 14px 0 4px; font-size: 14px; color: var(--stark); } .hj-halsa { margin: 6px 0; padding-left: 18px; }
 .hj-rapport p { margin: 2px 0; overflow-wrap: anywhere; } .hj-rapport.ny { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
 /* Namnet på enheten som styrs följer med när man rullar */
 .kort.folj:has(#hj-enheter) { overflow: visible; } .kort:not(.folj) .hj-enhet { top: 0; }
