@@ -37,7 +37,9 @@ import javax.crypto.spec.PSource;
 /** Utför ett kontrollerat uppdrag. Texten eller bilden som kommer tillbaka är svaret till hubben. */
 final class Uppdrag {
     /** Apparna som får uppdateras. En APK måste dessutom ha samma signatur som den som redan är installerad. */
-    static final List<String> APPAR = Arrays.asList("se.ronnyhub.launcher", "se.grutek.launcher", "se.grutek.hjalp");
+    static final List<String> APPAR = Arrays.asList("se.ronnyhub.launcher", "se.grutek.launcher", "se.grutek.hjalp", Uppdrag.SAVIDDEN);
+    /** Hubbens egen app (Niklas 2026-12-27). Den enda som också får läggas in på en enhet som saknar den, med samma signatur som hjälpappen själv. */
+    static final String SAVIDDEN = "se.grutek.savidden";
     private static final int MAX_TEXT = 200_000, MAX_APK = 60 * 1024 * 1024;
 
     static final class Svar {
@@ -207,9 +209,12 @@ final class Uppdrag {
         PackageInfo ny = pm.getPackageArchiveInfo(f.getPath(), PackageManager.GET_SIGNING_CERTIFICATES), har;
         if (ny == null || !paket.equals(ny.packageName)) throw new IOException("Filen är inte " + paket);
         try { har = pm.getPackageInfo(paket, PackageManager.GET_SIGNING_CERTIFICATES); }
-        catch (PackageManager.NameNotFoundException e) { throw new IOException("Appen är inte installerad på enheten"); }
-        if (!signatur(ny).equals(signatur(har))) throw new IOException("Filen är inte signerad med vår nyckel");
-        long fran = har.getLongVersionCode(), till = ny.getLongVersionCode();
+        catch (PackageManager.NameNotFoundException e) {
+            if (!SAVIDDEN.equals(paket)) throw new IOException("Appen är inte installerad på enheten");
+            har = null;
+        }
+        if (!signatur(ny).equals(signatur(har != null ? har : pm.getPackageInfo(c.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES)))) throw new IOException("Filen är inte signerad med vår nyckel");
+        long fran = har == null ? 0 : har.getLongVersionCode(), till = ny.getLongVersionCode();
         if (n == 0 && till <= fran) throw new IOException("Versionen är inte nyare");
         Svar s = new Svar();
         if (till == fran && !om) { s.text = "Har redan version " + ny.versionName; return s; }
@@ -231,10 +236,11 @@ final class Uppdrag {
             ut = new String(r.ut) + new String(r.fel);
         } catch (IOException e) { ut = String.valueOf(e.getMessage()); }   // förbindelsen kan brytas fast bytet gick igenom, så versionen nedan avgör
         finally { appstopp.efterInstallation(adb); }
-        long nu = pm.getPackageInfo(paket, 0).getLongVersionCode();
+        long nu = 0;
+        try { nu = pm.getPackageInfo(paket, 0).getLongVersionCode(); } catch (PackageManager.NameNotFoundException e) { /* gick inte att lägga in */ }
         s.ok = nu == till;
         if (s.ok && hem) hem(paket);
-        s.text = s.ok ? "Bytte version " + fran + " till " + till : "Version " + nu + " är kvar. " + ut.trim();
+        s.text = s.ok ? fran == 0 ? "Lade in version " + till : "Bytte version " + fran + " till " + till : (nu == 0 ? "Appen lades inte in. " : "Version " + nu + " är kvar. ") + ut.trim();
         return s;
     }
 
