@@ -155,6 +155,11 @@ function doPost(e) {
       feedRateLimit_('ronnykoppling', 200);
       return json_({ ok: true, data: feedRonnyKoppling_(req) });
     }
+    if (action === 'ronnypin') {
+      // Ronnys backend frågar om det var hubben som bad om PIN-koden (Fjarrhjalp.js). Svarar bara ja eller nej.
+      feedRateLimit_('ronnypin', 200);
+      return json_({ ok: true, data: feedRonnyPin_(req) });
+    }
     if (action === 'fjarrhjalp') {
       // Hjälpappen på Ronnys platta (Fjarrhjalp.js). Får inget förrän ägaren godkänt enheten, och uppdragen är signerade.
       return json_({ ok: true, data: fjarrhjalp_(req) });
