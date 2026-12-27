@@ -890,18 +890,20 @@
     C.fill('mk-snabb', [C.el('h3', 'adm-grupp', 'Stabilt bygge'), nod('div', 'adm-knappar', [text ? C.el('span', 'muted small', text) : null].concat(knappar)), snabbSvar ? C.el('p', 'small ' + (snabbFel ? 'bad' : 'warn'), snabbSvar) : null].filter(Boolean));
   }
 
-  var backendPa = false, backendVantar = false;   // ett eget tryck i rutan är på väg, eller sidan väntar på att laddas om
+  var backendTid = 0, backendPa = false, backendVantar = false;   // ett eget tryck i rutan är på väg, eller sidan väntar på att laddas om
   function ritaBackend(b) {
-    var delar;
+    var delar, aktuell = !!b && !b.error && !b.vantar && (!!b.klart || !!b.github && b.liveSha === b.github.sha);
     backendVantar = !!(b && b.vantar);
     if (!b || b.klart) delar = [b ? C.el('span', 'small good', b.klart) : null, b && b.vantar ? knapp('Ladda om sidan', 'prim', function () { laddaOm(b.klart); }) : knapp('Kontrollera', null, function () { backend('backend', 'Kontrollerar…'); })];
     else {
-      var text = b.error ? b.error : (b.message ? b.message + ' ' : '') + (b.github && b.liveSha === b.github.sha ? 'Backenden är aktuell.' : 'Det finns en nyare backend på GitHub' + (b.github && b.github.msg ? ': ' + b.github.msg : '') + '.');
-      delar = [C.el('span', 'small' + (b.error ? ' bad' : ''), text), knapp('Kontrollera', null, function () { backend('backend', 'Kontrollerar…'); }),
+      var text = b.error ? b.error : (b.message ? b.message + ' ' : '') + (aktuell ? '' : 'Det finns en nyare backend på GitHub' + (b.github && b.github.msg ? ': ' + b.github.msg : '') + '.');
+      delar = [text ? C.el('span', 'small' + (b.error ? ' bad' : ''), text) : null, knapp('Kontrollera', null, function () { backend('backend', 'Kontrollerar…'); }),
         knapp('Publicera backend', b.github && b.liveSha !== b.github.sha ? 'prim' : null, function () {
           bekrafta(this, 'Ja, publicera', 'Alla telefoner använder den direkt.', function () { backend('backendPublicera', 'Publicerar, det tar upp till en minut…'); });
         })];
     }
+    // Samma gröna bock som raderna under, längst till höger (Niklas 2026-12-27)
+    if (aktuell) delar.push(nod('span', 'mk-aktuell mk-klar', ['Aktuell', bock()]));
     C.fill('mk-backend', [nod('div', 'adm-knappar', delar)]);
   }
   function backend(g, t) {
@@ -1152,6 +1154,9 @@
       C = core; synlig = true; fel(''); not('Hämtar…');
       var visaKortet = efterPublicering();
       if (!$('mk-backend').firstChild) ritaBackend(null);
+      // Bocken ska synas utan ett tryck. Högst var tionde minut, och inte precis efter en publicering, då den redan står där.
+      if (visaKortet) backendTid = Date.now();
+      else if (Date.now() - backendTid > 600000) { backendTid = Date.now(); kollaBackend().then(function (ok) { if (!ok) backendTid = 0; }); }
       ritaSpar();
       hamtaListan(function () { if (D) rita(); });
       hamtaHjalp();
