@@ -3,6 +3,8 @@
 nav.ap-rad { display: none; }
 #ap-valj { display: none; }
 html.appen { --ap-rad: 64px; -webkit-tap-highlight-color: transparent; }
+/* Förhandsvisningen på datorn (appvy.js): telefonen har ingen rullningslist som tar plats */
+html.appvy { scrollbar-width: none; }
 html.appen body { font-size: 15px; overscroll-behavior-y: contain; }
 html.appen body.ap-inne nav.ap-rad { display: flex; }
 html.appen body.ap-inlogg { display: grid; place-items: center; }

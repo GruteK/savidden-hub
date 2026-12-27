@@ -10,41 +10,43 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=182">
-  <link rel="stylesheet" href="stapel.css?v=182">
-  <link rel="stylesheet" href="appen.css?v=182">
-  <script src="appen.js?v=182"></script>
-  <script src="tema.js?v=182"></script>
-  <script src="logga.js?v=182" defer></script>
-  <script src="config.js?v=182"></script>
-  <script src="diagram.js?v=182" defer></script>
-  <script src="visning.js?v=182" defer></script>
-  <script src="stapel.js?v=182" defer></script>
-  <script src="kort.js?v=182" defer></script>
-  <script src="layout.js?v=182" defer></script>
-  <script src="analys.js?v=182" defer></script>
-  <script src="oversikt.js?v=182" defer></script>
-  <script src="reflektion.js?v=182" defer></script>
-  <script src="kamfolj.js?v=182" defer></script>
-  <script src="smart.js?v=182" defer></script>
-  <script src="luft.js?v=182" defer></script>
-  <script src="karusell.js?v=182" defer></script>
-  <script src="webbkam.js?v=182" defer></script>
-  <script src="nyheter.js?v=182" defer></script>
-  <script src="oppnadata.js?v=182" defer></script>
-  <script src="regler.js?v=182" defer></script>
-  <script src="kopiavisning.js?v=182" defer></script>
-  <script src="bytmobil.js?v=182" defer></script>
-  <script src="mobil.js?v=182" defer></script>
-  <script src="hjalp.js?v=182" defer></script>
-  <script src="recept.js?v=182" defer></script>
-  <script src="ekokort.js?v=182" defer></script>
-  <script src="ekoflik.js?v=182" defer></script>
-  <script src="insikt.js?v=182" defer></script>
-  <script src="admin.js?v=182" defer></script>
-  <script src="svepmeny.js?v=182" defer></script>
-  <script src="avdelningar.js?v=182" defer></script>
-  <script src="app.js?v=182" defer></script>
+  <link rel="stylesheet" href="styles.css?v=183">
+  <link rel="stylesheet" href="stapel.css?v=183">
+  <link rel="stylesheet" href="appen.css?v=183">
+  <script src="appvy.js?v=183"></script>
+  <script src="appen.js?v=183"></script>
+  <script src="tema.js?v=183"></script>
+  <script src="logga.js?v=183" defer></script>
+  <script src="config.js?v=183"></script>
+  <script src="diagram.js?v=183" defer></script>
+  <script src="visning.js?v=183" defer></script>
+  <script src="stapel.js?v=183" defer></script>
+  <script src="appvisning.js?v=183" defer></script>
+  <script src="kort.js?v=183" defer></script>
+  <script src="layout.js?v=183" defer></script>
+  <script src="analys.js?v=183" defer></script>
+  <script src="oversikt.js?v=183" defer></script>
+  <script src="reflektion.js?v=183" defer></script>
+  <script src="kamfolj.js?v=183" defer></script>
+  <script src="smart.js?v=183" defer></script>
+  <script src="luft.js?v=183" defer></script>
+  <script src="karusell.js?v=183" defer></script>
+  <script src="webbkam.js?v=183" defer></script>
+  <script src="nyheter.js?v=183" defer></script>
+  <script src="oppnadata.js?v=183" defer></script>
+  <script src="regler.js?v=183" defer></script>
+  <script src="kopiavisning.js?v=183" defer></script>
+  <script src="bytmobil.js?v=183" defer></script>
+  <script src="mobil.js?v=183" defer></script>
+  <script src="hjalp.js?v=183" defer></script>
+  <script src="recept.js?v=183" defer></script>
+  <script src="ekokort.js?v=183" defer></script>
+  <script src="ekoflik.js?v=183" defer></script>
+  <script src="insikt.js?v=183" defer></script>
+  <script src="admin.js?v=183" defer></script>
+  <script src="svepmeny.js?v=183" defer></script>
+  <script src="avdelningar.js?v=183" defer></script>
+  <script src="app.js?v=183" defer></script>
 </head>
 <body class="hubb">
   <header class="menyrad" id="side" hidden>
@@ -344,6 +346,17 @@
         <div class="adm-knappar mk-visa" id="mk-visa-val"></div>
         <p class="muted small" id="mk-visa-not"></p>
         <iframe id="mk-ram" class="mk-ram" title="Förhandsvisning av launchern" sandbox="allow-scripts" hidden></iframe>
+      </article>
+      <article class="kort" data-id="mk7" data-w="2" data-h="a" data-ikon="telefon">
+        <h2>Savidden-appen <span class="muted small">appen som den ser ut i telefonen, går att bläddra i</span></h2>
+        <div class="av-rad">
+          <div class="seg" id="av-text" role="group" aria-label="Telefonens textstorlek"></div>
+          <button type="button" class="knapp" id="av-bak" title="Som telefonens bakåtknapp">Bakåt</button>
+          <button type="button" class="knapp" id="av-om">Ladda om</button>
+          <button type="button" class="knapp" id="av-borja" title="Lägger tillbaka korten i förhandsvisningen som de är från början">Återställ korten</button>
+        </div>
+        <div class="av-yta"><div class="av-telefon"><iframe id="av-ram" title="Förhandsvisning av Savidden-appen"></iframe></div></div>
+        <p class="muted small" id="av-not" role="status">Flyttar du kort här ändras bara förhandsvisningen, inte telefonerna eller datorn. Lampor och andra knappar fungerar på riktigt.</p>
       </article>
     </section>
     <section data-view="fjarrhjalp" data-under="launcher" data-namn="Fjärrhjälp" data-agare class="view rut" hidden>

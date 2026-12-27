@@ -10,6 +10,8 @@ Webbappen finns kvar för datorn och är oförändrad där.
 * **Snabb start (`Skal.java`).** Hubbens filer ligger i telefonen. Listan är `SHELL` i `web/sw.js`, så en ny fil i hubben kommer med av sig själv. En ny version
   hämtas i bakgrunden och gäller först när alla filer är på plats.
 * **Kort.** Valda kort sparas i appens egen lagring. Datorns kort och knappen Layout påverkar inte appen, och tvärtom.
+* **Förhandsvisning på datorn.** Kortet Savidden-appen i Mobilkontroll (`web/appvisning.js`) visar sidan i en ram i appens läge. `web/appvy.js` ger ramen appens
+  namn och ett eget lager, så att datorns kort, tema och inloggning inte ändras. En ny sida i `web/` som appen visar ska ladda `appvy.js` före `appen.js`.
 * **Större text.** Androids textstorlek förstorar hela sidan. Prova alltid med 1,3 och 1,5.
 * **Ingen brygga.** Sidan kan inte anropa appen. Appen läser inloggningen och färgerna ur hubbens egen sida (`Skarm.lasAv`), och sidan öppnar appens
   inställningar med länken `savidden://installningar`.
