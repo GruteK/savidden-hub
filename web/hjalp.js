@@ -15,6 +15,8 @@
   var namnPa = {}, kommando = '', grupp = 'ronny', rapport = null, rapportBort = '', valda = {};
   /* Uppdrag från 1.19 som inte är fjärrstyrning: remsan visas inte på enheten. */
   var EGET = { ring: 1, medd: 1, halsa: 1, drar: 1 }, meddText = '', drar = null;
+  /* Reglagen: senast lästa värden, det som ställs just nu, rutan Alla (null = inte rörd) och vad som hände senast. */
+  var REG = null, regVal = {}, regAlla = null, regText = null;
   /* Färdiga kommandon. Aldrig "pm clear", inte ens med --cache-only: den hänger sig, och på Android 11 och 12 raderar den all data i appen. */
   function starta(app) { return 'am force-stop ' + app + '; am start -W -a android.intent.action.MAIN -c android.intent.category.HOME'; }
   /* Svaret med Kopiera överst, så att en lång logg inte behöver markeras för hand. */
@@ -39,6 +41,20 @@
   function applogg(app) {
     return "U=$(pm list packages -U " + app + " | grep -F 'package:" + app + " ' | sed 's/.*uid://'); { logcat -d -t 300 --uid=$U '*:W' 2>/dev/null || logcat -d -t 5000 '*:W' | grep -F -e " + app + " -e AndroidRuntime -e chromium; logcat -d -t 50 -s Fjarrhjalp; } | grep -v '^--------- '; true";
   }
+  /* Stänger appen ($A) och tar fram den igen i det aktiva kontot ($U). Är appen inte enhetens startsida öppnas den direkt. */
+  function oppnaIgen(namn) {
+    return [
+      "if ! pm path --user $U $A >/dev/null 2>&1; then echo '" + namn + " finns inte på enheten.'; exit 1; fi",
+      "nummer() { ps -A -o USER,PID,NAME | grep \"^u${U}_\" | grep \" $A\\$\" | sed 's/^[^ ]* *\\([0-9]*\\) .*/\\1/'; }",   // bara det aktiva kontots, så att Jessis launcher får vara i fred
+      "P=$(nummer); am force-stop --user $U $A; sleep 1; [ -n \"$P\" ] && [ \"$(nummer)\" = \"$P\" ] && { echo '" + namn + " gick inte att stänga.'; F=1; }",
+      "H=$(cmd package resolve-activity --user $U --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -1)",
+      "case \"$H\" in $A/*) am start -W -a android.intent.action.MAIN -c android.intent.category.HOME;; *) am start -W -n \"$(cmd package resolve-activity --user $U --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER $A | tail -1)\";; esac >/dev/null 2>&1",
+      // Låsskärmen kan ligga över fast appen är främst (sett på plattan 2026-12-27). Utan PIN-kod går den att ta bort härifrån.
+      "akt() { dumpsys activity activities 2>/dev/null; }; last() { D=$(akt); echo \"$D\" | grep -q 'KeyguardShowing=true' && ! echo \"$D\" | grep -q 'Occluded=true'; }",
+      "sleep 2; last && { input keyevent 224; wm dismiss-keyguard; sleep 2; }",
+      "if [ -z \"$(nummer)\" ] || ! akt | grep 'ResumedActivity' | grep -q \" $A/\"; then echo '" + namn + " syns inte på skärmen. Tryck på Visa skärmen och titta.'; F=1; elif last; then echo '" + namn + " är igång, men låsskärmen ligger över.'; F=1; else echo '" + namn + " är igång och syns på skärmen.'; fi"
+    ].join('\n');
+  }
   /* Gör som vanligt (Niklas 2026-12-26): väcker skärmen, höjer ljudet till minst 60 %, ställer ljusstyrkan, startar om appen och går till
    * startsidan. Tar inte bort något. Varje rad i svaret säger vad som faktiskt gjordes. Är appen inte enhetens startsida öppnas den direkt. */
   function somVanligt(app, namn) {
@@ -51,14 +67,35 @@
       "if [ -z \"$V\" ]; then echo 'Medieljudet gick inte att läsa.'; F=1; else L=$(((M * 6 + 9) / 10)); if [ $N -ge $L ]; then echo \"Medieljudet var redan bra, $N av $M.\"; else B=$N; for i in 1 2 3 4; do input keyevent $(yes 24 | head -n $((L - N))); sleep 1; V=$(ljud); V=${V% *}; [ \"${V:-0}\" -gt $N ] || break; N=$V; [ $N -ge $L ] && break; done; if [ $N -ge $L ]; then echo \"Medieljudet är höjt från $B till $N av $M.\"; else echo \"Medieljudet gick inte att höja hela vägen, det är $N av $M.\"; F=1; fi; fi; fi",
       // OnePlus svarar utan fel men ändrar inget (provat på plattan 2026-12-26)
       "B=$(settings get system screen_brightness); cmd display set-brightness 0.4 >/dev/null 2>&1; sleep 1; if [ \"$(settings get system screen_brightness)\" != \"$B\" ]; then echo 'Ljusstyrkan är ändrad till en lagom nivå.'; else echo 'Ljusstyrkan är oförändrad. Är skärmen för mörk får den höjas på enheten.'; fi",
-      "if ! pm path --user $U $A >/dev/null 2>&1; then echo '" + namn + " finns inte på enheten.'; exit 1; fi",
-      "nummer() { ps -A -o USER,PID,NAME | grep \"^u${U}_\" | grep \" $A\\$\" | sed 's/^[^ ]* *\\([0-9]*\\) .*/\\1/'; }",   // bara det aktiva kontots, så att Jessis launcher får vara i fred
-      "P=$(nummer); am force-stop --user $U $A; sleep 1; [ -n \"$P\" ] && [ \"$(nummer)\" = \"$P\" ] && { echo '" + namn + " gick inte att stänga.'; F=1; }",
-      "H=$(cmd package resolve-activity --user $U --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -1)",
-      "case \"$H\" in $A/*) am start -W -a android.intent.action.MAIN -c android.intent.category.HOME;; *) am start -W -n \"$(cmd package resolve-activity --user $U --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER $A | tail -1)\";; esac >/dev/null 2>&1",
-      "sleep 2; if [ -n \"$(nummer)\" ] && dumpsys activity activities 2>/dev/null | grep -E 'ResumedActivity' | grep -q \" $A/\"; then echo '" + namn + " är igång och syns på skärmen.'; else echo '" + namn + " syns inte på skärmen. Tryck på Visa skärmen och titta.'; F=1; fi",
+      oppnaIgen(namn),
       "exit $F"
     ].join('\n');
+  }
+  /* ---------- Ljud, ljus och text (Niklas 2026-12-27). Vanliga adb-uppdrag, så det fungerar med alla versioner av Fjärrhjälp. ----------
+   * Efter varje ändring läses enhetens verkliga värden och skickas sist i svaret, efter "@@". Reglagen visar dem, så de studsar inte. */
+  var LAS = [
+    "U=$(am get-current-user); F=0",
+    "v() { cmd media_session volume --stream 3 --get 2>&1 | sed -n 's/.*volume is \\([0-9]*\\) in range \\[[0-9]*\\.\\.\\([0-9]*\\)\\].*/\\1 \\2/p' | tail -1; }",
+    "s() { settings get --user $U system $1; }",
+    "las() { echo \"@@$(v)|$(s screen_brightness)|$(s screen_brightness_mode)|$(s font_scale)|$(settings get global zen_mode)|$(settings get global mode_ringer)|$U|$(dumpsys display | sed -n 's/.*mScreenBrightnessRangeMaximum=//p' | tail -1)|$(dumpsys window windows | grep -o 'sbrt=[0-9.]*' | head -1)\"; }",
+    "trap las EXIT"
+  ].join('\n');
+  var LJUD = 'am broadcast --user 0 --include-stopped-packages --receiver-foreground -n ' + JAG + '/.Ljud --ei ';
+  var STALL = {
+    // Från Fjärrhjälp 1.21 ställer appen ljudet (Ljud.java). Annars volymknapparna, för Android nekar adb att sätta det direkt. På en del enheter
+    // gör knapparna inget med släckt skärm, så den tänds om första försöket inte räckte.
+    ljud: function (n) { return LJUD + "ljud " + n + " >/dev/null 2>&1; for i in 1 2 3 4; do V=$(v); [ -n \"$V\" ] || break; D=$((" + n + " - ${V% *})); [ $D = 0 ] && break; [ $i = 2 ] && { input keyevent 224; sleep 1; }; K=24; [ $D -lt 0 ] && { K=25; D=$((0 - D)); }; input keyevent $(yes $K | head -n $D); sleep 1; done"; },
+    ljus: function (n) { return "settings put --user $U system screen_brightness_mode 0; settings put --user $U system screen_brightness " + n + "; sleep 1"; },
+    sjalv: function () { return "settings put --user $U system screen_brightness_mode 1; sleep 1"; },
+    text: function (n) { return "settings put --user $U system font_scale " + n / 100 + "; sleep 1"; },
+    storej: function () { return "cmd notification set_dnd off; sleep 1"; },
+    ljudlost: function () { return "cmd notification allow_dnd " + JAG + "; " + LJUD + "lage 2 >/dev/null 2>&1; sleep 1; cmd notification disallow_dnd " + JAG; }
+  };
+  function oppnaApp(e) { return e.grupp === 'ronny' ? [RONNY, 'Ronnys sida'] : [GK, 'Launchern']; }
+  /* vad: { ljud: 9, ljus: 120, text: 100, … , om: true }. Tomt = bara läsa av. */
+  function stall(e, vad) {
+    var a = oppnaApp(e);
+    skicka(e, 'adb', { cmd: [LAS].concat(Object.keys(STALL).filter(function (k) { return vad[k] != null && vad[k] !== false; }).map(function (k) { return STALL[k](vad[k]); }), vad.om ? ['A=' + a[0], oppnaIgen(a[1])] : [], 'exit $F').join('\n'), sek: 60 }, 10, 0, 'reglage', vad);
   }
   var SNABB = {
     ronny: [['Gör som vanligt', somVanligt(RONNY, 'Ronnys sida')], ['Starta om Ronnys sida', starta(RONNY)], ['Appens logg', applogg(RONNY)]],
@@ -93,7 +130,7 @@
     var m = Math.round((Date.now() - ms) / 60000);
     return m < 2 ? 'nyss' : m < 60 ? m + ' min sedan' : m < 2160 ? Math.round(m / 60) + ' tim sedan' : Math.round(m / 1440) + ' dagar sedan';
   }
-  function not(t, fel) { var n = $('hj-not'); n.textContent = t || ''; n.className = 'small ' + (fel ? 'bad' : 'muted'); }
+  function not(t, fel) { [$('hj-not'), pop && pop.not].forEach(function (n) { if (n) { n.textContent = t || ''; n.className = 'small ' + (fel ? 'bad' : 'muted'); } }); }
 
   /* ---------- Kryptering ---------- */
   function b64(buf) { var s = ''; new Uint8Array(buf).forEach(function (x) { s += String.fromCharCode(x); }); return btoa(s); }
@@ -147,7 +184,7 @@
       if (v.till > Date.now() && v.till <= Date.now() + OPPEN_MS && v.publik === D.nyckel.publik) oppna(v.nyckel, v.till); else return minne(null);
     }).catch(function () {});
   }
-  function slapp() { privat = null; oppenTill = 0; bild = null; svar = ''; clearTimeout(lasTimer); }
+  function slapp() { stangPop(); REG = null; privat = null; oppenTill = 0; bild = null; svar = ''; clearTimeout(lasTimer); }
   /* Låser i alla flikar i webbläsaren. */
   function las() { slapp(); minne(null).catch(function () {}); if (kanal) kanal.postMessage('las'); }
   function avtryck(publik) {
@@ -155,13 +192,16 @@
   }
 
   /* ---------- Uppdrag ---------- */
-  function skicka(e, typ, a, minuter, start) {
+  function skicka(e, typ, a, minuter, start, plats, vad) {
     if (upptagen || !privat) return;
     if (Date.now() > oppenTill) { las(); not('Låst efter tolv timmar.'); rita(); return; }
+    var reglage = plats === 'reglage';
+    if (reglage) regText = null;
+    if (SKARMEN.test(typ)) oppnaPop();
     var n = sistaN = Math.max(Date.now(), sistaN + 1), min = minuter || 10, denna = ++korning;
     var p = JSON.stringify({ v: 1, e: e.id, n: n, t: n + min * 60000, typ: typ, a: a || {} });
     upptagen = true; svar = '';
-    jobb = { id: e.id, typ: typ, plats: typ === 'uppdatera' ? a.paket : typ === 'adb' ? 'felsok' : typ === 'taBort' ? 'appar' + (a.konto || 0) : { ring: 'ring', medd: 'medd', halsa: 'halsa', drar: 'drar', slut: 'slut' }[typ] || 'skarm', steg: start ? 1 : 0, start: start || Date.now(), klar: false, ok: true, text: '' };
+    jobb = { id: e.id, typ: typ, plats: plats || (typ === 'uppdatera' ? a.paket : typ === 'adb' ? 'felsok' : typ === 'taBort' ? 'appar' + (a.konto || 0) : { ring: 'ring', medd: 'medd', halsa: 'halsa', drar: 'drar', slut: 'slut' }[typ] || 'skarm'), steg: start ? 1 : 0, start: start || Date.now(), klar: false, ok: true, text: '' };
     not(''); rita();
     crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privat, utf8(p)).then(function (s) { return C.api('hjalpAgare', { gor: 'skicka', id: e.id, p: p, s: b64(s) }); })
       .then(function () { if (denna !== korning) throw new Error('Avbrutet.'); jobb.steg = 1; rita(); return vanta(e, n, Date.now() + Math.min(min, 6) * 60000, denna, n + min * 60000); })
@@ -172,6 +212,8 @@
         if (r.bild) bild = { id: e.id, src: 'data:image/jpeg;base64,' + r.bild, b: r.b, h: r.h };
         if (typ === 'drar' && r.ok) { try { drar = { id: e.id, tid: r.tid, d: JSON.parse(r.text) }; r.text = ''; } catch (x) { r.ok = false; r.text = 'Svaret gick inte att läsa.'; } }
         var eget = typ === 'uppdatera' || typ === 'taBort' || !!EGET[typ];   // svaret visas vid knappen
+        if (reglage) { taReglage(e, r, vad); jobbKlart(r.ok, ''); not(''); return; }
+        if (typ === 'slut' && r.ok) { bild = null; stangPop(); }
         svar = eget ? '' : r.text || (r.bild ? '' : 'Inget att visa.');
         jobbKlart(r.ok, eget ? r.text : '');
         if (eget) { if (typ === 'medd' && r.ok && a.text) meddText = ''; not(''); return C.api('hjalpAgare', { gor: 'las' }).then(ta, function () {}); }   // den nya versionen ska stå på raden
@@ -179,7 +221,10 @@
       })
       .catch(function (x) { if (denna === korning) { jobbKlart(false, x.message); not(x.message, true); } })
       .then(function () {
-        if (denna === korning) { upptagen = false; if (synlig) rita(); }
+        if (denna === korning) {
+          upptagen = false; if (reglage) regVal = {}; if (synlig) rita();
+          if (reglage && regText && bild && popOppen()) skicka(e, 'skarm');   // bilden i popupen ska visa hur det blev
+        }
         if (typ === 'taBort') apparKalla(e, { gor: 'appar' });   // loggen över borttagna
       });
   }
@@ -342,7 +387,7 @@
   }
 
   function namnet(e) { return e.namn || e.modell; }
-  function byt() { meddText = ''; drar = null; jobb = null; bild = null; svar = ''; fraga = ''; kommando = ''; valda = {}; }
+  function byt() { REG = null; regVal = {}; regAlla = null; regText = null; stangPop(); meddText = ''; drar = null; jobb = null; bild = null; svar = ''; fraga = ''; kommando = ''; valda = {}; }
   function valjEnhet(g, id) { if (upptagen) return; grupp = g; vald = id; byt(); not(''); rita(); }
   /* Mushjulet över enhetsvalet går till nästa eller föregående enhet, runt utan slut (Niklas 2026-12-26). */
   function allaEnheter() { return GRUPPER.reduce(function (l, g) { return l.concat(godkanda(g[0]).map(function (e) { return { g: g[0], id: e.id }; })); }, []); }
@@ -453,17 +498,116 @@
   /* Svaret visas i kortet där man tryckte. */
   function svarFran(e, plats) { return svar && !bild && jobb && jobb.id === e.id && jobb.plats === plats ? svarsruta(svar, 'Svar från ' + namnet(e)) : null; }
   function avslutaKnapp(e) { return knapp('Avsluta hjälpen', e.styr === 'hjalp' ? 'neon' : null, function () { bild = null; skicka(e, 'slut'); }); }
+  /* Uppdrag som svarar med en bild av skärmen. Den visas alltid i popupen. */
+  var SKARMEN = /^(skarm|tryck|svep|knapp|text|play)$/, pop = null;
+  function tangent(e, namn, k) { return knapp(namn, null, function () { skicka(e, 'knapp', { k: k }); }); }
+  function playKnapp(e) { return e.grupp === 'ronny' && app(e, JAG) >= 8 ? knapp('Öppna Play Butik', null, function () { skicka(e, 'play', { pa: true }); }) : null; }
   function ritaSkarm(e) {
-    function tangent(namn, k) { return knapp(namn, null, function () { skicka(e, 'knapp', { k: k }); }); }
-    var egen = bild && bild.id === e.id;
     return [
-      knappgrupp('Skärmen', [knapp(bild ? 'Uppdatera' : 'Visa skärmen', 'prim', function () { skicka(e, 'skarm'); }), tangent('Väck', 224),
+      knappgrupp('Skärmen', [knapp('Visa skärmen', 'prim', function () { skicka(e, 'skarm'); }), tangent(e, 'Väck', 224), playKnapp(e),
         app(e, JAG) >= 3 ? avslutaKnapp(e) : null]),   // finns från Fjärrhjälp 1.3
-      ritaForlopp(e, 'skarm'), svarFran(e, 'skarm'), egen ? ritaBild(e) : null, egen ? ritaText(e) : null,
-      knappgrupp('Knappar på enheten', [tangent('Hem', 3), tangent('Tillbaka', 4), tangent('Enter', 66), tangent('Radera tecken', 67)]),
-      e.grupp === 'ronny' && app(e, JAG) >= 8 ? knappgrupp('Play Butik', [knapp('Öppna Play Butik', null, function () { skicka(e, 'play', { pa: true }); })]) : null
+      popOppen() ? null : ritaForlopp(e, 'skarm'), popOppen() ? null : svarFran(e, 'skarm'), ritaReglage(e)
     ];
   }
+
+  /* ---------- Skärmen i en popup som täcker nästan hela sidan, med kontrollerna vid sidan (Niklas 2026-12-27) ---------- */
+  function popOppen() { return !!pop && pop.dlg.open; }
+  function stangPop() { if (popOppen()) pop.dlg.close(); }
+  function oppnaPop() {
+    if (!pop) {
+      var dlg = C.el('dialog', 'rc-dlg mk-dlg hj-dlg'), x = C.el('button', 'kp-stang', '×');
+      pop = { dlg: dlg, namn: C.el('h2', 'hj-popnamn'), not: C.el('p', 'muted small'), scen: C.el('div', 'hj-scen'), sida: C.el('div', 'hj-sida') };
+      pop.namn.id = 'hj-popnamn'; dlg.setAttribute('aria-labelledby', 'hj-popnamn'); pop.not.setAttribute('role', 'status');
+      x.type = 'button'; x.setAttribute('aria-label', 'Stäng');
+      x.addEventListener('click', stangPop);
+      dlg.append(nod('div', 'mk-dlg-topp', [pop.namn, x, pop.not]), nod('div', 'hj-popkropp', [pop.scen, pop.sida]));
+      // Hjälpen fortsätter tills den avslutas eller fem minuter har gått: popupen är bara det som syns här
+      dlg.addEventListener('close', function () { bild = null; svar = ''; if (synlig) rita(); });
+      document.body.appendChild(dlg);
+    }
+    if (!pop.dlg.open) { pop.dlg.showModal(); pop.sida.scrollTop = 0; }
+  }
+  function ritaPop(e) {
+    if (!popOppen()) return;
+    if (!e || !privat || e.av) { stangPop(); return; }
+    var y = pop.sida.scrollTop, egen = bild && bild.id === e.id;
+    pop.namn.textContent = namnet(e);
+    // Knappen ligger mitt på överkanten och täcker remsan "Niklas hjälper till", som bara Ronny behöver se
+    var av = app(e, JAG) >= 3 ? knapp('Avsluta hjälpen', 'hj-avsluta', function () { skicka(e, 'slut'); }) : null;
+    pop.scen.replaceChildren(egen ? nod('div', 'hj-ram' + (bild.h > bild.b ? ' staende' : ''), [ritaBild(e), av]) : C.el('p', 'muted small', upptagen ? 'Hämtar skärmen…' : 'Ingen bild av skärmen.'));
+    pop.sida.replaceChildren.apply(pop.sida, [
+      ritaForlopp(e, 'skarm'), ritaForlopp(e, 'slut'), svarFran(e, 'skarm'),
+      knappgrupp('Skärmen', [knapp('Uppdatera', 'prim', function () { skicka(e, 'skarm'); }), tangent(e, 'Väck', 224), tangent(e, 'Hem', 3), tangent(e, 'Tillbaka', 4), playKnapp(e)]),
+      egen ? nod('div', 'hj-kgrupp', [C.el('h4', 'hj-under', 'Skriv'), ritaText(e), nod('div', 'adm-knappar hj-rad', [tangent(e, 'Enter', 66), tangent(e, 'Radera tecken', 67)])]) : null,
+      ritaReglage(e)
+    ].filter(Boolean));
+    pop.sida.scrollTop = y;
+  }
+
+  /* ---------- Reglagen ---------- */
+  function taReglage(e, r, vad) {
+    var delar = String(r.text).split('@@'), m = (delar[1] || '').split('\n')[0].split('|'), ljud = (m[0] || '').split(' ');
+    if (m.length < 9) { regText = [r.text || 'Enheten svarade inte med sina värden.', false]; return; }
+    var tal = function (v, annars) { var x = parseFloat(v); return isNaN(x) ? annars : x; };
+    var n = REG = { id: e.id, tid: r.tid, ljud: tal(ljud[0], -1), ljudMax: tal(ljud[1], 0), ljus: tal(m[1], -1), sjalv: m[2] === '1' ? 1 : 0, text: Math.round(tal(m[3], 1) * 100), storej: tal(m[4], 0) > 0, ringer: tal(m[5], 2), konto: tal(m[6], 0), eget: m[8] ? Math.round(tal(m[8].slice(5), 0) * 100) : 0 };
+    n.ljusMax = tal(m[7], 0) || (n.ljus > 255 ? 4095 : 255);   // OnePlus säger själv sin skala (2047 på plattan), andra använder 255
+    n.ljus = Math.min(n.ljus, n.ljusMax);
+    var fel = [];
+    if (vad.ljud != null && n.ljud !== vad.ljud) fel.push('Ljudet gick inte att ställa.');
+    if (vad.ljus != null && (n.sjalv || Math.abs(n.ljus - vad.ljus) > n.ljusMax / 50) || vad.sjalv && !n.sjalv) fel.push('Ljusstyrkan gick inte att ställa.');
+    if (vad.text != null && n.text !== vad.text) fel.push('Textstorleken gick inte att ställa.');
+    if (vad.storej && n.storej) fel.push('Stör ej gick inte att stänga av.');
+    if (vad.ljudlost && n.ringer !== 2) fel.push('Ljudlöst gick inte att stänga av.' + (app(e, JAG) < 21 ? ' Det kräver Fjärrhjälp 1.21, som enheten hämtar själv.' : ''));
+    if (vad.om) fel.push(delar[0].trim());
+    regText = Object.keys(vad).length ? [fel.join(' ') || 'Klart.', r.ok && fel.length === (vad.om ? 1 : 0)] : null;
+  }
+  function procent(v, max) { return max > 0 ? Math.round(v / max * 100) : 0; }
+  function reglageText(v) { return 'ljud ' + procent(v.ljud, v.ljudMax) + ' %, ' + (v.sjalv ? 'automatisk ljusstyrka' : 'ljusstyrka ' + procent(v.ljus, v.ljusMax) + ' %') + ', text ' + v.text + ' %'; }
+  /* Skickas när reglaget släpps, med en kort väntan så att flera steg med piltangenterna blir ett uppdrag. */
+  function reglage(e, k, etikett, min, max, steg, nu, visa, vardet) {
+    var i = C.el('input', 'smh-reglage'), t = C.el('span', 'hj-regtal'), vanta = null;
+    i.type = 'range'; i.min = min; i.max = max; i.step = steg; i.value = regVal[k] != null ? regVal[k] : nu; i.disabled = upptagen; i.setAttribute('aria-label', etikett);
+    function fyll() { var v = visa(Number(i.value)); t.textContent = v; i.setAttribute('aria-valuetext', v); i.style.setProperty('--p', (i.value - min) / (max - min) * 100 + '%'); }
+    i.addEventListener('input', function () { clearTimeout(vanta); regVal[k] = Number(i.value); fyll(); });
+    i.addEventListener('change', function () { clearTimeout(vanta); vanta = setTimeout(function () { var vad = {}; vad[k] = vardet(Number(i.value)); if (vad[k] !== nu || k === 'ljus') stall(e, vad); }, 500); });
+    fyll();
+    return [i, t];
+  }
+  function regrad(namn, mitt, knappar) { return nod('div', 'hj-reg', [C.el('span', null, namn)].concat(mitt, nod('div', 'adm-knappar', knappar || []))); }
+  function ritaReglage(e) {
+    var n = REG && REG.id === e.id ? REG : null, m = e.normal, alla = regAlla == null ? !!m : regAlla, sida = oppnaApp(e)[1], delar = [];
+    var ruta = C.el('input'); ruta.type = 'checkbox'; ruta.checked = alla; ruta.disabled = upptagen;
+    ruta.addEventListener('change', function () { regAlla = ruta.checked; if (!regAlla && !n) stall(e, {}); else rita(); });
+    delar.push(nod('div', 'adm-knappar hj-rad', [
+      knapp('Gör allt normalt igen', 'prim', function () { stall(e, { ljud: m.ljud, ljus: m.sjalv ? null : m.ljus, sjalv: m.sjalv ? true : null, text: m.text, storej: true, ljudlost: true, om: true }); }, !m || !alla),
+      nod('label', 'small', [ruta, 'Alla'])]));
+    delar.push(C.el('p', 'muted small', !m ? 'Ställ reglagen som de ska vara och tryck Spara som normalt. Sedan räcker det med den här knappen.'
+      : alla ? 'Ställer ' + reglageText(m) + ', stänger av Stör ej och ljudlöst och öppnar ' + sida + ' på nytt. Ta bort bocken för att ändra en sak i taget.' : 'Normalt är ' + reglageText(m) + '.'));
+    if (n && alla) delar.push(C.el('p', 'small', 'Nu: ' + reglageText(n) + (n.storej ? ', Stör ej är på' : '') + (n.ringer !== 2 ? ', ' + LJUDLAGE[n.ringer] : '') + '.'));
+    if (!n && !alla) delar.push(nod('div', 'adm-knappar hj-rad', knapp('Läs av enheten', m ? 'prim' : null, function () { stall(e, {}); })));
+    if (n && !alla) {
+      var ater = function (k, v, lika) { return m && !lika ? knapp('Normalt', null, function () { var vad = {}; vad[k] = v; stall(e, vad); }) : null; };
+      delar.push(nod('div', 'hj-reglage', [
+        n.ljudMax ? regrad('Ljud', reglage(e, 'ljud', 'Ljud', 0, n.ljudMax, 1, n.ljud, function (v) { return procent(v, n.ljudMax) + ' %'; }, Number), [m && ater('ljud', m.ljud, m.ljud === n.ljud)]) : null,
+        regrad('Ljusstyrka', reglage(e, 'ljus', 'Ljusstyrka', 1, 100, 1, Math.max(1, procent(n.ljus, n.ljusMax)), function (v) { return n.sjalv && regVal.ljus == null ? 'auto' : v + ' %'; }, function (v) { return Math.max(1, Math.round(v / 100 * n.ljusMax)); }),
+          [n.sjalv ? null : knapp('Automatisk', null, function () { stall(e, { sjalv: true }); }), m && !m.sjalv ? ater('ljus', m.ljus, !n.sjalv && m.ljus === n.ljus) : null]),
+        regrad('Text i appar', reglage(e, 'text', 'Textstorlek i appar', Math.min(85, n.text), Math.max(200, n.text), 5, n.text, function (v) { return v + ' %'; }, Number), [m && ater('text', m.text, m.text === n.text)]),
+        regrad('Stör ej', C.el('span', n.storej ? 'warn' : 'muted', n.storej ? 'På, stoppar ljud och aviseringar' : 'Av'), [n.storej ? knapp('Stäng av', null, function () { stall(e, { storej: true }); }) : null]),
+        regrad('Ljudlöst', C.el('span', n.ringer !== 2 ? 'warn' : 'muted', n.ringer !== 2 ? 'På, ' + LJUDLAGE[n.ringer] : 'Av'), [n.ringer !== 2 ? knapp('Stäng av', null, function () { stall(e, { ljudlost: true }); }) : null]),
+        regrad(sida, [], [knapp('Öppna på nytt', null, function () { stall(e, { om: true }); })])
+      ]));
+      delar.push(nod('div', 'adm-knappar hj-rad', [
+        knapp('Spara som normalt', m ? null : 'prim', function () { regAlla = false; gor({ gor: 'normal', id: e.id, v: { ljud: n.ljud, ljudMax: n.ljudMax, ljus: n.ljus, ljusMax: n.ljusMax, sjalv: n.sjalv, text: n.text } }, 'Sparat som normalt för ' + namnet(e) + '.'); }),
+        knapp('Läs av igen', null, function () { stall(e, {}); })]));
+      if (e.grupp === 'ronny') delar.push(C.el('p', 'muted small', 'Text i appar gäller hela plattan utom Ronnys sida, som har en egen storlek i PIN-menyn under Text och ljud. Lägsta ljudvolym på familjens sida höjer ljudet igen om det ställs under den.'));
+    }
+    if (n && n.eget) delar.push(C.el('p', 'warn small', 'Appen på skärmen har en egen ljusstyrka, ' + n.eget + ' %, så reglaget märks först när den stängs.' + (e.grupp === 'ronny' ? ' För Ronnys sida ändras den på familjens sida under Launcher.' : '')));
+    if (n && n.konto) delar.push(C.el('p', 'warn small', 'Ett annat konto används på enheten just nu. Ljusstyrka och text gäller det.'));
+    if (n && !alla && e.lage && e.lage.halsa) delar.push(C.el('p', 'muted small', 'Hälsokollen är på och lägger i natt tillbaka textstorleken och höjer ljud och ljus till sitt sparade läge. Spara om det i kortet Status om det nya ska gälla.'));
+    if (regText) delar.push(C.el('p', (regText[1] ? 'good' : 'bad') + ' small', regText[0]));
+    return nod('div', 'hj-kgrupp', [C.el('h4', 'hj-under', 'Ljud, ljus och text')].concat(delar, ritaForlopp(e, 'reglage')));
+  }
+  var LJUDLAGE = ['ljudlöst', 'bara vibration', ''];
   function ritaFelsok(e) {
     function k(s, prim) { return knapp(s[0], prim ? 'prim' : null, function () { bild = null; skicka(e, 'adb', { cmd: s[1], sek: 40 }); }); }
     var S = SNABB[e.grupp];
@@ -874,7 +1018,7 @@
     else if (privat) delar.push(lasRad());
     if (!klara.length && !vantar.length) delar.push(C.el('p', 'muted small', 'Ingen enhet här än. Installera Fjärrhjälp på enheten och öppna den, så syns den här.'));
     C.fill('hj-enheter', delar);
-    ritaKort('hj-skarm', e, ritaSkarm);
+    ritaKort('hj-skarm', e, ritaSkarm); ritaPop(e);
     ritaKort('hj-ring', e, ritaNara, function () { return [nod('section', 'mk-del hj-plats', [C.el('h3', 'adm-grupp', 'Senaste position')].concat(window.HubMobil.position(C, e, D.enheter)))]; });
     ritaKort('hj-felsok', e, ritaFelsok);
     ritaKort('hj-status', e, ritaStatus, ritaKoppling);
@@ -928,7 +1072,7 @@
       C.api('hjalpAgare', { gor: 'kopior' }).then(function (s) { ta(s); if (!upptagen) rita(); }).catch(function () {});
     },
     /* Lämnar man fliken avbryts väntan och skärmbilden glöms. Nyckeln är öppen tills tiden går ut, man låser eller loggar ut. */
-    stang: function () { synlig = false; PIN = null; $('hj-val').hidden = true; clearTimeout(timer); korning++; upptagen = false; jobb = null; bild = null; svar = ''; vackt = ''; rapport = null; rapportBort = ''; },
+    stang: function () { synlig = false; stangPop(); PIN = null; $('hj-val').hidden = true; clearTimeout(timer); korning++; upptagen = false; jobb = null; bild = null; svar = ''; vackt = ''; rapport = null; rapportBort = ''; },
     las: las
   };
 })();

@@ -34,6 +34,8 @@
         </service>
         <!-- Remsan i ett annat konto på samma enhet, och när en dator arbetar med adb. DUMP har bara ADB och systemet, så andra appar når den inte. -->
         <receiver android:name=".Remsa" android:exported="true" android:permission="android.permission.DUMP" />
+        <!-- Medieljudet och ljudlöst läge, från reglagen i Fjärrhjälp. Bara ADB. -->
+        <receiver android:name=".Ljud" android:exported="true" android:permission="android.permission.DUMP" />
         <!-- Bara GK Launcher med samma signatur släpps in (Installera.kollaAnropare) -->
         <provider android:name=".Installera" android:authorities="se.grutek.hjalp.installera" android:exported="true" tools:ignore="ExportedContentProvider" />
         <service android:name=".Livlina" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />

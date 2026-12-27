@@ -319,7 +319,7 @@ function hjalpVy_() {
     enheter: Object.keys(alla).map(function (id) {
       var e = alla[id], s = null;
       try { s = JSON.parse(cachat['hj:s:' + id] || 'null'); } catch (x) { /* visas som okänt */ }
-      return { id: id, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', kanal: e.kanal || 'stabil', modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, lage: s, styr: cachat['hj:y:' + id] ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
+      return { id: id, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', kanal: e.kanal || 'stabil', normal: e.normal || null, modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, lage: s, styr: cachat['hj:y:' + id] ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
         ko: ko.filter(function (j) { return j.id === id && j.t > nu; }).map(function (j) { return { n: j.n, typ: j.typ, t: j.t }; }),
         applista: Object.keys(appar).filter(function (k) { return k.split('.')[0] === id; }).sort().map(function (k) { return appar[k].d; }).join() };
     })
@@ -371,6 +371,18 @@ function apiHjalp_(session, params) {
       if (beta) alla[id].kanal = 'beta'; else delete alla[id].kanal;
     });
     logg((beta ? 'beta' : 'stabil') + ' för ' + id);
+  } else if (gor === 'normal') {   // läget som knappen Gör allt normalt igen ställer (Niklas 2026-12-27)
+    var nv = params.v || {}, normal = {};
+    ['ljud', 'ljudMax', 'ljus', 'ljusMax', 'sjalv', 'text'].forEach(function (f) {
+      if (typeof nv[f] !== 'number' || nv[f] !== Math.round(nv[f]) || nv[f] < 0 || nv[f] > 20000) throw httpError_(400, 'Ogiltigt läge');
+      normal[f] = nv[f];
+    });
+    if (normal.ljud > normal.ljudMax || normal.ljus > normal.ljusMax || normal.ljus < 1 || normal.sjalv > 1 || normal.text < 50 || normal.text > 300) throw httpError_(400, 'Ogiltigt läge');
+    hjalpAndra_('HJALP_ENHETER', {}, function (alla) {
+      if (!alla[id] || alla[id].status !== 'godkand') throw httpError_(404, 'Enheten är inte godkänd');
+      alla[id].normal = normal;
+    });
+    logg('sparade normalt läge för ' + id);
   } else if (gor === 'prova') {   // ADB på i 30 sekunder, så att ringarna går att se (Niklas 2026-12-27)
     var provas = hjalpLas_('HJALP_ENHETER', {})[id] || {}, nr = Date.now();
     if (provas.status !== 'godkand' || provas.av) throw httpError_(400, 'Fjärrhjälp är inte på för enheten');

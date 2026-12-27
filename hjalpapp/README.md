@@ -51,6 +51,10 @@ Android kräver wifi för trådlös felsökning. På ett nytt wifi måste någon
 11. Från 1.20 lägger appen också in och uppdaterar **Savidden**, hubbens egen app, på enheter där den är ikryssad i Mobilkontroll (`backend/Savidden.js`).
    Det är den enda appen som får läggas in på en enhet som saknar den, och filen måste vara signerad med samma nyckel som Fjärrhjälp.
 
+12. Reglagen Ljud, ljus och text och knappen Gör allt normalt igen är vanliga `adb`-uppdrag (`stall` i `web/hjalp.js`). Svaret slutar med enhetens verkliga
+   värden efter `@@`. Från 1.21 ställer `Ljud.java` medieljudet och lämnar ljudlöst läge, eftersom Android nekar ADB det. Rätten till Stör ej ges
+   bara medan det görs. Läget som är normalt sparas per enhet i hubben (`HJALP_ENHETER`, `normal`).
+
 ## Installera på en enhet (en gång, med dator)
 
 ```
