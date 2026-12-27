@@ -149,6 +149,8 @@ final class Uppdrag {
         String paket = u.a.getString("paket"), url = u.a.getString("url"), summa = u.a.getString("sha256");
         if (!APPAR.contains(paket)) throw new IOException("Appen får inte uppdateras härifrån");
         if (!url.startsWith("https://")) throw new IOException("Fel adress");
+        // Ronnys platta har mobilnät med lite data, och utan wifi går installationen ändå inte
+        if (!Lokal.wifi(c)) throw new IOException("Enheten har inget wifi, så inget hämtades");
         File f = new File(c.getExternalFilesDir(null), "ny.apk");
         try {
             hamta(url, summa, f);

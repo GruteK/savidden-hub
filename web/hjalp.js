@@ -303,13 +303,14 @@
     if (!l) return 'har inte hörts av på länge';
     d.push('hördes av ' + sedan(l.tid));
     if (l.batteri > 0) d.push('batteri ' + l.batteri + ' %' + (l.laddar ? ', laddar' : ''));
-    d.push(l.wifi ? 'wifi' : 'inget wifi');
+    d.push(l.wifi ? 'wifi' : 'inget wifi, bara mobilnät');
     return d.join(' · ');
   }
   function brist(e) {
     var l = e.lage;
     if (!l) return '';
     if (!l.behorig) return 'Behörigheten saknas på enheten. Den ges från datorn vid installationen.';
+    if (l.sovNat) return 'Enheten stänger av wifi när den vilar, och då går den inte att nå. Slå av "Optimering i vänteläge under sömn" på den, troligen under Inställningar, Batteri, Fler inställningar.';
     if (l.adbFel) return 'ADB fungerade inte ' + sedan(l.adbKollad) + ': ' + l.adbFel;
     if (l.batteriUndantag === false) return 'Enheten får stänga Fjärrhjälp för att spara batteri. Ändra under Inställningar, Appar, Fjärrhjälp, Batterianvändning.';
     return l.remsa ? '' : 'Remsan "Niklas hjälper till" får inte visas på enheten. Rätten ges från datorn.';
