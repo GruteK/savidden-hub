@@ -1238,7 +1238,7 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-beta { padding: 1px 7px; border: 1px solid var(--accent); border-radius: 999px; color: var(--text); font-size: 11px; font-weight: 600; line-height: 1.4; }
 .mk-stabil { border-color: var(--meny-kant); background: var(--falt); }
 .mk-vem strong { font-size: 1.15em; overflow-wrap: anywhere; }
-.mk-data { flex: 0 1 25em; display: grid; grid-template-columns: 1.3fr 1fr .8fr 1.2fr; gap: 8px 12px; align-items: start; }
+.mk-data { flex: 0 1 31em; display: grid; grid-template-columns: 1.3fr 1fr 1.1fr .8fr 1.2fr; gap: 8px 12px; align-items: start; }
 .mk-fakta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .mk-rubrik { font-size: 11px; color: var(--dov); }
 .mk-varde { color: var(--stark); font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -1251,9 +1251,9 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 [data-view="launcher"] .kort-inne { container: mk-kort / inline-size; }
 #mk-not:empty { margin: 0; } #launcher-note:empty { display: none; }
 .mk-bygg { display: flex; flex-wrap: wrap; gap: 6px; }
-@container mk-kort (max-width: 600px) {
+@container mk-kort (max-width: 720px) {
   .mk-telefon { flex-wrap: wrap; }
-  .mk-telefon .mk-data { flex: 1 1 100%; grid-template-columns: repeat(4, auto); justify-content: space-between; margin-right: -24px; gap: 8px; white-space: nowrap; }
+  .mk-telefon .mk-data { flex: 1 1 100%; grid-template-columns: repeat(5, auto); justify-content: space-between; margin-right: -24px; gap: 8px; white-space: nowrap; }
   .mk-telefon::after { top: 52px; }
   .mk-enhetsrad .mk-telefon { padding-right: 34px; }
   .mk-enhetsrad .mk-vem { padding-right: 82px; }
@@ -1279,6 +1279,7 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
   #mk-versioner td:nth-child(3) { grid-area: 2 / 2; white-space: normal; font-size: 12px; }
   #mk-versioner td:nth-child(4) { grid-area: 1 / 3 / 3 / 4; }
 }
+@container mk-kort (max-width: 430px) { .mk-telefon .mk-data { grid-template-columns: 1.1fr 1fr 1fr; } }
 @container mk-kort (max-width: 400px) {
   .mk-sida .adm-knappar { justify-content: flex-start; }
   :is(.mk-ny, .mk-kopia) > .adm-knappar { width: 100%; }
