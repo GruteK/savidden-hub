@@ -240,6 +240,11 @@
       nyHjalp ? knapp('Installera Fjärrhjälp 1.' + HJVER.kod + '…', null, function () { window.HubHjalp.visa(e, 'jag'); }) : null
     ]);
   }
+  /* Fjärrhjälps version på raden, som Bygge (Niklas 2026-12-27) */
+  function hjalpFakta(p) {
+    var e = hjalpEnhet(p), v = e && e.lage && (e.lage.appar || {})['se.grutek.hjalp'];
+    return fakta('Fjärrhjälp', v ? '1.' + v : '–', !v || !HJVER ? null : HJVER.kod > v ? C.el('span', 'warn small', '1.' + HJVER.kod + ' väntar') : C.el('span', 'good small', 'senaste'));
+  }
   function hjalpRad(p) {
     var e = hjalpEnhet(p);
     if (!e || e === 'flera') return null;
@@ -425,6 +430,7 @@
         nod('span', 'mk-data', [
           fakta('Batteri', batteri(p), p.charging ? C.el('span', 'good small', 'laddar') : null),
           fakta('Bygge', p.versionCode ? 'b' + p.versionCode : '–', n.mal ? C.el('span', 'warn small', 'b' + n.mal + ' väntar') : n.bra ? C.el('span', 'good small', 'senaste') : null),
+          hjalpFakta(p),
           fakta('Android', String(p.android || '–').replace(/\s*\(.*/, '')),
           fakta('Kopia', kopia ? sedan(kopia.created) : 'ingen')
         ])
@@ -652,7 +658,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=135';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=136';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
