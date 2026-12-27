@@ -161,7 +161,7 @@
     var n = sistaN = Math.max(Date.now(), sistaN + 1), min = minuter || 10, denna = ++korning;
     var p = JSON.stringify({ v: 1, e: e.id, n: n, t: n + min * 60000, typ: typ, a: a || {} });
     upptagen = true; svar = '';
-    jobb = { id: e.id, typ: typ, plats: typ === 'uppdatera' ? a.paket : typ === 'adb' ? 'felsok' : typ === 'taBort' ? 'appar' + (a.konto || 0) : { ring: 'ring', medd: 'medd', halsa: 'halsa', drar: 'drar' }[typ] || 'skarm', steg: start ? 1 : 0, start: start || Date.now(), klar: false, ok: true, text: '' };
+    jobb = { id: e.id, typ: typ, plats: typ === 'uppdatera' ? a.paket : typ === 'adb' ? 'felsok' : typ === 'taBort' ? 'appar' + (a.konto || 0) : { ring: 'ring', medd: 'medd', halsa: 'halsa', drar: 'drar', slut: 'slut' }[typ] || 'skarm', steg: start ? 1 : 0, start: start || Date.now(), klar: false, ok: true, text: '' };
     not(''); rita();
     crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privat, utf8(p)).then(function (s) { return C.api('hjalpAgare', { gor: 'skicka', id: e.id, p: p, s: b64(s) }); })
       .then(function () { if (denna !== korning) throw new Error('Avbrutet.'); jobb.steg = 1; rita(); return vanta(e, n, Date.now() + Math.min(min, 6) * 60000, denna, n + min * 60000); })
@@ -331,14 +331,6 @@
     ]);
   }
 
-  function lageText(e) {
-    var l = e.lage, d = [];
-    if (!l) return 'har inte hörts av på länge';
-    d.push('hördes av ' + sedan(l.tid));
-    if (l.batteri > 0) d.push('batteri ' + l.batteri + ' %' + (l.laddar ? ', laddar' : ''));
-    d.push(l.wifi ? 'wifi' : 'inget wifi, bara mobilnät');
-    return d.join(' · ');
-  }
   function brist(e) {
     var l = e.lage;
     if (!l) return '';
@@ -412,7 +404,7 @@
   function godkanda(g) { return D.enheter.filter(function (e) { return e.status === 'godkand' && e.grupp === g; }); }
   function app(e, paket) { return (e.lage && e.lage.appar || {})[paket] || 0; }
   /* Enhetens namn överst i varje kort: ett uppdrag har gått till fel enhet förut. */
-  function enhetsrad(e, text) { return nod('div', 'hj-enhet', [C.el('strong', null, namnet(e)), text ? C.el('span', 'muted small', text) : null]); }
+  function enhetsrad(e) { return nod('div', 'hj-enhet', C.el('strong', null, namnet(e))); }
   function lasRad() {
     return privat ? nod('div', 'adm-knappar hj-las', [C.el('span', 'muted small', 'Olåst till ' + new Date(oppenTill).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })), knapp('Lås', null, function () { las(); not('Låst.'); rita(); })]) : null;
   }
@@ -420,8 +412,10 @@
     // Enheten ombeds fråga oftare först när det går att hjälpa
     if (privat && !e.av && vackt !== e.id) { vackt = e.id; C.api('hjalpAgare', { gor: 'oppna', id: e.id }).catch(function () { vackt = ''; }); }
     hamtaVersioner();
-    var b = brist(e), topp = enhetsrad(e, lageText(e)), lasa = lasRad(), delar = [topp, b ? C.el('p', 'warn small', b) : null];
-    if (lasa) topp.appendChild(lasa);
+    var b = brist(e), info = window.HubMobil.enhetsinfo(C, e, D.enheter, egen);
+    // Syns här vilken avdelning man än har framme, så länge hjälpen pågår (Niklas 2026-12-27)
+    if (privat && !e.av && e.styr === 'hjalp') info.push(nod('div', 'hj-avsluta', avslutaKnapp(e)));
+    var delar = [nod('div', 'hj-info', nod('div', null, info.concat(lasRad() || []))), ritaForlopp(e, 'slut'), b ? C.el('p', 'warn small', b) : null];
     if (e.av) delar.push(del('Avstängd', [nod('div', 'mk-sida', [C.el('span', 'muted small', 'Enheten får inga uppdrag. När du slår på igen kan det dröja en kvart innan den svarar.'),
       knapp('Slå på', 'prim', function () { gor({ gor: 'av', id: e.id, av: false }, 'Påslagen.'); })])]));
     return delar.filter(Boolean);
@@ -446,12 +440,13 @@
   }
   /* Svaret visas i kortet där man tryckte. */
   function svarFran(e, plats) { return svar && !bild && jobb && jobb.id === e.id && jobb.plats === plats ? svarsruta(svar, 'Svar från ' + namnet(e)) : null; }
+  function avslutaKnapp(e) { return knapp('Avsluta hjälpen', e.styr === 'hjalp' ? 'neon' : null, function () { bild = null; skicka(e, 'slut'); }); }
   function ritaSkarm(e) {
     function tangent(namn, k) { return knapp(namn, null, function () { skicka(e, 'knapp', { k: k }); }); }
     var egen = bild && bild.id === e.id;
     return [
       knappgrupp('Skärmen', [knapp(bild ? 'Uppdatera' : 'Visa skärmen', 'prim', function () { skicka(e, 'skarm'); }), tangent('Väck', 224),
-        app(e, JAG) >= 3 ? knapp('Avsluta hjälpen', e.styr === 'hjalp' ? 'neon' : null, function () { bild = null; skicka(e, 'slut'); }) : null]),   // finns från Fjärrhjälp 1.3
+        app(e, JAG) >= 3 ? avslutaKnapp(e) : null]),   // finns från Fjärrhjälp 1.3
       ritaForlopp(e, 'skarm'), svarFran(e, 'skarm'), egen ? ritaBild(e) : null, egen ? ritaText(e) : null,
       knappgrupp('Knappar på enheten', [tangent('Hem', 3), tangent('Tillbaka', 4), tangent('Enter', 66), tangent('Radera tecken', 67)]),
       e.grupp === 'ronny' && app(e, JAG) >= 8 ? knappgrupp('Play Butik', [knapp('Öppna Play Butik', null, function () { skicka(e, 'play', { pa: true }); })]) : null
@@ -867,7 +862,7 @@
     if (!klara.length && !vantar.length) delar.push(C.el('p', 'muted small', 'Ingen enhet här än. Installera Fjärrhjälp på enheten och öppna den, så syns den här.'));
     C.fill('hj-enheter', delar);
     ritaKort('hj-skarm', e, ritaSkarm);
-    ritaKort('hj-ring', e, ritaNara);
+    ritaKort('hj-ring', e, ritaNara, function () { return [nod('section', 'mk-del hj-plats', [C.el('h3', 'adm-grupp', 'Senaste position')].concat(window.HubMobil.position(C, e, D.enheter)))]; });
     ritaKort('hj-felsok', e, ritaFelsok);
     ritaKort('hj-status', e, ritaStatus, ritaKoppling);
     ritaKort('hj-drar', e, function () { return [ritaDrar(e)]; });
@@ -914,6 +909,7 @@
     },
     load: function (core) {
       C = core; synlig = true; launchern = {};
+      window.HubMobil.hamtaListan(function () { if (synlig && !upptagen) rita(); });   // modellernas namn
       C.api('hjalpAgare', { gor: 'las' }).then(function (s) { ta(s); return minns(); }).then(rita).catch(function (e) { not(e.message, true); }).then(kolla);
       C.api('hjalpAgare', { gor: 'rapporter', hamta: true }).then(function (s) { ta(s); if (!upptagen) rita(); }).catch(function () {});
       C.api('hjalpAgare', { gor: 'kopior' }).then(function (s) { ta(s); if (!upptagen) rita(); }).catch(function () {});

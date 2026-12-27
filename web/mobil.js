@@ -281,14 +281,43 @@
     var l = p.plats;
     if (l === undefined) return grupp('Senaste position', [C.el('p', 'muted small', 'Publicera backend först, i kortet Bygge och backend.')], 'hel');
     if (!l) return grupp('Senaste position', [C.el('p', 'muted small', 'Delas inte. Slås på på enheten, under Inställningar, System, Senaste position.')], 'hel');
-    var punkt = l.lat.toFixed(5) + ',' + l.lon.toFixed(5), a = C.el('a', 'knapp', 'Visa på karta');
-    a.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(punkt); a.target = '_blank'; a.rel = 'noopener noreferrer';
-    return grupp('Senaste position', [nod('div', 'mk-sida', [
-      nod('div', 'mk-plats', [
-        C.el('div', 'mk-varde', l.adress || punkt.replace(',', ', ')),
-        C.el('div', 'muted small', sedan(l.t) + ', ' + tid(l.t) + (l.n ? ' · inom ' + (l.n < 1000 ? l.n + ' m' : (l.n / 1000).toFixed(1).replace('.', ',') + ' km') : ''))
-      ]), a
-    ])], 'hel');
+    var a = C.el('a', 'knapp', 'Visa på karta');
+    return grupp('Senaste position', [nod('div', 'mk-sida', [platsText(l), kartlank(a, l)])], 'hel');
+  }
+  function punkt(l) { return l.lat.toFixed(5) + ', ' + l.lon.toFixed(5); }
+  function platsText(l) {
+    return nod('div', 'mk-plats', [
+      C.el('div', 'mk-varde', l.adress || punkt(l)),
+      C.el('div', 'muted small', sedan(l.t) + ', ' + tid(l.t) + (l.n ? ' · inom ' + (l.n < 1000 ? l.n + ' m' : (l.n / 1000).toFixed(1).replace('.', ',') + ' km') : ''))
+    ]);
+  }
+  function kartlank(a, l) {
+    a.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(punkt(l).replace(' ', '')); a.target = '_blank'; a.rel = 'noopener noreferrer';
+    return a;
+  }
+  /* Liten karta i Fjärrhjälp (Niklas 2026-12-27). Rutorna kommer från CARTO, samma tjänst som launcherns kontaktkort. CARTO får veta vilka
+     kartrutor som visas (cirka 600 meter breda), aldrig själva punkten: den ritas här. Trycket öppnar Google Maps. */
+  var KARTA_B = 720, KARTA_H = 200, karta = { nyckel: '', el: null };
+  function ritaKarta(l) {
+    var ljus = getComputedStyle(document.documentElement).colorScheme === 'light', nyckel = [l.lat, l.lon, l.n, ljus].join();
+    if (karta.nyckel === nyckel) return kartlank(karta.el, l);   // samma bilder vid varje omritning, annars blinkar kartan
+    var meter = 156543 * Math.cos(l.lat * Math.PI / 180), z = 15;
+    while (z > 9 && (l.n || 0) / (meter / Math.pow(2, z)) > KARTA_H * .45) z--;   // hela osäkerheten ska synas
+    var antal = Math.pow(2, z), lat = l.lat * Math.PI / 180;
+    var x = (l.lon + 180) / 360 * antal * 256, y = (1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2 * antal * 256;
+    var mitt = C.el('span', 'mk-kartmitt'), radie = (l.n || 0) / (meter / antal);
+    for (var ty = Math.floor((y - KARTA_H / 2) / 256); ty * 256 < y + KARTA_H / 2; ty++) for (var tx = Math.floor((x - KARTA_B / 2) / 256); tx * 256 < x + KARTA_B / 2; tx++) {
+      var i = C.el('img'); i.alt = ''; i.draggable = false;
+      i.style.left = Math.round(tx * 256 - x) + 'px'; i.style.top = Math.round(ty * 256 - y) + 'px';
+      i.addEventListener('error', function () { this.remove(); });
+      i.src = 'https://basemaps.cartocdn.com/' + (ljus ? 'rastertiles/voyager' : 'dark_all') + '/' + z + '/' + (tx + antal) % antal + '/' + ty + (devicePixelRatio > 1 ? '@2x' : '') + '.png';
+      mitt.appendChild(i);
+    }
+    if (radie > 8) { var ring = C.el('span', 'mk-kartring'); ring.style.width = ring.style.height = Math.round(radie * 2) + 'px'; mitt.appendChild(ring); }
+    mitt.appendChild(C.el('span', 'mk-kartpunkt'));
+    karta = { nyckel: nyckel, el: nod('a', 'mk-karta', mitt) };
+    karta.el.setAttribute('aria-label', 'Öppna positionen i Google Maps');
+    return kartlank(karta.el, l);
   }
   /* Trådlös felsökning, så att enheten kan uppdateras från datorn utan kabel. Launchern stänger av den efter den valda tiden. */
   function felsokGrupp(p) {
@@ -993,26 +1022,27 @@
     fetch('app/version.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) { APPVER = v; klart(); }).catch(function () {});
   }
   function plocka(o, falt) { var ut = {}; falt.forEach(function (f) { if (o[f] !== undefined) ut[f] = o[f]; }); return ut; }
+  /* En enhets läge ur launcherns lista (p) och Fjärrhjälp (e). Samma uppgifter i Uppkopplade enheter och i Fjärrhjälps Vald enhet. */
+  function radAv(namnet, p, e, r, oppna) {
+    var l = e && e.lage, h = e && (l ? l.tid : e.sedd) || 0, t = p && p.seen ? new Date(p.seen).getTime() || 0 : 0;
+    var senast = Math.max(h, t), alder = Date.now() - senast, ur = l && h >= t && l.batteri >= 0;
+    // Fjärrhjälp säger själv när den frågar igen (upp till en kvart i vila), launchern har ingen sådan tid
+    var uppe = alder < Math.max(15 * 60000, l ? (l.nasta || 180) * 1000 + 180000 : 0);
+    var brist = e && !e.av && window.HubHjalp.brist(e);
+    // Som i Mobilkontroll: Fjärrhjälp vet vilket bygge som är inlagt även när launchern inte har hört av sig
+    var bygge = Math.max(p && p.versionCode || 0, l && Number((l.appar || {})['se.grutek.launcher']) || 0);
+    return {
+      id: p ? p.id : e.id, p: p, e: e, bygge: bygge, kanal: p ? (p.channel === 'stabil' ? 'stabil' : 'beta') : e.grupp === 'ronny' ? e.kanal : '', hub: !p && l && (l.appar || {})['se.ronnyhub.launcher'] || 0, nasta: p && K.d ? nasta(Object.assign({}, p, { versionCode: bygge }), K.d) : {},
+      android: String(p && p.android || l && l.android || '–').replace(/\s*\(.*/, ''), kopia: p ? (K.kopior || {})[p.id] : null,
+      namn: namnet, bildAv: p || { model: e.modell, name: namnet }, uppe: uppe, tyst: alder > 864e5, senast: senast,
+      batteri: ur ? l.batteri : p ? p.battery : null, laddar: ur ? l.laddar : !!(p && p.charging), ring: r,
+      obs: p && p.franko ? 'Kopplas från' : brist ? 'Fjärrhjälp behöver ses över' : '', oppna: oppna
+    };
+  }
   /* En rad per apparat: Fjärrhjälp hör av sig oftast, launchern vet namnet. Ett extra konto på samma platta är ingen egen apparat. */
-  function kortRader() {
-    var tel = K.tel || [], hj = K.hj || [], tagna = {};
+  function kortRader(hj) {
+    var tel = K.tel || [], tagna = {};
     function lika(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); }
-    function radAv(namnet, p, e, r, oppna) {
-      var l = e && e.lage, h = e && (l ? l.tid : e.sedd) || 0, t = p && p.seen ? new Date(p.seen).getTime() || 0 : 0;
-      var senast = Math.max(h, t), alder = Date.now() - senast, ur = l && h >= t && l.batteri >= 0;
-      // Fjärrhjälp säger själv när den frågar igen (upp till en kvart i vila), launchern har ingen sådan tid
-      var uppe = alder < Math.max(15 * 60000, l ? (l.nasta || 180) * 1000 + 180000 : 0);
-      var brist = e && !e.av && window.HubHjalp.brist(e);
-      // Som i Mobilkontroll: Fjärrhjälp vet vilket bygge som är inlagt även när launchern inte har hört av sig
-      var bygge = Math.max(p && p.versionCode || 0, p && l && Number((l.appar || {})['se.grutek.launcher']) || 0);
-      return {
-        id: p ? p.id : e.id, p: p, e: e, bygge: bygge, kanal: p ? (p.channel === 'stabil' ? 'stabil' : 'beta') : e.grupp === 'ronny' ? e.kanal : '', hub: !p && l && (l.appar || {})['se.ronnyhub.launcher'] || 0, nasta: p && K.d ? nasta(Object.assign({}, p, { versionCode: bygge }), K.d) : {},
-        android: String(p && p.android || l && l.android || '–').replace(/\s*\(.*/, ''), kopia: p ? (K.kopior || {})[p.id] : null,
-        namn: namnet, bildAv: p || { model: e.modell, name: namnet }, uppe: uppe, tyst: alder > 864e5, senast: senast,
-        batteri: ur ? l.batteri : p ? p.battery : null, laddar: ur ? l.laddar : !!(p && p.charging), ring: r,
-        obs: p && p.franko ? 'Kopplas från' : brist ? 'Fjärrhjälp behöver ses över' : '', oppna: oppna
-      };
-    }
     var rader = tel.filter(function (p) {
       return !p.sekundar || !tel.some(function (q) { return !q.sekundar && lika(q.model, p.model); });
     }).map(function (p) {
@@ -1053,10 +1083,33 @@
       return nod('div', null, [b, rutor[i]]);
     }));
   }
+  function enhetsdelar(r) {
+    var m = modell(r.bildAv);
+    return [
+      nod('span', 'mk-ov-topp', [
+        bild(r.bildAv),
+        nod('span', 'mk-ov-vem', [
+          nod('span', 'mk-namn', [C.el('strong', null, r.namn), r.kanal ? C.el('span', 'mk-beta' + (r.kanal === 'stabil' ? ' mk-stabil' : ''), r.kanal === 'stabil' ? 'Stabil' : 'Beta') : null]),
+          m !== r.namn ? C.el('span', 'muted small', m) : null,
+          nod('span', 'small ' + (r.uppe ? 'good' : r.tyst ? 'warn' : 'muted'), [C.el('i', 'mk-ov-prick'), kortStatus(r)]),
+          r.mer ? C.el('span', 'muted small', r.mer) : null,
+          r.ring ? C.el('span', 'small mk-ringtext ' + r.ring[0], r.ring[1]) : null,
+          r.obs ? C.el('span', 'small warn', r.obs) : null
+        ]),
+        r.batteri == null ? null : nod('span', 'mk-ov-batt mk-varde', [batteri({ battery: r.batteri }), r.laddar ? C.el('span', 'good small', 'laddar') : null])
+      ]),
+      nod('span', 'mk-ov-data', [
+        r.hub ? fakta('Ronnys Hub', '1.0.' + r.hub) : fakta('Bygge', r.bygge ? 'b' + r.bygge : '–', r.nasta.mal ? C.el('span', 'warn small', 'b' + r.nasta.mal + ' väntar') : r.nasta.bra ? C.el('span', 'good small', 'senaste') : null),
+        hjalpVersion(r.e),
+        fakta('Android', r.android),
+        fakta('Kopia', r.p ? r.kopia ? sedan(r.kopia) : 'ingen' : '–')
+      ])
+    ];
+  }
   function ritaKort() {
     var h = document.querySelector('[data-view="now"] .kort[data-id="enheter"] .ovs');
     if (!h || !C) return;
-    var kort = h.closest('.kort'), rader = kortAgare ? kortRader() : [];
+    var kort = h.closest('.kort'), rader = kortAgare ? kortRader(K.hj || []) : [];
     var text = !kortAgare ? 'Bara ägaren ser enheterna.' : !K.telTid && !kortFel ? 'Hämtar enheterna …' : rader.length ? '' : kortFel || 'Ingen enhet är kopplad än.';   // utan launcherns lista saknas namnen
     var liten = kort.dataset.storlek === 'liten', vald = window.HubVisning.vald(h);
     var marke = JSON.stringify([text, kortFel, liten, vald, rader.map(function (r) { return [r.namn, modell(r.bildAv), kortStatus(r), r.tyst, r.batteri, r.laddar, r.ring, r.obs, r.bygge, r.nasta, r.android, r.kanal, r.hub, r.kopia && sedan(r.kopia), hjalpVersion(r.e).textContent]; })]);
@@ -1074,26 +1127,7 @@
     if (/^(nyckeltal|växlande)$/.test(vald) && window.HubVisning.rita(h, m, vald)) return;
     if (window.HubDiagram) window.HubDiagram.stoppaVaxla(h);
     var rutor = rader.map(function (r) {
-      var m = modell(r.bildAv);
-      var b = nod('button', 'mk-ov-ruta' + (r.ring ? ' ring-' + r.ring[0] : ''), [
-        nod('span', 'mk-ov-topp', [
-          bild(r.bildAv),
-          nod('span', 'mk-ov-vem', [
-            nod('span', 'mk-namn', [C.el('strong', null, r.namn), r.kanal ? C.el('span', 'mk-beta' + (r.kanal === 'stabil' ? ' mk-stabil' : ''), r.kanal === 'stabil' ? 'Stabil' : 'Beta') : null]),
-            m !== r.namn ? C.el('span', 'muted small', m) : null,
-            nod('span', 'small ' + (r.uppe ? 'good' : r.tyst ? 'warn' : 'muted'), [C.el('i', 'mk-ov-prick'), kortStatus(r)]),
-            r.ring ? C.el('span', 'small mk-ringtext ' + r.ring[0], r.ring[1]) : null,
-            r.obs ? C.el('span', 'small warn', r.obs) : null
-          ]),
-          r.batteri == null ? null : nod('span', 'mk-ov-batt mk-varde', [batteri({ battery: r.batteri }), r.laddar ? C.el('span', 'good small', 'laddar') : null])
-        ]),
-        nod('span', 'mk-ov-data', [
-          r.hub ? fakta('Ronnys Hub', '1.0.' + r.hub) : fakta('Bygge', r.bygge ? 'b' + r.bygge : '–', r.nasta.mal ? C.el('span', 'warn small', 'b' + r.nasta.mal + ' väntar') : r.nasta.bra ? C.el('span', 'good small', 'senaste') : null),
-          hjalpVersion(r.e),
-          fakta('Android', r.android),
-          fakta('Kopia', r.p ? r.kopia ? sedan(r.kopia) : 'ingen' : '–')
-        ])
-      ]);
+      var b = nod('button', 'mk-ov-ruta' + (r.ring ? ' ring-' + r.ring[0] : ''), enhetsdelar(r));
       b.type = 'button'; b.title = 'Öppna ' + r.namn;
       b.addEventListener('click', r.oppna);
       return b;
@@ -1102,6 +1136,17 @@
     h.replaceChildren(sort ? enhetsStapel(sort, rader, rutor) : vald === 'namnrader' ? enhetsRader(rader, rutor) : nod('div', 'mk-ov' + (vald === 'lista' ? ' lista' : ' bredvid'), rutor),
       C.el('div', 'muted small', uppe + ' ' + under + (kortFel ? '. ' + kortFel : '')));
   }
+  function taLauncher(s) {
+    K.telTid = Date.now();
+    if (s.modeller) K.namn = s.modeller;
+    K.tel = (s.mobil && s.mobil.phones || []).map(function (p) { return plocka(p, ['id', 'name', 'model', 'seen', 'battery', 'charging', 'sekundar', 'felsok', 'franko', 'versionCode', 'android', 'channel', 'update']); });
+    var d = s.mobil || {}, kopior = {};
+    K.d = { stable: d.stable, policy: d.policy || {}, versions: (d.versions || []).slice(0, 12).map(function (v) { return plocka(v, ['versionCode', 'versionName']); }) };
+    (d.backups || []).forEach(function (b) { if (!kopior[b.deviceId]) kopior[b.deviceId] = b.created; });   // nyaste först
+    K.kopior = kopior;
+    Object.assign(NAMN, K.namn);
+  }
+  function sparaKort() { try { localStorage.setItem(KORT_NYCKEL, JSON.stringify(K)); } catch (e) { /* fullt */ } }
   function hamtaKort() {
     var nu = Date.now(), tel = !K.d || nu - (K.telTid || 0) > 10 * 60000, hj = nu - (K.hjTid || 0) > 2 * 60000;
     if (kortHamtar || !tel && !hj || nu - kortForsok < 60000) return;
@@ -1116,20 +1161,13 @@
         K.hj = (s.enheter || []).map(function (e) { return plocka(e, ['id', 'namn', 'grupp', 'modell', 'status', 'av', 'kanal', 'sedd', 'lage', 'styr']); });
       })).catch(miss),
       tel && C.api('mobil', { gor: 'las' }).then(klart(function (s) {
-        K.telTid = Date.now();
-        if (s.modeller) K.namn = s.modeller;
-        K.tel = (s.mobil && s.mobil.phones || []).map(function (p) { return plocka(p, ['id', 'name', 'model', 'seen', 'battery', 'charging', 'sekundar', 'felsok', 'franko', 'versionCode', 'android', 'channel', 'update']); });
-        var d = s.mobil || {}, kopior = {};
-        K.d = { stable: d.stable, policy: d.policy || {}, versions: (d.versions || []).slice(0, 12).map(function (v) { return plocka(v, ['versionCode', 'versionName']); }) };
-        (d.backups || []).forEach(function (b) { if (!kopior[b.deviceId]) kopior[b.deviceId] = b.created; });   // nyaste först
-        K.kopior = kopior;
-        Object.assign(NAMN, K.namn);
+        taLauncher(s);
       })).catch(miss)
     ]).then(function () {
       kortHamtar = false;
       if (K !== lopp) return;
       kortFel = fel;
-      try { localStorage.setItem(KORT_NYCKEL, JSON.stringify(K)); } catch (e) { /* fullt */ }
+      sparaKort();
       ritaKort();
       if (kortVy === 'now' && window.HubKort) window.HubKort.layout('now');   // höjden följer antalet rader
     });
@@ -1147,7 +1185,7 @@
       ritaKort();
     },
     /* Vid utloggning: inget om enheterna får ligga kvar till nästa inloggning. */
-    glom: function () { window.HubByt.glom(); K = {}; localStorage.removeItem(KORT_NYCKEL); kortAgare = false; kortForsok = 0; kortFel = ''; onskad = ''; ritaKort(); },
+    glom: function () { window.HubByt.glom(); K = {}; D = null; karta = { nyckel: '', el: null }; localStorage.removeItem(KORT_NYCKEL); kortAgare = false; kortForsok = 0; kortFel = ''; onskad = ''; ritaKort(); },
     load: function (core) {
       C = core; synlig = true; fel(''); not('Hämtar…');
       var visaKortet = efterPublicering();
@@ -1195,13 +1233,40 @@
     },
     /* Till Fjärrhjälp: vilket bygge enheten ska ha enligt sin kanal och spärr. Ägarens konto bestämmer, appen är gemensam för alla konton. */
     uppdatering: function (core, e) {
+      var lopp = K;
       return core.api('mobil', { gor: 'las' }).then(function (s) {
         ta(s);
+        if (s.mobil && K === lopp) { taLauncher(s); sparaKort(); }   // efter en utloggning kastas svaret
         if (e.grupp === 'ovriga') return D && D.stable ? { mal: D.stable, stabil: D.stable } : { text: 'Inget bygge är stabilt än', stabil: 0 };   // aldrig betor
         var m = e.modell.trim().toLowerCase(), lika = D ? D.phones.filter(function (p) { return !p.sekundar && String(p.model || '').trim().toLowerCase() === m; }) : [];
         return lika.length === 1 ? Object.assign(nasta(lika[0]), { stabil: D.stable || 0 }) : lika.length ? { text: 'Flera enheter av samma modell, uppdatera på enheten' } : {};
       });
     },
+    /* Till Vald enhet i Fjärrhjälp: samma uppgifter som Uppkopplade enheter visar (Niklas 2026-12-27), men med Fjärrhjälps egna färska lista
+       och senaste version. Launcherns del kommer med svaret i uppdatering ovan, så inget extra hämtas. */
+    enhetsinfo: function (core, e, lista, version) {
+      C = core; HJVER = version || HJVER;
+      NAMN = Object.assign({}, K.namn, NAMN);
+      var namnet = e.namn || modell({ model: e.modell }), r = kortRader(lista).filter(function (x) { return x.e && x.e.id === e.id; })[0] || radAv(namnet, null, e, window.HubHjalp.ring(e));
+      r.namn = namnet;
+      r.obs = r.p && r.p.franko ? 'Kopplas från' : '';   // vad som är fel står i klartext under
+      r.mer = [r.uppe ? 'hördes av ' + sedan(r.senast) : '', e.lage ? e.lage.wifi ? 'wifi' : 'inget wifi, bara mobilnät' : ''].filter(Boolean).join(' · ');
+      return enhetsdelar(r);
+    },
+    /* Senaste position till Ring och meddela. Läses ur svaret i minnet och sparas aldrig lokalt. */
+    position: function (core, e, lista) {
+      C = core;
+      function text(t) { return C.el('p', 'muted small', t); }
+      if (e.grupp === 'ronny') return [text('Plattan skickar ingen position. Den kommer från GK Launcher, som inte finns på den.')];
+      if (!D) return [text('Hämtar positionen …')];
+      var egna = D.phones.filter(function (p) { var h = hjalpEnhet(p, lista); return h && h.id === e.id; });   // även ett extra konto på samma platta
+      if (!egna.length) return [text('Enheten finns inte bland launcherns enheter, så positionen är okänd.')];
+      var l = egna.map(function (p) { return p.plats; }).filter(Boolean).sort(function (a, b) { return new Date(b.t) - new Date(a.t); })[0];
+      if (!l) return [text('Delas inte. Slås på på enheten, under Inställningar, System, Senaste position.')];
+      var kalla = C.el('span', 'mk-kartkalla muted', '© OpenStreetMap, CARTO');
+      return [nod('div', 'mk-kartram', [ritaKarta(l), kalla]), platsText(l)];
+    },
+    hamtaListan: hamtaListan,
     stang: function () { synlig = false; $('mk-not-topp').hidden = true; clearTimeout(timer); if (ruta && ruta.dlg.open) ruta.dlg.close(); window.HubByt.stang(); }
   };
 })();
