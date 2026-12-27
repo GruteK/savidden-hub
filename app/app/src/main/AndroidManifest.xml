@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ikon"
+        android:label="Savidden"
+        android:theme="@style/Hubben"
+        android:usesCleartextTraffic="${klartext}">
+        <!-- fontScale saknas med avsikt: ändras textstorleken i Android ritas allt om i den nya storleken -->
+        <activity
+            android:name=".Skarm"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter android:label="Spara recept i Savidden">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/genvagar" />
+        </activity>
+        <activity android:name=".Installningar" android:exported="false" android:label="Appens inställningar" android:theme="@style/Installningar" />
+        <service android:name=".Koll" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
+            android:name=".Ruta"
+            android:exported="true"
+            android:icon="@drawable/blixt"
+            android:label="Elpriset nu"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <receiver android:name=".Uppdatera$Svar" android:exported="false" />
+    </application>
+</manifest>

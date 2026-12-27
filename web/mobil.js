@@ -222,6 +222,20 @@
       return nod('span', pa ? 'pa' : null, [d[1], pa ? null : C.el('span', 'mk-dold', ' synkas inte')]);
     }));
   }
+  /* Androidappen Savidden (app/): läggs in och uppdateras av Fjärrhjälp när skärmen är släckt. Förval: ja på Beta, nej på Stabil. */
+  var HJALP_MED_APPEN = 20;
+  function appRad(p) {
+    if (p.appen === undefined || p.franko || p.sekundar) return null;
+    var e = hjalpEnhet(p), lage = e && e !== 'flera' && e.status === 'godkand' && e.lage && e.lage.appar || {}, har = Number(lage['se.grutek.savidden']) || 0;
+    var text = har ? 'Version 1.' + har + ' är installerad.' + (p.appen ? '' : ' Den ligger kvar men uppdateras inte härifrån.')
+      : !p.appen ? 'Läggs inte in på enheten.'
+      : !lage['se.grutek.hjalp'] ? 'Kräver Fjärrhjälp på enheten.'
+      : lage['se.grutek.hjalp'] < HJALP_MED_APPEN ? 'Väntar på Fjärrhjälp 1.' + HJALP_MED_APPEN + '.' : 'Läggs in när skärmen är släckt och enheten har wifi.';
+    var c = C.el('input'); c.type = 'checkbox'; c.checked = p.appen; c.disabled = upptagen;
+    c.setAttribute('aria-label', 'Savidden-appen på ' + p.name);
+    c.addEventListener('change', function () { gor({ gor: 'appen', device: p.id, pa: c.checked }, c.checked ? 'Sparat. Appen läggs in när skärmen är släckt.' : 'Sparat. Appen skickas inte till enheten.'); });
+    return nod('div', 'mk-delar', [nod('label', null, [c, nod('span', null, ['Savidden-appen', C.el('span', 'muted small', ' ' + text)])])]);
+  }
   function synkGrupp(p) {
     if (p.delar === undefined) return grupp('Synkas från hubben', [C.el('p', 'muted small', 'Allt. Publicera backend först, i kortet Bygge och backend. Sedan går det att välja.')], 'hel');
     if (p.franko) return grupp('Synkas från hubben', [C.el('p', 'muted small', 'Inget. Enheten kopplas från, och det hämtade raderas när den synkar nästa gång.')], 'hel');
@@ -231,7 +245,7 @@
         C.el('span', 'mk-varde', !antal ? 'Inget, bara uppdateringar av launchern' : antal === DELAR.length ? 'Allt' : antal + ' av ' + DELAR.length + ' delar'),
         gammal ? C.el('span', 'muted small', 'Kräver bygge ' + HUBB_APP + ' eller nyare för att ändra') : knapp('Ändra', null, function () { utkast[p.id] = nu.slice(); ritaEnheter(); })
       ]),
-      marken(p)
+      marken(p), appRad(p)
     ], 'hel');
     function satt(v) { utkast[p.id] = v; ritaEnheter(); }
     return grupp('Välj vad som synkas till ' + p.name, [

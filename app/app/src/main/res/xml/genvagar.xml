@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="el" android:icon="@drawable/g_el" android:shortcutShortLabel="@string/g_el">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="se.grutek.savidden" android:targetClass="se.grutek.savidden.Skarm"><extra android:name="flik" android:value="el" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="smart" android:icon="@drawable/g_lampa" android:shortcutShortLabel="@string/g_smart">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="se.grutek.savidden" android:targetClass="se.grutek.savidden.Skarm"><extra android:name="flik" android:value="smart" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="ekonomi" android:icon="@drawable/g_ekonomi" android:shortcutShortLabel="@string/g_ekonomi">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="se.grutek.savidden" android:targetClass="se.grutek.savidden.Skarm"><extra android:name="flik" android:value="ekonomi" /></intent>
+    </shortcut>
+</shortcuts>

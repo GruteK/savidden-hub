@@ -164,6 +164,7 @@
   }
   /** lv: numret på den utskickade layouten enligt servern (saknas i en äldre backend). */
   function kolla(lv) {
+    if (window.HubAppen) return;   // appen har egna kort, som inte ska bytas mot datorns (Niklas 2026-12-27)
     if (lv == null || haller || lv === (json(LAGE).lv || 0)) return;
     haller = true;
     api('layout', { gor: 'las' }).then(function (d) {

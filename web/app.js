@@ -77,6 +77,7 @@
   }
 
   function deviceName() {
+    if (window.HubAppen) return window.HubAppen.enhet();
     var ua = navigator.userAgent;
     var kind = /iPad|Tablet/i.test(ua) ? 'Surfplatta' : /Mobi|Android|iPhone/i.test(ua) ? 'Mobil' : 'Dator';
     return kind + ' (' + (/Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : 'okänt') + ')';
@@ -743,6 +744,7 @@
       }
       if (window.HubEkoflik) window.HubEkoflik.render(core, state.view);
       if (state.view === 'now' && window.HubOversikt) window.HubOversikt.render(core);
+      if (window.HubAppen) window.HubAppen.render(core, state.view, agareNu);
       if (window.HubMobil) window.HubMobil.kort(core, state.view, agareNu);
       if (window.HubSmart) window.HubSmart.render(core, state.view, agareNu);
       if (window.HubLuft) window.HubLuft.render(core);
@@ -878,6 +880,7 @@
   /* Ägarflikarna visas direkt vid start från förra svaret (hub:agare), så Smarta hem inte dyker upp sist.
      Det är bara utseende: servern kontrollerar ägaren vid varje anrop. */
   function visaAgareFlikar(agare) {
+    if (window.HubAppen) window.HubAppen.agare(agare);
     $('tab-launcher').hidden = !agare;
     $('tab-installningar').hidden = !agare;
     // Underflikar bara för ägaren (Automation på Smarta hem)
@@ -1076,7 +1079,7 @@
   setInterval(tick, 15000);
 
   /* ---------- Start ---------- */
-  if ('serviceWorker' in navigator) {
+  if ('serviceWorker' in navigator && !window.HubAppen) {   // Androidappen har filerna själv (Skal.java)
     // När en ny version tar över laddas sidan om en gång, så att gammal och ny kod aldrig blandas
     var hadeKontroll = !!navigator.serviceWorker.controller, omladdad = false;
     navigator.serviceWorker.addEventListener('controllerchange', function () {
