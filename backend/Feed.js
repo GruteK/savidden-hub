@@ -70,7 +70,7 @@ function feedNycklar_(opts) {
   if (opts.tibber) delar.push('hourly/' + dag(1));
   if (opts.vrm) { delar.push('daily/' + dag(7).slice(0, 7)); ut.push('feed:diag'); }
   if (opts.history) for (var d = 14; d >= 0; d--) delar.push('hourly/' + dag(d));
-  if (opts.prognos) ut.push(feedFjolNyckel_(idag));
+  if (opts.prognos) { ut.push(feedFjolNyckel_(idag), EL_RAKNINGAR_NYCKEL_); delar.push('daily/' + elManadFore_(idag.slice(0, 7))); }
   if (opts.ronny) ut.push('feed:ronny');
   if (opts.budget) ut.push('feed:budget3');
   if (opts.nedis) ut.push('nedis:devices', 'nedis:feedhist:' + idag);
@@ -132,7 +132,8 @@ function feedBuildV1_(opts, delar) {
   if (opts.tibber) out.tibber = feedTibberBlock_(todayStr);
   if (opts.history) out.history = feedHistoryBlock_();
   if (opts.cards) out.cards = feedCards_(out);
-  if (opts.prognos) out.prognos = feedPrognos_(todayStr, month);
+  // Räkningen bygger på betalningar i ekonomin: bara till enheter som får ekonomin, och FEED_EKONOMI=0 stänger av.
+  if (opts.prognos) out.prognos = feedPrognos_(todayStr, month, (!delar || delar.indexOf('ekonomi') >= 0) && (prop_('FEED_EKONOMI') || '1') === '1');
   // Ronnys användning av plattan (Ronny.js), läses ur Ronnyhubs arkiv utan att något skrivs dit.
   if (opts.ronny) {
     try { out.ronny = feedRonny_(); } catch (e) { out.ronny = null; out.errors = Object.assign(out.errors || {}, { ronny: { code: 'unavailable', message: 'Ronnyhubs data svarar inte' } }); }
@@ -476,8 +477,9 @@ function feedCards_(out) {
 }
 
 /* Månadsprognos för gårdens el (bara Tibber): hittills, prognos för hela månaden och samma månad i fjol.
-   Prognosen = hela dagar hittills + snittet för de senaste (upp till 7) hela dagarna × återstående dagar. */
-function feedPrognos_(todayStr, month) {
+   Prognosen = hela dagar hittills + snittet för de senaste (upp till 7) hela dagarna × återstående dagar. Första veckan i
+   månaden räknas dagar ur förra månaden med i snittet. medRakning = även hela elräkningen med nätavgift (Elrakning.js). */
+function feedPrognos_(todayStr, month, medRakning) {
   var y = +todayStr.slice(0, 4), m = +todayStr.slice(5, 7), dagar = new Date(y, m, 0).getDate(), idag = +todayStr.slice(8, 10);
   var rows = (month.rows || []).filter(function (r) { return r.date && r.date.slice(0, 7) === todayStr.slice(0, 7) && r.kwh !== undefined && r.kwh !== null; })
     .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
@@ -485,6 +487,11 @@ function feedPrognos_(todayStr, month) {
   var sum = function (list, f) { return list.reduce(function (a, r) { return a + (Number(f(r)) || 0); }, 0); };
   var hittillsKr = sum(rows, function (r) { return r.cost; }), hittillsKwh = sum(rows, function (r) { return r.kwh; });
   var senaste = hela.slice(-7);
+  if (senaste.length < 7) {
+    var fore = (readPart_('daily/' + elManadFore_(todayStr.slice(0, 7))) || { rows: [] }).rows.filter(function (r) { return r.kwh != null && r.cost != null; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    if (fore.length) senaste = fore.slice(senaste.length - 7).concat(senaste);
+  }
   var snittKr = senaste.length ? sum(senaste, function (r) { return r.cost; }) / senaste.length : null;
   var snittKwh = senaste.length ? sum(senaste, function (r) { return r.kwh; }) / senaste.length : null;
   var rest = dagar - hela.length;
@@ -504,7 +511,7 @@ function feedPrognos_(todayStr, month) {
       dagKr: fRows.map(function (r) { return roundTo_(r.cost, 1); })
     };
   }
-  return {
+  var ut = {
     manad: todayStr.slice(0, 7), dagar: dagar, dagarGatt: idag, helaDagar: hela.length,
     hittillsKr: roundTo_(hittillsKr, 0), hittillsKwh: roundTo_(hittillsKwh, 0),
     prognosKr: prognosKr === null ? null : roundTo_(prognosKr, 0), prognosKwh: prognosKwh === null ? null : roundTo_(prognosKwh, 0),
@@ -512,6 +519,10 @@ function feedPrognos_(todayStr, month) {
     dagKr: rows.map(function (r) { return roundTo_(r.cost, 1); }),
     ifjol: ifjol
   };
+  if (medRakning) {
+    try { ut.rakning = elRakning_(ut, elRakningar_(), function (ym) { return ym === fKey.slice(6) ? fjol : readPart_('daily/' + ym); }); } catch (e) { ut.rakning = null; }
+  }
+  return ut;
 }
 
 /* Budgetblocket räknas om högst en gång i kvarten (ekonomin ändras bara vid import). */

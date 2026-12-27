@@ -157,6 +157,16 @@ Månadsprognos för gårdens el (bara Tibber, aldrig Victron). `null`-fält när
 
 Prognosen = hela dagar hittills + snittet för de senaste (upp till 7) hela dagarna × återstående dagar. `ifjol` är samma månad året innan (från arkivet), `null` om färre än 20 dagar finns sparade. `hittillsKr` i `ifjol` räknas till och med samma datum, för en rättvis jämförelse.
 
+`rakning` (2026-12-27, `backend/Elrakning.js`) är hela elräkningen: elen från Tibber plus elnätet. Skickas bara till enheter som får delen `ekonomi`, och inte alls med FEED_EKONOMI=0. `natKr` är `null` när ingen betald nätavgift finns i ekonomin, då är `kr` bara elen.
+
+```json
+"rakning": { "kr": 5000, "elKr": 3000, "natKr": 2000, "hittillsKr": 2500,
+  "forra": { "manad": "2026-11", "kr": 5200, "betald": true },
+  "ifjol": { "manad": "2025-12", "kr": 4800, "betald": true } }
+```
+
+`betald` = summan av de betalda räkningarna, annars räknad ur dagsdatan. `forra` och `ifjol` är `null` när underlag saknas.
+
 ## include "ronny" (2026-12-17)
 
 Ronnys användning av plattan, ur fliken Analys i Ronnyhubs ark (bara läsning, Ronnyhub ändras aldrig). Cachas 5 min.

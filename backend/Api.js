@@ -122,11 +122,12 @@ function clampInt_(v, min, max, dflt) {
 
 /** Översiktens insiktskort: Ronnys dag (Ronny.js, bara ägaren) och månadens budget (Ekonomi.js). Delarna felar var för sig. */
 function apiOversikt_(session) {
-  var out = { t: Date.now(), ronny: null, familj: null, budget: null, fel: {} };
+  var out = { t: Date.now(), ronny: null, familj: null, budget: null, el: null, fel: {} };
   if (session.user === hubOwner_()) {
     try { out.ronny = feedRonny_(); } catch (e) { out.fel.ronny = 'Ronnys hub svarar inte'; }
     try { out.familj = ronnyFamilj_(); } catch (e) { out.fel.familj = 'Ronnys hub svarar inte'; }
   }
   try { out.budget = feedBudget_(); } catch (e) { out.fel.budget = 'Ekonomin svarar inte'; }
+  try { out.el = elRakningOversikt_(); } catch (e) { out.fel.el = 'Elräkningen gick inte att räkna ut'; }
   return out;
 }

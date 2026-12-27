@@ -1,7 +1,7 @@
 /* Översikten som översikt av allt (Niklas 2026-12-17): insiktskort för Ronnys dag, vad familjen gjort för Ronny
  * och månadens budget, bredvid el och sol. Datan kommer från backend-åtgärden "oversikt" (bara läsning; Ronnyhub
  * ändras aldrig). Svaret sparas lokalt så att korten syns direkt, och hämtas om högst var femte minut.
- * Korten: article.kort med data-id ronny, familj och budget i sektionen now (index.html). */
+ * Korten: article.kort med data-id ronny, familj, budget och elrakning i sektionen now (index.html). */
 (function () {
   'use strict';
   var NYCKEL = 'hub:oversikt', MAX_ALDER = 5 * 60000;
@@ -256,11 +256,45 @@
     if (b.senastData) h.appendChild(el('div', 'ins-detalj', 'Kontoutdrag till och med ' + new Date(b.senastData + 'T12:00').toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })));
   }
 
+  /* ---------- Elräkningen (Niklas 2026-12-27) ---------- */
+  function manadNamn(ym, medAr) { return new Date(ym + '-15T12:00').toLocaleDateString('sv-SE', medAr ? { month: 'long', year: 'numeric' } : { month: 'long' }); }
+  /** Tibber och elnätet tillsammans, räknat i backend/Elrakning.js. Solcellsinstallationen ingår inte. */
+  function ritaElrakning(h) {
+    var e = data && data.el, r = e && e.rakning;
+    if (!data || (!e && !(data.fel && data.fel.el))) return tomt(h, 'Hämtar elräkningen …');
+    if (!r) return tomt(h, e ? 'Prognosen kommer när det finns en hel dag med förbrukning.' : data.fel.el + '.');
+    var kr0 = function (x) { return C.nf(0).format(x) + ' kr'; };
+    var varde = kr0(r.kr), under = 'ungefär för hela ' + manadNamn(e.manad), rader = [];
+    function mot(x, namn) {
+      if (!x) return;
+      var d = r.kr - x.kr, mer = d > 0;
+      radObj(rader, mer && d > x.kr * 0.05 ? 'ins-varning' : mer ? '' : 'ins-bra', mer ? 'Mer' : 'Mindre', kr0(Math.abs(d)) + (mer ? ' mer' : ' mindre') + ' än ' + namn,
+        namn.charAt(0).toUpperCase() + namn.slice(1) + (x.betald ? ' kostade ' : ' väntas kosta ') + kr0(x.kr));
+    }
+    if (r.forra) mot(r.forra, manadNamn(r.forra.manad));
+    if (r.ifjol) mot(r.ifjol, manadNamn(r.ifjol.manad, true));
+    radObj(rader, '', 'Hittills', kr0(r.hittillsKr) + ' efter ' + e.helaDagar + (e.helaDagar === 1 ? ' dag' : ' dagar'), e.dagar - e.helaDagar + ' dagar kvar att räkna');
+    if (r.natKr == null) radObj(rader, 'ins-varning', 'Obs', 'Bara elen från Tibber', 'Ingen betald räkning från elnätet hittades i Ekonomi, så nätavgiften ingår inte');
+    else radObj(rader, '', 'Ingår', 'Tibber ' + kr0(r.elKr) + ', Vattenfall ' + kr0(r.natKr), 'Vattenfall räknas ur den senast betalda räkningen');
+    var delar = [{ namn: 'Tibber', v: r.elKr, text: kr0(r.elKr), cls: 'f1' }];
+    if (r.natKr != null) delar.push({ namn: 'Vattenfall', v: r.natKr, text: kr0(r.natKr), cls: 'f0' });
+    var andel = r.kr ? r.hittillsKr / r.kr : 0, borde = e.helaDagar / e.dagar;
+    if (visning(h, { varde: varde, under: under, rader: rader, delar: delar, matare: { andel: Math.min(1, andel), borde: borde } })) return;
+    h.replaceChildren();
+    stort(h, varde, under);
+    var m = el('div', 'eko-matare'), fyll = el('div', 'eko-matare-fyll');
+    fyll.style.width = Math.min(100, andel * 100) + '%';
+    m.appendChild(fyll);
+    h.appendChild(m);
+    if (!liten(h)) ritaRader(h, rader);
+  }
+
   function rita() {
-    var r = host('ronny'), f = host('familj'), b = host('budget');
+    var r = host('ronny'), f = host('familj'), b = host('budget'), x = host('elrakning');
     if (r) ritaRonny(r);
     if (f) ritaFamilj(f);
     if (b) ritaBudget(b);
+    if (x) ritaElrakning(x);
   }
 
   function hamta(c) {

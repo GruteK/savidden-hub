@@ -603,7 +603,7 @@ function medForhamtat_(nycklar, fn) {
   try {
     // En nyckel som saknas i svaret blir null: då vet läsaren det utan att fråga igen.
     var svar = unika.length ? CacheService.getScriptCache().getAll(unika) : {};
-    unika.forEach(function (k) { FORHAMTAT_[k] = svar[k] || null; });
+    unika.forEach(function (k) { FORHAMTAT_[k] = svar[k] === undefined ? null : svar[k]; });   // en tom text är ett svar
     return fn();
   } finally { FORHAMTAT_ = null; }
 }
@@ -1375,9 +1375,11 @@ function apiSync_(params) {
   var dailyMonths = clampInt_(params.dailyMonths, 1, MAX_DAILY_MONTHS_, 13);
   var qpriceDays = clampInt_(params.qpriceDays, 0, 7, 0); // gårdagens kvartspriser, innan Tibbers timdata hunnit komma
 
-  var prices = readPart_('prices');
-  if (!prices || !prices.today.length || !isToday_(prices.today[0].t)) importPrices_();
-  var index = readIndex_();
+  var index = medForhamtat_(partNycklar_(['prices', 'index']), function () {
+    var prices = readPart_('prices');
+    if (!prices || !prices.today.length || !isToday_(prices.today[0].t)) importPrices_();
+    return readIndex_();
+  });
 
   var wanted = ['prices'];
   var today = new Date();
@@ -1392,17 +1394,18 @@ function apiSync_(params) {
     wanted.push('daily/' + Utilities.formatDate(dt, 'Europe/Stockholm', 'yyyy-MM'));
   }
 
-  var changed = {};
+  var changed = {}, now;
   var nya = wanted.filter(function (key) { return index.parts[key] && have[key] !== index.parts[key]; });
-  medForhamtat_(partNycklar_(nya), function () {
+  medForhamtat_(partNycklar_(params.withNow ? nya.concat('prices') : nya).concat(params.withNow ? 'now' : []), function () {
     nya.forEach(function (key) {
       // fmt 2: webbappen förstår kolumnformatet och får filen som den är (mindre svar)
       var part = params.fmt === 2 ? readPartRaw_(key) : readPart_(key);
       if (part) changed[key] = part;
     });
+    if (params.withNow) now = apiNow_(); // startanrop: nu-läget i samma svar
   });
   var res = { indexVersion: index.version || null, keys: wanted.filter(function (k) { return index.parts[k]; }), changed: changed };
-  if (params.withNow) res.now = apiNow_(); // startanrop: nu-läget i samma svar
+  if (params.withNow) res.now = now;
   return res;
 }
 
@@ -1411,10 +1414,12 @@ function apiSync_(params) {
  * uppenbarligen inte hunnit (äldre än 6 min), så att vanliga anrop aldrig väntar på VRM.
  */
 function apiNow_() {
-  var now = readNow_();
-  if (!now || Date.now() - Date.parse(now.version) > 360000) now = refreshNow_();
-  var prices = readPart_('prices') || { today: [], tomorrow: [] };
-  return { version: now.version, vrm: now.vrm, vrmError: now.vrmError, price: currentPrice_(prices) };
+  return medForhamtat_(['now'].concat(partNycklar_(['prices'])), function () {
+    var now = readNow_();
+    if (!now || Date.now() - Date.parse(now.version) > 360000) now = refreshNow_();
+    var prices = readPart_('prices') || { today: [], tomorrow: [] };
+    return { version: now.version, vrm: now.vrm, vrmError: now.vrmError, price: currentPrice_(prices) };
+  });
 }
 
 /** Läser en arkiverad partition, t.ex. "daily/2024-03". */
@@ -1478,12 +1483,13 @@ function clampInt_(v, min, max, dflt) {
 
 /** Översiktens insiktskort: Ronnys dag (Ronny.js, bara ägaren) och månadens budget (Ekonomi.js). Delarna felar var för sig. */
 function apiOversikt_(session) {
-  var out = { t: Date.now(), ronny: null, familj: null, budget: null, fel: {} };
+  var out = { t: Date.now(), ronny: null, familj: null, budget: null, el: null, fel: {} };
   if (session.user === hubOwner_()) {
     try { out.ronny = feedRonny_(); } catch (e) { out.fel.ronny = 'Ronnys hub svarar inte'; }
     try { out.familj = ronnyFamilj_(); } catch (e) { out.fel.familj = 'Ronnys hub svarar inte'; }
   }
   try { out.budget = feedBudget_(); } catch (e) { out.fel.budget = 'Ekonomin svarar inte'; }
+  try { out.el = elRakningOversikt_(); } catch (e) { out.fel.el = 'Elräkningen gick inte att räkna ut'; }
   return out;
 }
 
@@ -1623,7 +1629,7 @@ function feedNycklar_(opts) {
   if (opts.tibber) delar.push('hourly/' + dag(1));
   if (opts.vrm) { delar.push('daily/' + dag(7).slice(0, 7)); ut.push('feed:diag'); }
   if (opts.history) for (var d = 14; d >= 0; d--) delar.push('hourly/' + dag(d));
-  if (opts.prognos) ut.push(feedFjolNyckel_(idag));
+  if (opts.prognos) { ut.push(feedFjolNyckel_(idag), EL_RAKNINGAR_NYCKEL_); delar.push('daily/' + elManadFore_(idag.slice(0, 7))); }
   if (opts.ronny) ut.push('feed:ronny');
   if (opts.budget) ut.push('feed:budget3');
   if (opts.nedis) ut.push('nedis:devices', 'nedis:feedhist:' + idag);
@@ -1685,7 +1691,8 @@ function feedBuildV1_(opts, delar) {
   if (opts.tibber) out.tibber = feedTibberBlock_(todayStr);
   if (opts.history) out.history = feedHistoryBlock_();
   if (opts.cards) out.cards = feedCards_(out);
-  if (opts.prognos) out.prognos = feedPrognos_(todayStr, month);
+  // Räkningen bygger på betalningar i ekonomin: bara till enheter som får ekonomin, och FEED_EKONOMI=0 stänger av.
+  if (opts.prognos) out.prognos = feedPrognos_(todayStr, month, (!delar || delar.indexOf('ekonomi') >= 0) && (prop_('FEED_EKONOMI') || '1') === '1');
   // Ronnys användning av plattan (Ronny.js), läses ur Ronnyhubs arkiv utan att något skrivs dit.
   if (opts.ronny) {
     try { out.ronny = feedRonny_(); } catch (e) { out.ronny = null; out.errors = Object.assign(out.errors || {}, { ronny: { code: 'unavailable', message: 'Ronnyhubs data svarar inte' } }); }
@@ -2029,8 +2036,9 @@ function feedCards_(out) {
 }
 
 /* Månadsprognos för gårdens el (bara Tibber): hittills, prognos för hela månaden och samma månad i fjol.
-   Prognosen = hela dagar hittills + snittet för de senaste (upp till 7) hela dagarna × återstående dagar. */
-function feedPrognos_(todayStr, month) {
+   Prognosen = hela dagar hittills + snittet för de senaste (upp till 7) hela dagarna × återstående dagar. Första veckan i
+   månaden räknas dagar ur förra månaden med i snittet. medRakning = även hela elräkningen med nätavgift (Elrakning.js). */
+function feedPrognos_(todayStr, month, medRakning) {
   var y = +todayStr.slice(0, 4), m = +todayStr.slice(5, 7), dagar = new Date(y, m, 0).getDate(), idag = +todayStr.slice(8, 10);
   var rows = (month.rows || []).filter(function (r) { return r.date && r.date.slice(0, 7) === todayStr.slice(0, 7) && r.kwh !== undefined && r.kwh !== null; })
     .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
@@ -2038,6 +2046,11 @@ function feedPrognos_(todayStr, month) {
   var sum = function (list, f) { return list.reduce(function (a, r) { return a + (Number(f(r)) || 0); }, 0); };
   var hittillsKr = sum(rows, function (r) { return r.cost; }), hittillsKwh = sum(rows, function (r) { return r.kwh; });
   var senaste = hela.slice(-7);
+  if (senaste.length < 7) {
+    var fore = (readPart_('daily/' + elManadFore_(todayStr.slice(0, 7))) || { rows: [] }).rows.filter(function (r) { return r.kwh != null && r.cost != null; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    if (fore.length) senaste = fore.slice(senaste.length - 7).concat(senaste);
+  }
   var snittKr = senaste.length ? sum(senaste, function (r) { return r.cost; }) / senaste.length : null;
   var snittKwh = senaste.length ? sum(senaste, function (r) { return r.kwh; }) / senaste.length : null;
   var rest = dagar - hela.length;
@@ -2057,7 +2070,7 @@ function feedPrognos_(todayStr, month) {
       dagKr: fRows.map(function (r) { return roundTo_(r.cost, 1); })
     };
   }
-  return {
+  var ut = {
     manad: todayStr.slice(0, 7), dagar: dagar, dagarGatt: idag, helaDagar: hela.length,
     hittillsKr: roundTo_(hittillsKr, 0), hittillsKwh: roundTo_(hittillsKwh, 0),
     prognosKr: prognosKr === null ? null : roundTo_(prognosKr, 0), prognosKwh: prognosKwh === null ? null : roundTo_(prognosKwh, 0),
@@ -2065,6 +2078,10 @@ function feedPrognos_(todayStr, month) {
     dagKr: rows.map(function (r) { return roundTo_(r.cost, 1); }),
     ifjol: ifjol
   };
+  if (medRakning) {
+    try { ut.rakning = elRakning_(ut, elRakningar_(), function (ym) { return ym === fKey.slice(6) ? fjol : readPart_('daily/' + ym); }); } catch (e) { ut.rakning = null; }
+  }
+  return ut;
 }
 
 /* Budgetblocket räknas om högst en gång i kvarten (ekonomin ändras bara vid import). */
@@ -2074,6 +2091,100 @@ function feedBudget_() {
   var b = ekoBudgetFeed_();
   CacheService.getScriptCache().put('feed:budget3', JSON.stringify(b), 900);
   return b;
+}
+
+// ===== Elrakning.js =====
+/**
+ * Vad elräkningen blir (Niklas 2026-12-27): elen från Tibber plus elnätet från Vattenfall.
+ *
+ * Nätavgiften finns inte i Tibbers API. Den räknas ur de räkningar som betalats, de ligger i ekonomin (EkoData.js).
+ * Räkningen betalas månaden efter: det som dras mellan den 16:e och den 15:e gäller månaden före.
+ * Bara summan per månad används, inget annat ur ekonomin lämnar den här filen.
+ */
+
+/* Det som varje kWh kostar hos elnätet: Vattenfalls enkeltariff och energiskatten, med moms. Räkningen i botten är den
+ * senast betalda, så det här gäller bara skillnaden i förbrukning mellan månaderna. */
+var ELNAT_KR_KWH_ = 0.9;
+var EL_RAKNINGAR_NYCKEL_ = 'elrakningar1';
+
+/** Månaden som en betalning gäller: "2026-12-26" → "2026-11", "2026-03-01" → "2026-01". */
+function elRakningManad_(datum) {
+  var d = new Date(datum + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() - 15);
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 15)).toISOString().slice(0, 7);
+}
+
+/** Betalda räkningar per månad ur transaktionerna: { "2026-11": { el, nat } } i kronor. */
+function elRakningarUr_(trans) {
+  var ut = {};
+  trans.personer.reduce(function (a, p) { return a.concat(p.rader); }, []).concat(trans.gemensam || []).forEach(function (r) {
+    var slag = /^\W*vattenfall/i.test(r[1]) ? 'nat' : /^\W*tibber/i.test(r[1]) ? 'el' : '';
+    if (!slag || !(r[5] < 0) || r[10]) return;
+    var m = elRakningManad_(r[0]), o = ut[m] || (ut[m] = {});
+    o[slag] = (o[slag] || 0) - r[5];
+  });
+  return ut;
+}
+
+/** Sparas en timme. Tomt när ekonomin inte svarar, och då försöker nästa anrop igen. */
+function elRakningar_() {
+  try {
+    var hit = cacheText_(EL_RAKNINGAR_NYCKEL_);
+    if (hit) return JSON.parse(hit);
+    var ut = elRakningarUr_(ekoTransaktioner_({}));
+    CacheService.getScriptCache().put(EL_RAKNINGAR_NYCKEL_, JSON.stringify(ut), 3600);
+    return ut;
+  } catch (e) { return {}; }
+}
+
+function elManadFore_(ym) { return new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 2, 15)).toISOString().slice(0, 7); }
+function elDagar_(ym) { return new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate(); }
+
+/** Månadens förbrukning och kostnad ur dagsdatan. Saknas högst hälften av dagarna räknas de som en snittdag, annars null. */
+function elManadUrDagar_(ym, part) {
+  var rader = ((part && part.rows) || []).filter(function (r) { return r.kwh != null && r.cost != null; }), dagar = elDagar_(ym);
+  if (rader.length * 2 < dagar) return null;
+  var s = function (k) { return rader.reduce(function (a, r) { return a + Number(r[k]); }, 0) / rader.length * dagar; };
+  return { kwh: s('kwh'), kr: s('cost') };
+}
+
+/**
+ * Räkningen för månaden. p = feedPrognos_, rakningar = elRakningar_(), las(ym) = månadens dagsdata.
+ * nat är null när ingen betald nätavgift hittas, då är summan bara elen.
+ */
+function elRakning_(p, rakningar, las) {
+  if (p.prognosKr === null) return null;
+  var senast = Object.keys(rakningar).filter(function (m) { return rakningar[m].nat && m < p.manad; }).sort().pop();
+  // Äldre än ett halvår säger för lite om i dag
+  if (senast) for (var g = p.manad, i = 0; i < 6 && g !== senast; i++) g = elManadFore_(g);
+  if (senast && g !== senast) senast = null;
+  var bas = senast ? elManadUrDagar_(senast, las(senast)) : null;
+  var nat = function (kwh) {
+    if (!senast) return null;
+    return Math.max(0, rakningar[senast].nat + (bas && kwh != null ? (kwh - bas.kwh) * ELNAT_KR_KWH_ : 0));
+  };
+  /** En tidigare månad: betald räkning om båda finns, annars räknad ur dagarna. */
+  var tidigare = function (ym) {
+    var r = rakningar[ym] || {};
+    if (r.el && (r.nat || !senast)) return { manad: ym, kr: Math.round(r.el + (senast ? r.nat : 0)), betald: true };
+    var d = elManadUrDagar_(ym, las(ym));
+    if (!d) return null;
+    return { manad: ym, kr: Math.round(d.kr + (senast ? r.nat || nat(d.kwh) : 0)), betald: false };
+  };
+  var natKr = nat(p.prognosKwh), hittills = p.hittillsKr + (natKr || 0) * p.helaDagar / p.dagar;
+  return {
+    kr: Math.round(p.prognosKr + (natKr || 0)), elKr: p.prognosKr, natKr: natKr === null ? null : Math.round(natKr),
+    hittillsKr: Math.round(hittills),
+    forra: tidigare(elManadFore_(p.manad)),
+    ifjol: tidigare((+p.manad.slice(0, 4) - 1) + p.manad.slice(4))
+  };
+}
+
+/** Prognosen med räkningen, för kortet på Översikt (apiOversikt_). Alla inloggade i hubben ser ekonomin. */
+function elRakningOversikt_() {
+  var idag = Utilities.formatDate(new Date(), 'Europe/Stockholm', 'yyyy-MM-dd');
+  var p = feedPrognos_(idag, readPart_('daily/' + idag.slice(0, 7)) || { rows: [] }, true);
+  return { manad: p.manad, dagar: p.dagar, dagarGatt: p.dagarGatt, helaDagar: p.helaDagar, prognosKwh: p.prognosKwh, rakning: p.rakning };
 }
 
 // ===== Launcher.js =====
@@ -5655,7 +5766,6 @@ var qrcode = function() {
   };
 
 }();
-
 
 // ===== Kamerabild.js =====
 /**
@@ -10282,10 +10392,17 @@ function fjarrhjalp_(req) {
     });
   }
   feedRateLimit_('hjalp:' + id, 1500);
+  // Allt appens fråga läser ur cachen, i ett anrop i stället för upp till nio
+  return medForhamtat_(['hj:a:', 'hj:v:', 'hj:pr:', 'hj:u:', 'sv:p:'].map(function (k) { return k + id; }).concat('hj:ny', 'hj:gv', 'sv:ny'), function () {
+    return hjalpSvara_(req, id, e, cache, nu);
+  });
+}
+
+function hjalpSvara_(req, id, e, cache, nu) {
   var ok = e.status === 'godkand', appar = {};
   Object.keys(req.appar || {}).slice(0, 8).forEach(function (a) { if (/^[\w.]{3,80}$/.test(a)) appar[a] = Number(req.appar[a]) || 0; });
   // Hur snart appen ska fråga igen: under hjälpen, när skärmen är tänd (från 1.8) och i vila
-  var nasta = !ok ? 20 : e.av ? 900 : cache.get('hj:a:' + id) ? 4 : req.skarm === true ? 60 : 180;
+  var nasta = !ok ? 20 : e.av ? 900 : cacheText_('hj:a:' + id) ? 4 : req.skarm === true ? 60 : 180;
   if (ok && !e.av && e.grupp === 'ronny' && e.kanal === 'beta') nasta = Math.min(nasta, req.skarm === true ? 20 : 60);   // någon sitter vid plattan och väntar på nästa version
   if (ok && !e.av && !req.wifi) nasta = nasta === 4 ? 15 : 600;   // över mobilnät: Ronnys platta har lite data (Niklas 2026-12-27)
   cache.put('hj:s:' + id, JSON.stringify({ tid: nu, nasta: nasta, android: hjalpText_(req.android, 10), batteri: Number(req.batteri), laddar: !!req.laddar, wifi: !!req.wifi,
@@ -10309,13 +10426,13 @@ function fjarrhjalp_(req) {
   ut.applista = apparHar_(id, appar);   // appen svarar med listan om den har ändrats (Ronnyappar.js)
   ut.andra = apparHarAndra_(id, appar);
   if (e.grupp === 'ronny') ut.halsa = true;   // hälsokollen gäller bara Ronnys platta, och bara om ett läge är sparat med ett signerat uppdrag
-  var adb = cache.get('hj:v:' + id);   // ADB-knappen i Mobilkontroll: väck launchern (från 1.12) eller stäng av direkt (från 1.17)
+  var adb = cacheText_('hj:v:' + id);   // ADB-knappen i Mobilkontroll: väck launchern (från 1.12) eller stäng av direkt (från 1.17)
   if (adb) { ut[adb === 'av' ? 'stang' : 'vack'] = true; cache.remove('hj:v:' + id); }
-  var prov = cache.get('hj:pr:' + id);
+  var prov = cacheText_('hj:pr:' + id);
   if (prov) { ut.prov = Number(prov); cache.remove('hj:pr:' + id); }
   var ny = hjalpNy_(e, req, Number((req.appar || {})[HJALP_APP_]) || 0, las, nu);
   // Aldrig medan någon hjälper till. Att enheten bara är öppnad i Fjärrhjälp (hj:a) räknas inte: då dröjde b314 i tio minuter (Niklas 2026-12-27).
-  var hjalps = cache.get('hj:u:' + id) || req.styr === 'hjalp' || req.styr === 'dator';
+  var hjalps = cacheText_('hj:u:' + id) || req.styr === 'hjalp' || req.styr === 'dator';
   if (ny && !jobb && req.wifi && !hjalps) ut.ny = ny;
   if (!jobb && !ut.ny && !hjalps) { var gk = hjalpLauncher_(id, e, req, las, nu); if (gk) ut.launcher = gk; }
   if (!jobb && !ut.ny) { var rh = hjalpRonny_(id, e, req, las, nu); if (rh && (rh.direkt || !hjalps)) ut.ronnyhub = rh; }
@@ -10332,7 +10449,7 @@ function fjarrhjalp_(req) {
 var HJALP_APP_ = 'se.grutek.hjalp', HJALP_SIDA_ = 'https://grutek.github.io/savidden-hub/hjalp/', HJALP_DYGN_ = 24 * 3600000;
 
 function hjalpVersion_() {
-  var cache = CacheService.getScriptCache(), text = cache.get('hj:ny');
+  var cache = CacheService.getScriptCache(), text = cacheText_('hj:ny');
   if (text === null) {
     text = '';
     try {
@@ -10340,6 +10457,7 @@ function hjalpVersion_() {
       if (r.getResponseCode() === 200) text = r.getContentText();
     } catch (x) { /* nytt försök om tio minuter */ }
     cache.put('hj:ny', text, 600);
+    delaText_('hj:ny', text);
   }
   try { var v = JSON.parse(text); return v.kod > 0 && /^[0-9a-f]{64}$/.test(v.sha256) ? { kod: Number(v.kod), sha256: v.sha256 } : null; } catch (x) { return null; }
 }
@@ -10438,7 +10556,7 @@ function hjalpRonny_(id, e, req, las, nu) {
 function hjalpByggen_(m) {
   var cache = CacheService.getScriptCache();
   if (!m) {
-    try { var sparat = JSON.parse(cache.get('hj:gv') || 'null'); if (sparat) return sparat; } catch (x) { /* läses om */ }
+    try { var sparat = JSON.parse(cacheText_('hj:gv') || 'null'); if (sparat) return sparat; } catch (x) { /* läses om */ }
     m = mobilHook_('mobil').mobil;
   }
   var v = {
@@ -10446,6 +10564,7 @@ function hjalpByggen_(m) {
     enheter: (m.phones || []).filter(function (p) { return !p.sekundar; }).map(function (p) { return { id: p.id, m: String(p.model || '').trim().toLowerCase(), beta: p.channel !== 'stabil', tak: p.update ? p.update.maxVersionCode || 0 : null }; })
   };
   cache.put('hj:gv', JSON.stringify(v), 300);
+  delaText_('hj:gv', JSON.stringify(v));
   return v;
 }
 
@@ -11058,11 +11177,23 @@ function layoutLage_(s, egen) {
 var SAVIDDEN_APP_ = 'se.grutek.savidden', SAVIDDEN_SIDA_ = 'https://grutek.github.io/savidden-hub/app/';
 var SAVIDDEN_HJALP_ = 20;   // första Fjärrhjälp som kan lägga in appen på en enhet som saknar den
 
-/** Larm och elpriser till appens notiser och ruta. Alla inloggade ser båda på Översikt. */
-function apiAppnotis_() {
+/** Larm och elpriser till appens notiser och ruta. Alla inloggade ser båda på Översikt. Ägaren får även Ronnys olästa felrapporter. */
+function apiAppnotis_(session) {
   var p = readPart_('prices') || {};
   function dag(l) { return (l || []).map(function (s) { return { t: s.t, p: s.p }; }); }
-  return { larm: activeAlerts_(), priser: { today: dag(p.today), tomorrow: dag(p.tomorrow) } };
+  var ut = { larm: activeAlerts_(), priser: { today: dag(p.today), tomorrow: dag(p.tomorrow) } };
+  if (session.user === hubOwner_()) {
+    try { ut.rapporter = saviddenRapporter_(); } catch (x) { /* listan utelämnas: appen låter då sina notiser vara */ }
+  }
+  return ut;
+}
+
+/** Olästa rapporter från Ronnys sida (Felrapport.js). Filen i Drive läses bara när det finns någon. */
+function saviddenRapporter_() {
+  if (!rapportLage_().nya) return [];
+  return rapportVy_().filter(function (r) { return !r.last; }).map(function (r) {
+    return { id: r.id, beta: !!r.beta, text: (r.val || r.text || 'Utan beskrivning').slice(0, 200) };
+  });
 }
 
 /** Lägger valet på varje enhet i svaret till Mobilkontroll. */
@@ -11088,7 +11219,7 @@ function saviddenSatt_(device, pa) {
 }
 
 function saviddenVersion_() {
-  var cache = CacheService.getScriptCache(), text = cache.get('sv:ny');
+  var cache = CacheService.getScriptCache(), text = cacheText_('sv:ny');
   if (text === null) {
     text = '';
     try {
@@ -11096,6 +11227,7 @@ function saviddenVersion_() {
       if (r.getResponseCode() === 200) text = r.getContentText();
     } catch (x) { /* nytt försök om tio minuter */ }
     cache.put('sv:ny', text, 600);
+    delaText_('sv:ny', text);
   }
   try { var v = JSON.parse(text); return v.kod > 0 && /^[0-9a-f]{64}$/.test(v.sha256) ? { kod: Number(v.kod), sha256: v.sha256 } : null; } catch (x) { return null; }
 }
@@ -11108,7 +11240,7 @@ function hjalpSavidden_(id, e, req, las) {
   if (har && !rad.i) hjalpAndra_('SAVIDDEN_UT', {}, function (u) { u[id] = { k: rad.k || 0, n: rad.n || 0, i: 1 }; });
   if (!har && rad.i) return null;   // borttagen för hand på enheten: kommer inte tillbaka förrän krysset sätts igen
   var v = saviddenVersion_();
-  if (!v || har >= v.kod || rad.k === v.kod && rad.n >= 3 || cache.get('sv:p:' + id)) return null;
+  if (!v || har >= v.kod || rad.k === v.kod && rad.n >= 3 || cacheText_('sv:p:' + id)) return null;
   try {
     var modell = String(e.modell || '').trim().toLowerCase(), val = las('SAVIDDEN_VAL', {});
     var lika = hjalpByggen_().enheter.filter(function (p) { return p.m === modell; });
@@ -11221,8 +11353,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   airthingsHistorik: function (params) { return apiAirthingsHistorik_(params); },
   // Nyhetskortet (Nyheter.js, Niklas 2026-12-20): SVT Nyheter och Norrtelje Tidning. Bara läsning, alla inloggade.
   nyheter: function () { return nyheter_(); },
-  // Notiserna och rutan i Androidappen (Savidden.js, Niklas 2026-12-27). Bara läsning, alla inloggade.
-  appnotis: function () { return apiAppnotis_(); },
+  // Notiserna och rutan i Androidappen (Savidden.js, Niklas 2026-12-27). Bara läsning, alla inloggade. Felrapporterna följer bara med till ägaren.
+  appnotis: function (params, session) { return apiAppnotis_(session); },
   // Recept (Niklas 2026-12-19): fliken Recept, samma ark och åtgärder som launcherns receptkort (Recept.js). Alla inloggade.
   recept: function (params, session) { return feedRecept_(params); },
   // Automation (Regler.js, Niklas 2026-12-18): bara ägaren. Reglerna styr bara via nedisSet_ (ikryssade enheter).
