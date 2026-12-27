@@ -24,6 +24,24 @@
     });
   }
 
+  /* Firebases två filer (brandlarmet): filen hamnar på rätt rad av sig själv, och ett fel säger vad som är fel utan att visa innehållet. */
+  function firebase(text) {
+    var o = null, key = '', app = 'se.grutek.savidden';
+    text = String(text).replace(/^\uFEFF/, '').trim();
+    try { o = JSON.parse(text); } catch (e) { /* förklaras nedan */ }
+    if (!o || typeof o !== 'object') {
+      fel('Hela filen kom inte med (' + text.length + ' tecken' + (text.charAt(0) === '{' ? '' : ', början saknas') + (text.slice(-1) === '}' ? '' : ', slutet saknas') + '). Använd knappen Välj fil i stället.');
+      return;
+    }
+    if (o.type === 'service_account' && o.private_key && o.client_email && o.project_id) key = 'FIREBASE_NYCKEL';
+    else if (o.project_info && o.client) {
+      if (!JSON.stringify(o.client).includes('"' + app + '"')) { fel('Google-services.json gäller en annan app. Lägg till en Android-app med paketnamnet ' + app + ' i Firebase och hämta filen igen.'); return; }
+      key = 'FIREBASE_APP';
+    }
+    if (!key) { fel('Det här är inte någon av Firebases två filer'); return; }
+    run('adminSetKey', { key: key, value: JSON.stringify(o) });
+  }
+
   function render(d) {
     var head = C.el('tr');
     ['Namn', 'Enheter', ''].forEach(function (t) { head.appendChild(C.el('th', null, t)); });
@@ -68,8 +86,18 @@
       td.appendChild(knapp('Spara', null, function () {
         if (!inp.value.trim()) { fel('Klistra in ett värde först'); return; }
         var v = inp.value; inp.value = '';
-        run('adminSetKey', { key: k.key, value: v });
+        if (/^FIREBASE_/.test(k.key)) firebase(v); else run('adminSetKey', { key: k.key, value: v });
       }));
+      if (/^FIREBASE_/.test(k.key)) {
+        var fil = C.el('input');
+        fil.type = 'file'; fil.accept = '.json,application/json'; fil.hidden = true;
+        fil.addEventListener('change', function () {
+          var f = fil.files[0]; fil.value = '';
+          if (f) f.text().then(firebase, function () { fel('Filen gick inte att läsa'); });
+        });
+        td.appendChild(fil);
+        td.appendChild(knapp('Välj fil', null, function () { fil.click(); }));
+      }
       if (k.generate) {
         td.appendChild(knapp('Generera ny', null, function () {
           if (confirmText('Skapa en ny ' + k.key + '? Tryck sedan Skicka ny nyckel till telefonerna i Mobilkontroll, längst ner i Bygge och backend.')) run('adminSetKey', { key: k.key, generate: true });
