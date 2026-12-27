@@ -22,6 +22,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.security.MessageDigest;
 import java.security.spec.MGF1ParameterSpec;
 import java.util.Arrays;
@@ -121,8 +123,10 @@ final class Uppdrag {
     }
 
     private Svar skarm() throws Exception {
-        Adb.Svar r = adb.kor("screencap -p", 30_000_000, 30000);
-        Bitmap b = BitmapFactory.decodeByteArray(r.ut, 0, r.ut.length);
+        // Okomprimerat först: PNG tar en halv sekund extra att packa på plattan (mätt 2026-12-27)
+        Adb.Svar r = adb.kor("screencap", 40_000_000, 30000);
+        Bitmap b = ra(r.ut);
+        if (b == null) { r = adb.kor("screencap -p", 30_000_000, 30000); b = BitmapFactory.decodeByteArray(r.ut, 0, r.ut.length); }
         if (b == null) throw new IOException("Skärmen gick inte att läsa: " + new String(r.fel).trim());
         Svar s = new Svar();
         s.b = b.getWidth(); s.h = b.getHeight();
@@ -136,6 +140,22 @@ final class Uppdrag {
         }
         s.bild = Base64.getEncoder().encodeToString(o.toByteArray());
         return s;
+    }
+
+    /** screencap utan -p: bredd, höjd, format och färgrymd, fyra byte var, och sedan fyra byte per bildpunkt. null = något annat, ta PNG. */
+    static int[] raMatt(byte[] d) {
+        if (d.length < 16) return null;
+        ByteBuffer h = ByteBuffer.wrap(d).order(ByteOrder.LITTLE_ENDIAN);
+        int b = h.getInt(), hojd = h.getInt(), format = h.getInt();
+        return format == 1 && b > 0 && hojd > 0 && b <= 10000 && hojd <= 10000 && d.length == 16 + 4L * b * hojd ? new int[]{b, hojd} : null;
+    }
+
+    private static Bitmap ra(byte[] d) {
+        int[] m = raMatt(d);
+        if (m == null) return null;
+        Bitmap b = Bitmap.createBitmap(m[0], m[1], Bitmap.Config.ARGB_8888);
+        b.copyPixelsFromBuffer(ByteBuffer.wrap(d, 16, d.length - 16));
+        return b;
     }
 
     /* ---- Text: krypterad i webbläsaren med enhetens publika nyckel, så att varken hubben eller loggen ser den ---- */

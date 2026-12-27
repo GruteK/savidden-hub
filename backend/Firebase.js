@@ -152,7 +152,7 @@ function fbKolla_(steg) {
     (fore === 401 ? ', var låst' : ', var ÖPPEN (' + fore + ') men är låst nu') + ', inloggningen på, reglerna satta och provade, båda apparna finns i filen';
 }
 
-/** Från jobTick: en gång efter att nycklarna eller reglerna ändrats. Går det inte prövas det igen varje halvtimme, och ett nytt fel loggas. */
+/** Från jobGithubUpdate: en gång efter att nycklarna eller reglerna ändrats. Går det inte prövas det igen varje halvtimme, och ett nytt fel loggas. */
 function fbKollaVidByte_() {
   if (!prop_('FIREBASE_APP') || !prop_('FIREBASE_NYCKEL')) return;
   var hash = sha256Hex_(prop_('FIREBASE_APP') + prop_('FIREBASE_NYCKEL') + JSON.stringify(FB_REGLER_) + '2').slice(0, 16), forra = prop_('FIREBASE_KOLL'), cache = CacheService.getScriptCache();

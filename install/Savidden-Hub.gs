@@ -1140,7 +1140,6 @@ function jobRefreshNow() {
  */
 function jobTick() {
   jobRefreshNow();
-  try { fbKollaVidByte_(); } catch (e) { logJob_('firebase', 'FEL', e.message); }
   jobGithubUpdate();
 }
 
@@ -5980,6 +5979,8 @@ function jobGithubUpdate() {
   } finally {
     lock.releaseLock();
   }
+  // Här och inte i jobTick: hubben kan ha kvar de två äldre triggrarna, och då körs jobTick aldrig
+  if (!result) { try { fbKollaVidByte_(); } catch (e) { logJob_('firebase', 'FEL', e.message); } }
   // Ekonomins automatiska kontroll körs med den kod som redan är installerad (se EkoData.js)
   if (!result) { try { ekoAutoKorning_(); } catch (e) { logJob_('ekonomi', 'FEL', 'Automatisk kontroll: ' + e.message); } }
   // Färdiga APK-byggen till Drive, där telefonen och plattan hämtar uppdateringar (se Launcher.js)
@@ -12646,7 +12647,7 @@ function fbKolla_(steg) {
     (fore === 401 ? ', var låst' : ', var ÖPPEN (' + fore + ') men är låst nu') + ', inloggningen på, reglerna satta och provade, båda apparna finns i filen';
 }
 
-/** Från jobTick: en gång efter att nycklarna eller reglerna ändrats. Går det inte prövas det igen varje halvtimme, och ett nytt fel loggas. */
+/** Från jobGithubUpdate: en gång efter att nycklarna eller reglerna ändrats. Går det inte prövas det igen varje halvtimme, och ett nytt fel loggas. */
 function fbKollaVidByte_() {
   if (!prop_('FIREBASE_APP') || !prop_('FIREBASE_NYCKEL')) return;
   var hash = sha256Hex_(prop_('FIREBASE_APP') + prop_('FIREBASE_NYCKEL') + JSON.stringify(FB_REGLER_) + '2').slice(0, 16), forra = prop_('FIREBASE_KOLL'), cache = CacheService.getScriptCache();
