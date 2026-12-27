@@ -178,7 +178,10 @@
         not(namnet(e) + ': ' + (r.ok ? (r.bild ? 'skärmen ' + new Date(r.tid).toLocaleTimeString('sv-SE') : 'klart.') : r.bild || svar.length > 160 ? 'gick inte.' : 'gick inte: ' + svar), !r.ok);
       })
       .catch(function (x) { if (denna === korning) { jobbKlart(false, x.message); not(x.message, true); } })
-      .then(function () { if (denna === korning) { upptagen = false; if (synlig) rita(); } });
+      .then(function () {
+        if (denna === korning) { upptagen = false; if (synlig) rita(); }
+        if (typ === 'taBort') apparKalla(e, { gor: 'appar' });   // loggen över borttagna
+      });
   }
   /* Länken till launcherns APK gäller bara i fem minuter, så enheten ska vara vaken innan den hämtas. */
   function installeraLauncher(e, kod) {
@@ -795,12 +798,33 @@
           }), knapp('Avbryt', null, function () { fraga = ''; rita(); })])])
         : nod('div', 'adm-knappar hj-rad', [knapp('Ta bort ' + (v.length === 1 ? valt[v[0]] : v.length + ' appar') + '…', 'fara', function () { fraga = id; rita(); }), knapp('Avmarkera', null, function () { delete valda[l.konto]; rita(); })]));
     } else if (!kan && !e.av) delar.push(C.el('p', 'muted small', har < 10 ? 'Fjärrhjälp 1.10 behövs på enheten för att ta bort appar, så att andra konton på den inte berörs.' : 'Lås upp med lösenfrasen för att kunna ta bort appar.'));
-    if (l.borta.length) delar.push(C.el('p', 'muted small', 'Borttagna: ' + l.borta.slice(0, 8).map(function (b) { return b.n + ' ' + new Date(b.tid).toLocaleDateString('sv-SE'); }).join(', ') + '.'));
+    delar.push(ritaBorttagna(l));
     delar.push(C.el('p', 'muted small', 'Listan ändrades ' + sedan(l.tid) + '. Appar som följde med enheten visas inte.' + (l.konto ? ' Kontot läses var sjätte timme och efter en borttagning, när det är igång på enheten.' : '')));
     if (!l.konto && APPAR.listor) delar.push(nod('div', 'mk-sida', [C.el('span', 'muted small', l.vakta ? 'Hubben säger till när en ny app dyker upp.' : 'Hubben säger inte till om nya appar här.'),
       knapp(l.vakta ? 'Säg inte till' : 'Säg till om nya appar', null, function () { apparKalla(e, { gor: 'apparVakta', pa: !l.vakta }); })]));
     delar.push(ritaForlopp(e, 'appar' + l.konto));
     return del(l.konto ? 'Appar i kontot ' + kontoNamn(l) : 'Appar på enheten', delar);
+  }
+  /* Loggen: det som tagits bort härifrån, och det som försvunnit på annat sätt (l.borta), så att något som blev fel går att hitta igen. */
+  function ritaBorttagna(l) {
+    var logg = l.logg || [], DYGN = 24 * 3600000;
+    var ovriga = l.borta.filter(function (b) { return !logg.some(function (r) { return r.p === b.p && r.s === 'borta' && b.tid >= r.tid && b.tid - r.tid < DYGN; }); }).map(function (b) { return { p: b.p, n: b.n, v: b.v, tid: b.tid, s: 'annat' }; });
+    var alla = logg.concat(ovriga).sort(function (a, b) { return b.tid - a.tid; });
+    if (!alla.length) return null;
+    var ruta = C.el('details', 'hj-fler'), oppen = 'bort' + l.konto; ruta.open = !!apparOppen[oppen]; ruta.addEventListener('toggle', function () { apparOppen[oppen] = ruta.open; });
+    ruta.appendChild(C.el('summary', 'small', 'Borttagna appar (' + alla.length + ')'));
+    ruta.appendChild(C.el('p', 'muted small', 'Installerar du en app igen från Play Butik kommer appen tillbaka, men inte det som bara fanns sparat i den.'));
+    alla.forEach(function (r) {
+      var nar = new Date(r.tid).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' });
+      var vad = { borta: 'Borttagen via Fjärrhjälp ', redan: 'Var redan borta ', vantar: 'Skickat, inget svar än, ', kvar: 'Blev inte borttagen ', oklart: 'Oklart om den togs bort ', annat: 'Försvann från listan ' }[r.s] + nar + '.';
+      var rad = [C.el('strong', null, r.n || r.p), C.el('div', (r.s === 'kvar' || r.s === 'oklart' ? 'warn' : 'muted') + ' small', vad + (r.igen ? ' Finns på enheten igen.' : '') + (r.text ? ' ' + r.text : '')),
+        C.el('div', 'muted small', (r.t ? 'Kom ' + new Date(r.t).toLocaleDateString('sv-SE') + ' från ' + (KALLA[r.v] || r.v) + '. ' : '') + r.p)];
+      if (r.v === 'com.android.vending' && !r.igen && r.s !== 'kvar' && r.s !== 'vantar') {
+        var a = C.el('a', 'small', 'Visa i Play Butik'); a.href = 'https://play.google.com/store/apps/details?id=' + encodeURIComponent(r.p); a.target = '_blank'; a.rel = 'noopener noreferrer'; rad.push(a);
+      }
+      ruta.appendChild(nod('div', 'hj-app', [nod('div', null, rad)]));
+    });
+    return ruta;
   }
   function kontoNamn(l) { return l.namn || 'nummer ' + l.konto; }
   function ritaKopior() {

@@ -276,6 +276,8 @@ function hjalpTaSvar_(id, svar, cache) {
     }
     return hit;
   });
+  // Före kontrollen: ett avbrutet uppdrag kan enheten redan ha hämtat och utfört
+  if (cache.get('hj:b:' + id + ':' + n)) try { borttagSvar_(id, n, svar); } catch (x) { logJob_('fjärrhjälp', 'FEL', 'loggen över borttagna appar: ' + x.message); }
   if (!fanns) return;   // en uppdatering av hjälpappen tas bort ur kön först när den nya versionen svarar
   var bild = /^[A-Za-z0-9+\/=]*$/.test(String(svar.bild || '')) ? String(svar.bild || '') : '', text = String(svar.text || ''), sek = bild ? 900 : 3600, bitar = {};
   var hel = JSON.stringify({ n: n, ok: svar.ok === true, text: text, bild: bild, b: Number(svar.b) || 0, h: Number(svar.h) || 0, tid: Date.now() });
@@ -373,6 +375,10 @@ function apiHjalp_(session, params) {
     var mal = hjalpLas_('HJALP_ENHETER', {})[id] || {};
     if (mal.status !== 'godkand') throw httpError_(400, 'Enheten är inte godkänd');
     if (mal.av) throw httpError_(400, 'Fjärrhjälp är avstängd för enheten');
+    if (o.typ === 'taBort') {   // står i loggen innan enheten kan hämta uppdraget (Ronnyappar.js)
+      borttagSkickas_(id, mal, o);
+      CacheService.getScriptCache().put('hj:b:' + id + ':' + o.n, '1', 21600);
+    }
     hjalpAndra_('HJALP_KO', [], function (ko) {
       for (var i = ko.length - 1; i >= 0; i--) if (ko[i].t < nu) ko.splice(i, 1);
       ko.push({ id: id, n: o.n, t: o.t, typ: hjalpText_(o.typ, 12), p: p, s: s });
