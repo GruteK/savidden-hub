@@ -459,6 +459,17 @@
       x.addEventListener('click', function () { dlg.close(); });
       ruta.not.setAttribute('role', 'status'); ruta.fel.setAttribute('role', 'alert');
       dlg.append(nod('div', 'mk-dlg-topp', [ruta.vem, x, ruta.not, ruta.fel]), ruta.kropp);
+      // Ett tryck utanför stänger (Niklas 2026-12-27), men inte ett drag som börjar inne i popupen och inte när synkval är osparade.
+      var utanfor = false;
+      dlg.addEventListener('pointerdown', function (e) { utanfor = e.target === dlg; });
+      dlg.addEventListener('pointercancel', function () { utanfor = false; });
+      dlg.addEventListener('click', function (e) {
+        var ut = utanfor && e.detail > 0; utanfor = false;
+        if (!ut) return;
+        if (utkast[oppenEnhet]) not('Tryck Spara eller Avbryt under synkvalen först.'); else dlg.close();
+      });
+      // Esc och bakåt: ett namn som håller på att skrivas sparas, som när man lämnar fältet.
+      dlg.addEventListener('cancel', function () { if (dlg.contains(document.activeElement)) document.activeElement.blur(); });
       dlg.addEventListener('close', function () {
         var p = enhet(oppenEnhet);
         fraga = ''; delete utkast[oppenEnhet];   // ett val som inte sparats följer inte med till nästa gång
@@ -668,7 +679,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=139';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=140';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
