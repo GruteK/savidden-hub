@@ -189,15 +189,15 @@
     } else if (!f) text = 'Inte förberedd. Enheten behöver bygge 278 eller nyare och en behörighet som ges från datorn en gång.';
     else if (f.vantar) {
       vantar = true;
-      text = 'Väntar på enheten. Den frågar när hemskärmen visas, annars ungefär var 15:e minut.';
-      k = knapp('Avbryt', null, function () { gor({ gor: 'felsok', device: p.id, pa: false }, 'Avbrutet.'); });
+      text = 'Väntar på enheten. Den frågar när hemskärmen visas, annars ' + (vacker(p) ? 'inom några minuter. Sover den och har stängt av wifi dröjer det tills någon tänder skärmen.' : 'ungefär var 15:e minut.');
+      k = knapp('Avbryt', null, function () { gor({ gor: 'felsok', device: p.id, hjalp: hjalpId(p), pa: false }, 'Avbrutet.'); });
     } else if (f.till) {
       var kl = new Date(f.till).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
       text = f.stoppas ? 'Stängs av när enheten hör av sig, senast ' + kl + '.' : f.pa ? 'På. Stängs av ' + kl + '.' : 'Väntar på svar på enheten. Tryck Tillåt i rutan på skärmen och kolla att den har wifi. Raden uppdateras när enheten hör av sig nästa gång.';
       vantar = !f.stoppas && !f.pa;
       // Kan ha stängts av för hand på enheten utan att hubben vet om det, så det går alltid att slå på igen.
       k = nod('div', 'adm-knappar', paKnappar(p, 'Slå på igen i ').concat([
-        f.stoppas ? null : knapp('Stäng av', null, function () { gor({ gor: 'felsok', device: p.id, pa: false }, 'Stängs av när enheten hör av sig, senast ' + kl + '.'); })
+        f.stoppas ? null : knapp('Stäng av', null, function () { gor({ gor: 'felsok', device: p.id, hjalp: hjalpId(p), pa: false }, 'Stängs av när enheten hör av sig, senast ' + kl + '.'); })
       ]).filter(Boolean));
     } else {
       text = 'Av. Stängs av igen när tiden är ute. Bara datorer som är godkända på enheten kan ansluta.';
@@ -278,9 +278,12 @@
     if (D && !skriver && !fraga && JSON.stringify(HJ) !== fore) ritaEnheter();
   }
   function paKnappar(p, fore) {
-    return adbTider(p).map(function (t) { return knapp(fore + t[1], null, function () { gor({ gor: 'felsok', device: p.id, pa: true, min: t[0] }, begard(p)); }); });
+    return adbTider(p).map(function (t) { return knapp(fore + t[1], null, function () { gor({ gor: 'felsok', device: p.id, hjalp: hjalpId(p), pa: true, min: t[0] }, begard(p)); }); });
   }
   /* Knappen på raden, till höger om Kopia: en lista med tiderna, och Stäng av när den är på (Niklas 2026-12-26). */
+  /* Fjärrhjälp på samma enhet väcker launchern, som sällan får fråga hubben när skärmen är släckt. */
+  function hjalpId(p) { var e = hjalpEnhet(p); return e && e !== 'flera' && !e.av ? e.id : undefined; }
+  function vacker(p) { var e = hjalpId(p) && hjalpEnhet(p); return !!e && ((e.lage && e.lage.appar || {})['se.grutek.hjalp'] || 0) >= 12; }
   function felsokLage(p) {
     var f = p.felsok;
     if (!f) return '';
@@ -300,13 +303,13 @@
     s.setAttribute('aria-label', 'Trådlös felsökning på ' + p.name);
     s.addEventListener('change', function () {
       var av = s.value === 'av';
-      gor({ gor: 'felsok', device: p.id, pa: !av, min: av ? undefined : Number(s.value) }, !av ? begard(p) : pa ? 'Stängs av när ' + p.name + ' hör av sig.' : 'Avbrutet.');
+      gor({ gor: 'felsok', device: p.id, hjalp: hjalpId(p), pa: !av, min: av ? undefined : Number(s.value) }, !av ? begard(p) : pa ? 'Stängs av när ' + p.name + ' hör av sig.' : 'Avbrutet.');
     });
     return nod('div', 'mk-adb ' + lage, [C.el('span', 'mk-rubrik', pa ? 'ADB på' : 'ADB'), C.el('span', 'mk-adb-lage', text), s]);
   }
   /* Äldre byggen kan bara 30 minuter. */
   function adbTider(p) { return [[30, '30 minuter'], [120, '2 timmar'], [480, '8 timmar']].slice(0, p.versionCode >= 295 ? 3 : 1); }
-  function begard(p) { return 'Begärd för ' + p.name + '. Gå till hemskärmen på enheten om det ska gå fort.'; }
+  function begard(p) { return 'Begärd för ' + p.name + '. ' + (vacker(p) ? 'Det tar några minuter. Tänd skärmen på enheten om det ska gå fort.' : 'Gå till hemskärmen på enheten om det ska gå fort.'); }
   /* Koppla från frågar på plats, och svaret ligger inte där knappen låg, så att ett dubbeltryck inte räcker. */
   function franGrupp(p) {
     if (!p.egen) return null;
@@ -560,7 +563,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=122';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=123';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';

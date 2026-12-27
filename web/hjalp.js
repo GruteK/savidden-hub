@@ -159,7 +159,7 @@
     jobb = { id: e.id, typ: typ, plats: typ === 'uppdatera' ? a.paket : typ === 'adb' ? 'felsok' : typ === 'taBort' ? 'appar' + (a.konto || 0) : 'skarm', steg: start ? 1 : 0, start: start || Date.now(), klar: false, ok: true, text: '' };
     not(''); rita();
     crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privat, utf8(p)).then(function (s) { return C.api('hjalpAgare', { gor: 'skicka', id: e.id, p: p, s: b64(s) }); })
-      .then(function () { if (denna !== korning) throw new Error('Avbrutet.'); jobb.steg = 1; rita(); return vanta(e, n, Date.now() + Math.min(min, 6) * 60000, denna); })
+      .then(function () { if (denna !== korning) throw new Error('Avbrutet.'); jobb.steg = 1; rita(); return vanta(e, n, Date.now() + Math.min(min, 6) * 60000, denna, n + min * 60000); })
       .then(function (r) {
         if (denna !== korning) return;
         e.sedd = Date.now();
@@ -190,7 +190,7 @@
         var nu = s.enheter.filter(function (x) { return x.id === e.id; })[0];
         if (nu && nu.sedd > start) return Date.now() - lankTid > 120000 ? hamtaLank() : lank;
         if (nu) e.lage = nu.lage;
-        if (Date.now() - start > 6 * 60000) throw new Error('Enheten har inte svarat. Kolla att den är på och har wifi.');
+        if (Date.now() - start > 6 * 60000) throw new Error('Enheten har inte svarat, så inget installerades. Den sover troligen. Tänd skärmen på den och prova igen.');
         return new Promise(function (ok) { setTimeout(ok, 3000); }).then(function () { return denna === korning ? vakna() : null; });
       });
     }).then(function (s) {
@@ -203,11 +203,11 @@
       upptagen = false; if (synlig) rita();
     });
   }
-  function vanta(e, n, slut, denna) {
+  function vanta(e, n, slut, denna, giltig) {
     return new Promise(function (ok, fel) {
       (function igen() {
         if (denna !== korning) return fel(new Error('Avbrutet.'));
-        if (Date.now() > slut) return fel(new Error('Enheten har inte svarat. Uppdraget ligger kvar tills det går ut.'));
+        if (Date.now() > slut) return fel(new Error('Enheten har inte svarat, den sover troligen. Uppdraget ligger kvar till ' + new Date(giltig).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }) + ' och körs när den hör av sig.'));
         C.api('hjalpAgare', { gor: 'svar', id: e.id, n: n }).then(function (s) {
           if (s.svar) return ok(s.svar);
           if (s.hamtad && denna === korning && jobb && jobb.steg === 1) { jobb.steg = 2; jobb.text = ''; if (synlig) rita(); }
@@ -256,7 +256,7 @@
   function vantaText(e) {
     var l = e.lage; if (!l || !l.nasta || l.nasta < 30) return '';
     var kvar = l.tid + l.nasta * 1000 - Date.now();
-    return kvar > 0 ? ' · Hör av sig om cirka ' + tidText(kvar) : kvar > -20000 ? ' · Hör av sig strax' : ' · Sen med att höra av sig. Den svarar oftast direkt om någon tänder skärmen';
+    return kvar > 0 ? ' · Hör av sig om cirka ' + tidText(kvar) : kvar > -20000 ? ' · Hör av sig strax' : ' · Sover troligen, och då kan wifi vara av. Den svarar oftast direkt om någon tänder skärmen';
   }
   function tickar(n, v, e) {
     clearInterval(jobbTimer);

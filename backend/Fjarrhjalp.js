@@ -71,6 +71,7 @@ function fjarrhjalp_(req) {
   if (be) ut.rapport = be;   // Ronny har rapporterat ett fel (Felrapport.js)
   ut.applista = apparHar_(id, appar);   // appen svarar med listan om den har ändrats (Ronnyappar.js)
   ut.andra = apparHarAndra_(id, appar);
+  if (cache.get('hj:v:' + id)) { ut.vack = true; cache.remove('hj:v:' + id); }   // ADB-knappen i Mobilkontroll: väck launchern (från 1.12)
   if (jobb) { ut.p = jobb.p; ut.s = jobb.s; cache.put('hj:h:' + id + ':' + jobb.n, '1', 3600); }
   return ut;
 }

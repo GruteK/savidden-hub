@@ -14,6 +14,10 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.database.ContentObserver;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
@@ -67,6 +71,7 @@ public class Hjalp extends Service {
         Livlina.satt(this);
         registerReceiver(tand, new IntentFilter(Intent.ACTION_SCREEN_ON));
         getContentResolver().registerContentObserver(Settings.Global.getUriFor("adb_wifi_enabled"), false, adbByte);
+        getSystemService(ConnectivityManager.class).registerNetworkCallback(new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), wifiAter);
     }
 
     /** Tänds skärmen är det ofta någon som väntar på hjälp: fråga hubben direkt, men högst en gång i minuten. */
@@ -98,6 +103,13 @@ public class Hjalp extends Service {
         return visa;
     }
 
+    /** OnePlus stänger av wifi när plattan sover och öppnar det en minut ibland (sett 2026-12-27). Fråga hubben direkt då, larmet kan komma för sent. */
+    private final ConnectivityManager.NetworkCallback wifiAter = new ConnectivityManager.NetworkCallback() {
+        @Override public void onAvailable(Network n) {
+            if (System.currentTimeMillis() - Plats.sp(Hjalp.this).getLong("kontakt", 0) >= 60000) vack();
+        }
+    };
+
     private void vack() { synchronized (vakt) { vackt = true; vakt.notifyAll(); } }
 
     private void startaSlingan() { trad = new Thread(this::slinga, "hjalp"); trad.start(); }
@@ -113,6 +125,7 @@ public class Hjalp extends Service {
         slut = true;
         unregisterReceiver(tand);
         getContentResolver().unregisterContentObserver(adbByte);
+        getSystemService(ConnectivityManager.class).unregisterNetworkCallback(wifiAter);
         trad.interrupt();
         remsa(false);
         h.post(() -> Remsa.adb(this, false));
@@ -169,6 +182,7 @@ public class Hjalp extends Service {
                     vanta = 0;
                 }
                 else dagligKoll(sp);
+                if (r.optBoolean("vack")) vackLaunchern();
                 // Hubben har en äldre lista över apparna än den som gäller
                 if (vanta > 0 && r.has("applista") && (apparTid == 0 || SystemClock.elapsedRealtime() - apparTid > APPAR_GLEST)) {
                     apparTid = SystemClock.elapsedRealtime();
@@ -271,6 +285,20 @@ public class Hjalp extends Service {
         try { if (adb.kor(BATTERI + "echo hej", 2000, 15000).kod != 0) fel = "ADB svarar fel"; } catch (Exception e) { fel = String.valueOf(e.getMessage()); }
         sp.edit().putString("adbFel", fel).putLong("adbKollad", nu).apply();
         adb.stang();
+    }
+
+    /**
+     * ADB-knappen i Mobilkontroll går via launchern, och den får inte fråga hubben medan enheten sover. Här körs dess egen fråga nu.
+     * Felsökningen lämnas på bara om launchern har ställt sitt larm för avstängning, annars stängs den av som vanligt.
+     */
+    private void vackLaunchern() {
+        if (!Lokal.behorig(this) || !Lokal.wifi(this)) return;
+        try {
+            String svar = new String(adb.kor("cmd deviceidle tempwhitelist -u 0 -d 120000 se.grutek.launcher >/dev/null 2>&1; cmd jobscheduler run -f -u 0 se.grutek.launcher 4712 >/dev/null 2>&1; "
+                    + "for i in 1 2 3 4 5 6 7 8; do sleep 3; dumpsys alarm | grep -q se.grutek.launcher.FELSOKNING_AV && { sleep 3; echo tagen; break; }; done", 500, 60000).ut);
+            if (svar.contains("tagen")) { adb.lamnaPa(); return; }
+        } catch (Exception e) { Log.w(LOGG, "Launchern: " + e); }   // stänger launchern av felsökningen bryts förbindelsen här
+        if (hjalpSenast == 0) adb.stang();
     }
 
     /** Apparna i enhetens andra konton, där en skadlig app också kan hamna. Det kräver ADB, så det görs var sjätte timme, och en gång per dygn om enheten bara har ett konto. */
