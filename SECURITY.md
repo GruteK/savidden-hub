@@ -73,7 +73,7 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
 - Ronnys platta (2026-12-27, `typ: "ronny"`) godkänns i samma lista men får inga nycklar av hubben. Ronnys backend skickar
   plattans hemlighet till `ronnykoppling`, som bara svarar ja eller nej, i högst en timme efter godkännandet. Sorten sätts när
   raden skapas och kan inte bytas, så en godkänd platta kan aldrig få en telefons nycklar eller tvärtom.
-- PIN-koden till inställningarna på Ronnys platta visas i Fjärrhjälp, bara för ägaren och bara för enheter i gruppen Ronny. Hubben
+- PIN-koden till inställningarna i Ronnys Hub visas i Fjärrhjälp, bara för ägaren och bara för godkända enheter som har appen. Hubben
   läser den från Ronnys backend varje gång och sparar eller loggar den aldrig, varken i skriptet eller i webbläsaren. Frågan bär ett
   engångsvärde som gäller i högst en minut, och Ronnys backend svarar först när hubben bekräftat det (`ronnypin`).
 - En ny enhet får en egen app-nyckel och en egen läsnyckel till hubben, inte de gemensamma. App-nyckeln hämtas från

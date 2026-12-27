@@ -408,16 +408,17 @@
   function olastTill() { return new Date(oppenTill).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }); }
   function lasKnapp() { return knapp('Lås', null, function () { las(); not('Låst.'); rita(); }); }
   function lasRad() { return privat ? nod('div', 'adm-knappar hj-las', [C.el('span', 'muted small', 'Olåst till ' + olastTill()), lasKnapp()]) : null; }
-  /* PIN-koden till inställningarna på Ronnys platta, samma som på familjens sida (Niklas 2026-12-27). Finns bara i minnet medan fliken är framme. */
+  /* PIN-koden till inställningarna i Ronnys Hub, på alla enheter som har den (Niklas 2026-12-27). Den byts varje vecka och hämtas därför om
+   varannan minut. Finns bara i minnet medan fliken är framme. */
   var PIN = null;
   function pinkod(e) {
-    if (e.grupp !== 'ronny') return null;
-    if (!PIN || PIN.id !== e.id || Date.now() - PIN.tid > (PIN.fel ? 60000 : 600000)) {
+    if (e.grupp !== 'ronny' && !app(e, RONNY)) return null;
+    if (!PIN || PIN.id !== e.id || Date.now() - PIN.tid > (PIN.fel ? 60000 : 120000)) {
       var ny = PIN = { id: e.id, tid: Date.now(), pin: PIN && PIN.id === e.id ? PIN.pin : '', test: PIN && PIN.test };
       C.api('hjalpAgare', { gor: 'pin', id: e.id }).then(function (s) { ny.pin = s.pin; ny.test = s.test; }, function () { ny.pin = ''; ny.fel = true; })
         .then(function () { if (PIN === ny && synlig && !upptagen) rita(); });
     }
-    return { finns: !!PIN.pin, varde: PIN.pin || (PIN.fel ? '–' : '…'), under: PIN.fel ? 'svarar inte' : PIN.pin && PIN.test ? 'testplattans' : '' };
+    return { finns: !!PIN.pin, varde: PIN.pin || (PIN.fel ? '–' : '…'), under: PIN.fel ? 'saknas just nu' : PIN.pin && PIN.test && e.grupp === 'ronny' ? 'testplattans' : '' };
   }
   function ritaEnhet(e) {
     // Enheten ombeds fråga oftare först när det går att hjälpa
