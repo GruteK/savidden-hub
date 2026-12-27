@@ -563,7 +563,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=127';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=128';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
@@ -584,6 +584,27 @@
   });
 
   /* ---------- Launcherns backend ---------- */
+  /* Gör nyaste stabil och skicka ut det direkt, utan att vänta till natten till måndag (Niklas 2026-12-27). Frågan och svaret står vid knappen. */
+  var snabbFraga = 0, snabbSvar = '', snabbFel = false;
+  function ritaSnabb() {
+    var v = D && D.versions[0], delar;
+    if (!v) { C.fill('mk-snabb', []); return; }
+    var kod = v.versionCode, st = D.stable === kod, kvar = D.phones.filter(function (p) { return p.versionCode && p.versionCode < kod; }).map(function (p) { return p.name; });
+    function visa(f) { snabbFraga = f; ritaSnabb(); }
+    if (st && !kvar.length) delar = [C.el('span', 'muted small', 'b' + kod + ' är stabilt och finns på alla enheter.')];
+    else if (snabbFraga === kod) delar = [C.el('span', 'small', (st ? 'Skicka ut' : 'Göra b' + kod + ' stabilt och skicka ut') + ' det direkt? Våra enheter med Fjärrhjälp tar det så fort skärmen är släckt och wifi finns.' + (kvar.length ? ' Äldre bygge: ' + kvar.join(', ') + '.' : '')),
+      knapp('Ja, skicka ut', 'prim', function () {
+        snabbFraga = 0; snabbSvar = '';
+        gor({ gor: 'stabil', versionCode: kod, direkt: true }).then(function (s) {
+          snabbFel = !s;
+          snabbSvar = !s ? 'Gick inte, prova igen.' : !s.direkt ? 'b' + kod + ' är stabilt. Hubben uppdaterar sig själv just nu, tryck igen om en kvart för att skicka ut det direkt.' : 'b' + kod + ' är stabilt och på väg ut.';
+          ritaSnabb();
+        });
+      }), knapp('Avbryt', null, function () { visa(0); })];
+    else delar = [knapp(st ? 'Skicka ut b' + kod + ' nu…' : 'Gör nyaste stabil, b' + kod + '…', null, function () { snabbSvar = ''; visa(kod); })];
+    C.fill('mk-snabb', [C.el('h3', 'adm-grupp', 'Stabilt bygge'), nod('div', 'adm-knappar', delar), snabbSvar ? C.el('p', 'small ' + (snabbFel ? 'bad' : 'good'), snabbSvar) : null].filter(Boolean));
+  }
+
   function ritaBackend(b) {
     var delar;
     if (!b) delar = [knapp('Kontrollera', null, function () { backend('backend', 'Kontrollerar…'); })];
@@ -605,7 +626,7 @@
     ritaNya();
     if (!D) return;
     slaUppModeller();
-    ritaKommande(); ritaEnheter(); ritaVersioner(); ritaKopior(); ritaVisning();
+    ritaSnabb(); ritaKommande(); ritaEnheter(); ritaVersioner(); ritaKopior(); ritaVisning();
   }
 
   function kollaNya() {

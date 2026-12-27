@@ -178,11 +178,14 @@ function apiMobil_(session, params) {
   var def = MOBIL_OPS_[gor], extra = {};
   def[1].forEach(function (k) { if (params[k] !== undefined) extra[k] = params[k]; });
   var svar = mobilHook_(def[0], extra);
+  // Snabbknappen (Niklas 2026-12-27): det stabila bygget går ut till våra enheter direkt, inte först natten till måndag (hjalpLauncher_)
+  var direkt = gor === 'stabil' && params.direkt === true && Number(params.versionCode) > 0;
+  if (direkt) PropertiesService.getScriptProperties().setProperty('HJALP_NU', JSON.stringify({ k: Number(params.versionCode), t: Date.now() + 86400000, d: {} }));
   // Begäran om trådlös felsökning gäller i en timme. Launchern sover ofta, så Fjärrhjälp på samma enhet får väcka den.
   if (gor === 'felsok' && /^[0-9a-f]{16}$/.test(params.hjalp || '')) CacheService.getScriptCache().put('hj:v:' + params.hjalp, '1', 3600);
   if (gor === 'las' && svar.mobil) feedStada_(svar.mobil.phones || []);
   if (gor !== 'las' && gor !== 'visning' && gor !== 'backend') logJob_('mobil', 'OK', gor + ' (' + session.user + ')');
-  return { configured: true, mobil: svar.mobil || null, visning: svar.preview || null, backend: svar.backend || null, nya: parVy_(), modeller: modellVy_() };
+  return { configured: true, direkt: direkt, mobil: svar.mobil || null, visning: svar.preview || null, backend: svar.backend || null, nya: parVy_(), modeller: modellVy_() };
 }
 
 /**
