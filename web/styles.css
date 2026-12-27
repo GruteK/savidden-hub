@@ -1228,6 +1228,7 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-enhetsrad:is(.ring-adb, .ring-styrs) { border-radius: 14px; margin: 8px 0; box-shadow: 0 0 0 2px var(--ring); }
 .mk-enhetsrad:is(.ring-adb, .ring-styrs) .mk-telefon { border-bottom-color: transparent; padding-left: 12px; }
 .ring-adb { --ring: var(--warn); } .ring-styrs { --ring: #E5383B; } .mk-ringtext { font-weight: 600; color: var(--warn); } .mk-ringtext.styrs { color: var(--bad); }
+.mk-prov { margin-top: 12px; }
 /* Avsluta hjälpen lyser så länge hjälpen är igång, så att den inte glöms (Niklas 2026-12-27) */
 .knapp.neon, .knapp.neon:hover { color: #fff; background: #e6002e; border-color: #ff4d6a; box-shadow: 0 0 14px 2px rgba(255, 23, 68, .65); }
 #hj-val button:is(.ring-adb, .ring-styrs) { box-shadow: inset 0 0 0 2px var(--ring); }

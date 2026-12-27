@@ -15,7 +15,7 @@
     ['installningar', 'Utseende och appsortering', 'från GK Launcher'], ['kopior', 'Säkerhetskopior', 'en per dygn']
   ];
   var PLATTA = /pad|tab|platta|surf|\bopd\d{3,4}|\bsm-[tx]\d|\btb-?[a-z]?\d{3}/i;
-  var C = null, D = null, HJ = null, HJVER = null, NYA = [], synlig = false, timer = null, upptagen = false;
+  var C = null, D = null, HJ = null, HJVER = null, NYA = [], PROV = null, synlig = false, timer = null, upptagen = false;
   var oppenEnhet = '', kopiaEnhet = '', kopiaAntal = 5, utkast = {}, namnPa = {}, fraga = '', visad = null, visning = {}, visningKlar = false;
   var ruta = null;   // popupen med en enhets inställningar
 
@@ -218,7 +218,36 @@
       text = 'Av. Stängs av igen när tiden är ute. Bara datorer som är godkända på enheten kan ansluta.';
       k = nod('div', 'adm-knappar', paKnappar(p, 'Slå på i '));
     }
-    return grupp('Trådlös felsökning', [nod('div', 'mk-sida', [C.el('span', vantar ? 'mk-vantar small' : 'muted small', text), k])], 'hel');
+    return grupp('Trådlös felsökning', [nod('div', 'mk-sida', [C.el('span', vantar ? 'mk-vantar small' : 'muted small', text), k]), provRad(p)], 'hel');
+  }
+  /* Prov av ringarna (Niklas 2026-12-27): Fjärrhjälp slår på ADB i 30 sekunder och stänger själv. Orange ring, röd de sista tio, här och på enheten. */
+  function provRad(p) {
+    var e = hjalpEnhet(p), v = e && e !== 'flera' && e.status === 'godkand' && !e.av ? (e.lage && e.lage.appar || {})['se.grutek.hjalp'] || 0 : 0;
+    if (!v) return null;
+    if (v < 18) return nod('div', 'mk-sida', C.el('span', 'muted small', 'Prov av ringarna kräver Fjärrhjälp 1.18.'));
+    var mitt = PROV && PROV.id === e.id ? PROV : null, r = ring(p), k = knapp('Prova i 30 sekunder', null, function () { prova(e); });
+    k.disabled = k.disabled || !!PROV && !PROV.slut || !!r && !(mitt && mitt.slut);
+    return nod('div', 'mk-sida mk-prov', [C.el('span', (mitt && mitt.klass || 'muted') + ' small', mitt ? mitt.text : 'Prov av ringarna: orange när ADB är på, röd de sista tio sekunderna. Tänder skärmen.'), k]);
+  }
+  function prova(e) {
+    var start = Date.now(), mitt = PROV = { id: e.id, text: 'Skickar…', klass: 'mk-vantar', slut: false };
+    ritaEnheter();
+    function klart(text, klass) { mitt.text = text; mitt.klass = klass; mitt.slut = true; }
+    function las(s) {
+      var nu = (s.enheter || []).filter(function (x) { return x.id === e.id; })[0], svar = String(nu && nu.lage && nu.lage.prov || ''), i = svar.indexOf(':');
+      var lage = Number(svar.slice(0, i)) === mitt.nr ? svar.slice(i + 1) : '';
+      if (lage === 'pa') { mitt.text = nu.lage.styr ? 'ADB på, röd ring. Stängs av strax.' : nu.lage.adb ? 'ADB på, orange ring.' : 'ADB slås på…'; mitt.klass = 'mk-vantar'; }
+      else if (lage === 'klar') klart('Provet gick bra: ADB slogs på och stängdes av igen.', 'good');
+      else if (lage) klart('Provet gick inte: ' + lage + '.', 'bad');
+      else if (Date.now() - start > 600000) klart('Enheten svarade inte. Tänd skärmen på den och prova igen.', 'bad');
+      else mitt.text = 'Väntar på enheten. Med släckt skärm kan det ta några minuter, tänd den så går det fort.';
+      HJ = s.enheter || HJ; byggen();
+      if (synlig && !skriver() && !upptagen) ritaEnheter();
+      if (!mitt.slut && synlig) setTimeout(function () { C.api('hjalpAgare', { gor: 'las' }).then(las, function () { las({ enheter: HJ }); }); }, 2500);
+      else if (!mitt.slut) klart('Avbrutet här. Enheten avslutar provet själv.', 'muted');
+    }
+    C.api('hjalpAgare', { gor: 'prova', id: e.id }).then(function (s) { mitt.nr = s.prov; las(s); })
+      .catch(function (x) { klart(/Okänd åtgärd/.test(x.message) ? 'Hubben uppdaterar sig själv just nu. Prova igen om några minuter.' : x.message, 'bad'); ritaEnheter(); });
   }
   /* Fjärrhjälp är en egen app med eget id. Den hör till enheten med samma modell. Finns två av samma modell gissas inget. */
   function hjalpEnhet(p, lista) {
@@ -681,7 +710,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=142';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=144';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';

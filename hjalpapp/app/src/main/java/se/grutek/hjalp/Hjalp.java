@@ -149,11 +149,44 @@ public class Hjalp extends Service {
         // Ringen är för den som medvetet har slagit på ADB (Niklas 2026-12-27). Appens egna korta arbeten ska aldrig synas, inte heller medan Android stänger efter dem.
         long sedan = System.currentTimeMillis() - adb.stangd;
         boolean nyss = sedan >= 0 && sedan < 60000;
+        if (prov > 0) { provPa |= pa; nyss = false; }
         if (pa && nyss && sedan < 10000 && !adb.egen()) adb.stangIgen();
-        boolean visa = pa && !adb.egen() && !nyss;
+        boolean visa = pa && (prov > 0 || !adb.egen()) && !nyss;
         if (pa && nyss) h.postDelayed(kollaIgen, 61000 - sedan);
         h.post(() -> Remsa.adb(this, visa));
         return visa;
+    }
+
+    /** Provet av ringarna från Mobilkontroll (Niklas 2026-12-27): numret medan det pågår, annars 0. */
+    private volatile long prov;
+    private volatile boolean provPa, provStada;
+    private volatile String provText = "";
+    private static final int PROV_SEK = 30, PROV_ROD = 10;
+
+    /** ADB på i 30 sekunder, räknat från att den slås på här. Orange ring, och röd de sista tio. Klockan går på enheten, så provet slutar i tid även utan nät. */
+    @SuppressWarnings("deprecation")
+    private void prova(long n) {
+        String nej = !Lokal.behorig(this) ? "Fjärrhjälp saknar behörigheten" : !Lokal.wifi(this) ? "Enheten har inget wifi"
+                : prov > 0 || hjalpSenast > 0 || Remsa.dator() || Remsa.adbSyns() ? "ADB används redan på enheten" : "";
+        if (!nej.isEmpty()) { provText = n + ":" + nej; return; }
+        // Håller skärmen tänd, annars syns inte ringarna
+        PowerManager.WakeLock tand = getSystemService(PowerManager.class).newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "hjalp:prov");
+        tand.acquire((PROV_SEK + 5) * 1000);
+        provPa = false;
+        prov = n;
+        provText = n + ":pa";
+        adb.prova();
+        h.postDelayed(() -> { if (prov == n) { Remsa.prova(this, PROV_ROD); vack(); } }, (PROV_SEK - PROV_ROD) * 1000);
+        h.postDelayed(() -> slutProv(n), PROV_SEK * 1000);
+    }
+
+    private void slutProv(long n) {
+        if (n == 0 || prov != n) return;
+        adb.stangIgen();   // själva förbindelsen hör till slingan, som städar strax efter
+        provText = n + (provPa ? ":klar" : ":ADB kom inte igång. Wifi-nätet kan behöva godkännas en gång på skärmen");
+        provStada = true;
+        prov = 0;
+        kollaRingen();
     }
 
     /** OnePlus stänger av wifi när plattan sover och öppnar det en minut ibland (sett 2026-12-27). Fråga hubben direkt då, larmet kan komma för sent. */
@@ -182,11 +215,13 @@ public class Hjalp extends Service {
         getSystemService(ConnectivityManager.class).unregisterNetworkCallback(wifiAter);
         trad.interrupt();
         remsa(false);
+        slutProv(prov);
         h.removeCallbacks(kollaIgen);
         h.post(() -> Remsa.adb(this, false));
         super.onDestroy();
     }
 
+    /** Android kräver en notis för att tjänsten ska få vara igång. Appen har ingen rätt att visa notiser, så den syns inte (Niklas 2026-12-27): ringen och remsan visar när någon hjälper till. */
     private void visaNotis(boolean hjalper) {
         Notification n = new Notification.Builder(this, hjalper ? "hjalp" : "vila").setSmallIcon(R.drawable.notis).setOngoing(true)
                 .setContentTitle(hjalper ? "Niklas hjälper till på skärmen" : "Fjärrhjälp väntar")
@@ -243,9 +278,10 @@ public class Hjalp extends Service {
                     if (hjalpSenast == 0) adb.stang();
                     vanta = 0;
                 }
-                else dagligKoll(sp);
+                else if (prov == 0) dagligKoll(sp);
                 if (r.optBoolean("stang")) { adb.stangAv(hjalpSenast > 0); kollaRingen(); }   // Stäng av i Mobilkontroll
                 if (r.optBoolean("vack")) vackLaunchern();
+                if (r.has("prov")) prova(r.getLong("prov"));
                 // Hubben har en äldre lista över apparna än den som gäller
                 if (vanta > 0 && r.has("applista") && (apparTid == 0 || SystemClock.elapsedRealtime() - apparTid > APPAR_GLEST)) {
                     apparTid = SystemClock.elapsedRealtime();
@@ -255,7 +291,7 @@ public class Hjalp extends Service {
                 if (vanta > 0 && r.has("ny")) nyVersion(sp, r.getJSONObject("ny"));
                 if (vanta > 0 && r.has("launcher")) nyApp(Installera.LAUNCHERN, r.getJSONObject("launcher"));
                 if (vanta > 0 && r.has("ronnyhub")) nyApp("se.ronnyhub.launcher", r.getJSONObject("ronnyhub"));
-                if (vanta > 0 && r.has("andra") && (andra = andraKonton(sp, r.getJSONObject("andra"))) != null) vanta = 0;
+                if (vanta > 0 && prov == 0 && r.has("andra") && (andra = andraKonton(sp, r.getJSONObject("andra"))) != null) vanta = 0;
             } catch (Exception e) {
                 Log.w(LOGG, "Hubben: " + e);
                 // Ett svar som inte gick fram skickas igen. Inget nät: fråga glesare efter hand.
@@ -264,6 +300,7 @@ public class Hjalp extends Service {
             long nu = System.currentTimeMillis();
             if (nu - hjalpSenast >= REMSA_KVAR) avslutaHjalp();
             else vanta = Math.min(vanta, hjalpSenast + REMSA_KVAR - nu);   // skärmen ska bli som vanligt i tid även när hubben frågas glest
+            if (provStada && prov == 0) { provStada = false; if (hjalpSenast == 0) adb.stang(); }
             if (nu - adb.anvand > ADB_KVAR) adb.stang();
             vaken.release();
             if (vanta > 0) vila(vanta);
@@ -449,7 +486,7 @@ public class Hjalp extends Service {
                 .put("rsa", Base64.getEncoder().encodeToString(Nyckel.las(this).publik.getEncoded()))
                 .put("batteri", b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)).put("laddar", b.isCharging())
                 .put("wifi", Lokal.wifi(this)).put("behorig", Lokal.behorig(this)).put("remsa", Settings.canDrawOverlays(this))
-                .put("skarm", getSystemService(PowerManager.class).isInteractive()).put("adb", kollaAdb()).put("sovNat", sovNat())
+                .put("skarm", getSystemService(PowerManager.class).isInteractive()).put("adb", kollaAdb()).put("sovNat", sovNat()).put("prov", provText)
                 .put("styr", hjalpSenast > 0 ? "hjalp" : Remsa.dator() ? "dator" : "").put("batteriUndantag", getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()))
                 .put("autoFel", sp.getString("autoFel", "")).put("adbFel", sp.getString("adbFel", "")).put("adbKollad", sp.getLong("adbKollad", 0)).put("appar", appar);
         if (svar != null) q.put("svar", svar);
