@@ -869,7 +869,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=170';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=171';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
@@ -1085,8 +1085,9 @@
       return nod('div', null, [b, rutor[i]]);
     }));
   }
-  function enhetsdelar(r) {
-    var m = modell(r.bildAv);
+  /* iRad: batteriet står bland de andra uppgifterna, med rubrik (Vald enhet, Niklas 2026-12-27: allt i linje). */
+  function enhetsdelar(r, iRad) {
+    var m = modell(r.bildAv), laddar = r.laddar ? C.el('span', 'good small', 'laddar') : null;
     return [
       nod('span', 'mk-ov-topp', [
         bild(r.bildAv),
@@ -1098,9 +1099,10 @@
           r.ring ? C.el('span', 'small mk-ringtext ' + r.ring[0], r.ring[1]) : null,
           r.obs ? C.el('span', 'small warn', r.obs) : null
         ]),
-        r.batteri == null ? null : nod('span', 'mk-ov-batt mk-varde', [batteri({ battery: r.batteri }), r.laddar ? C.el('span', 'good small', 'laddar') : null])
+        iRad || r.batteri == null ? null : nod('span', 'mk-ov-batt mk-varde', [batteri({ battery: r.batteri }), laddar])
       ]),
       nod('span', 'mk-ov-data', [
+        iRad ? fakta('Batteri', batteri({ battery: r.batteri }), laddar) : null,
         r.hub ? fakta('Ronnys Hub', '1.0.' + r.hub) : fakta('Bygge', r.bygge ? 'b' + r.bygge : '–', r.nasta.mal ? C.el('span', 'warn small', 'b' + r.nasta.mal + ' väntar') : r.nasta.bra ? C.el('span', 'good small', 'senaste') : null),
         hjalpVersion(r.e),
         fakta('Android', r.android),
@@ -1249,14 +1251,16 @@
     },
     /* Till Vald enhet i Fjärrhjälp: samma uppgifter som Uppkopplade enheter visar (Niklas 2026-12-27), men med Fjärrhjälps egna färska lista
        och senaste version. Launcherns del kommer med svaret i uppdatering ovan, så inget extra hämtas. */
-    enhetsinfo: function (core, e, lista, version) {
+    enhetsinfo: function (core, e, lista, version, olast) {
       C = core; HJVER = version || HJVER;
       NAMN = Object.assign({}, K.namn, NAMN);
       var namnet = e.namn || modell({ model: e.modell }), r = kortRader(lista).filter(function (x) { return x.e && x.e.id === e.id; })[0] || radAv(namnet, null, e, window.HubHjalp.ring(e));
       r.namn = namnet;
       r.obs = r.p && r.p.franko ? 'Kopplas från' : '';   // vad som är fel står i klartext under
       r.mer = [r.uppe ? 'hördes av ' + sedan(r.senast) : '', e.lage ? e.lage.wifi ? 'wifi' : 'inget wifi, bara mobilnät' : ''].filter(Boolean).join(' · ');
-      return enhetsdelar(r);
+      var delar = enhetsdelar(r, true);
+      if (olast) delar[1].appendChild(fakta('Olåst till', olast));
+      return delar;
     },
     /* Senaste position till Ring och meddela. Läses ur svaret i minnet och sparas aldrig lokalt. */
     position: function (core, e, lista) {
