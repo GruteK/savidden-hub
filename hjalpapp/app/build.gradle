@@ -7,10 +7,11 @@ android {
         applicationId 'se.grutek.hjalp'
         minSdk 30          // trådlös felsökning finns från Android 11
         targetSdk 35
-        versionCode((findProperty('provKod') ?: '21') as int)   // höj för varje version, annars vägrar Android uppdatera
+        versionCode((findProperty('provKod') ?: '22') as int)   // höj för varje version, annars vägrar Android uppdatera
         versionName "1.$versionCode"
         // Bara för prov mot en låtsad hubb: gradle -PprovHubb=http://10.0.2.2:8099/
         buildConfigField 'String', 'HUBB', "\"${findProperty('provHubb') ?: 'https://script.google.com/macros/s/AKfycbwJoIuH3Q32aQP6DGPucxxz2ViX4Yui18nTqiOOaPOZIso9iizkOOxlfh-BJnA_eUd8AA/exec'}\""
+        buildConfigField 'boolean', 'PROV', "${findProperty('provHubb') != null}"
         manifestPlaceholders = [klartext: findProperty('provHubb') ? 'true' : 'false']
     }
     signingConfigs {
@@ -24,11 +25,11 @@ android {
         }
     }
     buildTypes {
-        release { signingConfig System.getenv('HJALP_KEYSTORE') ? signingConfigs.fast : signingConfigs.debug }
+        release { minifyEnabled true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard.pro'; signingConfig System.getenv('HJALP_KEYSTORE') ? signingConfigs.fast : signingConfigs.debug }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     buildFeatures { buildConfig true }
     lint { checkReleaseBuilds false }
 }
 
-dependencies { testImplementation 'junit:junit:4.13.2'; testImplementation 'org.json:json:20240303' }
+dependencies { implementation 'com.google.firebase:firebase-messaging:25.0.1'; testImplementation 'junit:junit:4.13.2'; testImplementation 'org.json:json:20240303' }

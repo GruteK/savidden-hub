@@ -46,7 +46,10 @@ public class Hjalp extends Service {
     private static final long REMSA_KVAR = 5 * 60000, DYGN = 24 * 3600000L, RAPPORT_GLEST = 3 * 60000, LIVLINA = 7 * 60000, APPAR_GLEST = 150000;
 
     private final Object vakt = new Object();
-    private boolean vackt;
+    private boolean vackt, fraga;
+    private Snabb snabb;
+    /** Det senaste svaret. Kommer samma uppdrag en gång till, via reserven, skickas svaret igen i stället för att uppdraget körs. */
+    private JSONObject senastSvar;
     private volatile boolean slut;
     private Lokal adb;
     private Thread trad;
@@ -104,7 +107,9 @@ public class Hjalp extends Service {
         m.createNotificationChannel(new NotificationChannel("hjalp", "Någon hjälper till", NotificationManager.IMPORTANCE_LOW));
         visaNotis(false);
         adb = new Lokal(this);
+        snabb = new Snabb(Plats.hash(this).substring(0, 16), this::vack);
         igang = this;
+        Push.starta(this);
         startaSlingan();
         Livlina.satt(this);
         registerReceiver(tand, new IntentFilter(Intent.ACTION_SCREEN_ON));
@@ -196,7 +201,19 @@ public class Hjalp extends Service {
         }
     };
 
-    private void vack() { synchronized (vakt) { vackt = true; vakt.notifyAll(); } }
+    private void vack() { vack(true); }
+
+    /** fragaHubben = false när ett uppdrag har kommit via Firebase: då ska det köras direkt, inte vänta på ett svar från hubben. */
+    private void vack(boolean fragaHubben) { synchronized (vakt) { vackt = true; fraga |= fragaHubben; vakt.notifyAll(); } }
+
+    /** Hubben väckte enheten (Push). */
+    static void vackt(Context c) {
+        Hjalp t = igang;
+        if (t == null) { starta(c); return; }
+        // Processorn hålls vaken tills slingan har tagit sitt eget lås
+        t.getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "hjalp:vackt").acquire(10000);
+        t.vack();
+    }
 
     private void startaSlingan() { trad = new Thread(this::slinga, "hjalp"); trad.start(); }
 
@@ -258,12 +275,22 @@ public class Hjalp extends Service {
         if (sp.getInt("kordKod", 0) != BuildConfig.VERSION_CODE)
             sp.edit().putInt("kordKod", BuildConfig.VERSION_CODE).putLong("adbProvad", System.currentTimeMillis() - DYGN + 5 * 60000).remove("autoFel").apply();
         int fel = 0;
+        long hubbTid = 0;   // när hubben ska frågas nästa gång
         while (!slut) {
             long vanta;
+            boolean fragaNu;
+            synchronized (vakt) { fragaNu = fraga; fraga = false; }
             vaken.acquire(5 * 60000);
             larm(LIVLINA);   // stängs appen mitt i arbetet startar larmet den igen
             taLamnat();
-            try {
+            String[] direkt = snabb.ta();
+            if (direkt != null) try {
+                JSONObject s = utfor(direkt[0], direkt[1], sp, true);
+                apparTid = 0;
+                if (s != null && !snabb.svara(s)) svar = s;
+            } catch (Exception e) { Log.w(LOGG, "Snabbvägen: " + e); }
+            if (!fragaNu && svar == null && rapport == null && applista == null && andra == null && SystemClock.elapsedRealtime() < hubbTid) vanta = Math.max(1, hubbTid - SystemClock.elapsedRealtime());
+            else try {
                 JSONObject r = fraga(svar, rapport, applista, andra);
                 svar = rapport = applista = null;
                 andra = null;
@@ -273,7 +300,7 @@ public class Hjalp extends Service {
                 // Hubbens nyckel tas emot en enda gång. Den går inte att byta härifrån, bara genom att installera om appen.
                 if ("godkand".equals(r.optString("status")) && sp.getString("publik", "").isEmpty() && !r.optString("publik").isEmpty())
                     sp.edit().putString("publik", r.getString("publik")).commit();
-                if (r.has("p") && !sp.getString("publik", "").isEmpty()) { svar = utfor(r.getString("p"), r.getString("s"), sp); vanta = 0; apparTid = 0; if (r.getString("p").contains("\"taBort\"")) sp.edit().remove("andraTid").apply(); }
+                if (r.has("p") && !sp.getString("publik", "").isEmpty()) { svar = utfor(r.getString("p"), r.getString("s"), sp, false); vanta = 0; apparTid = 0; if (r.getString("p").contains("\"taBort\"")) sp.edit().remove("andraTid").apply(); }
                 // Ronny har rapporterat ett fel: samla loggen som Rapport bestämmer. Hubben kan be om den men inte ändra vad som läses.
                 else if (!r.optString("rapport").isEmpty() && (rapportTid == 0 || SystemClock.elapsedRealtime() - rapportTid > RAPPORT_GLEST)) {
                     rapportTid = SystemClock.elapsedRealtime();
@@ -287,6 +314,9 @@ public class Hjalp extends Service {
                 if (vanta > 0 && r.optBoolean("halsa") && prov == 0 && hjalpSenast == 0 && !Remsa.dator() && Halsa.dags(this)) { Halsa.kor(this, adb); adb.stang(); }
                 if (r.optBoolean("stang")) { adb.stangAv(hjalpSenast > 0); kollaRingen(); }   // Stäng av i Mobilkontroll
                 if (r.optBoolean("vack")) vackLaunchern();
+                if (!r.optBoolean("snabb") || !Lokal.wifi(this)) snabb.av();
+                else if (r.has("snabbIn")) snabb.pa(r.getJSONObject("snabbIn"));
+                if (r.has("push")) Push.satt(this, r.getJSONObject("push"));
                 if (r.has("prov")) prova(r.getLong("prov"));
                 // Hubben har en äldre lista över apparna än den som gäller
                 if (vanta > 0 && r.has("applista") && (apparTid == 0 || SystemClock.elapsedRealtime() - apparTid > APPAR_GLEST)) {
@@ -304,6 +334,7 @@ public class Hjalp extends Service {
                 // Ett svar som inte gick fram skickas igen. Inget nät: fråga glesare efter hand.
                 vanta = Math.min(300, 10L << Math.min(5, fel++)) * 1000;
             }
+            hubbTid = SystemClock.elapsedRealtime() + vanta;
             long nu = System.currentTimeMillis();
             if (nu - hjalpSenast >= REMSA_KVAR) avslutaHjalp();
             else vanta = Math.min(vanta, hjalpSenast + REMSA_KVAR - nu);   // skärmen ska bli som vanligt i tid även när hubben frågas glest
@@ -312,6 +343,7 @@ public class Hjalp extends Service {
             vaken.release();
             if (vanta > 0) vila(vanta);
         }
+        snabb.av();
         adb.stang();
         if (vaken.isHeld()) vaken.release();
     }
@@ -343,8 +375,17 @@ public class Hjalp extends Service {
         Lugn.satt(this, false);
     }
 
-    private JSONObject utfor(String p, String s, SharedPreferences sp) throws Exception {
+    /** null = uppdraget har redan körts och svaret är skickat, eller håller på att komma en annan väg. */
+    private JSONObject utfor(String p, String s, SharedPreferences sp, boolean viaFirebase) throws Exception {
         long n = new JSONObject(p).optLong("n");
+        if (n <= sp.getLong("n", 0)) {   // samma uppdrag kan komma både via Firebase och via hubben
+            if (viaFirebase) return null;
+            if (senastSvar != null && senastSvar.optLong("n") == n) return senastSvar;
+        }
+        return senastSvar = kor(p, s, sp, n);
+    }
+
+    private JSONObject kor(String p, String s, SharedPreferences sp, long n) throws Exception {
         JSONObject ut = new JSONObject().put("n", n);
         try {
             Brev u = Brev.oppna(p, s, sp.getString("publik", ""), Plats.hash(this).substring(0, 16), sp.getLong("n", 0), System.currentTimeMillis());
@@ -496,6 +537,7 @@ public class Hjalp extends Service {
                 .put("skarm", getSystemService(PowerManager.class).isInteractive()).put("adb", kollaAdb()).put("sovNat", sovNat()).put("prov", provText).put("ring", Ring.lage(this)).put("medd", Medd.lage(this)).put("halsa", Halsa.lage(this))
                 .put("styr", hjalpSenast > 0 ? "hjalp" : Remsa.dator() ? "dator" : "").put("batteriUndantag", getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()))
                 .put("autoFel", sp.getString("autoFel", "")).put("adbFel", sp.getString("adbFel", "")).put("adbKollad", sp.getLong("adbKollad", 0)).put("appar", appar);
+        q.put("fb", snabb.lage()).put("pushK", Push.konfig(this)).put("push", sp.getString("push", ""));
         if (svar != null) q.put("svar", svar);
         if (rapport != null) q.put("rapport", rapport);
         if (applista != null) q.put("applista", applista);

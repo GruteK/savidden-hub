@@ -55,6 +55,13 @@ Android kräver wifi för trådlös felsökning. På ett nytt wifi måste någon
    värden efter `@@`. Från 1.21 ställer `Ljud.java` medieljudet och lämnar ljudlöst läge, eftersom Android nekar ADB det. Rätten till Stör ej ges
    bara medan det görs. Läget som är normalt sparas per enhet i hubben (`HJALP_ENHETER`, `normal`).
 
+12. Från 1.22 kommer uppdragen via Firebases databas (`Snabb.java`, `backend/Firebase.js`), så att klicken går fram direkt. Enheten lyssnar bara medan någon
+   hjälper till och bara över wifi. Den kvitterar varje uppdrag. Uteblir kvittot i 2,5 sekunder skickar webben samma uppdrag via Apps Script, och går svaret inte att
+   lägga i databasen skickas det via hubben. Samma uppdrag körs aldrig två gånger, eftersom numret sparas först. Uppdatera och ta bort appar går alltid via hubben.
+   Valet mellan Firebase (standard) och Apps Script finns under Status i Fjärrhjälp och kräver ingen ny app.
+13. När någon öppnar enheten i Fjärrhjälp skickar hubben en signal via Firebase Cloud Messaging (`Push.java`), så att en vilande enhet frågar hubben direkt.
+   Appen visar ingen notis, och då kan Google fördröja signalen. Frågan var tredje minut är därför kvar.
+
 ## Installera på en enhet (en gång, med dator)
 
 ```

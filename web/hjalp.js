@@ -184,11 +184,74 @@
       if (v.till > Date.now() && v.till <= Date.now() + OPPEN_MS && v.publik === D.nyckel.publik) oppna(v.nyckel, v.till); else return minne(null);
     }).catch(function () {});
   }
-  function slapp() { stangPop(); REG = null; privat = null; oppenTill = 0; bild = null; svar = ''; clearTimeout(lasTimer); }
+  function slapp() { fbStang(); stangPop(); REG = null; privat = null; oppenTill = 0; bild = null; svar = ''; clearTimeout(lasTimer); }
   /* Låser i alla flikar i webbläsaren. */
   function las() { slapp(); minne(null).catch(function () {}); if (kanal) kanal.postMessage('las'); }
   function avtryck(publik) {
     return crypto.subtle.digest('SHA-256', utf8(publik)).then(function (d) { return Array.from(new Uint8Array(d)).map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('').slice(0, 12); });
+  }
+
+  /* ---------- Snabbvägen via Firebase (Niklas 2026-12-27) ----------
+   * Uppdraget är samma signerade text som annars, men läggs direkt i en låst databas som enheten lyssnar på. Kvitterar enheten inte inom ett
+   * par sekunder skickas samma uppdrag via Apps Script. Enheten kör det aldrig två gånger. Appar uppdateras och tas bort alltid via hubben,
+   * som för bok över det. Inloggningen gäller den här sidan, i högst en timme, och sparas inte. */
+  var KVITTO_MS = 2500, VIA_HUBBEN = /^(uppdatera|taBort)$/;
+  var fb = null, senastVia = null;
+  function kanSnabbt(e) { var l = e && e.lage; return !!(window.EventSource && D && D.vag && D.vag.redo && D.vag.val === 'firebase' && l && l.wifi && l.appar && l.appar[JAG] >= 22 && !e.av); }
+  function fbStang() { if (fb) { if (fb.es) fb.es.close(); clearTimeout(fb.slut); fb = null; } }
+  function fbAdress(f, del) { return f.url + '/fh/' + f.id + (del ? '/' + del : '') + '.json?auth=' + encodeURIComponent(f.auth); }
+  function fbSkriv(f, del, v) {
+    return fetch(fbAdress(f, del) + '&print=silent', v === null ? { method: 'DELETE' } : { method: 'PUT', body: JSON.stringify(v) }).then(function (r) { if (!r.ok) throw new Error('Firebase svarade ' + r.status); });
+  }
+  function fbOppna(e) {
+    if (!kanSnabbt(e)) { fbStang(); return; }
+    if (fb && fb.id === e.id) return;
+    fbStang();
+    var f = fb = { id: e.id, kv: 0, vantar: {} };
+    function bort() { if (fb === f) fbStang(); }
+    C.api('hjalpAgare', { gor: 'snabb', id: e.id }).then(function (s) {
+      if (fb !== f) return null;
+      if (!s.snabb) { bort(); return null; }
+      f.url = s.snabb.url;
+      return fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=' + encodeURIComponent(s.snabb.nyckel), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: s.snabb.token, returnSecureToken: true }) })
+        .then(function (r) { if (!r.ok) throw new Error(); return r.json(); });
+    }).then(function (r) {
+      if (!r || fb !== f) return;
+      f.auth = r.idToken;
+      f.slut = setTimeout(bort, 50 * 60000);   // nästa uppdrag öppnar en ny
+      var es = f.es = new EventSource(fbAdress(f, ''));
+      function ny(h) {
+        var m = JSON.parse(h.data), alla = m.path === '/' ? m.data || {} : {};
+        if (m.path !== '/') alla[m.path.slice(1)] = m.data;
+        if ('kv' in alla || m.path === '/' && h.type === 'put') f.kv = alla.kv || 0;
+        var v = f.vantar[f.kv];
+        if (v) v.kvitto();
+        if (alla.ut) {
+          var svaret = null;
+          try { svaret = JSON.parse(alla.ut); } catch (x) { return; }
+          v = f.vantar[svaret.n];
+          fbSkriv(f, 'ut', null).catch(function () {});   // läst, så det ska inte ligga kvar
+          if (v) { svaret.tid = Date.now(); svaret.text = String(svaret.text || ''); v.svar(svaret); }
+        }
+      }
+      es.addEventListener('put', ny); es.addEventListener('patch', ny);
+      es.addEventListener('cancel', bort); es.addEventListener('auth_revoked', bort);
+      es.onerror = function () { if (es.readyState === 2) bort(); };   // annars ansluter webbläsaren själv igen
+    }).catch(bort);
+  }
+  /* Skickar uppdraget den snabbaste vägen som svarar. Löftet är klart när enheten har det (Firebase) eller hubben (reserven). */
+  function sand(e, n, typ, p) {
+    return crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privat, utf8(p)).then(function (sig) {
+      var s = b64(sig), f = fb, provat = false;
+      function hubben() { return C.api('hjalpAgare', { gor: 'skicka', id: e.id, p: p, s: s, reserv: provat }).then(function () { return null; }); }
+      if (!f || f.id !== e.id || !f.kv || VIA_HUBBEN.test(typ) || !kanSnabbt(e)) { if (!f) fbOppna(e); return hubben(); }
+      var v = f.vantar[n] = {}, kvitto = new Promise(function (ok) { v.kvitto = function () { ok(true); }; });
+      v.klart = new Promise(function (ok) { v.svar = function (r) { v.kvitto(); ok(r); }; });
+      provat = true;
+      C.api('hjalpAgare', { gor: 'skickat', id: e.id, n: n, typ: typ }).catch(function () {});   // håller hjälpen öppen och skriver i loggen
+      return Promise.race([fbSkriv(f, 'in', JSON.stringify({ p: p, s: s })).then(function () { return kvitto; }, function () { return false; }), new Promise(function (ok) { setTimeout(ok, KVITTO_MS, false); })])
+        .then(function (gick) { if (gick) return v; f.kv = 0; return hubben().then(function () { return v; }); });   // ett sent svar den vägen duger också
+    });
   }
 
   /* ---------- Uppdrag ---------- */
@@ -203,8 +266,8 @@
     upptagen = true; svar = '';
     jobb = { id: e.id, typ: typ, plats: plats || (typ === 'uppdatera' ? a.paket : typ === 'adb' ? 'felsok' : typ === 'taBort' ? 'appar' + (a.konto || 0) : { ring: 'ring', medd: 'medd', halsa: 'halsa', drar: 'drar', slut: 'slut' }[typ] || 'skarm'), steg: start ? 1 : 0, start: start || Date.now(), klar: false, ok: true, text: '' };
     not(''); rita();
-    crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privat, utf8(p)).then(function (s) { return C.api('hjalpAgare', { gor: 'skicka', id: e.id, p: p, s: b64(s) }); })
-      .then(function () { if (denna !== korning) throw new Error('Avbrutet.'); jobb.steg = 1; rita(); return vanta(e, n, Date.now() + Math.min(min, 6) * 60000, denna, n + min * 60000); })
+    sand(e, n, typ, p)
+      .then(function (v) { if (denna !== korning) throw new Error('Avbrutet.'); jobb.steg = 1; rita(); return vanta(e, n, Date.now() + Math.min(min, 6) * 60000, denna, n + min * 60000, v); })
       .then(function (r) {
         if (denna !== korning) return;
         e.sedd = Date.now();
@@ -266,24 +329,32 @@
     var n = sistaN = Math.max(Date.now(), sistaN + 1), denna = ++korning, t = n + 5 * 60000, p = JSON.stringify({ v: 1, e: e.id, n: n, t: t, typ: typ, a: a });
     upptagen = true;
     function klart() { if (denna === korning) upptagen = false; }
-    return crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privat, utf8(p)).then(function (s) { return C.api('hjalpAgare', { gor: 'skicka', id: e.id, p: p, s: b64(s) }); })
-      .then(function () { return vanta(e, n, t + 150000, denna, t); }).then(function (r) { klart(); return r; }, function (x) { klart(); throw x; });
+    return sand(e, n, typ, p)
+      .then(function (v) { return vanta(e, n, t + 150000, denna, t, v); }).then(function (r) { klart(); return r; }, function (x) { klart(); throw x; });
   }
-  function vanta(e, n, slut, denna, giltig) {
+  /* v: väntan på Firebase, null när uppdraget bara gick till hubben. Hubben frågas ändå, men senare: dit skickar enheten svaret om Firebase inte tar emot det. */
+  function vanta(e, n, slut, denna, giltig, v) {
+    var start = Date.now(), klart = false, via = v && fb && fb.kv === n ? fb : null;
+    function steg2() { if (denna === korning && jobb && jobb.steg === 1) { jobb.steg = 2; jobb.text = ''; if (synlig) rita(); } }
+    if (via) steg2();
     return new Promise(function (ok, fel) {
-      (function igen() {
+      if (v) v.klart.then(function (r) { if (klart) return; klart = true; senastVia = { id: e.id, vag: 'Firebase', ms: Date.now() - n }; ok(r); });
+      setTimeout(function igen() {
+        if (klart) return;
         if (denna !== korning) return fel(new Error('Avbrutet.'));
         if (Date.now() > slut) return fel(new Error('Enheten har inte svarat, den sover troligen. Uppdraget ligger kvar till ' + new Date(giltig).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }) + ' och körs när den hör av sig.'));
         C.api('hjalpAgare', { gor: 'svar', id: e.id, n: n }).then(function (s) {
-          if (s.svar) return ok(s.svar);
-          if (s.hamtad && denna === korning && jobb && jobb.steg === 1) { jobb.steg = 2; jobb.text = ''; if (synlig) rita(); }
-          setTimeout(igen, 1200);
+          if (klart) return;
+          if (s.svar) { klart = true; senastVia = { id: e.id, vag: 'Apps Script', ms: Date.now() - n }; return ok(s.svar); }
+          if (s.hamtad) steg2();
+          setTimeout(igen, via && Date.now() - start < 60000 ? 4000 : 1200);
         }, function () { setTimeout(igen, 4000); });
-      })();
-    });
+      }, via ? 8000 : 0);
+    }).then(function (r) { if (fb) delete fb.vantar[n]; return r; }, function (x) { if (fb) delete fb.vantar[n]; throw x; });
   }
   function avbryt(e) {
     korning++; upptagen = false; jobb = null; not('Avbrutet.');
+    if (fb && fb.auth && fb.id === e.id) fbSkriv(fb, 'in', null).catch(function () {});
     C.api('hjalpAgare', { gor: 'avbryt', id: e.id }).then(ta).catch(function (x) { not(x.message, true); }).then(rita);
   }
   function skrivText(e, text) {
@@ -468,6 +539,7 @@
   function ritaEnhet(e) {
     // Enheten ombeds fråga oftare först när det går att hjälpa
     if (privat && !e.av && vackt !== e.id) { vackt = e.id; C.api('hjalpAgare', { gor: 'oppna', id: e.id }).catch(function () { vackt = ''; }); }
+    if (privat) fbOppna(e);
     hamtaVersioner();
     var b = brist(e), info = window.HubMobil.enhetsinfo(C, e, D.enheter, egen, privat && olastTill(), pinkod(e));
     // Syns här vilken avdelning man än har framme, så länge hjälpen pågår (Niklas 2026-12-27)
@@ -618,7 +690,23 @@
       ritaForlopp(e, 'felsok'), svarFran(e, 'felsok')
     ];
   }
-  function ritaStatus(e) { return [ritaVersioner(e), e.grupp === 'ronny' && app(e, JAG) >= 19 ? ritaHalsa(e, (e.lage || {}).halsa) : null]; }
+  /* Firebase är standard, Apps Script går att välja (Niklas 2026-12-27). Gäller alla enheter, och kräver ingen ny app. */
+  function ritaVag(e) {
+    if (!D.vag) return null;
+    var apps = D.vag.val === 'apps', namn = 'hj-vag', lage = apps ? 'Alla uppdrag går via Apps Script, som före Firebase.'
+      : !D.vag.redo ? 'Hubben har inte fått klartecken från Firebase än, så allt går via Apps Script.'
+      : app(e, JAG) < 22 ? namnet(e) + ' behöver Fjärrhjälp 1.22 för Firebase. Till dess går allt via Apps Script.'
+      : 'Svarar inte Firebase går uppdraget via Apps Script av sig själv.';
+    function val(v, text) {
+      var i = C.el('input'), l = nod('label', 'hj-alla', [i, C.el('span', null, text)]);
+      i.type = 'radio'; i.name = namn; i.checked = (v === 'apps') === apps; i.disabled = upptagen;
+      i.addEventListener('change', function () { fbStang(); gor({ gor: 'vag', vag: v }, v === 'apps' ? 'Alla uppdrag går via Apps Script nu.' : 'Uppdragen går via Firebase nu.'); });
+      return l;
+    }
+    return del('Vägen till enheterna', [nod('div', 'adm-knappar hj-rad', [val('firebase', 'Firebase, snabbast'), val('apps', 'Apps Script, reserven')]), C.el('p', 'muted small', lage + ' Gäller alla enheter.'),
+      senastVia && senastVia.id === e.id ? C.el('p', 'muted small', 'Senaste uppdraget till ' + namnet(e) + ': ' + senastVia.vag + ', ' + (senastVia.ms / 1000).toFixed(1).replace('.', ',') + ' sekunder.') : null]);
+  }
+  function ritaStatus(e) { return [ritaVersioner(e), ritaVag(e), e.grupp === 'ronny' && app(e, JAG) >= 19 ? ritaHalsa(e, (e.lage || {}).halsa) : null]; }
   function ritaKoppling(e) {
     var ny = C.el('span', 'muted small'), andra = GRUPPER.filter(function (g) { return g[0] !== e.grupp; });
     if (D.nyckel) avtryck(D.nyckel.publik).then(function (a) { ny.textContent = 'Nyckel ' + a + '. Samma ska stå i Fjärrhjälp på enheten.'; });
