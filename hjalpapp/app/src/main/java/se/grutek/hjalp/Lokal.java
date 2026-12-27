@@ -25,6 +25,8 @@ final class Lokal {
     private Adb adb;
     private boolean viSlogPa;
     long anvand;
+    /** När appen senast stängde av en felsökning som den själv slagit på. */
+    volatile long stangd;
 
     Lokal(Context c) {
         this.c = c;
@@ -96,14 +98,34 @@ final class Lokal {
     /** Någon annan sköter avstängningen nu, så felsökningen får vara på när förbindelsen stängs. */
     void lamnaPa() { minns(false); stangAdb(); }
 
-    /** Syns enhetens egen ADB på nätet? För Android 17, som kan svara att den är av fast den är på. */
-    boolean syns() {
+    /** Stänger av felsökningen vem som än slog på den. Pågår hjälp stängs den när hjälpen är slut i stället. */
+    void stangAv(boolean senare) {
+        minns(true);
+        if (!senare) stang();
+    }
+
+    /** Porten där enhetens egen ADB svarar, eller 0. För Android 17, som kan säga att den är av fast den är på. */
+    int syns() {
         BlockingQueue<Integer> portar = new LinkedBlockingQueue<>();
         NsdManager nsd = c.getSystemService(NsdManager.class);
         NsdManager.DiscoveryListener l = lyssnare(nsd, portar);
-        try { nsd.discoverServices("_adb-tls-connect._tcp", NsdManager.PROTOCOL_DNS_SD, l); return portar.poll(4, TimeUnit.SECONDS) != null; }
-        catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+        try {
+            nsd.discoverServices("_adb-tls-connect._tcp", NsdManager.PROTOCOL_DNS_SD, l);
+            // Android minns tjänsten en stund efter att den stängts av, och då låg ringen kvar (Niklas och Jessis telefoner 2026-12-27)
+            long slut = System.currentTimeMillis() + 4000;
+            for (long kvar; (kvar = slut - System.currentTimeMillis()) > 0; ) {
+                Integer p = portar.poll(kvar, TimeUnit.MILLISECONDS);
+                if (p != null && svarar(p)) return p;
+            }
+            return 0;
+        }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); return 0; }
         finally { try { nsd.stopServiceDiscovery(l); } catch (Exception ignored) { } }
+    }
+
+    static boolean svarar(int port) {
+        try (java.net.Socket s = new java.net.Socket()) { s.connect(new java.net.InetSocketAddress("127.0.0.1", port), 1000); return true; }
+        catch (IOException e) { return false; }
     }
 
     private void slaPa(ContentResolver r) {
@@ -143,7 +165,10 @@ final class Lokal {
     void stang() {
         stangAdb();
         if (!viSlogPa) return;
-        try { Settings.Global.putInt(c.getContentResolver(), "adb_wifi_enabled", 0); } catch (Exception ignored) { }
+        stangIgen();
+        stangd = System.currentTimeMillis();
         minns(false);
     }
+
+    void stangIgen() { try { Settings.Global.putInt(c.getContentResolver(), "adb_wifi_enabled", 0); } catch (Exception ignored) { } }
 }
