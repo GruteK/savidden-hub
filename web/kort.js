@@ -631,7 +631,7 @@
     // Mät korten som följer innehållet (i sin riktiga bredd)
     var colW = (v.rot.clientWidth - GAP * (kol - 1)) / kol;
     v.auto = v.auto || {};
-    var pos = tillfallig || platser(v), sparat = las(vy, kol);
+    var pos = tillfallig || platser(v), sparat = las(vy, kol), mats = [];
     synkRamar(v, g);
     Object.keys(v.kort).forEach(function (id) {
       var k = v.kort[id], st = v.st.av[id], p = pos[st ? st.id : id], rader = st && st.typ === 'rader';
@@ -667,14 +667,17 @@
       if (p.h === 'a' && !p.min && (!st || st.nu === id)) {
         k.style.width = bredPx + 'px';
         // Mät med höjd auto, annars växer kortet med sin egen gamla höjd
-        var gammal = k.style.height;
+        mats.push({ k: k, st: st, id: st ? st.id : id, gammal: k.style.height });
         k.style.height = 'auto';
         if (st) k.style.bottom = 'auto';
-        var px = Math.max(HDR + 40, k.offsetHeight);
-        k.style.height = gammal;
-        if (st) { k.style.bottom = ''; k.style.width = ''; }
-        v.auto[st ? st.id : id] = px + (st ? window.HubStapel.RAD : 0);
       }
+    });
+    // Alla kort läses på en gång och ställs sedan tillbaka. Vartannat skriva och läsa tvingar fram en ny utläggning av sidan för varje kort.
+    mats.forEach(function (m) { m.px = Math.max(HDR + 40, m.k.offsetHeight); });
+    mats.forEach(function (m) {
+      m.k.style.height = m.gammal;
+      if (m.st) { m.k.style.bottom = ''; m.k.style.width = ''; }
+      v.auto[m.id] = m.px + (m.st ? window.HubStapel.RAD : 0);
     });
     v.st.lista.forEach(function (st) {
       var p = pos[st.id], ram = v.ramar[st.id].el;

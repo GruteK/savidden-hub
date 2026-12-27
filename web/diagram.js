@@ -20,7 +20,8 @@
     if (text != null) e.textContent = text;
     return e;
   }
-  var lugn = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  // I Androidappen står siffror och staplar rätt direkt: uppräkningen lade ut alla kort på nytt i varje bildruta
+  var lugn = window.HubAppen ? { matches: true } : window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
   /** Animera bara när innehållet faktiskt ändrats (inte vid varje omritning eller synk). */
   function nyttInnehall(host, items, t) {

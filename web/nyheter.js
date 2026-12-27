@@ -89,7 +89,7 @@
         var far = 1 - cs, blur = far > 0.18 ? 6 * Math.min(1, (far - 0.18) / 0.5) : 0;
         a.style.transform = 'translateY(' + ty.toFixed(1) + 'px) rotateX(' + (-th * 180 / Math.PI * (0.75 + 0.35 * s.boost)).toFixed(2) + 'deg) scale(' + sc.toFixed(3) + ')';
         a.style.opacity = alfa.toFixed(3);
-        a.style.filter = blur > 0.2 ? 'blur(' + blur.toFixed(1) + 'px)' : '';
+        a.style.filter = blur > 0.2 && !window.HubAppen ? 'blur(' + blur.toFixed(1) + 'px)' : '';
         a.tabIndex = rel >= -0.5 && y < H ? 0 : -1;
       });
     }
@@ -107,19 +107,22 @@
       if (!ror && s.bend < 0.003) s.bend = 0;
       if (lugn.matches) { s.p = s.mal; s.bend = 0; s.boost = 0; }
       rita2();
-      s.raf = requestAnimationFrame(loop);
+      // Står allt stilla vilar trumman tills något flyttar den, i stället för att räkna om sig i varje bildruta
+      s.raf = s.drag || s.p !== s.mal || s.boost || s.bend ? requestAnimationFrame(loop) : 0;
     }
+    function vak() { if (s === trumma && !s.raf) { s.sist = 0; s.raf = requestAnimationFrame(loop); } }
     mat(); rita2();
-    s.raf = requestAnimationFrame(loop);
-    if (n > 1) s.steg = setInterval(function () { if (!s.paus && !document.hidden && !s.drag) s.mal = Math.round(s.mal) + 1; }, 6000);
+    var ro = new ResizeObserver(vak); ro.observe(ram); noder.forEach(function (a) { ro.observe(a); });
+    if (n > 1) s.steg = setInterval(function () { if (!s.paus && !document.hidden && !s.drag && ram.offsetParent) { s.mal = Math.round(s.mal) + 1; vak(); } }, 6000);
     ram.addEventListener('mouseenter', function () { s.paus = true; });
     ram.addEventListener('mouseleave', function () { s.paus = false; });
     ram.addEventListener('wheel', function (e) {
       e.preventDefault();
       s.mal = Math.round(s.mal + Math.sign(e.deltaY) * Math.max(1, Math.min(3, Math.abs(e.deltaY) / 80)));
+      vak();
     }, { passive: false });
     // Drag med finger eller mus: följer pekaren, släpper till närmaste artikel. Ett kort drag räknas inte som klick.
-    ram.addEventListener('pointerdown', function (e) { s.drag = { y: e.clientY, p: s.p, flytt: 0, id: e.pointerId }; });
+    ram.addEventListener('pointerdown', function (e) { s.drag = { y: e.clientY, p: s.p, flytt: 0, id: e.pointerId }; vak(); });
     ram.addEventListener('pointermove', function (e) {
       if (!s.drag) return;
       var dy = e.clientY - s.drag.y; s.drag.flytt = Math.max(s.drag.flytt, Math.abs(dy));
@@ -131,7 +134,7 @@
     function slapp() {
       if (!s.drag) return;
       var flyttat = s.drag.flytt > 6; s.drag = null;
-      s.mal = Math.round(s.p);
+      s.mal = Math.round(s.p); vak();
       if (!flyttat) return;
       var stopp = function (ev) { ev.preventDefault(); ev.stopPropagation(); };
       ram.addEventListener('click', stopp, true);
@@ -140,8 +143,8 @@
     ram.addEventListener('pointerup', slapp);
     ram.addEventListener('pointercancel', slapp);
     ram.addEventListener('keydown', function (e) {
-      if (e.key === 'ArrowDown') { s.mal = Math.round(s.mal) + 1; e.preventDefault(); }
-      if (e.key === 'ArrowUp') { s.mal = Math.round(s.mal) - 1; e.preventDefault(); }
+      if (e.key === 'ArrowDown') { s.mal = Math.round(s.mal) + 1; vak(); e.preventDefault(); }
+      if (e.key === 'ArrowUp') { s.mal = Math.round(s.mal) - 1; vak(); e.preventDefault(); }
     });
   }
 
