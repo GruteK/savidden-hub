@@ -21,6 +21,11 @@ import java.security.MessageDigest;
 final class Uppdatera {
     private Uppdatera() { }
 
+    /** Finns Fjärrhjälp på enheten lägger den in nya versioner själv när skärmen är släckt (Niklas 2026-12-27). Då säger appen inget. */
+    static boolean skotsAvFjarrhjalp(Context c) {
+        try { c.getPackageManager().getPackageInfo("se.grutek.hjalp", 0); return true; } catch (android.content.pm.PackageManager.NameNotFoundException e) { return false; }
+    }
+
     static final class Version { int kod; String sha256; }
 
     /** Den nyare version som finns, eller null. Körs aldrig på huvudtråden. */

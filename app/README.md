@@ -19,7 +19,8 @@ Webbappen finns kvar för datorn och är oförändrad där.
 
 ## Vilka som får den
 
-Valet görs per enhet i Mobilkontroll, under Synkas från hubben. Utan val: ja på Beta, nej på Stabil. Fjärrhjälp (från 1.20) lägger in och uppdaterar appen när
+Appen har bara en version, ingen Stabil och Beta. Valet görs per enhet i Mobilkontroll, under Synkas från hubben. Utan val läggs den in där launchern
+står på Beta, och en enhet som redan har appen hålls uppdaterad. Fjärrhjälp (från 1.20) lägger in och uppdaterar appen när
 skärmen är släckt (`backend/Savidden.js`). Ronnys platta får den aldrig. På andra telefoner: öppna hubben i webbläsaren, menyn, Hämta appen.
 
 ## Ny version av Androiddelen

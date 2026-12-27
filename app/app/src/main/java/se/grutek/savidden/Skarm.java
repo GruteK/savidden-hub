@@ -309,7 +309,7 @@ public class Skarm extends Activity {
                 if (!rord && pahubben()) w.reload();
                 else visaRemsa("Ny version av hubben. Tryck för att ladda om.", () -> w.reload());
             });
-            if (!appen) return;
+            if (!appen || Uppdatera.skotsAvFjarrhjalp(this)) return;
             try {
                 Uppdatera.Version v = Uppdatera.finns();
                 if (v != null) runOnUiThread(() -> visaRemsa("Ny version av appen. Tryck för att installera.", () -> Installningar.installera(this, v, t -> visaRemsa(t, null))));
