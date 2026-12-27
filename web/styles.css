@@ -1314,6 +1314,9 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 #mk-not:empty { margin: 0; } #launcher-note:empty { display: none; }
 .mk-bygg { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 #launcher-bygg, #mk-spar { display: contents; }
+/* Launcherns backend: egen avdelning överst, den styr mest webbsidan och inte enheterna (Niklas 2026-12-27) */
+.mk-avd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 4px 0 16px; padding: 10px 12px; border: 1px solid var(--kant); border-radius: 12px; background: var(--falt); }
+.mk-avd .adm-grupp { margin: 0; } .mk-avd p { margin: 0; }
 /* Alla enheter på spåret har versionen (Niklas 2026-12-27) */
 #launcher-cards .value.mk-klar { color: var(--neon); text-shadow: 0 0 12px color-mix(in srgb, var(--neon) 45%, transparent); }
 html[data-tema="ljus"] #launcher-cards .value.mk-klar { text-shadow: none; }
@@ -1326,9 +1329,8 @@ html[data-tema="ljus"] #launcher-cards .value.mk-klar { text-shadow: none; }
   .mk-enhetsrad .mk-vem { padding-right: 82px; }
   .mk-adb { top: 28px; transform: none; }
   /* Bygge och backend: en rad per uppgift med värdet till höger, och knapparna delar på bredden */
-  .mk-bygg, #mk-backend .adm-knappar { width: 100%; gap: 8px; }
-  .mk-bygg .knapp, #mk-backend .knapp { flex: 1 1 0; justify-content: center; text-align: center; }
-  #mk-backend .adm-knappar > span { flex: 1 1 100%; }
+  .mk-bygg { width: 100%; gap: 8px; }
+  .mk-bygg .knapp { flex: 1 1 0; justify-content: center; text-align: center; }
   #launcher-cards { grid-template-columns: minmax(0, 1fr); gap: 0; }
   #launcher-cards .card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 16px; align-items: center; padding: 11px 0; border-left: 0; border-bottom: 1px solid var(--kant); }
   #launcher-cards .value { grid-column: 2; grid-row: 1 / span 2; margin: 0; font-size: 1.15em; text-align: right; overflow-wrap: anywhere; }
