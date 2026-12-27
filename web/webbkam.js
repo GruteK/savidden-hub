@@ -6,14 +6,14 @@
   'use strict';
   var NYCKEL = 'hub:webbkam', MINUT = 60000, MAX = 20;
   var FORVAL = [{ id: 'webb:bagghusbron', namn: 'Bagghusbron', url: 'https://api.trafikinfo.trafikverket.se/v2/Images/data/road.infrastructure.camera/TrafficFlowCamera_39635842.jpg?type=fullsize' }];
-  var C, lista = null, hamtadLista = 0, vy = null, agare = false, timer = null;
+  var C, lista = null, hamtadLista = 0, agare = false, timer = null;
   var bilder = {};      // url -> { src, t (hämtad), forsok, fel, laddar }
   var lyssnare = null;  // den öppna stora bilden
   try { lista = JSON.parse(localStorage.getItem(NYCKEL) || 'null'); } catch (e) { lista = null; }
   if (!Array.isArray(lista)) lista = FORVAL;
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function kort() { return document.querySelector('[data-view="kameror"] .kort[data-id="webbkam"] .smh'); }
+  function kort() { var k = HubKort.visad('kameror', 'webbkam'); return k && k.querySelector('.smh'); }
   function klock(ms) { return new Date(ms).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }); }
   function kalla(url) {
     try { var h = new URL(url).hostname; return /(^|\.)trafikverket\.se$/.test(h) ? 'Trafikverket' : h.replace(/^www\./, ''); } catch (e) { return ''; }
@@ -94,7 +94,7 @@
 
   /* ---------- Kortet ---------- */
   function rita() {
-    var h = kort(); if (!h || vy !== 'kameror') return;
+    var h = kort(); if (!h) return;
     h.replaceChildren();
     var visas = synliga(), full = storaBilder();
     if (!visas.length) h.appendChild(el('p', 'muted', lista.length ? 'Alla kameror är dolda.' : 'Inga kameror tillagda.'));
@@ -183,13 +183,13 @@
   }
 
   window.HubWebbkam = {
-    render: function (core, v, ag) {
-      C = core; vy = v; agare = !!ag;
+    render: function (core, ag) {
+      C = core; agare = !!ag;
       clearInterval(timer);
-      if (v !== 'kameror') return;
+      if (!kort()) return;
       rita(); hamtaLista(); hamtaAlla();
-      timer = setInterval(function () { if (!document.hidden && vy === 'kameror') { hamtaLista(); hamtaAlla(); } }, MINUT);
+      timer = setInterval(function () { if (!document.hidden && kort()) { hamtaLista(); hamtaAlla(); } }, MINUT);
     }
   };
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && vy === 'kameror') hamtaAlla(); });
+  document.addEventListener('visibilitychange', function () { if (C && !document.hidden && kort()) hamtaAlla(); });
 })();

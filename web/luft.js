@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var NYCKEL = 'hub:luft';
-  var C, data = null, hamtar = false, senast = 0, fel = null, vy = null, timer = null;
+  var C, data = null, hamtar = false, senast = 0, fel = null, timer = null;
   try { data = JSON.parse(localStorage.getItem(NYCKEL) || 'null'); } catch (e) { data = null; }
 
   /* Ordning, namn, decimaler och gränser [godtagbart från, dåligt från] (eller fn för intervall). */
@@ -23,7 +23,9 @@
   var BETYG = { good: 'Bra', fair: 'Godtagbart', poor: 'Dåligt' };
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function kort() { return document.querySelector('[data-view="smart"] .kort[data-id="luft"] .smh'); }
+  function kort() { var k = HubKort.visad('smart', 'luft'); return k && k.querySelector('.smh'); }
+  /** Mätarna visas i sitt eget kort och bland enheterna. */
+  function behovs() { return !!(HubKort.visad('smart', 'luft') || HubKort.visad('smart', 'enheter')); }
   function vald(h) { var k = h && h.closest('.kort'); return (k && k.dataset.vald || '').toLowerCase(); }
   function tal(v, dec) { return v.toLocaleString('sv-SE', { maximumFractionDigits: dec, minimumFractionDigits: dec }); }
   function betyg(m, v) {
@@ -293,13 +295,13 @@
   window.HubLuft = {
     historik: historik,
     enheter: somEnheter,
-    render: function (core, v) {
-      C = core; vy = v;
-      if (v !== 'smart') { clearInterval(timer); timer = null; return; }
+    render: function (core) {
+      C = core;
+      if (!behovs()) { clearInterval(timer); timer = null; return; }
       rita();
       hamta(5 * 60000);
       clearInterval(timer);
-      timer = setInterval(function () { if (!document.hidden && vy === 'smart') hamta(5 * 60000); }, 60000);
+      timer = setInterval(function () { if (!document.hidden && behovs()) hamta(5 * 60000); }, 60000);
     }
   };
 })();
