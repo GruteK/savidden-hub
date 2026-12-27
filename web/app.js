@@ -91,6 +91,7 @@
     mem = null;
     if (window.HubEkoflik) window.HubEkoflik.glom();
     if (window.HubHjalp) window.HubHjalp.las();
+    if (window.HubReflektion) window.HubReflektion.glom();
     if (window.HubMobil) { window.HubMobil.glom(); window.HubMobil.stang(); }   // en öppen popup får inte ligga över inloggningen
     clearTimeout(nowTimer); nowTimer = null;
     // Nästa som loggar in är kanske inte ägaren: visa inget av ägarens förrän servern har svarat
@@ -746,6 +747,7 @@
       if (state.view === 'now' && window.HubOversikt) window.HubOversikt.render(core);
       if (window.HubAppen) window.HubAppen.render(core, state.view, agareNu);
       if (window.HubMobil) window.HubMobil.kort(core, state.view, agareNu);
+      if (window.HubReflektion) window.HubReflektion.render(core, state.view, agareNu);
       if (window.HubSmart) window.HubSmart.render(core, state.view, agareNu);
       if (window.HubLuft) window.HubLuft.render(core);
       if (window.HubWebbkam) window.HubWebbkam.render(core, agareNu);
