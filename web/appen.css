@@ -124,8 +124,9 @@ html.appen :is(.ap-flik, .ap-bricka, .ap-hjalp, .ap-stapel, .ap-kamera, .ap-kort
 
 /* ---------- Lätt att rita (Niklas 2026-12-27: appen var laggig, ta bort oskärpan) ----------
    Ingen oskärpa, inga stora skuggor, täckande ytor och inga rörelser som går hela tiden. Larm får fortfarande blinka. */
-html.appen { --skugga: 0 1px 3px rgba(0,0,0,.22); transition: none; background: var(--ap-grund) !important; --ap-grund: #171717; }
-html.appen[data-tema="grafit"] { --ap-grund: #2f3032; }
+html.appen { --platta: transparent; --skugga: 0 1px 3px rgba(0,0,0,.22); transition: none; background: var(--ap-grund) !important; --ap-grund: #171717; }
+html.appen[data-tema="grafit"] { --ap-grund: #2f3032; --platta: var(--meny); --meny-glas: #26272a; --falt: #2a2b2d; }
+html.appen[data-tema="grafit"] :is(.ap-ruta, .ap-bricka, .ap-hjalp) { --platta: var(--yta); }
 html.appen[data-tema="ljus"] { --ap-grund: #eef0f3; }
 html.appen[data-tema="dyn"] { --ap-grund: #101015; --meny: #17171d; --yta: #1e1e25; --yta2: #2a2a33; --meny-glas: #17171d; --meny-kant: #2b2b33; --kant: #2a2a31; }
 html.appen[data-tema="jessi"] { --ap-grund: #1f1039; --meny: #2b1a49; --yta: #362458; --yta2: #453069; --meny-glas: #2b1a49; --meny-kant: #4a3766; --kant: #463363; }
@@ -139,3 +140,12 @@ html.appen :is(.bar, .linje, .yta, .punkt, .smh-prick, .smh-stapel-fyll, .vx-del
 html.appen :is(.meter > div, .smh-ruta.pa .smh-matare-fyll)::after { content: none; }
 /* Nyhetstrumman: korten har fri höjd i appen, så trumman behöver en egen, och fingret ska rulla sidan och inte trumman */
 html.appen .nyh-trumma { min-height: 292px; touch-action: pan-y; }
+
+/* Kort i stapel är täckande i alla teman: utan oskärpa lyste kortet bakom igenom texten (Niklas 2026-12-27) */
+html.appen .stapel:is([data-typ="kortlek"], [data-typ="karusell"]) .kort { background: var(--meny); -webkit-backdrop-filter: none; backdrop-filter: none; opacity: 1 !important; }
+html.appen .mk-ov-stapel .mk-ov-ruta { opacity: 1 !important; }
+/* Menyn som dras upp ligger strax under skärmen, och dess skugga mörkade bottenraden */
+html.appen .svep-panel { box-shadow: none; }
+html.appen[data-tema="grafit"] .ins-tag { background-color: var(--yta2); }
+html.appen[data-tema="grafit"] .smh-brand-topp.ok .smh-ik { background: color-mix(in oklab, var(--good) 22%, var(--meny)); }
+html.appen[data-tema="grafit"] .smh-brand-topp.varning .smh-ik { background: color-mix(in oklab, var(--warn) 22%, var(--meny)); }
