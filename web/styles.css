@@ -1590,6 +1590,8 @@ html[data-mode="mobile"] .kort:not(.folj) .kar-ram { width: min(82%, 177.78cqh);
 :is(#hj-enheter, #hj-status) .mk-del > .mk-sida:not(:nth-child(2)), :is(#hj-enheter, #hj-status) .mk-del > .mk-sida + p { margin-top: 12px; }
 .hj-kgrupp { margin-bottom: 14px; }
 .hj-teknisk { margin-top: 8px; } .hj-teknisk summary { cursor: pointer; padding: 8px 0; }
+/* Högst tre kolumner, färre när kortet är smalare (Niklas 2026-12-27) */
+.hj-applista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(300px, (100% - 48px) / 3)), 1fr)); gap: 0 24px; }
 .hj-app { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid var(--kant); overflow-wrap: anywhere; } .hj-app.ny { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
 .hj-app input, .hj-tomt { flex: none; width: 16px; margin: 3px 0 0; } .hj-app > div { min-width: 0; } .hj-fler { margin: 10px 0; } .hj-fler summary { cursor: pointer; }
 .hj-drar > div { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; padding: 6px 0; font-size: 13px; overflow-wrap: anywhere; } .hj-drar b { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: rgb(var(--ink) / .14); } .hj-drar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
