@@ -1331,6 +1331,9 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-fakta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .mk-rubrik { font-size: 11px; color: var(--dov); }
 .mk-varde { color: var(--stark); font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; }
+/* PIN-koden till Ronnys platta som en liten stämpel (Niklas 2026-12-27) */
+.mk-stampel { display: inline-block; margin: 3px 0 5px 3px; padding: 3px 7px 3px 10px; border: 2px solid var(--accent); border-radius: 5px; outline: 1px solid var(--accent); outline-offset: 2px; color: var(--stark); font-size: 17px; font-weight: 700; line-height: 1.15; letter-spacing: 3px; transform: rotate(-3deg); }
+.mk-stampel.lang { padding: 3px 5px 3px 6px; font-size: 13px; letter-spacing: 1px; }
 .mk-batt { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .mk-cell { position: relative; width: 22px; height: 11px; padding: 1.5px; box-sizing: border-box; border: 1px solid currentColor; border-radius: 3px; }
 .mk-cell::after { content: ""; position: absolute; right: -3px; top: 2.5px; width: 1.5px; height: 4px; background: currentColor; border-radius: 0 1px 1px 0; }

@@ -417,7 +417,7 @@
       C.api('hjalpAgare', { gor: 'pin', id: e.id }).then(function (s) { ny.pin = s.pin; ny.test = s.test; }, function () { ny.pin = ''; ny.fel = true; })
         .then(function () { if (PIN === ny && synlig && !upptagen) rita(); });
     }
-    return { varde: PIN.pin || (PIN.fel ? '–' : '…'), under: PIN.fel ? 'svarar inte' : PIN.pin && PIN.test ? 'testplattans' : '' };
+    return { finns: !!PIN.pin, varde: PIN.pin || (PIN.fel ? '–' : '…'), under: PIN.fel ? 'svarar inte' : PIN.pin && PIN.test ? 'testplattans' : '' };
   }
   function ritaEnhet(e) {
     // Enheten ombeds fråga oftare först när det går att hjälpa
