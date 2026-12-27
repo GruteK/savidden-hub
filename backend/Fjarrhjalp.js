@@ -128,7 +128,9 @@ function hjalpNy_(e, req, har, las, nu) {
  * En enhet med ett nyare bygge lämnas i fred. Spärren i Mobilkontroll gäller. HJALP_VECKA: { enhet: { v: veckan, n: försök, k: klar } }.
  * En enhet på Beta får i stället varje nytt bygge så fort skärmen är släckt, högst tre försök per bygge. HJALP_BETA: { enhet: { k: bygge, n: försök } }.
  * Beta är förvalt, som i launchern. Appen är en och samma för alla konton på enheten, så ägarens konto bestämmer.
- * Knappen Gör nyaste stabil i Mobilkontroll skickar ut det direkt: så fort skärmen är släckt, i ett dygn. HJALP_NU: { k: bygge, t: gäller till, d: { enhet: försök } }.
+ * Knappen Skicka ut nu i Mobilkontroll skickar ut det stabila bygget direkt: så fort skärmen är släckt, i ett dygn. HJALP_NU: { k: bygge, t: gäller till, d: { enhet: försök } }.
+ * Att bara göra ett bygge stabilt skickar aldrig ut det direkt (Niklas 2026-12-27). Görs det under helgen, när utskicket redan pågår, väntar
+ * det till nästa fredag. HJALP_STABIL: { k: bygge, t: när det gjordes stabilt }.
  */
 var HJALP_GK_ = 'se.grutek.launcher', HJALP_RONNY_ = 'se.ronnyhub.launcher';
 
@@ -137,6 +139,12 @@ function hjalpHelg_(nu) {
   return dag === 5 ? tim >= 20 && tim < 23 : dag > 5 && tim >= 9 && tim < 20;
 }
 function hjalpVecka_(nu) { return Math.floor((nu / HJALP_DYGN_ + 3) / 7); }   // 1970-01-01 var en torsdag, så talet byts natten till måndag
+/** Gjordes bygget stabilt efter att veckans utskick började? */
+function hjalpNyss_(s, mal, vecka) {
+  if (s.k !== mal || hjalpVecka_(s.t) !== vecka) return false;
+  var d = new Date(s.t), dag = Number(Utilities.formatDate(d, 'Europe/Stockholm', 'u'));
+  return dag > 5 || dag === 5 && Number(Utilities.formatDate(d, 'Europe/Stockholm', 'H')) >= 20;
+}
 function hjalpVeckaKlar_(id, vecka, klar) {
   hjalpAndra_('HJALP_VECKA', {}, function (v) {
     var r = v[id] && v[id].v === vecka ? v[id] : { v: vecka, n: 0 };
@@ -238,6 +246,7 @@ function hjalpLauncher_(id, e, req, las, nu) {
   try {
     var m = mobilHook_('mobil').mobil, modell = String(e.modell || '').trim().toLowerCase(), mal = Number(m.stable) || 0;
     if (!mal || direkt && mal !== ut.k) return null;
+    if (!direkt && hjalpNyss_(las('HJALP_STABIL', {}), mal, vecka)) { hjalpVeckaKlar_(id, vecka, true); return null; }
     var lika = m.phones.filter(function (p) { return !p.sekundar && String(p.model || '').trim().toLowerCase() === modell; });
     var last = har < mal && (lika.length ? lika : [{}]).some(function (p) { var tak = (p.update || m.policy || {}).maxVersionCode; return tak && mal > tak; });
     var lank = har < mal && !last ? mobilHook_('mobilApk', { versionCode: mal }).apk : null;

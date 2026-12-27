@@ -156,11 +156,15 @@
     p.setAttribute('d', 'M4 12.5l5.5 5.5L20 6.5'); s.appendChild(p);
     return s;
   }
+  /* Ett extra konto på samma platta delar app med ägarens konto och räknas inte för sig */
+  function telefoner() {
+    function modellen(p) { return String(p.model).trim().toLowerCase(); }
+    return D.phones.filter(function (p) { return !p.franko && !(p.sekundar && D.phones.some(function (q) { return !q.sekundar && modellen(q) === modellen(p); })); });
+  }
   function ritaSpar() {
     var h = $('mk-spar');
     if (!h || !C) return;
-    // Ett extra konto på samma platta delar app med ägarens konto och räknas inte för sig
-    var tel = D && D.phones.filter(function (p) { return !p.franko && !(p.sekundar && D.phones.some(function (q) { return !q.sekundar && String(q.model).trim().toLowerCase() === String(p.model).trim().toLowerCase(); })); });
+    var tel = D && telefoner();
     var hj = HJ && HJ.filter(function (e) { return e.status === 'godkand'; });
     function app(e, paket) { return Number((e.lage && e.lage.appar || {})[paket]) || 0; }
     function spar(stabil) { return tel && tel.filter(function (p) { return (p.channel === 'stabil') === stabil; }).map(function (p) { return { namn: p.name, har: p.versionCode || 0 }; }); }
@@ -806,25 +810,33 @@
   });
 
   /* ---------- Launcherns backend ---------- */
-  /* Gör nyaste stabil och skicka ut det direkt, utan att vänta till fredag (Niklas 2026-12-27). Frågan och svaret står vid knappen. */
-  var snabbFraga = 0, snabbSvar = '', snabbFel = false;
+  /* Gör nyaste stabil skickar inte ut något: enheterna på Stabil får bygget på fredag. Så länge någon av dem saknar det finns knappen
+     Skicka ut nu, som inte väntar till fredag (Niklas 2026-12-27). Svaret står vid knapparna. */
+  var snabbSvar = '', snabbFel = false, snabbUte = 0;
   function ritaSnabb() {
-    var v = D && D.versions[0], delar;
+    var v = D && D.versions[0];
     if (!v) { C.fill('mk-snabb', []); return; }
-    var kod = v.versionCode, st = D.stable === kod, kvar = D.phones.filter(function (p) { return p.versionCode && p.versionCode < kod; }).map(function (p) { return p.name; });
-    function visa(f) { snabbFraga = f; ritaSnabb(); }
-    if (st && !kvar.length) delar = [C.el('span', 'muted small', 'b' + kod + ' är stabilt och finns på alla enheter.')];
-    else if (snabbFraga === kod) delar = [C.el('span', 'small', (st ? 'Skicka ut' : 'Göra b' + kod + ' stabilt och skicka ut') + ' det direkt? Våra enheter med Fjärrhjälp tar det så fort skärmen är släckt och wifi finns.' + (kvar.length ? ' Äldre bygge: ' + kvar.join(', ') + '.' : '')),
-      knapp('Ja, skicka ut', 'prim', function () {
-        snabbFraga = 0; snabbSvar = '';
-        gor({ gor: 'stabil', versionCode: kod, direkt: true }).then(function (s) {
-          snabbFel = !s;
-          snabbSvar = !s ? 'Gick inte, prova igen.' : !s.direkt ? 'b' + kod + ' är stabilt. Hubben uppdaterar sig själv just nu, tryck igen om en kvart för att skicka ut det direkt.' : 'b' + kod + ' är stabilt och på väg ut.';
-          ritaSnabb();
-        });
-      }), knapp('Avbryt', null, function () { visa(0); })];
-    else delar = [knapp(st ? 'Skicka ut b' + kod + ' nu…' : 'Gör nyaste stabil, b' + kod + '…', null, function () { snabbSvar = ''; visa(kod); })];
-    C.fill('mk-snabb', [C.el('h3', 'adm-grupp', 'Stabilt bygge'), nod('div', 'adm-knappar', delar), snabbSvar ? C.el('p', 'small ' + (snabbFel ? 'bad' : 'good'), snabbSvar) : null].filter(Boolean));
+    var kod = v.versionCode, stabil = D.stable, knappar = [], text = '';
+    // De som har låsts till ett äldre bygge får det inte och räknas inte
+    var kvar = stabil ? telefoner().filter(function (p) { return p.channel === 'stabil' && nasta(p).mal === stabil; }).map(function (p) { return p.name; }) : [], vilka = kvar.join(', ').replace(/, ([^,]*)$/, ' och $1');
+    function gorStabil(nr, direkt) {
+      snabbSvar = '';
+      gor({ gor: 'stabil', versionCode: nr, direkt: direkt }).then(function (s) {
+        snabbFel = !s;
+        if (s && s.direkt) snabbUte = nr;
+        snabbSvar = !s ? 'Gick inte, prova igen.' : direkt && !s.direkt ? 'Hubben uppdaterar sig själv just nu, tryck igen om en kvart.' : '';
+        ritaSnabb();
+      });
+    }
+    if (kvar.length) text = 'b' + stabil + ' är stabilt. ' + (snabbUte === stabil ? 'På väg ut till ' + vilka + ', så fort skärmen är släckt och wifi finns.' : vilka + ' får det på fredag från kl. 20.');
+    else if (stabil === kod) text = 'b' + kod + ' är stabilt och finns på alla enheter på Stabil.';
+    if (kvar.length && snabbUte !== stabil) knappar.push(knapp('Skicka ut b' + stabil + ' nu…', null, function () {
+      bekrafta(this, 'Ja, skicka ut nu', vilka + ' tar det så fort skärmen är släckt och wifi finns. Kräver Fjärrhjälp på enheten.', function () { gorStabil(stabil, true); });
+    }));
+    if (stabil !== kod) knappar.push(knapp('Gör nyaste stabil, b' + kod + '…', null, function () {
+      bekrafta(this, 'Ja, gör b' + kod + ' stabilt', 'Enheterna på Stabil får det på fredag från kl. 20.', function () { gorStabil(kod, false); });
+    }));
+    C.fill('mk-snabb', [C.el('h3', 'adm-grupp', 'Stabilt bygge'), nod('div', 'adm-knappar', [text ? C.el('span', 'muted small', text) : null].concat(knappar)), snabbSvar ? C.el('p', 'small ' + (snabbFel ? 'bad' : 'warn'), snabbSvar) : null].filter(Boolean));
   }
 
   function ritaBackend(b) {

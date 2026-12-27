@@ -181,9 +181,13 @@ function apiMobil_(session, params) {
   var def = MOBIL_OPS_[gor], extra = {};
   def[1].forEach(function (k) { if (params[k] !== undefined) extra[k] = params[k]; });
   var svar = mobilHook_(def[0], extra);
-  // Snabbknappen (Niklas 2026-12-27): det stabila bygget går ut till våra enheter direkt, inte först på fredag (hjalpLauncher_)
+  // Skicka ut nu (Niklas 2026-12-27): det stabila bygget går ut till våra enheter direkt. Utan direkt väntar det till fredag (hjalpLauncher_).
   var direkt = gor === 'stabil' && params.direkt === true && Number(params.versionCode) > 0;
   if (direkt) PropertiesService.getScriptProperties().setProperty('HJALP_NU', JSON.stringify({ k: Number(params.versionCode), t: Date.now() + 86400000, d: {} }));
+  else if (gor === 'stabil') {
+    PropertiesService.getScriptProperties().deleteProperty('HJALP_NU');
+    PropertiesService.getScriptProperties().setProperty('HJALP_STABIL', JSON.stringify({ k: Number(params.versionCode) || 0, t: Date.now() }));
+  }
   // Begäran om trådlös felsökning gäller i en timme. Launchern sover ofta, så Fjärrhjälp på samma enhet får väcka den när ADB ska på.
   // När ADB ska av stänger Fjärrhjälp den själv (från 1.17): att väcka launchern kräver ADB, så då slogs den på igen.
   if (gor === 'felsok' && /^[0-9a-f]{16}$/.test(params.hjalp || '')) CacheService.getScriptCache().put('hj:v:' + params.hjalp, params.pa === true ? 'pa' : 'av', 3600);
