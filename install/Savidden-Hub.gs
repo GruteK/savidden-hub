@@ -8980,7 +8980,7 @@ function paketGodkannGmail() {
  *
  * Våra egna enheter har samma lista, så att appar går att ta bort på håll. Där märks nya appar bara om det är valt för enheten (vakta), men
  * alltid i ett annat konto på enheten (Jessis). Ett sådant konto har en egen lista med nyckeln "<enhet>.<konto>". Appen skickar listan när den skiljer sig från den hubben har. Första listan räknas som känd.
- * Listan ligger i data/ronny-appar.json i Drive: { enhet: { d, tid, appar: [{ p, n, t, v, r }], ok: { paket: rätter }, borta: [{ p, n, tid }] } }.
+ * Listan ligger i data/ronny-appar.json i Drive: { enhet: { d, tid, appar: [{ p, n, t, v, r }], ok: { paket: rätter }, borta: [{ p, n, v, tid }] } }.
  * Script Property APPAR_LAGE: { enhet: { d, nya } }, så att varken appens frågor eller launcherns feed behöver läsa filen.
  */
 var APPAR_FIL_ = 'ronny-appar.json', APPAR_MAX_ = 400, APPAR_RATT_ = ['over', 'admin', 'tillg', 'notis', 'inst'];
@@ -9049,7 +9049,7 @@ function apparTa_(id, x) {
     fore = g.appar.filter(function (a) { return apparNy_(g, a); }).length;
     // En borttagen app som kommer tillbaka ska varna igen
     if (vakta) appar.forEach(function (a) { if (g.ok[a.p]) ny.ok[a.p] = g.ok[a.p]; });
-    ny.borta = g.appar.filter(function (a) { return !sett[a.p]; }).map(function (a) { return { p: a.p, n: a.n, tid: Date.now() }; })
+    ny.borta = g.appar.filter(function (a) { return !sett[a.p]; }).map(function (a) { return { p: a.p, n: a.n, v: a.v, tid: Date.now() }; })
       .concat(g.borta.filter(function (b) { return !sett[b.p]; })).slice(0, 20);
     return ny;
   });
@@ -9058,10 +9058,10 @@ function apparTa_(id, x) {
 }
 
 /** Till webben. */
-function apparVy_(id, alla) {
+function apparVy_(id, alla, logg) {
   var e = (alla || apparLas_())[id], vakta = apparVakta_(id), konto = Number(id.split('.')[1]) || 0;
-  if (!e) return { konto: konto, tid: 0, vakta: vakta, appar: [], borta: [] };
-  return { konto: konto, namn: e.namn || '', vakta: vakta, tid: e.tid, borta: e.borta, appar: e.appar.map(function (a) {
+  if (!e) return { konto: konto, tid: 0, vakta: vakta, appar: [], borta: [], logg: [] };
+  return { konto: konto, namn: e.namn || '', vakta: vakta, tid: e.tid, borta: e.borta, logg: borttagVy_(id, e, logg || borttagLas_()), appar: e.appar.map(function (a) {
     return { p: a.p, n: a.n, t: a.t, v: a.v, r: a.r, ny: vakta && apparNy_(e, a), vara: APPAR_VARA_.indexOf(a.p) >= 0 };
   }).sort(function (a, b) { return b.ny - a.ny || b.t - a.t; }) };
 }
@@ -9079,8 +9079,69 @@ function apiAppar_(gor, id, params) {
     // Det som redan finns när bevakningen slås på räknas som känt
     if (params.pa === true && apparLas_()[id]) apparAndra_(id, function (e) { e.appar.forEach(function (a) { e.ok[a.p] = a.r; }); return e; });
   }
-  var fil = apparLas_();
-  return { applista: { id: id, listor: [apparVy_(id, fil)].concat(Object.keys(fil).filter(function (k) { return k.indexOf(id + '.') === 0; }).sort().map(function (k) { return apparVy_(k, fil); })) } };
+  var fil = apparLas_(), logg = borttagLas_();
+  return { applista: { id: id, listor: [apparVy_(id, fil, logg)].concat(Object.keys(fil).filter(function (k) { return k.indexOf(id + '.') === 0; }).sort().map(function (k) { return apparVy_(k, fil, logg); })) } };
+}
+
+/* ---------- Loggen över appar som tagits bort via Fjärrhjälp (Niklas 2026-12-27: ifall man tar bort något felaktigt) ----------
+ * Skrivs innan uppdraget läggs i kön, så att inget tas bort utan att stå här, och får resultatet när enheten svarar. Raderna ligger kvar
+ * även om appen installeras igen eller enheten kopplas från. data/borttagna-appar.json i Drive, nyast först:
+ * { rader: [{ id, konto, enhet, p, n, v, t: när appen kom, nr: uppdraget, tid, till: uppdraget gäller till, s, klar, text }] }
+ * s: '' = inget svar än, borta, redan (fanns inte), kvar (gick inte), oklart (svaret säger inget om just den appen).
+ */
+var BORTTAG_FIL_ = 'borttagna-appar.json', BORTTAG_MAX_ = 500;
+
+function borttagFil_() { var it = dataFolder_('').getFilesByName(BORTTAG_FIL_); return it.hasNext() ? it.next() : null; }
+function borttagLas_() { return driveJson_(borttagFil_()).rader || []; }
+function borttagAndra_(fn) {
+  var lock = LockService.getUserLock();
+  if (!lock.tryLock(15000)) throw httpError_(503, 'Upptaget, försök igen');
+  try {
+    var f = borttagFil_(), rader = fn(driveJson_(f).rader || []);
+    if (!rader) return;
+    var text = JSON.stringify({ rader: rader.slice(0, BORTTAG_MAX_) });
+    if (f) f.setContent(text); else dataFolder_('').createFile(BORTTAG_FIL_, text, 'application/json');
+  } finally { lock.releaseLock(); }
+}
+
+/** Uppdraget o är på väg till enheten e. */
+function borttagSkickas_(id, e, o) {
+  var a = o.a || {}, konto = Number(a.konto) || 0, kanda = {}, nu = Date.now();
+  ((apparLas_()[konto ? id + '.' + konto : id] || {}).appar || []).forEach(function (x) { kanda[x.p] = x; });
+  var nya = (Array.isArray(a.paket) ? a.paket : []).slice(0, 50).map(String).filter(function (p) { return /^[A-Za-z][\w.]{2,150}$/.test(p); }).map(function (p) {
+    var x = kanda[p] || {};
+    return { id: id, konto: konto, enhet: e.namn || e.modell || '', p: p, n: x.n || p, v: x.v || '', t: x.t || 0, nr: o.n, tid: nu, till: o.t, s: '' };
+  });
+  if (nya.length) borttagAndra_(function (rader) { return nya.concat(rader); });
+}
+
+/** Enhetens svar, en rad per app: "Namn är borttagen.", "Namn gick inte att ta bort: …" eller att den redan var borta (Appar.java). */
+function borttagSvar_(id, nr, svar) {
+  var text = String(svar.text || '').split('\n').map(function (r) { return hjalpText_(r, 300); });
+  borttagAndra_(function (rader) {
+    var mina = rader.filter(function (r) { return r.id === id && r.nr === nr && !r.s; });
+    if (!mina.length) return null;
+    mina.forEach(function (r) {
+      var i = -1;
+      text.some(function (t, j) { if (t.indexOf(r.n + ' ') === 0 || t.indexOf(r.p + ' ') === 0) i = j; return i >= 0; });
+      var t = i < 0 ? '' : text.splice(i, 1)[0];   // två appar kan heta lika
+      r.s = / är borttagen\.$/.test(t) ? 'borta' : / redan borta/.test(t) ? 'redan' : / gick inte att ta bort/.test(t) ? 'kvar' : 'oklart';
+      r.klar = Date.now();
+      if (r.s === 'kvar') r.text = 'Orsak: ' + (t.split(' gick inte att ta bort: ')[1] || 'okänd'); else if (r.s === 'oklart') r.text = text.join(' ').trim().slice(0, 300);
+    });
+    return rader;
+  });
+}
+
+/** Raderna för en lista. Kom inget svar avgör listan från enheten om appen är borta. En enhet som kopplats om har nytt id men samma namn. */
+function borttagVy_(nyckel, e, rader) {
+  var d = nyckel.split('.'), konto = Number(d[1]) || 0, alla = hjalpLas_('HJALP_ENHETER', {}), jag = alla[d[0]] || {}, finns = {}, nu = Date.now();
+  e.appar.forEach(function (a) { finns[a.p] = true; });
+  return rader.filter(function (r) { return r.konto === konto && (r.id === d[0] || !alla[r.id] && r.enhet === (jag.namn || jag.modell)); }).map(function (r) {
+    var s = r.s, farsk = e.tid >= (r.klar || r.tid);   // listan kom efter försöket
+    if (!s || s === 'oklart') s = farsk && !finns[r.p] ? 'borta' : !s && nu < r.till ? 'vantar' : finns[r.p] ? 'kvar' : 'oklart';
+    return { p: r.p, n: r.n, v: r.v, t: r.t, tid: r.tid, s: s, text: s === 'kvar' || s === 'oklart' ? r.text || '' : '', igen: s === 'borta' && farsk && !!finns[r.p] };
+  });
 }
 
 // ===== Sol.js =====
@@ -10440,6 +10501,8 @@ function hjalpTaSvar_(id, svar, cache) {
     }
     return hit;
   });
+  // Före kontrollen: ett avbrutet uppdrag kan enheten redan ha hämtat och utfört
+  if (cache.get('hj:b:' + id + ':' + n)) try { borttagSvar_(id, n, svar); } catch (x) { logJob_('fjärrhjälp', 'FEL', 'loggen över borttagna appar: ' + x.message); }
   if (!fanns) return;   // en uppdatering av hjälpappen tas bort ur kön först när den nya versionen svarar
   var bild = /^[A-Za-z0-9+\/=]*$/.test(String(svar.bild || '')) ? String(svar.bild || '') : '', text = String(svar.text || ''), sek = bild ? 900 : 3600, bitar = {};
   var hel = JSON.stringify({ n: n, ok: svar.ok === true, text: text, bild: bild, b: Number(svar.b) || 0, h: Number(svar.h) || 0, tid: Date.now() });
@@ -10537,6 +10600,10 @@ function apiHjalp_(session, params) {
     var mal = hjalpLas_('HJALP_ENHETER', {})[id] || {};
     if (mal.status !== 'godkand') throw httpError_(400, 'Enheten är inte godkänd');
     if (mal.av) throw httpError_(400, 'Fjärrhjälp är avstängd för enheten');
+    if (o.typ === 'taBort') {   // står i loggen innan enheten kan hämta uppdraget (Ronnyappar.js)
+      borttagSkickas_(id, mal, o);
+      CacheService.getScriptCache().put('hj:b:' + id + ':' + o.n, '1', 21600);
+    }
     hjalpAndra_('HJALP_KO', [], function (ko) {
       for (var i = ko.length - 1; i >= 0; i--) if (ko[i].t < nu) ko.splice(i, 1);
       ko.push({ id: id, n: o.n, t: o.t, typ: hjalpText_(o.typ, 12), p: p, s: s });
