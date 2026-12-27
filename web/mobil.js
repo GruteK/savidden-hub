@@ -1280,7 +1280,7 @@
       r.obs = r.p && r.p.franko ? 'Kopplas från' : '';   // vad som är fel står i klartext under
       r.mer = [r.uppe ? 'hördes av ' + sedan(r.senast) : '', e.lage ? e.lage.wifi ? 'wifi' : 'inget wifi, bara mobilnät' : ''].filter(Boolean).join(' · ');
       var delar = enhetsdelar(r, true);
-      if (pin) delar[1].appendChild(fakta('PIN-kod', pin.varde, pin.under && C.el('span', 'warn small', pin.under)));
+      if (pin) delar[1].appendChild(fakta('PIN-kod', pin.finns ? C.el('span', 'mk-stampel' + (pin.varde.length > 5 ? ' lang' : ''), pin.varde) : pin.varde, pin.under && C.el('span', 'warn small', pin.under)));
       if (olast) delar[1].appendChild(fakta('Olåst till', olast));
       return delar;
     },
