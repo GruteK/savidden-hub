@@ -1,6 +1,6 @@
 /* Savidden Hub i Androidappen (app/, Niklas 2026-12-27). Gör ingenting i webbläsaren: datorn och den vanliga webbappen ser ut som förut.
  *
- * Appen visar samma sida, men med en rad längst ner, egna delar överst på El, Smarta hem och Mobilkontroll, och kort som går att
+ * Appen visar samma sida, men med en rad längst ner, egna kort först på Översikt, El och Smarta hem, och kort som går att
  * välja bort utan att datorn påverkas (korten sparas i appens eget localStorage). Laddas i <head> utan defer, eftersom sidans bredd
  * måste vara satt innan något ritas.
  *
@@ -63,10 +63,54 @@
     return d;
   }
   function visaDelar() {
-    ['now', 'el', 'smart', 'launcher'].forEach(function (f) { var d = del(f); if (d) d.hidden = f === 'launcher' ? ADMINVYER.indexOf(vy) < 0 : f !== vy; });
+    var d = del('launcher'); if (d) d.hidden = ADMINVYER.indexOf(vy) < 0;
     document.body.classList.toggle('ap-admin', ADMINVYER.indexOf(vy) >= 0);
   }
-  function ruta(rubrik, info, barn) { return el('section', 'ap-ruta', [el('h2', null, [rubrik, info ? el('small', null, info) : null])].concat(barn)); }
+
+  /* ---------- Appens egna kort ---------- */
+  /* Vanliga kort i kortmotorn (Niklas 2026-12-27): ikon, kugghjul, dölja, flytta, stapla och välja till Översikt som alla andra.
+     kort.js ropar på egnaKort innan den bygger fliken. [id, rubrik, ikon, bara ägaren] */
+  var EGNA = {
+    now: [['ap-nu', 'Just nu', 'klocka']],
+    el: [['ap-pris', 'Elpriset just nu', 'blixt'], ['ap-tid', 'Bästa tid att köra', 'klocka'], ['ap-dygn', 'I dag och i morgon', 'diagram']],
+    smart: [['ap-lampor', 'Lampor', 'lampa'], ['ap-kameror', 'Kameror', 'kamera', true], ['ap-uttag', 'Stickproppar', 'uttag'], ['ap-forbruk', 'Förbrukning', 'diagram']]
+  };
+  function egnaKort(flik, sek) {
+    (EGNA[flik] || []).slice().reverse().forEach(function (x) {
+      var k = el('article', 'kort ap-kort', [el('h2', null, [x[1], el('small', 'dov')]), el('div', 'ap-kropp')]);
+      k.dataset.id = x[0]; k.dataset.ikon = x[2]; k.dataset.w = 2; k.dataset.h = 'a';
+      if (x[3]) k.dataset.agare = '';
+      sek.prepend(k);
+    });
+  }
+  /** Fyller ett av appens kort. barn = null: kortet har inget att visa nu, till exempel inga stickproppar. */
+  function fyll(id, info, barn) {
+    var k = document.querySelector('.ap-kort[data-id$="' + id + '"]');
+    if (!k) return;
+    if (k.hasAttribute('data-dold') !== !barn) k.toggleAttribute('data-dold', !barn);
+    var i = k.querySelector('.kort-info'); i.hidden = !info; i.firstChild.textContent = info || '';
+    var kropp = k.querySelector('.ap-kropp');
+    kropp.replaceChildren.apply(kropp, [].concat(barn || []).filter(Boolean));
+  }
+  /** Ligger något av flikens egna kort framme, på fliken eller valt till Översikt? */
+  function framme(flik) { return vy === flik || EGNA[flik].some(function (x) { return window.HubKort.visad(flik, x[0]); }); }
+  /** Första gången på en telefon med sparade platser: appens kort ska ligga först, som rutorna gjorde, och de sparade under. */
+  function plats(flik) {
+    var flagga = 'hub:app:egna:' + flik;
+    if (localStorage.getItem(flagga)) return;
+    try {
+      Object.keys(localStorage).forEach(function (k) {
+        if (k.indexOf('hub:kort2:' + flik + ':') !== 0) return;
+        var s = JSON.parse(localStorage.getItem(k)) || {};
+        Object.keys(s).forEach(function (id) { if (s[id] && s[id].y != null) s[id].y += 100; });
+        s._packa = true;
+        localStorage.setItem(k, JSON.stringify(s));
+      });
+      var n = 'hub:kortval:' + flik, g = JSON.parse(localStorage.getItem(n) || 'null');
+      if (g && g._ordning) { g._ordning = EGNA[flik].map(function (x) { return x[0]; }).concat(g._ordning); localStorage.setItem(n, JSON.stringify(g)); }
+      localStorage.setItem(flagga, '1');
+    } catch (e) { /* fullt eller trasigt: korten hamnar där det är ledigt */ }
+  }
 
   /* ---------- Elpriset: nu, idag och imorgon, bästa tid ---------- */
   var H = 3600000;
@@ -125,37 +169,36 @@
     d.visa();
     return d;
   }
-  function ritaEl(host) {
+  function ritaEl() {
     var slots = C.prices(), nu = C.currentSlot(slots), tim = timmar(slots), idag = dagnyckel(Date.now());
     var d1 = tim.filter(function (x) { return dagnyckel(x.t) === idag; }), d2 = tim.filter(function (x) { return dagnyckel(x.t) > idag; });
-    if (!nu || !d1.length) { host.replaceChildren(ruta('Elpriset', null, el('p', 'dov', 'Hämtar priserna …'))); return; }
+    if (!nu || !d1.length) { EGNA.el.forEach(function (x) { fyll(x[0], '', el('p', 'dov', 'Hämtar priserna …')); }); return; }
     var medel = snitt(d1), n = niva(nu.p, medel), nasta = tim.filter(function (x) { return x.t > Date.now(); })[0];
     var max = Math.max.apply(null, tim.map(function (x) { return x.p; }).concat(0.01));
     var rader = C.dailyRows().filter(function (r) { return r.date === idag; })[0];
-    host.replaceChildren(
-      ruta('Elpriset just nu', null, [
-        el('div', 'ap-pris', [el('span', 'ap-tal', C.ore(nu.p)), el('span', 'ap-enhet', 'öre per kWh'), el('span', 'ap-niva ' + n, n.charAt(0).toUpperCase() + n.slice(1))]),
-        el('p', 'dov', [nasta ? 'Nästa timme ' + C.ore(nasta.p) + ' öre. ' : '', rader && rader.cost != null ? 'Köpt el i dag: ' + C.kr(rader.cost) + '.' : ''].join(''))
-      ]),
-      ruta('Bästa tid att köra', null, [
-        el('div', 'ap-maskiner', MASKINER.map(function (m) {
-          var b = basta(slots, m[1], m[2]), dag = basta(slots, m[1], m[2], dagtid);
-          if (!b) return el('div', 'ap-maskin', [el('b', null, m[0]), el('span', 'dov', 'För få priser än')]);
-          var kor = b.nu || b.kostarNu - b.kr < Math.max(0.1, Math.abs(b.kostarNu) * 0.08);
-          return el('div', 'ap-maskin', [
-            el('div', null, [el('b', null, m[0]), el('span', 'dov', 'Nu ' + C.kr(b.kostarNu))]),
-            el('div', null, kor ? [el('b', 'billigt', 'Kör nu'), el('span', 'dov', 'Blir knappt billigare')] :
-              [el('b', 'billigt', narText(b.t)), el('span', 'dov', C.kr(b.kr))]),
-            !kor && dag && !dagtid(new Date(b.t), m[2]) ? el('p', 'dov', 'På dagen: ' + narText(dag.t) + ', ' + C.kr(dag.kr)) : null
-          ]);
-        })),
-        el('p', 'dov small', 'Räknat på vanlig förbrukning, till exempel 1,5 kWh för en tvätt på två timmar. Elpris med skatt och moms, utan nätavgift.')
-      ]),
-      ruta('I dag och i morgon', 'öre per kWh', [
-        dagStaplar('I dag', d1, medel, max),
-        d2.length ? dagStaplar('I morgon', d2, snitt(d2), max) : el('p', 'dov', 'Morgondagens priser brukar komma strax efter klockan 13.')
-      ])
-    );
+    fyll('ap-pris', '', [
+      el('div', 'ap-pris', [el('span', 'ap-tal', C.ore(nu.p)), el('span', 'ap-enhet', 'öre per kWh'), el('span', 'ap-niva ' + n, n.charAt(0).toUpperCase() + n.slice(1))]),
+      el('p', 'dov', [nasta ? 'Nästa timme ' + C.ore(nasta.p) + ' öre. ' : '', rader && rader.cost != null ? 'Köpt el i dag: ' + C.kr(rader.cost) + '.' : ''].join(''))
+    ]);
+    fyll('ap-tid', '', [
+      el('div', 'ap-maskiner', MASKINER.map(function (m) {
+        var b = basta(slots, m[1], m[2]), dag = basta(slots, m[1], m[2], dagtid);
+        if (!b) return el('div', 'ap-maskin', [el('b', null, m[0]), el('span', 'dov', 'För få priser än')]);
+        var kor = b.nu || b.kostarNu - b.kr < Math.max(0.1, Math.abs(b.kostarNu) * 0.08);
+        return el('div', 'ap-maskin', [
+          el('div', null, [el('b', null, m[0]), el('span', 'dov', 'Nu ' + C.kr(b.kostarNu))]),
+          el('div', null, kor ? [el('b', 'billigt', 'Kör nu'), el('span', 'dov', 'Blir knappt billigare')] :
+            [el('b', 'billigt', narText(b.t)), el('span', 'dov', C.kr(b.kr))]),
+          !kor && dag && !dagtid(new Date(b.t), m[2]) ? el('p', 'dov', 'På dagen: ' + narText(dag.t) + ', ' + C.kr(dag.kr)) : null
+        ]);
+      })),
+      el('p', 'dov small', 'Räknat på vanlig förbrukning, till exempel 1,5 kWh för en tvätt på två timmar. Elpris med skatt och moms, utan nätavgift.')
+    ]);
+    fyll('ap-dygn', 'öre per kWh', [
+      dagStaplar('I dag', d1, medel, max),
+      d2.length ? dagStaplar('I morgon', d2, snitt(d2), max) : el('p', 'dov', 'Morgondagens priser brukar komma strax efter klockan 13.')
+    ]);
+    plats('el');
   }
 
   /* ---------- Smarta hem: lampor, stickproppar, kameror, förbrukning ---------- */
@@ -189,33 +232,32 @@
     ritaSmart();
   }
   function ritaSmart() {
-    var host = document.getElementById('ap-smart');
-    if (!host || host.hidden || !SM || !C || drar) return;
+    if (!SM || !C || drar || !framme('smart')) return;
     var alla = SM.enheter(), fel = SM.fel();
-    if (!alla) { host.replaceChildren(ruta('Hemma', null, el('p', 'dov', fel || 'Hämtar enheterna …'))); return; }
+    if (!alla) { EGNA.smart.forEach(function (x, i) { fyll(x[0], '', i ? null : el('p', 'dov', fel || 'Hämtar enheterna …')); }); return; }
     function av(t) { return alla.filter(function (d) { return SM.typ(d) === t; }); }
     var lampor = av('lampa'), uttag = av('uttag').concat(av('varme').filter(function (d) { return SM.pa(d) != null; })), kameror = av('kamera');
     var tanda = lampor.filter(function (d) { return d.online && SM.pa(d); }), slackbara = tanda.filter(SM.styrbar);
     var nu = alla.reduce(function (s, d) { return s + (SM.watt(d) || 0); }, 0);
     var idag = alla.filter(function (d) { return d.todayKwh > 0; }).sort(function (a, b) { return b.todayKwh - a.todayKwh; }), sumIdag = idag.reduce(function (s, d) { return s + d.todayKwh; }, 0);
     var manad = alla.reduce(function (s, d) { return s + (d.monthKwh || 0); }, 0);
-    var delar = [];
-    if (fel) delar.push(el('p', 'ap-fel', fel));
-    if (lampor.length) delar.push(ruta('Lampor', tanda.length ? tanda.length + (tanda.length === 1 ? ' tänd' : ' tända') : 'alla släckta', [
+    fyll('ap-lampor', !lampor.length ? '' : tanda.length ? tanda.length + (tanda.length === 1 ? ' tänd' : ' tända') : 'alla släckta', lampor.length || fel ? [
+      fel ? el('p', 'ap-fel', fel) : null,
       slackbara.length > 1 ? knapp('knapp ap-bred', slacker ? 'Släcker …' : 'Släck alla lampor', function () { slackAlla(slackbara); }) : null,
       el('div', 'ap-enheter', lampor.map(enhetsrad)),
       agare ? null : el('p', 'dov small', 'Bara Niklas kan tända och släcka härifrån.')
-    ]));
-    if (kameror.length && agare) delar.push(ruta('Kameror', null, el('div', 'ap-kameror', kameror.map(function (d) {
+    ] : null);
+    fyll('ap-kameror', '', kameror.length && agare ? el('div', 'ap-kameror', kameror.map(function (d) {
       var b = SM.bild(d), k = knapp('ap-kamera', [b && b.url ? null : ikon('kamera'), el('span', null, [el('b', null, d.name), el('small', null, !d.online ? 'Svarar inte' : b && b.url ? b.nar : 'Tryck för livebild')])], function () { SM.visaKamera(d); });
       if (b && b.url) { var i = el('img'); i.src = b.url; i.alt = ''; k.prepend(i); }
       k.disabled = !d.online || !d.cameraAllowed;
       return k;
-    }))));
-    if (uttag.length) delar.push(ruta('Stickproppar', null, el('div', 'ap-enheter', uttag.map(enhetsrad))));
-    if (idag.length) {
+    })) : null);
+    fyll('ap-uttag', '', uttag.length ? el('div', 'ap-enheter', uttag.map(enhetsrad)) : null);
+    if (!idag.length) fyll('ap-forbruk', '', null);
+    else {
       var mest = idag[0].todayKwh, pris = C.currentSlot(C.prices());
-      delar.push(ruta('Förbrukning', 'enheter som mäter', [
+      fyll('ap-forbruk', 'enheter som mäter', [
         el('div', 'ap-tre', [['Just nu', watt(nu), pris && nu ? C.kr(nu / 1000 * pris.p) + ' i timmen' : ''], ['I dag', C.kwh(sumIdag), ''], ['Månaden', C.kwh(manad, 0), '']].map(function (x) {
           return el('div', null, [el('span', 'dov', x[0]), el('b', null, x[1]), x[2] ? el('span', 'dov small', x[2]) : null]);
         })),
@@ -223,23 +265,24 @@
           var i = el('i'); i.style.width = Math.max(2, d.todayKwh / mest * 100) + '%';
           return el('div', null, [el('span', null, d.name), el('b', null, C.kwh(d.todayKwh, 2)), el('span', 'ap-streck', i)]);
         }))
-      ]));
+      ]);
     }
-    host.replaceChildren.apply(host, delar);
+    plats('smart');
   }
 
   /* ---------- Översikt: det viktigaste på en rad ---------- */
-  function ritaNu(host) {
+  function ritaNu() {
     var slots = C.prices(), nu = C.currentSlot(slots), nuL = C.now(), sol = nuL && nuL.vrm, idag = dagnyckel(Date.now());
     var d1 = timmar(slots).filter(function (x) { return dagnyckel(x.t) === idag; }), lampor = SM && SM.enheter();
     var n = nu && d1.length ? niva(nu.p, snitt(d1)) : '';
     var tanda = lampor ? lampor.filter(function (d) { return SM.typ(d) === 'lampa' && d.online && SM.pa(d); }).length : null;
     function bricka(ik, rub, tal, cls, info, flik) { return knapp('ap-bricka', [ikon(ik), el('span', 'dov', rub), el('b', cls, tal), el('small', 'dov', info)], function () { tillFlik(flik); }); }
-    host.replaceChildren(el('div', 'ap-brickor', [
+    fyll('ap-nu', '', el('div', 'ap-brickor', [
       bricka('el', 'Elpris', nu ? C.ore(nu.p) + ' öre' : '–', n, n || 'hämtas', 'el'),
       bricka('lampa', 'Lampor', tanda == null ? '–' : String(tanda), '', tanda === 1 ? 'tänd' : 'tända', 'smart'),
       sol && sol.batterySoc != null ? bricka('el', 'Solbatteri', Math.round(sol.batterySoc) + ' %', sol.batterySoc < 30 ? 'dyrt' : '', sol.pvPower ? 'sol ' + watt(sol.pvPower) : 'ingen sol nu', 'el') : null
     ]));
+    plats('now');
   }
 
   /* ---------- Admin: bara ägaren. Servern kontrollerar varje anrop, det här är bara vägen dit. ---------- */
@@ -297,7 +340,7 @@
     bg.append(r); bg.addEventListener('click', function (e) { if (e.target === bg) stang(); });
     document.addEventListener('keydown', esc); document.body.append(bg);
   }
-  /* Kort som säger samma sak som appens egna delar är bortvalda från början. De går att ta fram igen under Välj kort. */
+  /* Kort som säger samma sak som appens egna kort är bortvalda från början. De går att ta fram igen under Välj kort. */
   var DUBBLETTER = { el: ['pris', 'kostnad', 'psnitt', 'pc1', 'pc3', 'pe3', 'prisdiagram', 'pdiagram', 'smdag', 'smmanad', 'an0'], smart: ['enheter', 'kameror', 'dag', 'manad'] };
   function forstaGangen() {
     if (localStorage.getItem('hub:app:start')) return;
@@ -323,16 +366,19 @@
     return false;
   }
 
+  /** Det som följer elpriset. */
+  function ritaPris() { if (framme('el')) ritaEl(); if (vy === 'now') ritaNu(); }
+
   window.HubAppen = {
-    skala: SKALA, bak: bak, valjKort: valjKort,
+    skala: SKALA, egnaKort: egnaKort, bak: bak, valjKort: valjKort,
     enhet: function () { var m = /Android [\d.]+; ([^;)]+?)(?: Build\/| wv|[;)])/.exec(navigator.userAgent); return 'Appen (' + (m ? m[1] : 'Android') + ')'; },
     arAgare: function () { return agare; },
     agare: function (ja) { if (agare !== !!ja) { agare = !!ja; if (document.body) ritaRad(); } },
-    smart: function (api) { SM = api; if (C) { if (vy === 'smart') ritaSmart(); else if (vy === 'now') ritaNu(del('now')); } },
+    smart: function (api) { SM = api; if (C) { ritaSmart(); if (vy === 'now') ritaNu(); } },
     render: function (core, v, ag) {
       C = core; vy = v; agare = !!ag;
       ritaRad(); visaDelar();
-      if (v === 'el') ritaEl(del('el')); else if (v === 'smart') ritaSmart(); else if (v === 'now') ritaNu(del('now')); else if (ADMINVYER.indexOf(v) >= 0) ritaAdmin(del('launcher'));
+      ritaPris(); ritaSmart(); if (ADMINVYER.indexOf(v) >= 0) ritaAdmin(del('launcher'));
     },
     /* Recept delat från en annan app. Adressen kommer utifrån: bara https, och servern avgör vilka sidor som går att läsa. */
     delad: function (url) {
@@ -374,5 +420,5 @@
     if (l) { var k = knapp('knapp', 'Välj kort', valjKort); k.id = 'ap-valj'; l.after(k); }
   });
   // Priset och tiderna ska stämma när timmen byts, även om sidan bara ligger framme
-  setInterval(function () { if (!document.hidden && C && !document.getElementById('app').hidden) { if (vy === 'el') ritaEl(del('el')); else if (vy === 'now') ritaNu(del('now')); } }, 60000);
+  setInterval(function () { if (!document.hidden && C && !document.getElementById('app').hidden) ritaPris(); }, 60000);
 })();

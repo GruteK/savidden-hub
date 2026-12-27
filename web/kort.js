@@ -192,6 +192,7 @@
   function init(vy, rot) {
     var v = vyer[vy] = { vy: vy, rot: rot, kort: {}, def: {}, ordning: [], ramar: {}, st: { lista: [], av: {} }, std: standardStaplar(rot) };
     rot.classList.add('rutnat');
+    if (window.HubAppen) window.HubAppen.egnaKort(vy, rot);   // appens egna kort ligger först
     Array.prototype.forEach.call(rot.querySelectorAll(':scope > .kort'), function (k) {
       var id = k.dataset.id;
       v.ordning.push(id);
