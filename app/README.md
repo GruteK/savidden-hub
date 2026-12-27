@@ -13,7 +13,7 @@ Webbappen finns kvar för datorn och är oförändrad där.
 * **Större text.** Androids textstorlek förstorar hela sidan. Prova alltid med 1,3 och 1,5.
 * **Ingen brygga.** Sidan kan inte anropa appen. Appen läser inloggningen och färgerna ur hubbens egen sida (`Skarm.lasAv`), och sidan öppnar appens
   inställningar med länken `savidden://installningar`.
-* **Notiser (`Koll.java`).** Larm och morgondagens elpris, avslaget från början. Android bestämmer takten, ungefär varje halvtimme. Brandvarnarna ingår
+* **Notiser (`Koll.java`).** Larm, morgondagens elpris och, bara för ägaren, när Ronny rapporterar fel. Avslaget från början. Android bestämmer takten, ungefär varje halvtimme. Brandvarnarna ingår
   inte, för det är för långsamt.
 * **Lås.** Fingeravtryck eller skärmlås, avslaget från början.
 

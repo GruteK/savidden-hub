@@ -257,7 +257,9 @@ public class Skarm extends Activity {
                 android.content.SharedPreferences sp = Installningar.sp(this);
                 String t = o.optString("t");
                 if (!t.equals(sp.getString("token", ""))) sp.edit().putString("token", t).apply();
-                genvagRonny(!t.isEmpty() && o.optBoolean("a"));
+                boolean agare = !t.isEmpty() && o.optBoolean("a");
+                if (agare != sp.getBoolean("agare", false)) sp.edit().putBoolean("agare", agare).apply();
+                genvagRonny(agare);
             } catch (Exception e) { Log.w("Savidden", "Sidan gick inte att läsa av: " + e); }
         });
     }
