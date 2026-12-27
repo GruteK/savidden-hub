@@ -1,6 +1,6 @@
 // Cachar bara appens egna filer. API-svar cachas aldrig här (de sparas per partition i appen).
-var CACHE = 'savidden-shell-v143';
-var SHELL = ['./', 'index.html', 'styles.css?v=143', 'app.js?v=143', 'diagram.js?v=143', 'visning.js?v=143', 'stapel.js?v=143', 'stapel.css?v=143', 'kort.js?v=143', 'analys.js?v=143', 'oversikt.js?v=143', 'reflektion.js?v=143', 'smart.js?v=143', 'kamfolj.js?v=143', 'luft.js?v=143', 'karusell.js?v=143', 'webbkam.js?v=143', 'nyheter.js?v=143', 'regler.js?v=143', 'recept.js?v=143', 'insikt.js?v=143', 'ekokort.js?v=143', 'ekoflik.js?v=143', 'logga.js?v=143', 'tema.js?v=143', 'icons/logo-anim.svg?v=3', 'admin.js?v=143', 'mobil.js?v=143', 'kopiavisning.js?v=143', 'hjalp.js?v=143', 'mobil-visning.html', 'mobil-visning.js?v=143', 'mobil-visning.css?v=143', 'ekonomi.html', 'svepmeny.js?v=143', 'avdelningar.js?v=143', 'ekonomi.js?v=143', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2', 'config.js?v=143', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.svg', 'icons/icon-192.png'];
+var CACHE = 'savidden-shell-v147';
+var SHELL = ['./', 'index.html', 'styles.css?v=147', 'app.js?v=147', 'diagram.js?v=147', 'visning.js?v=147', 'stapel.js?v=147', 'stapel.css?v=147', 'kort.js?v=147', 'analys.js?v=147', 'oversikt.js?v=147', 'reflektion.js?v=147', 'smart.js?v=147', 'kamfolj.js?v=147', 'luft.js?v=147', 'karusell.js?v=147', 'webbkam.js?v=147', 'nyheter.js?v=147', 'regler.js?v=147', 'recept.js?v=147', 'insikt.js?v=147', 'ekokort.js?v=147', 'ekoflik.js?v=147', 'logga.js?v=147', 'tema.js?v=147', 'icons/logo-anim.svg?v=3', 'admin.js?v=147', 'mobil.js?v=147', 'kopiavisning.js?v=147', 'hjalp.js?v=147', 'mobil-visning.html', 'mobil-visning.js?v=147', 'mobil-visning.css?v=147', 'ekonomi.html', 'svepmeny.js?v=147', 'avdelningar.js?v=147', 'ekonomi.js?v=147', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2', 'config.js?v=147', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { 
@@ -16,7 +16,7 @@ self.addEventListener('activate', function (e) {
 });
 
 // Sidorna hämtas från nätet först, så att en ny version alltid syns direkt; sparad kopia när nätet saknas eller servern svarar med fel.
-// Hubbens filer laddas med ?v=143, och samma adress ger samma innehåll: de visas direkt ur lagret i stället för att varje sidvisning
+// Hubbens filer laddas med ?v=147, och samma adress ger samma innehåll: de visas direkt ur lagret i stället för att varje sidvisning
 // väntar på ett trettiotal frågor. Är kopian äldre än tio minuter hämtas den om i bakgrunden, om två ändringar råkat få samma nummer.
 // Går en stilmall inte att hämta visas hellre förra versionens utseende än inget alls (2026-12-26 stod hubben helt utan stil).
 self.addEventListener('fetch', function (e) {

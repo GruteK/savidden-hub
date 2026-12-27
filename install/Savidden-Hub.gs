@@ -9853,6 +9853,7 @@ function fjarrhjalp_(req) {
     behorig: !!req.behorig, remsa: !!req.remsa, batteriUndantag: req.batteriUndantag !== false,
     sovNat: req.sovNat === 1,   // OnePlus viloläge stänger av nätet, från 1.13
     adb: req.adb === true, styr: req.styr === 'hjalp' || req.styr === 'dator' ? req.styr : '',   // från 1.9
+    prov: hjalpText_(req.prov, 120),   // provknappen för ringarna, från 1.18: "nummer:pa", "nummer:klar" eller ett fel
     autoFel: hjalpText_(req.autoFel, 200),   // appens egen uppdatering, från 1.15
     adbFel: hjalpText_(req.adbFel, 200), adbKollad: Number(req.adbKollad) || 0, appar: appar }), 21600);
   if (!ok) return { status: e.status, nasta: nasta };
@@ -9869,6 +9870,8 @@ function fjarrhjalp_(req) {
   ut.andra = apparHarAndra_(id, appar);
   var adb = cache.get('hj:v:' + id);   // ADB-knappen i Mobilkontroll: väck launchern (från 1.12) eller stäng av direkt (från 1.17)
   if (adb) { ut[adb === 'av' ? 'stang' : 'vack'] = true; cache.remove('hj:v:' + id); }
+  var prov = cache.get('hj:pr:' + id);
+  if (prov) { ut.prov = Number(prov); cache.remove('hj:pr:' + id); }
   var ny = hjalpNy_(e, req, Number((req.appar || {})[HJALP_APP_]) || 0, las, nu);
   if (ny && !jobb && req.wifi && !cache.get('hj:a:' + id)) ut.ny = ny;   // aldrig medan någon hjälper till
   if (!jobb && !ut.ny && !cache.get('hj:a:' + id)) { var gk = hjalpLauncher_(id, e, req, las, nu); if (gk) ut.launcher = gk; }
@@ -10121,6 +10124,13 @@ function apiHjalp_(session, params) {
       if (beta) alla[id].kanal = 'beta'; else delete alla[id].kanal;
     });
     logg((beta ? 'beta' : 'stabil') + ' för ' + id);
+  } else if (gor === 'prova') {   // ADB på i 30 sekunder, så att ringarna går att se (Niklas 2026-12-27)
+    var provas = hjalpLas_('HJALP_ENHETER', {})[id] || {}, nr = Date.now();
+    if (provas.status !== 'godkand' || provas.av) throw httpError_(400, 'Fjärrhjälp är inte på för enheten');
+    CacheService.getScriptCache().put('hj:pr:' + id, String(nr), 600);
+    CacheService.getScriptCache().put('hj:a:' + id, '1', 300);
+    logg('prov av ringarna på ' + id);
+    return Object.assign(hjalpVy_(), { prov: nr });
   } else if (gor === 'av') {
     var av = params.av === true;
     hjalpAndra_('HJALP_ENHETER', {}, function (alla) {

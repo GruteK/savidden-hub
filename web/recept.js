@@ -4,7 +4,7 @@
  * Ett recept öppnas i en stor ruta som bara stängs med Stäng. All text sätts med textContent. */
 (function () {
   'use strict';
-  var C, vy = null;
+  var C;
   var lista = null, kategorier = [], fel = null, hamtar = false, senast = 0;
   var sok = { text: '', soker: false, svar: null, fel: null, lchf: false };
   try { sok.lchf = localStorage.getItem('hub:recept:lchf') === '1'; } catch (e) { /* privat läge */ }
@@ -23,7 +23,7 @@
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function knapp(text, cls, fn) { var b = el('button', cls || 'rc-knapp', text); b.type = 'button'; b.addEventListener('click', fn); return b; }
-  function kort(id) { return document.querySelector('[data-view="recept"] .kort[data-id="' + id + '"] .rc'); }
+  function kort(id) { var k = HubKort.visad('recept', id); return k && k.querySelector('.rc'); }
   function ord() {
     var ut = [];
     sok.text.split(/[,;\n]+/).forEach(function (s) { s = s.trim(); if (s && ut.map(lc).indexOf(lc(s)) === -1) ut.push(s); });
@@ -300,13 +300,13 @@
   function rita() { ritaSok(); ritaSparade(); }
 
   window.HubRecept = {
-    render: function (core, v) {
-      C = core; vy = v;
-      if (v !== 'recept') return;
+    render: function (core) {
+      C = core;
+      if (!HubKort.syns('recept')) return;
       // Rita inte om medan man skriver i ett fält i fliken (då tappas markören)
-      var sec = document.querySelector('main .view[data-view="recept"]');
-      var skriver = sec && document.activeElement && sec.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName);
-      if (!kort('rsok').childNodes.length) ritaSok();
+      var falt = document.activeElement;
+      var skriver = falt && falt.closest('.kort[data-hem="recept"]') && /INPUT|SELECT/.test(falt.tagName);
+      if (kort('rsok') && !kort('rsok').childNodes.length) ritaSok();
       if (!skriver) ritaSparade();
       hamta(false);
     }

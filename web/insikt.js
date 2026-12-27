@@ -275,7 +275,7 @@
   var TON = { bra: 'Bra', varning: 'Obs', info: 'Info' };
 
   function rita(id) {
-    var kort = document.querySelector('main .view:not([hidden]) .kort[data-id="' + id + '"]');
+    var kort = HubKort.visad(id === 'insikt' ? 'el' : 'elanalys', id);
     if (!kort) return;
     var host = kort.querySelector('.insikt');
     var res = KORT[id]();
@@ -320,9 +320,8 @@
   }
 
   window.HubInsikt = {
-    render: function (vy, core) {
+    render: function (core) {
       C = core;
-      if (vy !== 'el' && vy !== 'elanalys') return;
       Object.keys(KORT).forEach(function (id) { try { rita(id); } catch (err) { console.warn('Insikter:', err); } });
     }
   };

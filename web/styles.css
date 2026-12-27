@@ -255,6 +255,19 @@ tr.nu td { color: var(--stark); font-weight: 700; }
 .kp-post { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--meny-kant); border-radius: 12px; background: rgb(var(--ink) / .03); color: var(--text); text-align: left; }
 .kp-post:hover { border-color: rgb(var(--ink) / .3); }
 .kp-post svg { width: 16px; height: 16px; color: var(--dov); }
+/* Översikt: kort från alla flikar, en utfällbar grupp per flik. Listan rullar så att huvudet och knappen ligger kvar. */
+.kp-valj > .kp-lista { max-height: min(60vh, 560px); overflow-y: auto; overscroll-behavior: contain; }
+.kp-flik > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; cursor: pointer; list-style: none; }
+.kp-flik > summary::-webkit-details-marker { display: none; }
+.kp-flik > summary svg { width: 16px; height: 16px; color: var(--dov); transform: rotate(-90deg); transition: transform .2s; }
+.kp-flik[open] > summary svg { transform: none; }
+.kp-flik > summary b { font-weight: 600; }
+.kp-flik > summary small { margin-left: auto; color: var(--dov); }
+.kp-flik > .kp-lista { padding-bottom: 8px; }
+.kp-flik .kp-post span { flex: 1; }
+.kp-flik .kp-post svg:last-child { visibility: hidden; color: var(--gul); }
+.kp-flik .kp-post[aria-pressed="true"] { border-color: var(--gul); }
+.kp-flik .kp-post[aria-pressed="true"] svg:last-child { visibility: visible; }
 
 /* ---------- Inloggning ---------- */
 body:has(#login:not([hidden])) { display: grid; place-items: center; }
@@ -1239,32 +1252,52 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-enhetsrad:is(.ring-adb, .ring-styrs) { border-radius: 14px; margin: 8px 0; box-shadow: 0 0 0 2px var(--ring); }
 .mk-enhetsrad:is(.ring-adb, .ring-styrs) .mk-telefon { border-bottom-color: transparent; padding-left: 12px; }
 .ring-adb { --ring: var(--warn); } .ring-styrs { --ring: #E5383B; } .mk-ringtext { font-weight: 600; color: var(--warn); } .mk-ringtext.styrs { color: var(--bad); }
+.mk-prov { margin-top: 12px; }
 /* Avsluta hjälpen lyser så länge hjälpen är igång, så att den inte glöms (Niklas 2026-12-27) */
 .knapp.neon, .knapp.neon:hover { color: #fff; background: #e6002e; border-color: #ff4d6a; box-shadow: 0 0 14px 2px rgba(255, 23, 68, .65); }
 #hj-val button:is(.ring-adb, .ring-styrs) { box-shadow: inset 0 0 0 2px var(--ring); }
 /* Kortet Uppkopplade enheter på Översikt */
-.mk-ov { display: flex; flex-direction: column; gap: 4px; container: mk-ov / inline-size; }
-.mk-ov-rad { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 8px; font: inherit; text-align: left; color: var(--text); background: none; border: 0; border-radius: 12px; cursor: pointer; }
-.mk-ov-rad:hover { background: rgb(var(--ink) / .05); }
-.mk-ov-rad:is(.ring-adb, .ring-styrs) { margin: 3px 0; box-shadow: inset 0 0 0 2px var(--ring); }
-.mk-ov-rad .mk-bild { width: 34px; height: 44px; } .mk-ov-rad .mk-bild img { height: 44px; max-width: 34px; }
-.mk-ov-vem { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+/* Ett litet kort per enhet: bredvid varandra när kortet är brett, annars under varandra (Niklas 2026-12-27) */
+.mk-ov { display: grid; gap: 12px; }
+.mk-ov.bredvid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.mk-ov-ruta { container: mk-ruta / inline-size; display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px; font: inherit; text-align: left; color: var(--text); background: rgb(var(--ink) / .03); border: 1px solid var(--meny-kant); border-radius: 14px; cursor: pointer; transition: background .2s; }
+.mk-ov-ruta[hidden] { display: none; }
+.mk-ov-ruta:hover { background: rgb(var(--ink) / .06); }
+.mk-ov-ruta:is(.ring-adb, .ring-styrs) { border-color: var(--ring); box-shadow: inset 0 0 0 1px var(--ring); }
+.mk-ov-ruta .mk-bild { width: 38px; height: 50px; } .mk-ov-ruta .mk-bild img { height: 50px; max-width: 38px; }
+.mk-ov-topp { display: flex; align-items: flex-start; gap: 12px; width: 100%; }
+.mk-ov-vem { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .mk-ov-vem strong { color: var(--stark); overflow-wrap: anywhere; }
-.mk-ov-rad .warn { color: var(--warn); }
-.mk-ov-prick { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: currentColor; }
+.mk-ov-ruta .warn { color: var(--warn); }
+.mk-ov-prick { display: inline-block; flex: none; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: currentColor; }
 .mk-ov-batt { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
-.mk-ov-data, .mk-ov .mk-beta { display: none; }
-@container mk-ov (min-width: 500px) {
-  .mk-ov-data { flex: none; display: grid; grid-template-columns: 6em 6em; gap: 12px; align-items: start; white-space: nowrap; }
-  .mk-ov-data > :nth-child(n + 3) { display: none; }
-  .mk-ov-batt { width: 84px; }
+.mk-ov-data { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; width: 100%; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--kant); align-items: start; white-space: nowrap; }
+@container mk-ruta (min-width: 310px) { .mk-ov-data { grid-template-columns: 1fr 1fr .7fr 1.3fr; } }
+/* Lista: en tät rad per enhet, med mer i raden ju bredare kortet är */
+.mk-ov.lista { container: mk-lista / inline-size; gap: 4px; }
+.mk-ov.lista .mk-ov-ruta { container: none; flex-direction: row; align-items: center; gap: 16px; padding: 6px 8px; border-color: transparent; background: none; }
+.mk-ov.lista .mk-ov-ruta:hover { background: rgb(var(--ink) / .05); }
+.mk-ov.lista .mk-ov-ruta:is(.ring-adb, .ring-styrs) { border-color: var(--ring); }
+.mk-ov.lista .mk-ov-topp { display: contents; }
+.mk-ov.lista .mk-ov-batt { order: 1; width: 84px; }
+.mk-ov.lista .mk-ov-data { display: none; margin: 0; padding: 0; border: 0; gap: 12px; }
+@container mk-lista (min-width: 500px) {
+  .mk-ov.lista .mk-ov-data { flex: none; display: grid; width: auto; grid-template-columns: 6em 6em; }
+  .mk-ov.lista .mk-ov-data > :nth-child(n + 3) { display: none; }
 }
-@container mk-ov (min-width: 620px) {
-  .mk-ov-data > :nth-child(n + 3) { display: flex; }
-  .mk-ov-rad { gap: 16px; }
-  .mk-ov .mk-beta { display: inline-block; }
-  .mk-ov-data { flex: 0 1 28em; grid-template-columns: 1fr 1fr .7fr 1.35fr; }
+@container mk-lista (min-width: 620px) {
+  .mk-ov.lista .mk-ov-data { flex: 0 1 28em; grid-template-columns: 1fr 1fr .7fr 1.35fr; }
+  .mk-ov.lista .mk-ov-data > :nth-child(n + 3) { display: flex; }
 }
+/* Namnrader: ett tryck på namnet öppnar enhetens kort */
+.mk-ov.rader { gap: 0; }
+.mk-ov-namnrad { align-items: center; } .mk-ov-namnrad strong { flex: 1; min-width: 0; } .mk-ov-namnrad .mk-ov-prick { margin-right: 0; }
+.mk-ov.rader .mk-ov-ruta { width: 100%; margin: 10px 0; }
+/* Karusell, trumma, kortlek och svep: alla rutor i samma ruta i rutnätet, så att den högsta bestämmer höjden */
+.stapel.mk-ov-stapel { position: relative; width: 100%; flex: none; transition: none; }
+.mk-ov-stapel > .stapel-scen { position: relative; inset: auto; margin-top: 42px; display: grid; }
+.mk-ov-stapel > .stapel-rad { cursor: default; box-shadow: none; }
+.mk-ov-stapel .mk-ov-ruta { grid-area: 1 / 1; margin: 0 var(--kh, 0) 0 var(--kv, 0); touch-action: pan-y; transition: none; background: linear-gradient(rgb(var(--ink) / .04), rgb(var(--ink) / .04)), var(--meny); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 .mk-bild { flex: none; display: flex; align-items: center; justify-content: center; width: 60px; height: 76px; }
 .mk-bild img { display: block; height: 76px; width: auto; max-width: 60px; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .35)); }
 .mk-vem { flex: 1 1 10em; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
@@ -1282,7 +1315,7 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-cell span { display: block; height: 100%; background: currentColor; border-radius: 1px; }
 .mk-cell .halv { background: var(--warn); } .mk-cell .lag { background: var(--bad); }
 /* Korten i Mobilkontroll rättar sig efter sin egen bredd, inte skärmens: i en stapel är de smala även på en dator (Niklas 2026-12-26) */
-[data-view="launcher"] .kort-inne { container: mk-kort / inline-size; }
+.kort[data-hem="launcher"] .kort-inne { container: mk-kort / inline-size; }
 #mk-not:empty { margin: 0; } #launcher-note:empty { display: none; }
 .mk-bygg { display: flex; flex-wrap: wrap; gap: 6px; }
 @container mk-kort (max-width: 720px) {
