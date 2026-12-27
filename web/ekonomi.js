@@ -256,8 +256,12 @@
       if (/\.xlsx?$/i.test(fil.name)) {
         return laddaXlsx().then(function () {
           if (!window.XLSX) throw new Error('Excel-läsaren kunde inte laddas. Spara filen som CSV och försök igen.');
-          var wb = XLSX.read(buf, { type: 'array', cellDates: true });
-          return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+          var wb = XLSX.read(buf, { type: 'array', cellDates: true }), blad = wb.Sheets[wb.SheetNames[0]];
+          // Swedbank skriver alltid storleken A1:L9 i filen, så storleken räknas ur cellerna (annars läses bara första raden)
+          var max = { c: 0, r: 0 };
+          Object.keys(blad).forEach(function (a) { if (a[0] === '!') return; var p = XLSX.utils.decode_cell(a); max.c = Math.max(max.c, p.c); max.r = Math.max(max.r, p.r); });
+          blad['!ref'] = XLSX.utils.encode_range({ s: { c: 0, r: 0 }, e: max });
+          return XLSX.utils.sheet_to_json(blad, { header: 1, raw: true, defval: '' });
         });
       }
       var t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { t = new TextDecoder('windows-1252').decode(buf); }
@@ -327,7 +331,8 @@
     return '';
   }
   var imp = null;
-  function dagarSedan(d) { return Math.floor((Date.now() - new Date(d + 'T12:00:00').getTime()) / 864e5); }
+  // Banken kan bokföra på nästa vardag, alltså ett datum framåt i tiden: räknas som idag
+  function dagarSedan(d) { return Math.max(0, Math.floor((Date.now() - new Date(d + 'T12:00:00').getTime()) / 864e5)); }
   function renderImportSenast() {
     var nodes = importKonton().map(function (k) {
       var d = k.senast && k.senast.d, n = d ? dagarSedan(d) : null, rad = el('div', 'eko-senast-rad');
@@ -337,6 +342,40 @@
     });
     fill('ei-senast', nodes);
   }
+  /* Importloggen: mejlade och egna importer, med det som hoppades över och filer som inte gick att läsa. */
+  var logg = { hamtad: false, alla: false, x: null };
+  function loggTid(t) { return new Date(t).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+  function renderLogg() {
+    var x = logg.x; if (!x) return;
+    $('ei-logg-mejl').textContent = x.mejl ? 'Mejlen läses varje kväll från kl. ' + x.klockan + (x.mejlSenast ? ', senast ' + loggTid(x.mejlSenast) : '') + '.' : '';
+    $('ei-logg-nu').hidden = !x.mejl;
+    var nya = x.logg.filter(function (r) { return r.nya; }), sist = nya.length ? nya.filter(function (r) { return Date.parse(nya[0].tid) - Date.parse(r.tid) < 6e5; }) : [], konton = {};
+    sist.forEach(function (r) { konton[r.konto + r.agare] = 1; });
+    var n = sist.reduce(function (a, r) { return a + r.nya; }, 0), k = Object.keys(konton).length;
+    $('ei-logg-sist').textContent = n ? 'Senaste importen: ' + loggTid(nya[0].tid) + ', ' + n + (n === 1 ? ' ny rad' : ' nya rader') + ' i ' + k + (k === 1 ? ' konto.' : ' konton.') : 'Inget importerat än.';
+    fill('ei-logg', x.logg.slice(0, logg.alla ? 200 : 12).map(function (r) {
+      var rad = el('div', 'eko-logg-rad'), v = el('div'), h = el('div', 'eko-logg-ut');
+      v.append(el('b', null, r.konto ? r.konto + ' · ' + (r.agare === 'gem' ? 'Gemensamt' : personNamn(r.agare)) : r.fil || 'Okänd fil'),
+        el('div', 'dov', loggTid(r.tid) + ', ' + (r.kalla === 'mejl' ? 'från mejlen' : 'för hand') + (r.vem ? ' av ' + personNamn(r.vem) : '')));
+      if (r.konto) {
+        h.appendChild(el('b', r.nya ? 'good' : 'dov', r.nya ? r.nya + (r.nya === 1 ? ' ny rad' : ' nya rader') : 'Inget nytt'));
+        if (r.fanns) h.appendChild(el('div', 'dov', r.fanns + ' fanns redan'));
+      }
+      if (r.fel) h.appendChild(el('div', 'bad', r.fel));
+      rad.append(v, h); return rad;
+    }));
+    $('ei-logg-fler').hidden = logg.alla || x.logg.length <= 12;
+    relayout();
+  }
+  function hamtaLogg(kor) {
+    var b = $('ei-logg-nu'); logg.hamtad = true;
+    if (kor) { b.disabled = true; b.textContent = 'Hämtar…'; }
+    return api('ekoImportlogg', kor ? { kor: true } : {}).then(function (x) { logg.x = x; renderLogg(); if (kor) laddaAllt(true); })
+      .catch(function (e) { $('ei-logg-sist').textContent = e.message; })
+      .then(function () { b.disabled = false; b.textContent = 'Hämta från mejlen nu'; });
+  }
+  $('ei-logg-nu').addEventListener('click', function () { hamtaLogg(true); });
+  $('ei-logg-fler').addEventListener('click', function () { logg.alla = true; renderLogg(); });
   function importUt(nodes) { fill('ei-ut', nodes); relayout(); }
   function laesFil(fil) {
     if (!fil) return;
@@ -346,7 +385,7 @@
       if (!k) throw new Error('Filen liknar inget kontoutdrag. Den behöver kolumnerna Datum (eller Bokföringsdag), Beskrivning och Belopp.');
       imp = { rows: rows, typ: k.typ, rubrik: k.rubrik, fil: fil.name, konto: gissaKonto(k.typ, rows, fil.name) };
       return forhandsgranska();
-    }).catch(function (e) { importUt([el('p', 'error', e.message)]); });
+    }).catch(function (e) { importUt([el('p', 'error', e.message)]); api('ekoImportFel', { fil: fil.name, fel: e.message }).then(function () { hamtaLogg(false); }).catch(function () {}); });
   }
   function forhandsgranska() {
     var sel = el('select'); sel.setAttribute('aria-label', 'Konto');
@@ -368,7 +407,7 @@
       var nodes = [rad, el('div', 'cards')];
       nodes[1].append(card('Nya rader', nf(0).format(r.nya)), card('Finns redan', nf(0).format(r.dubbletter)), card('Period för nya', r.fran ? r.fran + ' – ' + r.till : '–'), card('Senast i kontot', r.senast || '–'));
       if (r.nya && r.senast && r.till < r.senast) nodes.push(el('p', 'bad small', 'Alla nya rader är äldre än senaste transaktionen i kontot (' + r.senast + '). Kontrollera att du valt rätt konto.'));
-      if (!r.nya) { nodes.push(el('p', 'good', 'Allt i filen finns redan i ' + konto.namn + '. Inget att lägga till.')); importUt(nodes); return; }
+      if (!r.nya) { nodes.push(el('p', 'good', 'Allt i filen finns redan i ' + konto.namn + '. Inget att lägga till.')); importUt(nodes); api('ekoImport', { konto: konto.id, typ: typ, rader: rader, fil: imp.fil, skriv: true }).then(function () { hamtaLogg(false); }).catch(function () {}); return; }
       var t = el('table'), hr = el('tr'), vis = typ === 'swed' ? [1, 5, 6, 7] : typ === 'ica' ? [0, 1, 3, 4] : typ === 'bank' ? [0, 1, 2, 3] : [0, 2, 3, 6];
       ['Datum', 'Beskrivning', 'Belopp', typ === 'avanza' ? 'Belopp' : 'Saldo'].slice(0, 4).forEach(function (h, i) { hr.appendChild(el('th', i >= 2 ? 'num' : null, typ === 'avanza' && i === 2 ? 'Värdepapper' : h)); });
       t.appendChild(hr);
@@ -380,7 +419,8 @@
       av.addEventListener('click', function () { imp = null; importUt([]); });
       go.addEventListener('click', function () {
         go.disabled = true; go.textContent = 'Skriver…';
-        api('ekoImport', { konto: konto.id, typ: typ, rader: imp.rader, skriv: true }).then(function (s) {
+        api('ekoImport', { konto: konto.id, typ: typ, rader: imp.rader, fil: imp.fil, skriv: true }).then(function (s) {
+          hamtaLogg(false);
           imp = null; importUt([el('p', 'good', 'Lade till ' + s.tillagda + ' rader i ' + konto.namn + '. Senaste transaktion är nu ' + s.senast + '. Reglerna och era egna ändringar gäller direkt.')]);
           laddaAllt(true);
         }).catch(function (e) { go.disabled = false; go.textContent = 'Försök igen'; importUt(nodes.concat([el('p', 'error', e.message)])); });
@@ -723,7 +763,7 @@
       else if (v === 'et') { renderTrans(); renderRegler(); }
       else if (v === 'eb') { if (!bud.andrad) renderBudgetPlan(); }
       else if (v === 'ek') renderKonton();
-      else if (v === 'ei') renderImportSenast();
+      else if (v === 'ei') { renderImportSenast(); if (!logg.hamtad && state.start && state.start.flyttad) hamtaLogg(false); }
       else if (v === 'es') { renderSparande(); renderSkatt(); }
       else if (v === 'ef') renderForetag();
       else if (v === 'ey') renderFlytt();

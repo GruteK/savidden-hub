@@ -10,18 +10,18 @@
   <title>Ekonomi – Savidden Hub</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=146">
-  <link rel="stylesheet" href="stapel.css?v=146">
-  <script src="tema.js?v=146"></script>
-  <script src="logga.js?v=146" defer></script>
-  <script src="config.js?v=146"></script>
-  <script src="diagram.js?v=146" defer></script>
-  <script src="stapel.js?v=146" defer></script>
-  <script src="kort.js?v=146" defer></script>
-  <script src="svepmeny.js?v=146" defer></script>
-  <script src="avdelningar.js?v=146" defer></script>
-  <script src="ekokort.js?v=146" defer></script>
-  <script src="ekonomi.js?v=146" defer></script>
+  <link rel="stylesheet" href="styles.css?v=147">
+  <link rel="stylesheet" href="stapel.css?v=147">
+  <script src="tema.js?v=147"></script>
+  <script src="logga.js?v=147" defer></script>
+  <script src="config.js?v=147"></script>
+  <script src="diagram.js?v=147" defer></script>
+  <script src="stapel.js?v=147" defer></script>
+  <script src="kort.js?v=147" defer></script>
+  <script src="svepmeny.js?v=147" defer></script>
+  <script src="avdelningar.js?v=147" defer></script>
+  <script src="ekokort.js?v=147" defer></script>
+  <script src="ekonomi.js?v=147" defer></script>
 </head>
 <body class="eko">
   <header class="menyrad" id="side">
@@ -144,6 +144,11 @@
         </div>
         <div class="eko-senast small" id="ei-senast"></div>
         <div id="ei-ut"></div>
+      </article>
+      <article class="kort" data-id="ei-logg" data-w="4" data-h="a" data-ikon="lista"><h2>Importlogg <small>från mejlen och för hand</small></h2>
+        <div><p id="ei-logg-sist"></p><p class="dov small" id="ei-logg-mejl"></p></div>
+        <div class="eko-logg small" id="ei-logg"></div>
+        <div class="calc"><button type="button" class="knapp" id="ei-logg-nu" hidden>Hämta från mejlen nu</button><button type="button" class="knapp" id="ei-logg-fler" hidden>Visa fler</button></div>
       </article>
       <article class="kort" data-id="ei-hjalp" data-w="4" data-h="a" data-ikon="lista"><h2>Så gör du</h2>
         <ol class="small eko-hjalp">

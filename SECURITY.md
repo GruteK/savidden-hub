@@ -115,3 +115,9 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
 - Appar uppdateras bara om paketet finns i en fast lista, kontrollsumman i det signerade uppdraget stämmer och signaturen är
   samma som på den installerade appen.
 - Återställning av Ronnys data skriver i Ronnyhubs kalkylark. Bara ägaren, med bekräftelse, och nuläget kopieras först.
+
+10. **Kontoutdrag från mejlen** (`EkoMejl.js`, Ekonomi > Import).
+    - Bara läsning i Gmail. Mejl ändras eller raderas aldrig, och deras text sparas inte.
+    - Avsändare, etikett och person ligger i `data/eko/mejlkonfig.json` i ägarens Drive, inte i repot. Utan filen är importen av.
+    - Importloggen (`data/eko/importlogg.json`) har bara filnamn, konto, antal rader och period, inga transaktioner.
+    - Avsändaren måste stämma exakt och Gmail ha godkänt den (`dmarc=pass`). Rader hamnar bara på den personens konton.
