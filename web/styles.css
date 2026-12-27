@@ -1213,6 +1213,7 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-grupp strong { color: var(--stark); }
 .mk-grupp::after { content: ""; position: absolute; right: 6px; top: 50%; width: 7px; height: 7px; margin-top: -6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .mk-grupp[aria-expanded="true"]::after { margin-top: -2px; transform: rotate(225deg); }
+.mk-telefon::after { margin-top: -4px; transform: rotate(-45deg); }
 .mk-telefon { flex-wrap: nowrap; align-items: center; gap: 16px; padding: 14px 34px 14px 0; }
 .mk-enhetsrad { position: relative; }
 .mk-enhetsrad .mk-telefon { padding-right: 116px; }
@@ -1287,6 +1288,15 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-kod { font: 600 1.8em/1.1 Inter, sans-serif; letter-spacing: 3px; color: var(--stark); font-variant-numeric: tabular-nums; }
 .mk-ny input, .mk-kopia input, .mk-kopia select, .mk-visa select { font: inherit; padding: 7px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); max-width: 100%; }
 .mk-enhet { container-type: inline-size; padding: 4px 0 8px 16px; border-left: 2px solid var(--accent); border-bottom: 1px solid var(--kant); }
+/* Popupen med en enhets inställningar: namnet står kvar överst när man rullar */
+.rc-dlg.mk-dlg { width: min(860px, 94vw); height: auto; max-height: min(900px, 90dvh); border-radius: 18px; }
+.mk-dlg-topp { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center; padding: 12px 14px 12px 20px; border-bottom: 1px solid var(--meny-kant); }
+.mk-dlg-topp > p { grid-column: 1 / -1; margin: 8px 0 0; } .mk-dlg-topp > p:empty { display: none; }
+.mk-dlg-vem { display: flex; gap: 14px; align-items: center; min-width: 0; }
+.mk-dlg .mk-bild { width: 40px; height: 52px; } .mk-dlg .mk-bild img { height: 52px; max-width: 40px; }
+.mk-dlg .kp-stang { min-width: 44px; min-height: 44px; }  .mk-dlg .kp-stang:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+.mk-dlg-kropp { container: mk-kort / inline-size; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 20px 12px; }
+.mk-dlg .mk-enhet { padding: 0; border: 0; }
 .mk-delning { display: grid; }
 .mk-del { min-width: 0; padding: 14px 0; border-top: 1px solid var(--kant); }
 .mk-del:first-child { border-top: 0; }
