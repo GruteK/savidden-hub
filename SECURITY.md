@@ -101,6 +101,10 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
 
 ## Fjärrhjälp (2026-12-26)
 
+- Firebases databas (`backend/Firebase.js`, 2026-12-27) är låst för utomstående. Hubben sätter reglerna: ägaren skriver uppdrag, bara den enheten
+  läser dem och svarar. Inloggningarna gör hubben med tjänstkontots nyckel, och rätten går ut efter några timmar (`till`) även om Firebase
+  förnyar inloggningen. Databasen är som hubben bara en brevlåda: uppdragen är signerade och kontrolleras av appen.
+  Efter varje byte av Firebase-nyckel provas reglerna på riktigt, och resultatet står i loggen (`firebase`).
 - Appen `hjalpapp/` har full ADB-rätt på enheten den ligger på. Därför är hubben bara en brevlåda: varje uppdrag signeras i ägarens
   webbläsare (ECDSA P-256) och kontrolleras av appen. Signeringsnyckeln ligger i `HJALP_NYCKEL`, krypterad med ägarens lösenfras
   (PBKDF2 600 000 varv, AES-GCM). Den som kommer åt hubben eller Google-kontot kan alltså inte styra en enhet utan lösenfrasen.
