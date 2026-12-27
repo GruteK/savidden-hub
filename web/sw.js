@@ -1,6 +1,6 @@
 // Cachar bara appens egna filer. API-svar cachas aldrig här (de sparas per partition i appen).
-var CACHE = 'savidden-shell-v165';
-var SHELL = ['./', 'index.html', 'styles.css?v=165', 'app.js?v=165', 'diagram.js?v=165', 'visning.js?v=165', 'stapel.js?v=165', 'stapel.css?v=165', 'kort.js?v=165', 'layout.js?v=165', 'appen.js?v=165', 'appen.css?v=165', 'analys.js?v=165', 'oversikt.js?v=165', 'smart.js?v=165', 'kamfolj.js?v=165', 'luft.js?v=165', 'karusell.js?v=165', 'webbkam.js?v=165', 'nyheter.js?v=165', 'regler.js?v=165', 'recept.js?v=165', 'insikt.js?v=165', 'ekokort.js?v=165', 'ekoflik.js?v=165', 'logga.js?v=165', 'tema.js?v=165', 'icons/logo-anim.svg?v=5', 'admin.js?v=165', 'bytmobil.js?v=165', 'mobil.js?v=165', 'kopiavisning.js?v=165', 'hjalp.js?v=165', 'mobil-visning.html', 'mobil-visning.js?v=165', 'mobil-visning.css?v=165', 'ekonomi.html', 'svepmeny.js?v=165', 'avdelningar.js?v=165', 'ekonomi.js?v=165', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2', 'config.js?v=165', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.svg', 'icons/icon-192.png'];
+var CACHE = 'savidden-shell-v166';
+var SHELL = ['./', 'index.html', 'styles.css?v=166', 'app.js?v=166', 'diagram.js?v=166', 'visning.js?v=166', 'stapel.js?v=166', 'stapel.css?v=166', 'kort.js?v=166', 'layout.js?v=166', 'appen.js?v=166', 'appen.css?v=166', 'analys.js?v=166', 'oversikt.js?v=166', 'smart.js?v=166', 'kamfolj.js?v=166', 'luft.js?v=166', 'karusell.js?v=166', 'webbkam.js?v=166', 'nyheter.js?v=166', 'regler.js?v=166', 'recept.js?v=166', 'insikt.js?v=166', 'ekokort.js?v=166', 'ekoflik.js?v=166', 'logga.js?v=166', 'tema.js?v=166', 'icons/logo-anim.svg?v=5', 'admin.js?v=166', 'bytmobil.js?v=166', 'mobil.js?v=166', 'kopiavisning.js?v=166', 'hjalp.js?v=166', 'mobil-visning.html', 'mobil-visning.js?v=166', 'mobil-visning.css?v=166', 'ekonomi.html', 'svepmeny.js?v=166', 'avdelningar.js?v=166', 'ekonomi.js?v=166', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2', 'config.js?v=166', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { 
@@ -16,7 +16,7 @@ self.addEventListener('activate', function (e) {
 });
 
 // Sidorna hämtas från nätet först, så att en ny version alltid syns direkt; sparad kopia när nätet saknas eller servern svarar med fel.
-// Hubbens filer laddas med ?v=165, och samma adress ger samma innehåll: de visas direkt ur lagret i stället för att varje sidvisning
+// Hubbens filer laddas med ?v=166, och samma adress ger samma innehåll: de visas direkt ur lagret i stället för att varje sidvisning
 // väntar på ett trettiotal frågor. Är kopian äldre än tio minuter hämtas den om i bakgrunden, om två ändringar råkat få samma nummer.
 // Går en stilmall inte att hämta visas hellre förra versionens utseende än inget alls (2026-12-26 stod hubben helt utan stil).
 self.addEventListener('fetch', function (e) {
