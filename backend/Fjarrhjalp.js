@@ -60,6 +60,7 @@ function fjarrhjalp_(req) {
     behorig: !!req.behorig, remsa: !!req.remsa, batteriUndantag: req.batteriUndantag !== false,
     sovNat: req.sovNat === 1,   // OnePlus viloläge stänger av nätet, från 1.13
     adb: req.adb === true, styr: req.styr === 'hjalp' || req.styr === 'dator' ? req.styr : '',   // från 1.9
+    autoFel: hjalpText_(req.autoFel, 200),   // appens egen uppdatering, från 1.15
     adbFel: hjalpText_(req.adbFel, 200), adbKollad: Number(req.adbKollad) || 0, appar: appar }), 21600);
   if (!ok) return { status: e.status, nasta: nasta };
   if (req.svar) hjalpTaSvar_(id, req.svar, cache);
@@ -74,8 +75,77 @@ function fjarrhjalp_(req) {
   ut.applista = apparHar_(id, appar);   // appen svarar med listan om den har ändrats (Ronnyappar.js)
   ut.andra = apparHarAndra_(id, appar);
   if (cache.get('hj:v:' + id)) { ut.vack = true; cache.remove('hj:v:' + id); }   // ADB-knappen i Mobilkontroll: väck launchern (från 1.12)
+  var ny = hjalpNy_(e, req, Number((req.appar || {})[HJALP_APP_]) || 0, las, nu);
+  if (ny && !jobb && req.wifi && !cache.get('hj:a:' + id)) ut.ny = ny;   // aldrig medan någon hjälper till
+  if (!jobb && !ut.ny && !cache.get('hj:a:' + id)) { var gk = hjalpLauncher_(id, e, req, las, nu); if (gk) ut.launcher = gk; }
   if (jobb) { ut.p = jobb.p; ut.s = jobb.s; cache.put('hj:h:' + id + ':' + jobb.n, '1', 3600); }
   return ut;
+}
+
+/**
+ * Appen håller sig själv uppdaterad från 1.15 (Niklas 2026-12-27). Våra enheter får en ny version direkt. Ronnys platta får den först när
+ * den har gått ett dygn på någon av våra och ADB fungerat därefter: en trasig version där går inte att rätta på håll.
+ * HJALP_PROV: kod, tid = när den först sågs hos oss, frisk = när den senast fungerade.
+ */
+var HJALP_APP_ = 'se.grutek.hjalp', HJALP_SIDA_ = 'https://grutek.github.io/savidden-hub/hjalp/', HJALP_DYGN_ = 24 * 3600000;
+
+function hjalpVersion_() {
+  var cache = CacheService.getScriptCache(), text = cache.get('hj:ny');
+  if (text === null) {
+    text = '';
+    try {
+      var r = UrlFetchApp.fetch(HJALP_SIDA_ + 'version.json', { muteHttpExceptions: true });
+      if (r.getResponseCode() === 200) text = r.getContentText();
+    } catch (x) { /* nytt försök om tio minuter */ }
+    cache.put('hj:ny', text, 600);
+  }
+  try { var v = JSON.parse(text); return v.kod > 0 && /^[0-9a-f]{64}$/.test(v.sha256) ? { kod: Number(v.kod), sha256: v.sha256 } : null; } catch (x) { return null; }
+}
+
+function hjalpNy_(e, req, har, las, nu) {
+  if (har < 15) return null;
+  var v = hjalpVersion_(), prov = las('HJALP_PROV', {});
+  if (!v) return null;
+  if (e.grupp === 'vara' && har === v.kod) {
+    var forsta = prov.kod !== v.kod, frisk = !forsta && req.behorig === true && !req.adbFel && Number(req.adbKollad) > prov.tid;
+    if (forsta || frisk && nu - (prov.frisk || 0) > HJALP_DYGN_ / 8) hjalpAndra_('HJALP_PROV', {}, function (p) {
+      if (p.kod !== v.kod) { p.kod = v.kod; p.tid = nu; p.frisk = 0; } else if (frisk) p.frisk = nu;
+    });
+  }
+  if (har >= v.kod) return null;
+  return e.grupp === 'vara' || prov.kod === v.kod && (prov.frisk || 0) - prov.tid >= HJALP_DYGN_ ? v : null;
+}
+
+/**
+ * GK Launchers senaste stabila bygge läggs in en gång i veckan (Niklas 2026-12-27): från natten till måndag, klockan 2 till 5, med skärmen
+ * släckt och wifi. Går det inte då prövas de följande nätterna, högst tre försök per vecka. Betor läggs aldrig in, och en enhet med ett
+ * nyare bygge lämnas i fred. Spärren i Mobilkontroll gäller. HJALP_VECKA: { enhet: { v: veckan, n: försök, k: klar } }.
+ */
+var HJALP_GK_ = 'se.grutek.launcher';
+
+function hjalpLauncher_(id, e, req, las, nu) {
+  var har = Number((req.appar || {})[HJALP_GK_]) || 0, app = Number((req.appar || {})[HJALP_APP_]) || 0;
+  if (!har || app < 15 || e.grupp !== 'vara' || req.skarm !== false || !req.wifi || !req.behorig || !(req.laddar || Number(req.batteri) >= 30)) return null;
+  var tim = Number(Utilities.formatDate(new Date(nu), 'Europe/Stockholm', 'H'));
+  if (tim < 2 || tim > 4) return null;
+  var vecka = Math.floor((nu / HJALP_DYGN_ + 3) / 7), rad = las('HJALP_VECKA', {})[id] || {}, cache = CacheService.getScriptCache();   // 1970-01-01 var en torsdag, så talet byts natten till måndag
+  if (rad.v === vecka && (rad.k || rad.n >= 3) || cache.get('hj:gk:' + id)) return null;
+  cache.put('hj:gk:' + id, '1', 3600);   // högst en fråga i timmen till launcherns backend
+  try {
+    var m = mobilHook_('mobil').mobil, modell = String(e.modell || '').trim().toLowerCase(), mal = Number(m.stable) || 0;
+    if (!mal) return null;
+    var lika = m.phones.filter(function (p) { return !p.sekundar && String(p.model || '').trim().toLowerCase() === modell; });
+    var last = har < mal && (lika.length ? lika : [{}]).some(function (p) { var tak = (p.update || m.policy || {}).maxVersionCode; return tak && mal > tak; });
+    var lank = har < mal && !last ? mobilHook_('mobilApk', { versionCode: mal }).apk : null;
+    hjalpAndra_('HJALP_VECKA', {}, function (v) {
+      var r = v[id] && v[id].v === vecka ? v[id] : { v: vecka, n: 0 };
+      if (lank) r.n++; else r.k = 1;
+      v[id] = r;
+    });
+    if (!lank) return null;
+    logJob_('fjärrhjälp', 'OK', 'veckans launcher b' + mal + ' till ' + id);
+    return { kod: mal, url: lank.url, sha256: lank.sha256 };
+  } catch (x) { logJob_('fjärrhjälp', 'FEL', 'veckans launcher: ' + x.message); return null; }
 }
 
 function hjalpTaSvar_(id, svar, cache) {

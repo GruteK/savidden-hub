@@ -494,7 +494,7 @@
           if (bekrafta('Ta bort den stabila versionen? Enheter på Stabil får då inga uppdateringar.')) gor({ gor: 'stabil', versionCode: 0 }, 'Inget bygge är stabilt.');
         }) : knapp('Gör stabil', null, function () {
           var till = D.phones.filter(function (p) { return p.channel === 'stabil'; }).map(function (p) { return p.name; });
-          if (bekrafta('Göra bygge ' + v.versionCode + ' till stabil version? ' + (till.length ? 'Går ut till ' + till.join(', ') + '.' : 'Ingen enhet har valt Stabil än.'))) gor({ gor: 'stabil', versionCode: v.versionCode }, 'Bygge ' + v.versionCode + ' är nu stabilt.');
+          if (bekrafta('Göra bygge ' + v.versionCode + ' till stabil version? ' + (till.length ? 'Går ut till ' + till.join(', ') + '.' : 'Ingen enhet har valt Stabil än.') + ' Enheter med Fjärrhjälp får det även själva natten till måndag, om de har ett äldre bygge.')) gor({ gor: 'stabil', versionCode: v.versionCode }, 'Bygge ' + v.versionCode + ' är nu stabilt.');
         })))
       ]);
     })))));
@@ -563,7 +563,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=126';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=127';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
@@ -646,7 +646,7 @@
       return core.api('mobil', { gor: 'las' }).then(function (s) {
         ta(s);
         var m = e.modell.trim().toLowerCase(), lika = D ? D.phones.filter(function (p) { return !p.sekundar && String(p.model || '').trim().toLowerCase() === m; }) : [];
-        return lika.length === 1 ? nasta(lika[0]) : lika.length ? { text: 'Flera enheter av samma modell, uppdatera på enheten' } : {};
+        return lika.length === 1 ? Object.assign(nasta(lika[0]), { stabil: D.stable || 0 }) : lika.length ? { text: 'Flera enheter av samma modell, uppdatera på enheten' } : {};
       });
     },
     stang: function () { synlig = false; clearTimeout(timer); }

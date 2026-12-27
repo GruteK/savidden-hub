@@ -64,7 +64,7 @@ final class Uppdrag {
             case "svep": return ror("input swipe " + tal(u.a, "x") + " " + tal(u.a, "y") + " " + tal(u.a, "x2") + " " + tal(u.a, "y2") + " 350");
             case "knapp": return ror("input keyevent " + tal(u.a, "k"));
             case "text": return skriv(u.a);
-            case "uppdatera": return uppdatera(u);
+            case "uppdatera": return uppdatera(u.a.getString("paket"), u.a.getString("url"), u.a.getString("sha256"), u.a.optBoolean("om"), u.n);
             case "taBort": return Appar.taBort(c, adb, u.a);
             case "play": return play(u.a.getBoolean("pa"));
             default: throw new IOException("Okänt uppdrag, uppdatera hjälpappen");
@@ -145,13 +145,25 @@ final class Uppdrag {
     }
 
     /* ---- Uppdatera en app ---- */
-    private Svar uppdatera(Brev u) throws Exception {
-        String paket = u.a.getString("paket"), url = u.a.getString("url"), summa = u.a.getString("sha256");
+    /**
+     * Appen uppdaterar sig själv, utan signerat uppdrag (Niklas 2026-12-27). Hubben säger bara vilken version: adressen är fast, versionen måste vara
+     * högre och filen signerad med vår nyckel, så den som bara kommer åt hubben kan inte lägga in något eget. Skärmen tänds inte.
+     */
+    Svar sjalv(int kod, String summa) throws Exception {
+        if (kod <= BuildConfig.VERSION_CODE) throw new IOException("Versionen är inte nyare");
+        return uppdatera(c.getPackageName(), Plats.APPAR + "Fjarrhjalp-" + kod + ".apk", summa, false, 0);
+    }
+
+    /** GK Launchers stabila bygge, en natt i veckan. Hubben ger länken, men paketet är fast, versionen måste vara högre och signaturen vår. */
+    Svar launchern(String url, String summa) throws Exception { return uppdatera("se.grutek.launcher", url, summa, false, 0); }
+
+    /** n = uppdragets nummer, 0 när appen uppdaterar sig själv. */
+    private Svar uppdatera(String paket, String url, String summa, boolean om, long n) throws Exception {
         if (!APPAR.contains(paket)) throw new IOException("Appen får inte uppdateras härifrån");
         if (!url.startsWith("https://")) throw new IOException("Fel adress");
         // Ronnys platta har mobilnät med lite data, och utan wifi går installationen ändå inte
         if (!Lokal.wifi(c)) throw new IOException("Enheten har inget wifi, så inget hämtades");
-        tand();
+        if (n > 0) tand();
         File f = new File(c.getExternalFilesDir(null), "ny.apk");
         try {
             hamta(url, summa, f);
@@ -162,13 +174,14 @@ final class Uppdrag {
             catch (PackageManager.NameNotFoundException e) { throw new IOException("Appen är inte installerad på enheten"); }
             if (!signatur(ny).equals(signatur(har))) throw new IOException("Filen är inte signerad med vår nyckel");
             long fran = har.getLongVersionCode(), till = ny.getLongVersionCode();
+            if (n == 0 && till <= fran) throw new IOException("Versionen är inte nyare");
             Svar s = new Svar();
-            if (till == fran && !u.a.optBoolean("om")) { s.text = "Har redan version " + ny.versionName; return s; }
+            if (till == fran && !om) { s.text = "Har redan version " + ny.versionName; return s; }
             // cat … | : installationen läser filen som shell, och systemet behöver inte komma åt appens mapp
             String cmd = "cat '" + f.getPath() + "' | pm install -r --user " + android.os.Process.myUid() / 100000 + " " + (till < fran ? "-d " : "") + "-S " + f.length();
             appstopp.forInstallation(adb);
             if (paket.equals(c.getPackageName())) {
-                Plats.sp(c).edit().putLong("nyN", u.n).putLong("nyKod", till).commit();
+                if (n > 0) Plats.sp(c).edit().putLong("nyN", n).putLong("nyKod", till).commit();
                 // Appen dör när den byts ut, så installationen måste leva utan förbindelsen
                 adb.kor("cp '" + f.getPath() + "' /data/local/tmp/hjalp-ny.apk && (nohup sh -c 'sleep 2; pm install -r --user 0 /data/local/tmp/hjalp-ny.apk; rm -f /data/local/tmp/hjalp-ny.apk; " + Appstopp.kommando(0, false) + "' >/dev/null 2>&1 &)", 2000, 30000);
                 s.senare = true;

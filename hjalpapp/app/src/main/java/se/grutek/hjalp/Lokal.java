@@ -26,7 +26,14 @@ final class Lokal {
     private boolean viSlogPa;
     long anvand;
 
-    Lokal(Context c) { this.c = c; }
+    Lokal(Context c) {
+        this.c = c;
+        // Byttes appen ut eller stängdes den mitt i arbetet är felsökningen fortfarande på. Den stängs om någon minut, när installationen hunnit städa.
+        viSlogPa = Plats.sp(c).getBoolean("egenAdb", false);
+        if (viSlogPa) anvand = System.currentTimeMillis() - Hjalp.ADB_KVAR + 60000;
+    }
+
+    private void minns(boolean pa) { viSlogPa = pa; Plats.sp(c).edit().putBoolean("egenAdb", pa).commit(); }
 
     static boolean behorig(Context c) { return c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED; }
 
@@ -87,7 +94,7 @@ final class Lokal {
     boolean egen() { return viSlogPa; }
 
     /** Någon annan sköter avstängningen nu, så felsökningen får vara på när förbindelsen stängs. */
-    void lamnaPa() { viSlogPa = false; stangAdb(); }
+    void lamnaPa() { minns(false); stangAdb(); }
 
     /** Syns enhetens egen ADB på nätet? För Android 17, som kan svara att den är av fast den är på. */
     boolean syns() {
@@ -100,8 +107,8 @@ final class Lokal {
     }
 
     private void slaPa(ContentResolver r) {
+        minns(true);
         Settings.Global.putInt(r, "adb_wifi_enabled", 1);
-        viSlogPa = true;
     }
 
     private static NsdManager.DiscoveryListener lyssnare(NsdManager nsd, BlockingQueue<Integer> portar) {
@@ -136,7 +143,7 @@ final class Lokal {
     void stang() {
         stangAdb();
         if (!viSlogPa) return;
-        viSlogPa = false;
         try { Settings.Global.putInt(c.getContentResolver(), "adb_wifi_enabled", 0); } catch (Exception ignored) { }
+        minns(false);
     }
 }
