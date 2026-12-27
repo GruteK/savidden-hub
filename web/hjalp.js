@@ -451,7 +451,7 @@
     fetch('https://api.github.com/repos/GruteK/Ronnyhub/releases?per_page=20').then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (l) {
       versioner = l.map(function (r) {
         var m = /^launcher-1\.0\.(\d+)$/.exec(r.tag_name), a = (r.assets || []).filter(function (x) { return x.name === 'RonnysLauncher.apk'; })[0], s = a && /^sha256:([0-9a-f]{64})$/.exec(a.digest || '');
-        return m && s && !r.prerelease ? { kod: Number(m[1]), url: a.browser_download_url, sha256: s[1], tid: r.published_at } : null;
+        return m && s ? { kod: Number(m[1]), pre: r.prerelease, url: a.browser_download_url, sha256: s[1], tid: r.published_at } : null;
       }).filter(Boolean);
       if (synlig && !upptagen) rita();
     }).catch(function () {});
@@ -461,7 +461,17 @@
   function sjalv(e, har) {
     if (har < 15) return 'Uppdatera en gång till, sedan sköter den det själv.';
     if (e.lage.autoFel && egen.kod > har) return 'Uppdaterade inte sig själv. ' + e.lage.autoFel;
+    if (e.kanal === 'beta' && e.grupp === 'ronny') return 'Uppdaterar sig själv direkt.';
     return e.grupp === 'ronny' ? 'Uppdaterar sig själv när versionen har fungerat ett dygn på våra enheter.' : 'Uppdaterar sig själv.';
+  }
+  /* Väljs bara här och syns inte på plattan (Niklas 2026-12-27). Beta är för när någon sitter vid den och felsöker. */
+  function ritaKanal(e) {
+    var v = C.el('select'), beta = e.kanal === 'beta';
+    [['stabil', 'Stabil'], ['beta', 'Beta']].forEach(function (x) { var o = C.el('option', null, x[1]); o.value = x[0]; v.appendChild(o); });
+    v.value = e.kanal; v.disabled = upptagen; v.setAttribute('aria-label', 'Versioner till ' + namnet(e));
+    v.addEventListener('change', function () { gor({ gor: 'kanal', id: e.id, kanal: v.value }, v.value === 'beta' ? 'Beta är på. Plattan tar varje ny version direkt.' : 'Stabil. Plattan ligger kvar på sin version tills en nyare stabil finns.'); });
+    return nod('div', 'mk-sida', [nod('div', null, [C.el('span', null, 'Versioner'), C.el('div', 'muted small', beta ? 'Varje ny version läggs in direkt, även när skärmen är tänd. Gå tillbaka till Stabil när felet är löst.'
+      : 'Ronnys Hub uppdateras natten till måndag, när skärmen är släckt.')]), v]);
   }
   function ritaVersioner(e) {
     var har = e.lage && e.lage.appar || {}, rader = [];
@@ -471,10 +481,11 @@
         u.mal > har[GK] ? bytKnapp(e, 'gk', 'Installera b' + u.mal, null, function () { installeraLauncher(e, u.mal); }, 'Launchern startar om. Gäller alla konton på enheten.') : null]), ritaForlopp(e, GK));
     }
     if (har[RONNY]) {
-      var nu = har[RONNY], ny = versioner && versioner[0];
+      var nu = har[RONNY], ny = versioner && versioner.filter(function (v) { return !v.pre || e.kanal === 'beta'; })[0];
       rader.push(nod('div', 'mk-sida', [C.el('span', null, 'Ronnys Hub 1.0.' + nu + (ny ? ny.kod > nu ? ', 1.0.' + ny.kod + ' finns' : ', senaste' : '')),
         ny && ny.kod >= nu ? bytKnapp(e, 'ronny', ny.kod > nu ? 'Installera senaste' : 'Installera om', { paket: RONNY, url: ny.url, sha256: ny.sha256, om: ny.kod === nu }) : C.el('span', 'muted small', versioner ? '' : 'Kan inte läsa versionerna från GitHub')]), ritaForlopp(e, RONNY));
     } else if (e.grupp === 'ronny') rader.push(C.el('p', 'muted small', 'Ronnys Hub finns inte på enheten.'));
+    if (e.grupp === 'ronny' && e.kanal) rader.unshift(ritaKanal(e));
     if (egen && har[JAG]) rader.push(nod('div', 'mk-sida', [nod('div', null, [C.el('span', null, 'Fjärrhjälp 1.' + har[JAG] + (egen.kod > har[JAG] ? ', 1.' + egen.kod + ' finns' : ', senaste')), C.el('div', 'muted small', sjalv(e, har[JAG]))]),
       egen.kod > har[JAG] ? bytKnapp(e, 'jag', 'Uppdatera', { paket: JAG, url: new URL('hjalp/Fjarrhjalp-' + egen.kod + '.apk', location.href.split('#')[0]).href, sha256: egen.sha256 }) : null]), ritaForlopp(e, JAG));
     return del('Appar', rader);

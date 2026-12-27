@@ -55,6 +55,7 @@ function fjarrhjalp_(req) {
   Object.keys(req.appar || {}).slice(0, 8).forEach(function (a) { if (/^[\w.]{3,80}$/.test(a)) appar[a] = Number(req.appar[a]) || 0; });
   // Hur snart appen ska fråga igen: under hjälpen, när skärmen är tänd (från 1.8) och i vila
   var nasta = !ok ? 20 : e.av ? 900 : cache.get('hj:a:' + id) ? 4 : req.skarm === true ? 60 : 180;
+  if (ok && !e.av && e.grupp === 'ronny' && e.kanal === 'beta') nasta = Math.min(nasta, req.skarm === true ? 20 : 60);   // någon sitter vid plattan och väntar på nästa version
   if (ok && !e.av && !req.wifi) nasta = nasta === 4 ? 15 : 600;   // över mobilnät: Ronnys platta har lite data (Niklas 2026-12-27)
   cache.put('hj:s:' + id, JSON.stringify({ tid: nu, nasta: nasta, android: hjalpText_(req.android, 10), batteri: Number(req.batteri), laddar: !!req.laddar, wifi: !!req.wifi,
     behorig: !!req.behorig, remsa: !!req.remsa, batteriUndantag: req.batteriUndantag !== false,
@@ -78,6 +79,7 @@ function fjarrhjalp_(req) {
   var ny = hjalpNy_(e, req, Number((req.appar || {})[HJALP_APP_]) || 0, las, nu);
   if (ny && !jobb && req.wifi && !cache.get('hj:a:' + id)) ut.ny = ny;   // aldrig medan någon hjälper till
   if (!jobb && !ut.ny && !cache.get('hj:a:' + id)) { var gk = hjalpLauncher_(id, e, req, las, nu); if (gk) ut.launcher = gk; }
+  if (!jobb && !ut.ny) { var rh = hjalpRonny_(id, e, req, las, nu); if (rh && (rh.direkt || !cache.get('hj:a:' + id))) ut.ronnyhub = rh; }
   if (jobb) { ut.p = jobb.p; ut.s = jobb.s; cache.put('hj:h:' + id + ':' + jobb.n, '1', 3600); }
   return ut;
 }
@@ -113,7 +115,7 @@ function hjalpNy_(e, req, har, las, nu) {
     });
   }
   if (har >= v.kod) return null;
-  return e.grupp === 'vara' || prov.kod === v.kod && (prov.frisk || 0) - prov.tid >= HJALP_DYGN_ ? v : null;
+  return e.grupp === 'vara' || e.kanal === 'beta' || prov.kod === v.kod && (prov.frisk || 0) - prov.tid >= HJALP_DYGN_ ? v : null;
 }
 
 /**
@@ -122,15 +124,68 @@ function hjalpNy_(e, req, har, las, nu) {
  * nyare bygge lämnas i fred. Spärren i Mobilkontroll gäller. HJALP_VECKA: { enhet: { v: veckan, n: försök, k: klar } }.
  * Knappen Gör nyaste stabil i Mobilkontroll skickar ut det direkt: så fort skärmen är släckt, i ett dygn. HJALP_NU: { k: bygge, t: gäller till, d: { enhet: försök } }.
  */
-var HJALP_GK_ = 'se.grutek.launcher';
+var HJALP_GK_ = 'se.grutek.launcher', HJALP_RONNY_ = 'se.ronnyhub.launcher';
+
+function hjalpNatt_(nu) { var tim = Number(Utilities.formatDate(new Date(nu), 'Europe/Stockholm', 'H')); return tim >= 2 && tim <= 4; }
+function hjalpVecka_(nu) { return Math.floor((nu / HJALP_DYGN_ + 3) / 7); }   // 1970-01-01 var en torsdag, så talet byts natten till måndag
+function hjalpVeckaKlar_(id, vecka, klar) {
+  hjalpAndra_('HJALP_VECKA', {}, function (v) {
+    var r = v[id] && v[id].v === vecka ? v[id] : { v: vecka, n: 0 };
+    if (klar) r.k = 1; else r.n++;
+    v[id] = r;
+  });
+}
+
+/** Ronnys Hub ur GitHubs releaser: { stabil, beta }. En förhandsversion (prerelease) är beta. */
+function ronnyVersioner_(farsk) {
+  var cache = CacheService.getScriptCache(), v = null;
+  try { v = JSON.parse(cache.get('hj:rv') || 'null'); } catch (x) { /* läses om */ }
+  if (v && Date.now() - v.tid < (farsk ? 120000 : 1800000)) return v;   // GitHub tillåter 60 frågor i timmen
+  var lista;
+  try { lista = ghGet_('/repos/GruteK/Ronnyhub/releases?per_page=15'); } catch (x) { if (v) return v; throw x; }
+  var hittade = lista.map(function (r) {
+    var m = /^launcher-1\.0\.(\d+)$/.exec(r.tag_name), a = (r.assets || []).filter(function (x) { return x.name === 'RonnysLauncher.apk'; })[0], s = a && /^sha256:([0-9a-f]{64})$/.exec(a.digest || '');
+    return m && s && !r.draft ? { kod: Number(m[1]), url: a.browser_download_url, sha256: s[1], pre: !!r.prerelease } : null;
+  }).filter(Boolean).sort(function (a, b) { return b.kod - a.kod; });
+  v = { tid: Date.now(), stabil: hittade.filter(function (r) { return !r.pre; })[0] || null, beta: hittade[0] || null };
+  cache.put('hj:rv', JSON.stringify(v), 21600);
+  return v;
+}
+
+/**
+ * Ronnys Hub på Ronnys platta, från app 1.16. Kanalen väljs bara här i hubben, av ägaren (Niklas 2026-12-27). Stabil: som launchern, natten till måndag.
+ * Beta: för den som sitter vid plattan och felsöker. Varje ny version läggs in direkt, även med skärmen tänd, högst tre försök per version.
+ */
+function hjalpRonny_(id, e, req, las, nu) {
+  var har = Number((req.appar || {})[HJALP_RONNY_]) || 0, app = Number((req.appar || {})[HJALP_APP_]) || 0, beta = e.kanal === 'beta';
+  if (e.grupp !== 'ronny' || !har || app < 16 || !req.wifi || !req.behorig) return null;
+  var vecka = hjalpVecka_(nu), rad = las('HJALP_VECKA', {})[id] || {}, cache = CacheService.getScriptCache();
+  if (!beta && (req.skarm !== false || !(req.laddar || Number(req.batteri) >= 30) || !hjalpNatt_(nu) || rad.v === vecka && (rad.k || rad.n >= 3) || cache.get('hj:gk:' + id))) return null;
+  try {
+    if (!beta) cache.put('hj:gk:' + id, '1', 3600);
+    var alla = ronnyVersioner_(beta), mal = beta ? alla.beta : alla.stabil;
+    if (!mal) return null;
+    if (har >= mal.kod) { if (!beta) hjalpVeckaKlar_(id, vecka, true); return null; }
+    if (beta) {
+      var n = Number(cache.get('hj:rn:' + id + ':' + mal.kod)) || 0;
+      if (n >= 3 || cache.get('hj:rp:' + id)) return null;
+      cache.put('hj:rn:' + id + ':' + mal.kod, String(n + 1), 21600);
+      cache.put('hj:rp:' + id, '1', 90);
+    } else hjalpVeckaKlar_(id, vecka, false);
+    logJob_('fjärrhjälp', 'OK', 'Ronnys Hub 1.0.' + mal.kod + (beta ? ' beta' : ' stabil') + ' till ' + id);
+    return { kod: mal.kod, url: mal.url, sha256: mal.sha256, direkt: beta };
+  } catch (x) {
+    if (!cache.get('hj:rf')) { cache.put('hj:rf', '1', 3600); logJob_('fjärrhjälp', 'FEL', 'Ronnys Hub: ' + x.message); }
+    return null;
+  }
+}
 
 function hjalpLauncher_(id, e, req, las, nu) {
   var har = Number((req.appar || {})[HJALP_GK_]) || 0, app = Number((req.appar || {})[HJALP_APP_]) || 0;
   if (!har || app < 15 || e.grupp !== 'vara' || req.skarm !== false || !req.wifi || !req.behorig || !(req.laddar || Number(req.batteri) >= 30)) return null;
-  var tim = Number(Utilities.formatDate(new Date(nu), 'Europe/Stockholm', 'H'));
   var ut = las('HJALP_NU', {}), direkt = ut.k > har && ut.t > nu && !((ut.d || {})[id] >= 3);
-  if (!direkt && (tim < 2 || tim > 4)) return null;
-  var vecka = Math.floor((nu / HJALP_DYGN_ + 3) / 7), rad = las('HJALP_VECKA', {})[id] || {}, cache = CacheService.getScriptCache();   // 1970-01-01 var en torsdag, så talet byts natten till måndag
+  if (!direkt && !hjalpNatt_(nu)) return null;
+  var vecka = hjalpVecka_(nu), rad = las('HJALP_VECKA', {})[id] || {}, cache = CacheService.getScriptCache();
   var sparr = (direkt ? 'hj:gd:' + ut.k + ':' : 'hj:gk:') + id;
   if (!direkt && rad.v === vecka && (rad.k || rad.n >= 3) || cache.get(sparr)) return null;
   cache.put(sparr, '1', direkt ? 600 : 3600);   // launcherns backend ska inte frågas var tredje minut
@@ -141,11 +196,7 @@ function hjalpLauncher_(id, e, req, las, nu) {
     var last = har < mal && (lika.length ? lika : [{}]).some(function (p) { var tak = (p.update || m.policy || {}).maxVersionCode; return tak && mal > tak; });
     var lank = har < mal && !last ? mobilHook_('mobilApk', { versionCode: mal }).apk : null;
     if (direkt) hjalpAndra_('HJALP_NU', {}, function (v) { if (v.k === mal) v.d[id] = lank ? (v.d[id] || 0) + 1 : 3; });
-    else hjalpAndra_('HJALP_VECKA', {}, function (v) {
-      var r = v[id] && v[id].v === vecka ? v[id] : { v: vecka, n: 0 };
-      if (lank) r.n++; else r.k = 1;
-      v[id] = r;
-    });
+    else hjalpVeckaKlar_(id, vecka, !lank);
     if (!lank) return null;
     logJob_('fjärrhjälp', 'OK', (direkt ? 'launcher direkt b' : 'veckans launcher b') + mal + ' till ' + id);
     return { kod: mal, url: lank.url, sha256: lank.sha256 };
@@ -190,7 +241,7 @@ function hjalpVy_() {
     enheter: Object.keys(alla).map(function (id) {
       var e = alla[id], s = null;
       try { s = JSON.parse(cachat['hj:s:' + id] || 'null'); } catch (x) { /* visas som okänt */ }
-      return { id: id, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, lage: s, styr: cachat['hj:y:' + id] ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
+      return { id: id, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', kanal: e.kanal || 'stabil', modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, lage: s, styr: cachat['hj:y:' + id] ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
         ko: ko.filter(function (j) { return j.id === id && j.t > nu; }).map(function (j) { return { n: j.n, typ: j.typ, t: j.t }; }),
         applista: Object.keys(appar).filter(function (k) { return k.split('.')[0] === id; }).sort().map(function (k) { return appar[k].d; }).join() };
     })
@@ -225,9 +276,16 @@ function apiHjalp_(session, params) {
       if (!alla[id]) throw httpError_(404, 'Enheten finns inte kvar');
       if (gor === 'taBort') { delete alla[id]; return; }
       alla[id].namn = hjalpText_(params.namn, 40);
-      if (gor === 'godkann') { alla[id].status = 'godkand'; alla[id].grupp = params.grupp === 'ronny' ? 'ronny' : 'vara'; }
+      if (gor === 'godkann') { alla[id].status = 'godkand'; alla[id].grupp = params.grupp === 'ronny' ? 'ronny' : 'vara'; delete alla[id].kanal; }
     });
     logg(gor + ' ' + id);
+  } else if (gor === 'kanal') {
+    var beta = params.kanal === 'beta';
+    hjalpAndra_('HJALP_ENHETER', {}, function (alla) {
+      if (!alla[id] || alla[id].status !== 'godkand' || alla[id].grupp !== 'ronny') throw httpError_(404, 'Kanalen väljs bara här för Ronnys platta');
+      if (beta) alla[id].kanal = 'beta'; else delete alla[id].kanal;
+    });
+    logg((beta ? 'beta' : 'stabil') + ' för ' + id);
   } else if (gor === 'av') {
     var av = params.av === true;
     hjalpAndra_('HJALP_ENHETER', {}, function (alla) {
