@@ -1,5 +1,5 @@
 /**
- * Pollenprognosen (Niklas 2026-12-27, fliken Experiment) från Palynologiska laboratoriet, Naturhistoriska riksmuseet. Bara läsning, ingen nyckel.
+ * Pollenprognosen (Niklas 2026-12-27, avdelningen Experiment) från Palynologiska laboratoriet, Naturhistoriska riksmuseet. Bara läsning, ingen nyckel.
  * Villkor: källan ska anges, och prognosens text och värden får inte ändras (CC BY-ND 4.0). Texten skickas därför vidare orörd.
  * Närmaste mätstation räknas ut här med hemmets läge (Plats.js). Läget skickas inte till källan.
  *

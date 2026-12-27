@@ -1,5 +1,5 @@
 /**
- * Krisinformation.se (Niklas 2026-12-27, fliken Experiment): VMA och krisnyheter från myndigheternas öppna API.
+ * Krisinformation.se (Niklas 2026-12-27, avdelningen Experiment): VMA och krisnyheter från myndigheternas öppna API.
  * Bara läsning, ingen nyckel. Hämtningen är skild från korten: åtgärden "kris" ger samma svar vart korten än flyttas.
  *
  * Svar: { t, lan, vma: [post], nyheter: [post] }, nyast först.

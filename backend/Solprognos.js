@@ -1,5 +1,5 @@
 /**
- * Solprognos från Open-Meteo (Niklas 2026-12-27, fliken Experiment). Bara läsning, ingen nyckel, gratis för privat bruk.
+ * Solprognos från Open-Meteo (Niklas 2026-12-27, avdelningen Experiment). Bara läsning, ingen nyckel, gratis för privat bruk.
  * Gränsen räknas per ip-adress och Apps Script delar adresser med andra, så ibland är den redan slut. Därför hämtas prognosen
  * högst var tredje timme, och i lagret räcker den senaste i sex. Läget skickas avrundat till en decimal, vädermodellen är ändå grövre än så.
  *

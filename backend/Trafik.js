@@ -1,5 +1,5 @@
 /**
- * Trafikverkets öppna API (Niklas 2026-12-27, fliken Experiment): olyckor, hinder, vägarbeten och väglag runt hemmet.
+ * Trafikverkets öppna API (Niklas 2026-12-27, avdelningen Experiment): olyckor, hinder, vägarbeten och väglag runt hemmet.
  * Bara läsning. Kräver en egen gratis nyckel, TRAFIKVERKET_NYCKEL, som ägaren lägger in under Inställningar.
  *
  * Svar: { t, konfigurerad, radie, handelser: [...], vaglag: [...], resor: [...], delfel }, närmast eller värst först.

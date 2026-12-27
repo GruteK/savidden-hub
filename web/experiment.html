@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="sv" data-mode="desktop">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; frame-src 'none'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0f0f0f">
+  <title>Experiment – Savidden Hub</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=182">
+  <link rel="stylesheet" href="stapel.css?v=182">
+  <link rel="stylesheet" href="appen.css?v=182">
+  <script src="appen.js?v=182"></script>
+  <script src="tema.js?v=182"></script>
+  <script src="logga.js?v=182" defer></script>
+  <script src="config.js?v=182"></script>
+  <script src="diagram.js?v=182" defer></script>
+  <script src="stapel.js?v=182" defer></script>
+  <script src="kort.js?v=182" defer></script>
+  <script src="layout.js?v=182" defer></script>
+  <script src="svepmeny.js?v=182" defer></script>
+  <script src="avdelningar.js?v=182" defer></script>
+  <script src="visning.js?v=182" defer></script>
+  <script src="oppnadata.js?v=182" defer></script>
+  <script src="experiment.js?v=182" defer></script>
+  <script src="experimentsida.js?v=182" defer></script>
+</head>
+<body class="eko inne">
+  <header class="menyrad" id="side">
+    <nav class="meny" aria-label="Huvudmeny">
+      <a class="logga" href="./" title="Till hubbens översikt"><img src="icons/logo.svg" alt="Savidden Hub" width="124" height="46"></a>
+      <div class="sida" id="tabs">
+        <button type="button" class="mv aktiv active" data-view="experiment" id="tab-experiment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 14h9"/></svg><span>Experiment</span></button>
+      </div>
+      <div class="sida hoger">
+        <div class="avdgrupp">
+          <button type="button" class="mv avd" id="avd-knapp" aria-haspopup="true" aria-expanded="false"><span>Avdelning</span><svg class="pil" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <div class="rull" role="menu">
+            <a role="menuitem" class="rv" href="./">Savidden Hub</a>
+            <a role="menuitem" class="rv" href="ekonomi.html">Ekonomi</a>
+            <a role="menuitem" class="rv aktiv" href="experiment.html" aria-current="page">Experiment</a>
+          </div>
+        </div>
+        <div class="dolda" id="dolda">
+          <span id="sync-status" class="synk"></span>
+          <button type="button" class="ikb" id="uppdatera" title="Hämta om från servern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+        </div>
+        <button type="button" class="ikb" id="mer" title="Fler val" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
+      </div>
+    </nav>
+  </header>
+
+  <main id="app" hidden>
+    <header class="sidhuvud">
+      <div class="sidrub"><img class="mobil-logga" src="icons/logo.svg" alt="Savidden Hub" width="65" height="24">
+        <h1 id="page-title">Experiment</h1>
+        <div id="page-date" class="dov"></div>
+      </div>
+      <div class="sidval">
+        <div class="ts" role="group" aria-label="Textstorlek för sidan">
+          <button type="button" id="ts-minus">A−</button><span id="ts-nu">100 %</span><button type="button" id="ts-plus">A+</button>
+        </div>
+        <button type="button" class="knapp" id="layout-knapp">Layout</button>
+      </div>
+    </header>
+    <p id="exp-meddelande" class="dov" hidden></p>
+
+    <!-- Ny data som ännu inte fått sin plats (Niklas 2026-12-27). oppnadata.js hämtar, experiment.js ritar. -->
+    <section data-view="experiment" class="view rut">
+      <article class="kort" data-id="jobbvag" data-layouter="Auto|Nyckeltal|Lista|Växlande" data-w="2" data-w6="2" data-h="a" data-ikon="bil"><h2>Till och från jobbet <small>Trafikverket</small></h2><div class="ovs"></div></article>
+      <article class="kort" data-id="vaglag" data-layouter="Auto|Nyckeltal|Lista|Växlande|Staplar|Ring" data-w="2" data-w6="2" data-h="a" data-ikon="snö"><h2>Väglag <small>Trafikverket</small></h2><div class="ovs"></div></article>
+      <article class="kort" data-id="trafik" data-layouter="Auto|Nyckeltal|Lista|Växlande|Staplar|Ring" data-w="2" data-w6="2" data-h="a" data-ikon="varning"><h2>Trafik i närheten <small>Trafikverket</small></h2><div class="ovs"></div></article>
+      <article class="kort" data-id="solprognos" data-layouter="Auto|Nyckeltal|Lista|Växlande|Staplar" data-w="2" data-w6="2" data-h="a" data-ikon="sol"><h2>Solprognos <small>Open-Meteo</small></h2><div class="ovs"></div></article>
+      <article class="kort" data-id="vma" data-layouter="Auto|Nyckeltal|Lista|Växlande" data-w="2" data-w6="2" data-h="a" data-ikon="varning"><h2>VMA <small>Krisinformation</small></h2><div class="ovs"></div></article>
+      <article class="kort" data-id="krisnytt" data-layouter="Auto|Nyckeltal|Lista|Växlande" data-w="2" data-w6="2" data-h="a" data-ikon="tidning"><h2>Krisnyheter <small>Krisinformation</small></h2><div class="ovs"></div></article>
+      <article class="kort" data-id="pollen" data-layouter="Auto|Nyckeltal|Lista|Växlande|Staplar" data-w="2" data-w6="2" data-h="a" data-ikon="blomma"><h2>Pollen <small>Naturhistoriska riksmuseet</small></h2><div class="ovs"></div></article>
+      <article class="kort" data-id="polisen" data-layouter="Auto|Nyckeltal|Lista|Växlande|Staplar|Ring" data-w="2" data-w6="2" data-h="a" data-ikon="skold"><h2>Polisens händelser <small>Polisen</small></h2><div class="ovs"></div></article>
+    </section>
+  </main>
+</body>
+</html>
