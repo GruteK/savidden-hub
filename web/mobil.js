@@ -510,7 +510,7 @@
   /* ---------- Nya enheter ---------- */
   /* Guiden för byte till ny telefon (bytmobil.js) använder samma knappar, listor och frågor. */
   function oppnaByt() {
-    window.HubByt.oppna({ C: C, D: function () { return D; }, NYA: function () { return NYA; }, HJ: function () { return HJ; }, nod: nod, knapp: knapp, valj: valj, bekrafta: bekrafta, gor: gor, bock: bock,
+    window.HubByt.oppna({ C: C, D: function () { return D; }, NYA: function () { return NYA.filter(function (n) { return n.typ !== 'ronny'; }); }, HJ: function () { return HJ; }, nod: nod, knapp: knapp, valj: valj, bekrafta: bekrafta, gor: gor, bock: bock,
       hjalpEnhet: hjalpEnhet, hamtaHjalp: hamtaHjalp, taHjalp: taHjalp, tid: tid, sedan: sedan, modell: modell, delarna: delarna, visaKopia: visaKopia, lasOm: function () { window.HubMobil.lasOm(); } });
   }
   function ritaNya() {
@@ -520,6 +520,7 @@
       return;
     }
     C.fill('mk-nya', NYA.map(function (n) {
+      if (n.typ === 'ronny') return ritaRonny(n);
       var inp = C.el('input'); inp.type = 'text'; inp.maxLength = 60; inp.placeholder = 'Vems är den? (namn)'; inp.setAttribute('aria-label', 'Namn på enheten');
       inp.id = 'mk-namn-' + n.ref;
       var nyckel = 'ny:' + n.ref;
@@ -549,6 +550,26 @@
         ])
       ]);
     }));
+  }
+
+  /* Ronnys platta (Niklas 2026-12-27): Ronnys Hub visar en kod. Godkänd hämtar plattan Ronnys sida själv, så här finns inget att välja. */
+  function ritaRonny(n) {
+    var ok = n.status === 'godkand', nyckel = 'ny:' + n.ref;
+    var vem = C.el('div', 'muted small', 'Ronnys Hub · ' + modell({ model: n.modell }) + ' · sågs ' + sedan(n.sedd));
+    if (fraga === nyckel && !ok) return nod('div', 'mk-ny', [
+      nod('div', null, [C.el('div', 'mk-kod', n.kod), C.el('div', null, 'Står samma kod på plattan?'), C.el('div', 'muted small', 'Den som har plattan kommer in på Ronnys sida.')]),
+      nod('div', 'adm-knappar', [
+        knapp('Ja, koppla plattan', 'prim', function () { fraga = ''; gor({ gor: 'godkann', ref: n.ref }, 'Godkänd. Plattan öppnar Ronnys sida inom en minut.'); }),
+        knapp('Avbryt', null, function () { fraga = ''; ritaNya(); })
+      ])
+    ]);
+    return nod('div', 'mk-ny', [
+      nod('div', null, [C.el('div', 'mk-kod', n.kod), vem]),
+      nod('div', 'adm-knappar', ok ? [C.el('span', 'muted', 'Godkänd i en timme. Plattan hämtar Ronnys sida när koden visas på den.')] : [
+        knapp('Koppla plattan', 'prim', function () { fraga = nyckel; ritaNya(); }),
+        knapp('Neka', 'fara', function () { gor({ gor: 'neka', ref: n.ref }, 'Nekad.'); })
+      ])
+    ]);
   }
 
   /* ---------- Vad enheten får härnäst ---------- */

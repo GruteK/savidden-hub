@@ -308,6 +308,9 @@ Utan nyckel, för en launcher som ännu inte är kopplad. `{action:"parkoppla", 
 Mobilkontroll `{status:"godkand", adminUrl, adminKey}`. Telefonen kvitterar med `{hemlig, klar:true}`, då glöms anmälan.
 Koden som visas på båda ställena räknas fram ur hemlighetens SHA-256 (`parKod_`, `Parkoppling.kt`).
 
+Ronnys platta skickar samma anmälan med `typ:"ronny"` och får bara en status tillbaka, aldrig några nycklar. `gammal` = godkändes för
+mer än en timme sedan. Ronnys backend (Koppla.gs i Ronnyhub) skickar `{action:"ronnykoppling", hemlig}` och får `{godkand, modell}`.
+
 ### Egen nyckel och urval per enhet
 
 En enhet som kopplats så har en egen `feedKey`. Den fungerar som FEED_KEY men bara för delarna ägaren valt (`FEED_DEL_` i

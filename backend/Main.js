@@ -150,6 +150,11 @@ function doPost(e) {
       feedRateLimit_('parkoppla', 900);
       return json_({ ok: true, data: feedParkoppla_(req) });
     }
+    if (action === 'ronnykoppling') {
+      // Ronnys backend frågar om plattans kod är godkänd i Mobilkontroll (Mobil.js). Svarar bara ja eller nej.
+      feedRateLimit_('ronnykoppling', 200);
+      return json_({ ok: true, data: feedRonnyKoppling_(req) });
+    }
     if (action === 'fjarrhjalp') {
       // Hjälpappen på Ronnys platta (Fjarrhjalp.js). Får inget förrän ägaren godkänt enheten, och uppdragen är signerade.
       return json_({ ok: true, data: fjarrhjalp_(req) });

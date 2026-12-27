@@ -70,6 +70,9 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
 - `parkoppla` är öppen utan nyckel men lämnar inget ut förrän ägaren godkänt anmälan. Bara hemlighetens SHA-256 sparas,
   högst 12 anmälningar, de glöms efter 24 timmar och anropen har ett tak per timme. Godkänn bara när koden stämmer med
   den på telefonen: `modell` är telefonens egen uppgift och bevisar inget.
+- Ronnys platta (2026-12-27, `typ: "ronny"`) godkänns i samma lista men får inga nycklar av hubben. Ronnys backend skickar
+  plattans hemlighet till `ronnykoppling`, som bara svarar ja eller nej, i högst en timme efter godkännandet. Sorten sätts när
+  raden skapas och kan inte bytas, så en godkänd platta kan aldrig få en telefons nycklar eller tvärtom.
 - En ny enhet får en egen app-nyckel och en egen läsnyckel till hubben, inte de gemensamma. App-nyckeln hämtas från
   launcherns backend när den godkända telefonen frågar och sparas aldrig i hubben. Av läsnyckeln sparas bara SHA-256, i
   Script Property `FEED_ENHETER` ihop med delarna ägaren valt.

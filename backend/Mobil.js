@@ -10,6 +10,9 @@
  * Urval per enhet: en ny enhet får bara det ägaren kryssat i. Den har en egen läsnyckel till hubben, som hubben sparar som
  * SHA-256 ihop med delarna (FEED_ENHETER), så det bortvalda lämnar aldrig hubben. Nyckeln dras in när enheten kopplas från.
  * Enheter från före valet använder FEED_KEY och får allt, tills ägaren gör ett urval för dem.
+ *
+ * Ronnys platta (typ 'ronny', Niklas 2026-12-27) godkänns i samma lista men får inget härifrån. Ronnys backend frågar med
+ * 'ronnykoppling' om plattans hemlighet är godkänd och lämnar själv ut Ronnys nyckel (Koppla.gs i Ronnyhub).
  */
 var MOBIL_DELAR_ = Object.freeze(['el', 'sol', 'ekonomi', 'hemmet', 'kameror', 'kalender', 'paket', 'recept', 'luft', 'nyheter',
   'ronny', 'jobb', 'enheter', 'installningar', 'kopior']);   // samma som Delar.kt och DELAR i launcherns Code.gs
@@ -19,6 +22,7 @@ var PAR_BYGGE_ = 268;   // första bygget som förstår ett urval
 var PAR_TECKEN_ = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';   // samma alfabet som Parkoppling.kt
 var PAR_MAX_ = 12;
 var PAR_TID_MS_ = 24 * 3600 * 1000;
+var PAR_RONNY_MS_ = 3600 * 1000;   // så länge gäller ett godkännande av Ronnys platta
 
 /** Koden på telefonen och i Mobilkontroll, t.ex. "K7M-2QX". */
 function parKod_(hash) {
@@ -69,6 +73,7 @@ function feedParkoppla_(req) {
           l.splice(n, 1);
         }
         r = { hash: hash, id: id, status: 'vantar', skapad: nu };
+        if (req.typ === 'ronny') r.typ = 'ronny';   // sätts bara här, så att en godkänd rad aldrig kan byta sort
         l.push(r);
       }
       r.sedd = nu;
@@ -78,11 +83,20 @@ function feedParkoppla_(req) {
       return r;
     });
   }
+  if (rad.typ === 'ronny') return { status: rad.status === 'godkand' && !parRonnyOk_(rad) ? 'gammal' : rad.status };
   if (rad.status !== 'godkand') return { status: rad.status };
   // Nyckeln hämtas först nu och sparas aldrig i hubben. egen = den gäller bara den här enheten.
   var svar = mobilHook_('mobilAppKey', { device: rad.id }), nyckel = svar.egen ? svar.appKey : null;
   if (!nyckel) throw httpError_(502, 'Launcherns backend har ingen app-nyckel');
   return { status: 'godkand', adminUrl: prop_('LAUNCHER_ADMIN_URL'), adminKey: nyckel };
+}
+
+function parRonnyOk_(r) { return r.typ === 'ronny' && r.status === 'godkand' && Date.now() - r.ok < PAR_RONNY_MS_; }
+/** Ronnys backend frågar om plattan med den här hemligheten är godkänd. Svarar aldrig ja för en telefon. */
+function feedRonnyKoppling_(req) {
+  var hash = sha256Hex_(String(req.hemlig || ''));
+  var rad = parLas_().filter(function (r) { return r.hash === hash && parRonnyOk_(r); })[0];
+  return rad ? { godkand: true, modell: rad.modell } : { godkand: false };
 }
 
 /** { enhetens id: { h: läsnyckelns SHA-256, d: valda delar eller null = allt } } */
@@ -255,7 +269,7 @@ function modellIListan_(text, modell) {
 
 function parVy_() {
   return parLas_().filter(function (r) { return r.status !== 'nekad'; }).map(function (r) {
-    return { ref: r.hash.slice(0, 16), kod: parKod_(r.hash), modell: r.modell, platta: r.platta, bygge: r.bygge, status: r.status, skapad: r.skapad, sedd: r.sedd };
+    return { ref: r.hash.slice(0, 16), kod: parKod_(r.hash), modell: r.modell, platta: r.platta, typ: r.typ || '', bygge: r.bygge, status: r.status, skapad: r.skapad, sedd: r.sedd };
   });
 }
 
@@ -285,20 +299,22 @@ function mobilSvaraNy_(session, gor, params) {
     var r = l.filter(function (x) { return x.hash.slice(0, 16) === ref; })[0];
     if (!r) throw httpError_(404, 'Anmälan finns inte kvar');
     if (gor === 'godkann' && r.status === 'nekad') throw httpError_(400, 'Anmälan är redan nekad');
-    if (gor === 'godkann' && !(r.bygge >= PAR_BYGGE_)) throw httpError_(400, 'Enheten behöver bygge ' + PAR_BYGGE_ + ' eller nyare');
+    if (gor === 'godkann' && r.typ !== 'ronny' && !(r.bygge >= PAR_BYGGE_)) throw httpError_(400, 'Enheten behöver bygge ' + PAR_BYGGE_ + ' eller nyare');
     if (gor === 'neka') r.status = 'nekad';
+    else if (r.typ === 'ronny') { r.status = 'godkand'; r.ok = Date.now(); }
     return r;
   });
-  if (gor === 'godkann') {
+  var ronny = rad.typ === 'ronny';
+  if (gor === 'godkann' && !ronny) {
     // Enheten läggs upp med sina egna nycklar och sitt urval innan anmälan räknas som godkänd. En för gammal backend svarar med fel här.
     var delar = mobilDelar_(params.delar) || [], nyckel = nyLasnyckel_();
     var svar = mobilHook_('mobilNy', { device: rad.id, modell: rad.modell, name: String(params.name || '').trim().slice(0, 60), delar: delar, hubKey: nyckel });
     feedEnheterAndra_(function (alla) { alla[rad.id] = { h: sha256Hex_(nyckel), d: delar }; });
     parAndra_(function (l) { l.forEach(function (x) { if (x.hash === rad.hash) x.status = 'godkand'; }); });
   }
-  logJob_('mobil', 'OK', (gor === 'godkann' ? 'Ny enhet godkänd: ' : 'Ny enhet nekad: ') + rad.modell + ' ' + parKod_(rad.hash) + ' (' + session.user + ')');
+  logJob_('mobil', 'OK', (gor === 'godkann' ? 'Ny enhet godkänd: ' : 'Ny enhet nekad: ') + (ronny ? 'Ronnys Hub på ' : '') + rad.modell + ' ' + parKod_(rad.hash) + ' (' + session.user + ')');
   var out = { configured: true, nya: parVy_() };
-  if (gor === 'godkann') {
+  if (gor === 'godkann' && !ronny) {
     var mobil = svar.mobil && mobilOvrigStabil_(rad.modell, svar.mobil.phones) || svar.mobil;
     out.mobil = mobil ? saviddenMarkera_(mobil) : mobil;
   }
