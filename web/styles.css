@@ -1312,7 +1312,7 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 /* Korten i Mobilkontroll rättar sig efter sin egen bredd, inte skärmens: i en stapel är de smala även på en dator (Niklas 2026-12-26) */
 .kort[data-hem="launcher"] .kort-inne { container: mk-kort / inline-size; }
 #mk-not:empty { margin: 0; } #launcher-note:empty { display: none; }
-.mk-bygg { display: flex; flex-wrap: wrap; gap: 6px; }
+.mk-bygg { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 #launcher-bygg, #mk-spar { display: contents; }
 /* Alla enheter på spåret har versionen (Niklas 2026-12-27) */
 #launcher-cards .value.mk-klar { color: var(--neon); text-shadow: 0 0 12px color-mix(in srgb, var(--neon) 45%, transparent); }

@@ -10,35 +10,35 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=149">
-  <link rel="stylesheet" href="stapel.css?v=149">
-  <script src="tema.js?v=149"></script>
-  <script src="logga.js?v=149" defer></script>
-  <script src="config.js?v=149"></script>
-  <script src="diagram.js?v=149" defer></script>
-  <script src="visning.js?v=149" defer></script>
-  <script src="stapel.js?v=149" defer></script>
-  <script src="kort.js?v=149" defer></script>
-  <script src="analys.js?v=149" defer></script>
-  <script src="oversikt.js?v=149" defer></script>
-  <script src="kamfolj.js?v=149" defer></script>
-  <script src="smart.js?v=149" defer></script>
-  <script src="luft.js?v=149" defer></script>
-  <script src="karusell.js?v=149" defer></script>
-  <script src="webbkam.js?v=149" defer></script>
-  <script src="nyheter.js?v=149" defer></script>
-  <script src="regler.js?v=149" defer></script>
-  <script src="kopiavisning.js?v=149" defer></script>
-  <script src="mobil.js?v=149" defer></script>
-  <script src="hjalp.js?v=149" defer></script>
-  <script src="recept.js?v=149" defer></script>
-  <script src="ekokort.js?v=149" defer></script>
-  <script src="ekoflik.js?v=149" defer></script>
-  <script src="insikt.js?v=149" defer></script>
-  <script src="admin.js?v=149" defer></script>
-  <script src="svepmeny.js?v=149" defer></script>
-  <script src="avdelningar.js?v=149" defer></script>
-  <script src="app.js?v=149" defer></script>
+  <link rel="stylesheet" href="styles.css?v=150">
+  <link rel="stylesheet" href="stapel.css?v=150">
+  <script src="tema.js?v=150"></script>
+  <script src="logga.js?v=150" defer></script>
+  <script src="config.js?v=150"></script>
+  <script src="diagram.js?v=150" defer></script>
+  <script src="visning.js?v=150" defer></script>
+  <script src="stapel.js?v=150" defer></script>
+  <script src="kort.js?v=150" defer></script>
+  <script src="analys.js?v=150" defer></script>
+  <script src="oversikt.js?v=150" defer></script>
+  <script src="kamfolj.js?v=150" defer></script>
+  <script src="smart.js?v=150" defer></script>
+  <script src="luft.js?v=150" defer></script>
+  <script src="karusell.js?v=150" defer></script>
+  <script src="webbkam.js?v=150" defer></script>
+  <script src="nyheter.js?v=150" defer></script>
+  <script src="regler.js?v=150" defer></script>
+  <script src="kopiavisning.js?v=150" defer></script>
+  <script src="mobil.js?v=150" defer></script>
+  <script src="hjalp.js?v=150" defer></script>
+  <script src="recept.js?v=150" defer></script>
+  <script src="ekokort.js?v=150" defer></script>
+  <script src="ekoflik.js?v=150" defer></script>
+  <script src="insikt.js?v=150" defer></script>
+  <script src="admin.js?v=150" defer></script>
+  <script src="svepmeny.js?v=150" defer></script>
+  <script src="avdelningar.js?v=150" defer></script>
+  <script src="app.js?v=150" defer></script>
 </head>
 <body>
   <header class="menyrad" id="side" hidden>
@@ -299,18 +299,17 @@
         <div id="mk-nya"></div>
       </article>
       <article class="kort" data-id="gk0" data-w="4" data-h="a" data-ikon="telefon">
-        <div class="panel-head">
-          <h2>Bygge och backend <span class="muted small">bygg en ny APK, telefonen uppdateras som vanligt</span></h2>
-          <div class="mk-bygg">
-            <button id="launcher-pair" class="knapp">Koppla telefonerna</button>
-            <button id="launcher-build" class="knapp prim" disabled>Bygg APK</button>
-          </div>
-        </div>
+        <h2>Bygge och backend <span class="muted small">senaste versionerna och vilka enheter som har dem</span></h2>
         <div class="cards" id="launcher-cards"><div id="launcher-bygg"></div><div id="mk-spar"></div></div>
-        <p class="muted small" id="launcher-note"></p>
         <div id="mk-snabb"></div>
         <h3 class="adm-grupp">Launcherns backend</h3>
         <div id="mk-backend"></div>
+        <h3 class="adm-grupp">Behövs sällan</h3>
+        <div class="mk-bygg">
+          <button id="launcher-pair" class="knapp" title="Bara om hubben har fått en ny adress eller launcher-feeden en ny nyckel. Nya telefoner kopplas under Nya enheter.">Skicka ny nyckel till telefonerna</button>
+          <button id="launcher-build" class="knapp" title="Startar ett bygge av allt nytt i GK Launcher" disabled>Bygg APK</button>
+        </div>
+        <p class="muted small" id="launcher-note" role="status"></p>
       </article>
       <article class="kort" data-id="mk2" data-w="2" data-h="a" data-ikon="trend">
         <h2>Kommande uppdateringar <span class="muted small">vad varje enhet får härnäst och vad som väntar på att byggas</span></h2>
