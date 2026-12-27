@@ -51,7 +51,9 @@ nyckeln i appen med den i hubben. Appen läser wifi-nätets godkännande när de
 
 Appen signeras med samma nyckel som GK Launcher, som bara finns i det privata repot. Höj `versionCode`, sätt `HJALP_KEYSTORE`,
 `HJALP_KEYSTORE_LOSEN`, `HJALP_NYCKEL_ALIAS` och `HJALP_NYCKEL_LOSEN`, kör `gradle assembleRelease testDebugUnitTest` och lägg
-APK:n som `web/hjalp/Fjarrhjalp.apk` med `kod` och `sha256` i `web/hjalp/version.json`. Då syns den i hubben.
+APK:n som `web/hjalp/Fjarrhjalp-<versionCode>.apk` med `kod` och `sha256` i `web/hjalp/version.json`. Då syns den i hubben.
+Låt den förra versionens fil ligga kvar: en öppen hubbsida eller ett uppdrag i kön kan fortfarande peka på den, och samma namn
+för två versioner ger fel kontrollsumma (hände 2026-12-27).
 
 ## Det appen inte kan
 

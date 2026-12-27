@@ -470,7 +470,7 @@
         ny && ny.kod >= nu ? bytKnapp(e, 'ronny', ny.kod > nu ? 'Installera senaste' : 'Installera om', { paket: RONNY, url: ny.url, sha256: ny.sha256, om: ny.kod === nu }) : C.el('span', 'muted small', versioner ? '' : 'Kan inte läsa versionerna från GitHub')]), ritaForlopp(e, RONNY));
     } else if (e.grupp === 'ronny') rader.push(C.el('p', 'muted small', 'Ronnys Hub finns inte på enheten.'));
     if (egen && har[JAG]) rader.push(nod('div', 'mk-sida', [C.el('span', null, 'Fjärrhjälp 1.' + har[JAG] + (egen.kod > har[JAG] ? ', 1.' + egen.kod + ' finns' : ', senaste')),
-      egen.kod > har[JAG] ? bytKnapp(e, 'jag', 'Uppdatera', { paket: JAG, url: new URL('hjalp/Fjarrhjalp.apk', location.href.split('#')[0]).href, sha256: egen.sha256 }) : null]), ritaForlopp(e, JAG));
+      egen.kod > har[JAG] ? bytKnapp(e, 'jag', 'Uppdatera', { paket: JAG, url: new URL('hjalp/Fjarrhjalp-' + egen.kod + '.apk', location.href.split('#')[0]).href, sha256: egen.sha256 }) : null]), ritaForlopp(e, JAG));
     return del('Appar', rader);
   }
   function bytKnapp(e, vad, text, a, fn, info) {
