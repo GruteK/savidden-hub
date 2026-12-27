@@ -257,6 +257,8 @@ tr.nu td { color: var(--stark); font-weight: 700; }
 .kp-val button { border: 1px solid var(--meny-kant); background: none; border-radius: 16px; padding: 6px 12px; line-height: 1; color: var(--dov); font: 600 12px Inter, sans-serif; }
 .kp-val button:hover { border-color: rgb(var(--ink) / .22); color: var(--stark); }
 .kp-val button.aktiv { color: var(--stark); font-weight: 700; border-color: rgb(var(--ink) / .38); }
+.kp-stegar { display: inline-flex; align-items: center; } .kp-stegar span { min-width: 40px; }
+.kp-val button:disabled { opacity: .35; pointer-events: none; }
 .kp-val span { min-width: 54px; text-align: center; font-size: 12px; color: var(--dov); }
 .kp-rub { width: 100%; background: var(--falt); border: 1px solid var(--meny-kant); border-radius: 9px; color: var(--text); font: 500 13px Inter, sans-serif; padding: 9px 11px; outline: none; }
 .kp-rub:focus { border-color: rgb(var(--ink) / .3); }

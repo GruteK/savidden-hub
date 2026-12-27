@@ -82,10 +82,10 @@
     Object.keys(s).forEach(function (id) {
       var c = kopia(s[id]);
       if (c.x != null) {
-        var x = Math.min(till - 1, Math.round(c.x * till / fran));
-        if (c.w) c.w = Math.max(1, Math.round((c.x + c.w) * till / fran) - x);
+        var x = Math.min(till - HubKort.minBredd, HubKort.steg(c.x * till / fran));
+        if (c.w) c.w = Math.max(HubKort.minBredd, HubKort.steg((c.x + c.w) * till / fran) - x);
         c.x = x;
-      } else if (c.w) c.w = Math.max(1, Math.round(c.w * till / fran));
+      } else if (c.w) c.w = Math.max(HubKort.minBredd, HubKort.steg(c.w * till / fran));
       ut[id] = c;
     });
     ut._packa = true;
