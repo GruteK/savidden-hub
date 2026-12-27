@@ -23,7 +23,7 @@
   var agareNu = false;
   function styrbar(d) { return agareNu && d.controllable; }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function kort(vy, id) { return document.querySelector('[data-view="' + vy + '"] .kort[data-id="' + id + '"] .smh'); }
+  function kort(vy, id) { var k = HubKort.visad(vy, id); return k && k.querySelector('.smh'); }
   function storlek(h) { var k = h && h.closest('.kort'); return k ? k.dataset.storlek : ''; }
   function tal(v, dec) { return v.toLocaleString('sv-SE', { maximumFractionDigits: dec }); }
   function klock(ms) { return new Date(ms).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }); }
@@ -565,15 +565,16 @@
 
   /* ---------- Kortet Kameror: egna kameror i Smart Life (Niklas 2026-12-25: eget kort, inte bland enheterna).
      Finns på fliken Kameror och på Smarta hem. Kameror från andra ställen, t.ex. Bagghusbron, ligger i kortet webbkam (webbkam.js). ---------- */
-  var karusell = null;
+  var karuseller = {};   // en per kort, båda kan visas på Översikt
   function ritaKameror(h) {
     if (!h) return;
+    var hem = h.closest('.kort').dataset.hem, karusell = karuseller[hem];
     if (drag && h.contains(drag.r)) { drag.ritaSen = true; return; }
     var lista = enheter().filter(function (d) { return typ(d) === 'kamera'; });
-    var alt = valdVy(h), kar = data && lista.length && window.HubKarusell && (alt === 'karusell' || (!alt && vy === 'kameror'));
+    var alt = valdVy(h), kar = data && lista.length && window.HubKarusell && (alt === 'karusell' || (!alt && hem === 'kameror'));
     var info = agareNu ? 'Stillbilden skickas av plattan eller telefonen när kamerakortet syns där. Visa bild ger livebilden.' : 'Bara ägaren kan se bilderna.';
     if (kar) {
-      if (!karusell) karusell = HubKarusell.skapa('Kameror hemma', function () { /* inget att hämta */ });
+      if (!karusell) karusell = karuseller[hem] = HubKarusell.skapa('Kameror hemma', function () { /* inget att hämta */ });
       // Karusellen ligger kvar i sidan när värdena uppdateras, så att den inte tappar fokus eller hoppar
       if (karusell.el.parentNode !== h) h.replaceChildren(karusell.el);
       else while (karusell.el.nextSibling) karusell.el.nextSibling.remove();
@@ -585,7 +586,7 @@
     if (!data) { h.appendChild(el('p', 'muted', fel || 'Hämtar kamerorna…')); return; }
     if (!lista.length) { h.appendChild(el('p', 'muted', 'Inga kameror att visa. Välj vilka som syns under Inställningar.')); feltext(h); return; }
     if (alt === 'lista') { h.appendChild(enhetsLista(lista, true)); feltext(h); return; }
-    var g = el('div', 'smh-rutor' + (vy === 'kameror' ? ' breda' : ''));
+    var g = el('div', 'smh-rutor' + (hem === 'kameror' ? ' breda' : ''));
     lista.forEach(function (d) { g.appendChild(ruta(d, 1)); });
     sorterbar(g, h);
     h.appendChild(g);
@@ -901,7 +902,7 @@
 
   var vy = null;
   function rita() {
-    try { if (vy === 'now') ritaOversikt(); else if (vy === 'smart') ritaFlik(); else if (vy === 'el') ritaEl(); else if (vy === 'kameror') ritaKameror(kort('kameror', 'egna')); } catch (e) { console.warn('Smarta hem:', e); }
+    try { ritaOversikt(); ritaFlik(); ritaEl(); ritaKameror(kort('kameror', 'egna')); } catch (e) { console.warn('Smarta hem:', e); }
     if (window.HubKort && vy) HubKort.layout(vy);
   }
 
@@ -918,17 +919,20 @@
     knapp.hidden = !syns;
   }
   window.HubSmart = {
-    ritaOm: function () { if (vy === 'smart') rita(); },
+    ritaOm: function () { if (HubKort.syns('smart')) rita(); },
     render: function (core, v, agare) {
       C = core; vy = v;
       if (!!agare !== agareNu) { agareNu = !!agare; }
       styrKnapp((v === 'smart' || v === 'kameror') && agare);
       if (v !== 'now' && v !== 'smart' && v !== 'el' && v !== 'kameror') return;
+      // Kort från Smarta hem och Kameror på Översikt hålls färska, men lugnare än på sina egna flikar
+      var lanat = v === 'now' && (HubKort.syns('smart') || HubKort.syns('kameror'));
       rita();
       var tatt = v === 'smart' || v === 'kameror';
       hamta(tatt ? 60000 : 5 * 60000);
       clearInterval(timer);
       if (tatt) timer = setInterval(function () { if (!document.hidden && vy === v) hamta(60000); }, 60000);
+      else if (lanat) timer = setInterval(function () { if (!document.hidden && vy === v) hamta(5 * 60000); }, 60000);
     }
   };
 })();

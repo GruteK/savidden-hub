@@ -255,6 +255,19 @@ tr.nu td { color: var(--stark); font-weight: 700; }
 .kp-post { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--meny-kant); border-radius: 12px; background: rgb(var(--ink) / .03); color: var(--text); text-align: left; }
 .kp-post:hover { border-color: rgb(var(--ink) / .3); }
 .kp-post svg { width: 16px; height: 16px; color: var(--dov); }
+/* Översikt: kort från alla flikar, en utfällbar grupp per flik. Listan rullar så att huvudet och knappen ligger kvar. */
+.kp-valj > .kp-lista { max-height: min(60vh, 560px); overflow-y: auto; overscroll-behavior: contain; }
+.kp-flik > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; cursor: pointer; list-style: none; }
+.kp-flik > summary::-webkit-details-marker { display: none; }
+.kp-flik > summary svg { width: 16px; height: 16px; color: var(--dov); transform: rotate(-90deg); transition: transform .2s; }
+.kp-flik[open] > summary svg { transform: none; }
+.kp-flik > summary b { font-weight: 600; }
+.kp-flik > summary small { margin-left: auto; color: var(--dov); }
+.kp-flik > .kp-lista { padding-bottom: 8px; }
+.kp-flik .kp-post span { flex: 1; }
+.kp-flik .kp-post svg:last-child { visibility: hidden; color: var(--gul); }
+.kp-flik .kp-post[aria-pressed="true"] { border-color: var(--gul); }
+.kp-flik .kp-post[aria-pressed="true"] svg:last-child { visibility: visible; }
 
 /* ---------- Inloggning ---------- */
 body:has(#login:not([hidden])) { display: grid; place-items: center; }
@@ -1291,7 +1304,7 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-cell span { display: block; height: 100%; background: currentColor; border-radius: 1px; }
 .mk-cell .halv { background: var(--warn); } .mk-cell .lag { background: var(--bad); }
 /* Korten i Mobilkontroll rättar sig efter sin egen bredd, inte skärmens: i en stapel är de smala även på en dator (Niklas 2026-12-26) */
-[data-view="launcher"] .kort-inne { container: mk-kort / inline-size; }
+.kort[data-hem="launcher"] .kort-inne { container: mk-kort / inline-size; }
 #mk-not:empty { margin: 0; } #launcher-note:empty { display: none; }
 .mk-bygg { display: flex; flex-wrap: wrap; gap: 6px; }
 @container mk-kort (max-width: 720px) {

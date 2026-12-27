@@ -26,7 +26,12 @@
     if (ruta) { ruta.fel.textContent = t || ''; if (ruta.dlg.open) return; }
     if (t) f.scrollIntoView({ block: 'center' });
   }
-  function not(t) { $('mk-not').textContent = t || ''; if (ruta) ruta.not.textContent = t || ''; }
+  /* Är inte kortet med raden framme (andra kort härifrån på Översikt) visas den överst på sidan. */
+  function not(t) {
+    var framme = !!HubKort.visad('launcher', 'mk1'), topp = $('mk-not-topp');
+    $('mk-not').textContent = t || ''; topp.textContent = t || ''; topp.hidden = framme || !t;
+    if (ruta) ruta.not.textContent = t || '';
+  }
   /* Medan någon skriver eller väljer ritas enheterna inte om. */
   function skriver() {
     var a = document.activeElement;
@@ -710,7 +715,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=145';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=146';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
@@ -986,6 +991,6 @@
         return lika.length === 1 ? Object.assign(nasta(lika[0]), { stabil: D.stable || 0 }) : lika.length ? { text: 'Flera enheter av samma modell, uppdatera på enheten' } : {};
       });
     },
-    stang: function () { synlig = false; clearTimeout(timer); if (ruta && ruta.dlg.open) ruta.dlg.close(); }
+    stang: function () { synlig = false; $('mk-not-topp').hidden = true; clearTimeout(timer); if (ruta && ruta.dlg.open) ruta.dlg.close(); }
   };
 })();

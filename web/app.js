@@ -92,6 +92,8 @@
     if (window.HubHjalp) window.HubHjalp.las();
     if (window.HubMobil) { window.HubMobil.glom(); window.HubMobil.stang(); }   // en öppen popup får inte ligga över inloggningen
     clearTimeout(nowTimer); nowTimer = null;
+    // Nästa som loggar in är kanske inte ägaren: visa inget av ägarens förrän servern har svarat
+    agareNu = false; visaAgareFlikar(false); laddade = {};
     showLogin(true, message);
   }
 
@@ -183,7 +185,7 @@
   var NOW_PERIOD = 330000, nowTimer = null;
   function gotNow(now) {
     state.now = now;
-    if (state.view === 'el') renderNow();
+    if (HubKort.syns('el')) renderNow();
     clearTimeout(nowTimer);
     var age = Date.now() - (Date.parse(now && now.version) || Date.now());
     nowTimer = setTimeout(pollNow, Math.max(60000, NOW_PERIOD - age));
@@ -306,11 +308,13 @@
   /** Datum enligt riktlinjerna (§3c): "torsdag 17 december", aldrig 12-17 eller 17/12. */
   function dayName(t) { return new Date(t).toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }); }
   function dagMan(t) { return new Date(t).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' }); }
+  /** Kortet ligger på en flik som inte visas (bara något av flikens kort är valt på Översikt). Det ritas när fliken öppnas. */
+  function dold(host) { var v = host.closest('.view'); return !!v && v.hidden; }
   /** Nyckeltal. serie = { items, form: 'linje'|'staplar' } ger en liten kurva när kortet är större än 1×1
    *  eller när kugghjulets layout säger Linje/Staplar. Layout Nyckeltal visar bara talet. */
   function kpi(id, value, sub, cls, extra, serie) {
     var host = $(id);
-    if (!host) return;
+    if (!host || dold(host)) return;
     var v = el('div', 'kpi-v' + (cls ? ' ' + cls : ''), value);
     var nodes = [v];
     if (extra) nodes.push(extra);
@@ -374,6 +378,7 @@
   /** Diagram i ett kort: staplar, linje, yta, tabell eller nyckeltal efter kortets val och storlek (diagram.js). */
   function barChart(hostId, items, opts) {
     var host = typeof hostId === 'string' ? $(hostId) : hostId;
+    if (dold(host)) return;
     window.HubDiagram.rita(host, items, opts);
   }
   function priceItems(slots, highlight) {
@@ -725,10 +730,13 @@
     try {
       // Korten läggs ut först så att diagrammen vet sin storlek, sedan igen när innehållet finns (kort som följer innehållet)
       if (window.HubKort) HubKort.layout(state.view);
-      if (state.view === 'el') {
+      HubKort.vila(true);
+      // Översikten kan ha kort från alla flikar: varje del ritas och hämtas när något av dess kort visas
+      if (HubKort.syns('el')) {
         renderNow(); renderPrices();
         if (window.HubAnalys) window.HubAnalys.render(core, 'nu');
-      } else if (state.view === 'elanalys') {
+      }
+      if (HubKort.syns('elanalys')) {
         renderManadspris(); renderLast30(); renderHistory();
         if (window.HubAnalys) window.HubAnalys.render(core, 'analys');
       }
@@ -736,15 +744,33 @@
       if (state.view === 'now' && window.HubOversikt) window.HubOversikt.render(core);
       if (window.HubMobil) window.HubMobil.kort(core, state.view, agareNu);
       if (window.HubSmart) window.HubSmart.render(core, state.view, agareNu);
-      if (window.HubLuft) window.HubLuft.render(core, state.view);
-      if (window.HubWebbkam) window.HubWebbkam.render(core, state.view, agareNu);
+      if (window.HubLuft) window.HubLuft.render(core);
+      if (window.HubWebbkam) window.HubWebbkam.render(core, agareNu);
       if (window.HubNyheter) window.HubNyheter.render(core, state.view);
-      if (window.HubRegler) window.HubRegler.render(core, state.view, agareNu);
-      if (window.HubRecept) window.HubRecept.render(core, state.view);
-      if (window.HubInsikt) window.HubInsikt.render(state.view, core);
+      if (window.HubRegler) window.HubRegler.render(core, agareNu);
+      if (window.HubRecept) window.HubRecept.render(core);
+      if (window.HubInsikt) window.HubInsikt.render(core);
+      $('history-range').hidden = state.view !== 'elanalys' && !HISTORIKKORT.some(function (id) { return HubKort.visad('elanalys', id); });
+      HubKort.vila(false);
       if (window.HubKort) HubKort.layout(state.view);
       $('ts-nu').textContent = (window.HubKort ? HubKort.textSidaNu(state.view) : 100) + ' %';
-    } finally { ritar = false; }
+    } finally { ritar = false; HubKort.vila(false); }
+    laddaAgarflikar();
+  }
+  // Korten som följer valet 7 dagar, 30 dagar eller 12 månader i sidhuvudet
+  var HISTORIKKORT = ['hkopt', 'hsnitt', 'hsald', 'hsol', 'hspar', 'hdiagram', 'htabell', 'insikt-hist'];
+
+  /* Mobilkontroll, Fjärrhjälp och Inställningar hämtar när fliken öppnas, eller när något av deras kort visas på Översikt. */
+  var laddade = {};
+  function laddaAgarflikar() {
+    [['launcher', function () { loadLauncher(); window.HubMobil.load(core); }, function () { clearTimeout(launcherTimer); launcherTimer = null; window.HubMobil.stang(); }],
+      ['fjarrhjalp', function () { window.HubHjalp.load(core); }, function () { window.HubHjalp.stang(); }],
+      ['installningar', function () { if (window.HubAdmin) window.HubAdmin.load(core); }, function () { $('adm-fel').hidden = true; }]].forEach(function (x) {
+      var pa = HubKort.syns(x[0]);
+      if (pa === !!laddade[x[0]]) return;
+      laddade[x[0]] = pa;
+      (pa ? x[1] : x[2])();
+    });
   }
 
   /* Delade hjälpfunktioner för analysfliken (analys.js). Bara läsning av lokal data. */
@@ -777,13 +803,13 @@
       x.classList.toggle('active', x === b); x.classList.toggle('aktiv', x === b);
     });
     document.querySelectorAll('main .view').forEach(function (v) { v.hidden = v.dataset.view !== state.view; });
-    $('history-range').hidden = vy !== 'elanalys';
     // Fliken sparas i adressen (#smart osv.) så att F5 stannar kvar på samma sida (Niklas 2026-12-18)
     try { history.replaceState(null, '', vy === 'now' ? location.pathname + location.search : '#' + vy); } catch (e) { /* file:// m.m. */ }
+    // Ett flikbyte hämtar alltid på nytt
+    if (laddade.launcher) window.HubMobil.stang();
+    if (laddade.fjarrhjalp) window.HubHjalp.stang();
+    laddade = {};
     renderAll();
-    if (state.view === 'launcher') { loadLauncher(); window.HubMobil.load(core); } else window.HubMobil.stang();
-    if (state.view === 'fjarrhjalp') window.HubHjalp.load(core); else window.HubHjalp.stang();
-    if (state.view === 'installningar' && window.HubAdmin) window.HubAdmin.load(core);
   }
   $('tabs').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-view]');
@@ -822,6 +848,16 @@
     { vy: 'now', lv: ':2', kvar: true }, { vy: 'prices', id: { insikt: 'insikt-pris' } },
     { vy: 'history', id: { insikt: 'insikt-hist' } }, { vy: 'analys', id: { insikt: 'insikt-analys' } }
   ]);
+  HubKort.flikar({
+    namn: function (vy) {
+      var s = document.querySelector('main .view[data-view="' + vy + '"]'), b = document.querySelector('#tabs button[data-view="' + flikFor(vy) + '"]');
+      return b.textContent.trim() + (s.dataset.under ? ', ' + (s.dataset.namn || 'Analys') : '');
+    },
+    far: function (vy) {
+      var s = document.querySelector('main .view[data-view="' + vy + '"]'), b = document.querySelector('#tabs button[data-view="' + flikFor(vy) + '"]');
+      return !!b && !b.hidden && (agareNu || !('agare' in s.dataset));
+    }
+  });
   document.querySelectorAll('main .view.rut').forEach(function (sek) { HubKort.init(sek.dataset.view, sek); });
   HubKort.onAndrad(function () { renderAll(); });
   $('ts-minus').addEventListener('click', function () { HubKort.textSida(state.view, -1); });
@@ -890,7 +926,7 @@
     btn.disabled = !!busy || !b.ahead;
     $('launcher-note').textContent = busy ? 'Bygget tar några minuter. APK:n läggs i Drive-mappen när det är klart, sedan hittar telefonen den själv.'
       : !b.ahead ? 'Inget nytt att bygga.' : '';
-    if (busy && state.view === 'launcher') launcherTimer = setTimeout(loadLauncher, 20000);
+    if (busy && HubKort.syns('launcher')) launcherTimer = setTimeout(loadLauncher, 20000);
   }
   function loadLauncher() {
     $('launcher-note').textContent = 'Hämtar status…';

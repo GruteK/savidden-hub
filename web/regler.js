@@ -5,7 +5,7 @@
  * och en regel får bara stänga AV en stickpropp om ägaren kryssat i det för just den regeln. Backend kontrollerar allt. */
 (function () {
   'use strict';
-  var C, vy = null, agareNu = false, data = null, enheter = [], fel = null, hamtar = false, senast = 0, timer = null;
+  var C, agareNu = false, data = null, enheter = [], fel = null, hamtar = false, senast = 0, timer = null;
   var redigerar = null; // regel som redigeras (kopia), eller null
   var gredigerar = null; // grupp som redigeras (kopia), eller null
   var sparar = false, testar = {};
@@ -29,7 +29,7 @@
   function mattar(d) { return typeof d.powerW === 'number'; }
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function kort(id) { return document.querySelector('[data-view="regler"] .kort[data-id="' + id + '"] .rg'); }
+  function kort(id) { var k = HubKort.visad('regler', id); return k && k.querySelector('.rg'); }
   function enhet(id) { return enheter.filter(function (d) { return d.id === id; })[0] || null; }
   function namn(id) {
     if (id === ALLA_LAMPOR) return 'alla lampor';
@@ -119,7 +119,7 @@
 
   /* ---------- Rita ---------- */
   function rita() {
-    if (vy !== 'regler') return;
+    if (!HubKort.syns('regler')) return;
     try { ritaRegler(); ritaGrupper(); ritaLogg(); } catch (e) { console.warn('Automation:', e); }
     if (window.HubKort) HubKort.layout('regler');
   }
@@ -615,13 +615,13 @@
   }
 
   window.HubRegler = {
-    render: function (core, v, agare) {
-      C = core; vy = v; agareNu = !!agare;
-      if (v !== 'regler') { clearInterval(timer); timer = null; return; }
+    render: function (core, agare) {
+      C = core; agareNu = !!agare;
+      if (!HubKort.syns('regler')) { clearInterval(timer); timer = null; return; }
       // Medan en regel redigeras ritas inte formuläret om (då tappar man markören mitt i ett fält)
       if (!redigerar && !gredigerar) rita(); else if (window.HubKort) HubKort.layout('regler');
       hamta(false);
-      if (!timer) timer = setInterval(function () { if (!document.hidden && vy === 'regler' && !redigerar) hamta(true); }, 60000);
+      if (!timer) timer = setInterval(function () { if (!document.hidden && HubKort.syns('regler') && !redigerar) hamta(true); }, 60000);
     }
   };
 })();
