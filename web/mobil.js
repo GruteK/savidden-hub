@@ -710,7 +710,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=144';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=145';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
@@ -823,7 +823,7 @@
       // Som i Mobilkontroll: Fjärrhjälp vet vilket bygge som är inlagt även när launchern inte har hört av sig
       var bygge = Math.max(p && p.versionCode || 0, p && l && Number((l.appar || {})['se.grutek.launcher']) || 0);
       return {
-        p: p, e: e, bygge: bygge, kanal: p ? p.channel : e.grupp === 'ronny' ? e.kanal : '', hub: !p && l && (l.appar || {})['se.ronnyhub.launcher'] || 0, nasta: p && K.d ? nasta(Object.assign({}, p, { versionCode: bygge }), K.d) : {},
+        id: p ? p.id : e.id, p: p, e: e, bygge: bygge, kanal: p ? (p.channel === 'stabil' ? 'stabil' : 'beta') : e.grupp === 'ronny' ? e.kanal : '', hub: !p && l && (l.appar || {})['se.ronnyhub.launcher'] || 0, nasta: p && K.d ? nasta(Object.assign({}, p, { versionCode: bygge }), K.d) : {},
         android: String(p && p.android || l && l.android || '–').replace(/\s*\(.*/, ''), kopia: p ? (K.kopior || {})[p.id] : null,
         namn: namnet, bildAv: p || { model: e.modell, name: namnet }, uppe: uppe, tyst: alder > 864e5, senast: senast,
         batteri: ur ? l.batteri : p ? p.battery : null, laddar: ur ? l.laddar : !!(p && p.charging), ring: r,
@@ -846,14 +846,38 @@
     return rader;
   }
   function kortStatus(r) { return r.uppe ? 'Uppkopplad' : r.senast ? 'Hördes av ' + sedan(r.senast) : 'Har inte hört av sig'; }
+  /* Visningarna i kugghjulet (Niklas 2026-12-27): enheterna bläddras med samma ram och rörelser som staplade kort (stapel.js).
+     Kortet kan självt ligga i en stapel, så det som börjar i den inre ramen stannar där. */
+  var ENHETSSORTER = ['karusell', 'trumma', 'kortlek', 'svep'], enhetNu = '', enhetOppna = null;
+  function enhetsStapel(sort, rader, rutor) {
+    var st = window.HubStapel.skapa('enheter', { nu: function (id) { enhetNu = id; } });
+    st.el.classList.add('mk-ov-stapel');
+    st.el.setAttribute('aria-label', 'Enheter');
+    st.el.querySelectorAll('.kort-horn').forEach(function (x) { x.remove(); });
+    st.el.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    st.uppdatera({ typ: sort, ids: rader.map(function (r) { return r.id; }), els: rutor, namn: rader.map(function (r) { return r.namn; }), nu: enhetNu });
+    return st.el;
+  }
+  function enhetsRader(rader, rutor) {
+    var oppna = enhetOppna || {};
+    if (!enhetOppna) oppna[rader[0].id] = true;   // den första är öppen tills någon har valt själv
+    return nod('div', 'mk-ov rader', rader.map(function (r, i) {
+      var b = nod('button', 'mk-grupp mk-ov-namnrad', [C.el('i', 'mk-ov-prick ' + (r.ring || r.tyst ? 'warn' : r.uppe ? 'good' : 'muted')), C.el('strong', null, r.namn), r.batteri == null ? null : C.el('span', 'muted small', r.batteri + ' %')]);
+      function visa() { b.setAttribute('aria-expanded', String(!!oppna[r.id])); rutor[i].hidden = !oppna[r.id]; }
+      b.type = 'button';
+      b.addEventListener('click', function () { enhetOppna = oppna; oppna[r.id] = !oppna[r.id]; visa(); if (window.HubKort) window.HubKort.layout('now'); });
+      visa();
+      return nod('div', null, [b, rutor[i]]);
+    }));
+  }
   function ritaKort() {
     var h = document.querySelector('[data-view="now"] .kort[data-id="enheter"] .ovs');
     if (!h || !C) return;
     var kort = h.closest('.kort'), rader = kortAgare ? kortRader() : [];
-    var text = !kortAgare ? 'Bara ägaren ser enheterna.' : rader.length ? '' : kortFel || (K.telTid || K.hjTid ? 'Ingen enhet är kopplad än.' : 'Hämtar enheterna …');
+    var text = !kortAgare ? 'Bara ägaren ser enheterna.' : !K.telTid && !kortFel ? 'Hämtar enheterna …' : rader.length ? '' : kortFel || 'Ingen enhet är kopplad än.';   // utan launcherns lista saknas namnen
     var liten = kort.dataset.storlek === 'liten', vald = window.HubVisning.vald(h);
     var marke = JSON.stringify([text, kortFel, liten, vald, rader.map(function (r) { return [r.namn, modell(r.bildAv), kortStatus(r), r.tyst, r.batteri, r.laddar, r.ring, r.obs, r.bygge, r.nasta, r.android, r.kanal, r.hub, r.kopia && sedan(r.kopia), hjalpVersion(r.e).textContent]; })]);
-    if (h.dataset.marke === marke && h.firstChild) return;   // inget nytt: låt fokus och animationer vara
+    if (h.dataset.marke === marke && h.firstChild || h.querySelector('.stapel.ror')) return;   // inget nytt, eller någon bläddrar just nu: låt fokus och animationer vara
     h.dataset.marke = marke;
     if (text) { if (window.HubDiagram) window.HubDiagram.stoppaVaxla(h); h.replaceChildren(C.el('p', 'muted', text)); return; }
     var uppe = rader.filter(function (r) { return r.uppe; }).length;
@@ -863,29 +887,37 @@
       return { cls: r.ring || r.obs || r.tyst ? 'ins-varning' : r.uppe ? 'ins-bra' : '', tagg: r.uppe ? 'Uppe' : 'Vilar', text: r.namn,
         detalj: [r.uppe ? '' : kortStatus(r), r.ring && r.ring[1], r.obs, batt(r)].filter(Boolean).join(' · ') };
     }) };
-    if (window.HubVisning.rita(h, liten ? { varde: m.varde, under: under, rader: m.rader } : m, liten && vald !== 'växlande' ? 'nyckeltal' : vald)) return;
-    h.replaceChildren(nod('div', 'mk-ov', rader.map(function (r) {
-      var b = nod('button', 'mk-ov-rad' + (r.ring ? ' ring-' + r.ring[0] : ''), [
-        bild(r.bildAv),
-        nod('span', 'mk-ov-vem', [
-          nod('span', 'mk-namn', [C.el('strong', null, r.namn), r.kanal ? C.el('span', 'mk-beta' + (r.kanal === 'stabil' ? ' mk-stabil' : ''), r.kanal === 'stabil' ? 'Stabil' : 'Beta') : null]),
-          nod('span', 'mk-ov-lage small ' + (r.uppe ? 'good' : r.tyst ? 'warn' : 'muted'), [C.el('i', 'mk-ov-prick'), kortStatus(r)]),
-          r.ring ? C.el('span', 'small mk-ringtext ' + r.ring[0], r.ring[1]) : null,
-          r.obs ? C.el('span', 'small warn', r.obs) : null
+    if (liten && vald !== 'växlande') vald = 'nyckeltal';
+    if (/^(nyckeltal|växlande)$/.test(vald) && window.HubVisning.rita(h, m, vald)) return;
+    if (window.HubDiagram) window.HubDiagram.stoppaVaxla(h);
+    var rutor = rader.map(function (r) {
+      var m = modell(r.bildAv);
+      var b = nod('button', 'mk-ov-ruta' + (r.ring ? ' ring-' + r.ring[0] : ''), [
+        nod('span', 'mk-ov-topp', [
+          bild(r.bildAv),
+          nod('span', 'mk-ov-vem', [
+            nod('span', 'mk-namn', [C.el('strong', null, r.namn), r.kanal ? C.el('span', 'mk-beta' + (r.kanal === 'stabil' ? ' mk-stabil' : ''), r.kanal === 'stabil' ? 'Stabil' : 'Beta') : null]),
+            m !== r.namn ? C.el('span', 'muted small', m) : null,
+            nod('span', 'small ' + (r.uppe ? 'good' : r.tyst ? 'warn' : 'muted'), [C.el('i', 'mk-ov-prick'), kortStatus(r)]),
+            r.ring ? C.el('span', 'small mk-ringtext ' + r.ring[0], r.ring[1]) : null,
+            r.obs ? C.el('span', 'small warn', r.obs) : null
+          ]),
+          r.batteri == null ? null : nod('span', 'mk-ov-batt mk-varde', [batteri({ battery: r.batteri }), r.laddar ? C.el('span', 'good small', 'laddar') : null])
         ]),
-        // Syns bara när kortet är brett (styles.css), i samma stil som raderna i Mobilkontroll
         nod('span', 'mk-ov-data', [
           r.hub ? fakta('Ronnys Hub', '1.0.' + r.hub) : fakta('Bygge', r.bygge ? 'b' + r.bygge : '–', r.nasta.mal ? C.el('span', 'warn small', 'b' + r.nasta.mal + ' väntar') : r.nasta.bra ? C.el('span', 'good small', 'senaste') : null),
           hjalpVersion(r.e),
           fakta('Android', r.android),
           fakta('Kopia', r.p ? r.kopia ? sedan(r.kopia) : 'ingen' : '–')
-        ]),
-        nod('span', 'mk-ov-batt mk-varde', r.batteri == null ? null : [batteri({ battery: r.batteri }), r.laddar ? C.el('span', 'good small', 'laddar') : null])
+        ])
       ]);
       b.type = 'button'; b.title = 'Öppna ' + r.namn;
       b.addEventListener('click', r.oppna);
       return b;
-    })), C.el('div', 'muted small', uppe + ' ' + under + (kortFel ? '. ' + kortFel : '')));
+    });
+    var sort = rader.length > 1 && ENHETSSORTER.indexOf(vald) >= 0 ? vald : '';
+    h.replaceChildren(sort ? enhetsStapel(sort, rader, rutor) : vald === 'namnrader' ? enhetsRader(rader, rutor) : nod('div', 'mk-ov' + (vald === 'lista' ? ' lista' : ' bredvid'), rutor),
+      C.el('div', 'muted small', uppe + ' ' + under + (kortFel ? '. ' + kortFel : '')));
   }
   function hamtaKort() {
     var nu = Date.now(), tel = !K.d || nu - (K.telTid || 0) > 10 * 60000, hj = nu - (K.hjTid || 0) > 2 * 60000;

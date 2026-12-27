@@ -7,7 +7,7 @@ main { overflow-x: clip; }
 .stapel .kort { position: absolute; left: var(--kv, 0); right: var(--kh, 0); top: 0; bottom: 0; transition: none; animation: none; }
 .stapel .kort > .kort-horn { display: none; }
 .stapel .kort-inne { touch-action: pan-y; overscroll-behavior-x: contain; }
-.stapel:is([data-typ="svep"], [data-typ="trumma"]).ror .stapel-scen { overflow: hidden; border-radius: 14px; }
+.stapel:is([data-typ="svep"], [data-typ="trumma"]).ror > .stapel-scen { overflow: hidden; border-radius: 14px; }
 .stapel.ror .kort { will-change: transform; }
 /* Kortlek och karusell: korten är genomskinliga och det som ligger under är suddigt, som i launchern */
 .stapel:is([data-typ="kortlek"], [data-typ="karusell"]) .kort { background: color-mix(in srgb, var(--meny) 74%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
@@ -32,12 +32,12 @@ html[data-tema="grafit"] .stapel-rad { --meny: #26272a; } /* mörkare än korten
 .stapel-pil:hover { color: var(--stark); }
 .stapel-namn:focus-visible, .stapel-pil:focus-visible { outline: 2px solid rgb(var(--ink) / .5); outline-offset: -4px; border-radius: 14px; }
 /* Hopfälld stapel: bara rubriken på kortet som är framme */
-.stapel.ihop .stapel-rad { display: none; }
-.stapel.ihop .stapel-scen { inset: 0; }
+.stapel.ihop > .stapel-rad { display: none; }
+.stapel.ihop > .stapel-scen { inset: 0; }
 
 /* Namnrader */
-.stapel[data-typ="rader"] .stapel-scen { inset: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-width: none; border-radius: 14px; }
-.stapel[data-typ="rader"] .stapel-rad { display: none; }
+.stapel[data-typ="rader"] > .stapel-scen { inset: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-width: none; border-radius: 14px; }
+.stapel[data-typ="rader"] > .stapel-rad { display: none; }
 .stapel[data-typ="rader"] .kort { position: relative; left: auto; right: auto; top: auto; bottom: auto; flex: 0 0 auto; box-shadow: inset 0 1px 0 rgb(var(--ink) / .04); }
 .stapel[data-typ="rader"].fast .kort:not(.ihop) { flex: 1 1 0; min-height: 150px; }
 .stapel[data-typ="rader"] .kort-huv { cursor: pointer; }
