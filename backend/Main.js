@@ -192,6 +192,12 @@ function doPost(e) {
       requireFeedKey_(req.feedKey, 'kameror');
       return json_({ ok: true, data: feedKamera_(req.params) });
     }
+    if (action === 'enheter') {
+      // Launcherns widget Enheter (Enheter.js). Bara en enhet där delen är ikryssad. Bara läsning.
+      var fragar = requireFeedKey_(req.feedKey, 'enheter');
+      feedRateLimit_('enheter:' + fragar.hash.slice(0, 12), 120);
+      return json_({ ok: true, data: feedEnheterStatus_(fragar.id) });
+    }
     if (action === 'styr') {
       // Launcherns Styrning-widget (Niklas 2026-12-18): samma regler som nedisSet, bara ikryssade enheter.
       requireFeedKey_(req.feedKey, 'hemmet');

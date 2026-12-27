@@ -75,6 +75,8 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
   Script Property `FEED_ENHETER` ihop med delarna ägaren valt.
 - Valet spärras i hubben, inte bara i appen: bortvalda block hämtas inte och skickas inte, och deras actions ger 403.
   Block utan del i `FEED_DEL_` (Feed.js) skickas aldrig till en enhet med urval. Koppla från drar in båda nycklarna.
+- Enheternas status (2026-12-27, action `enheter`) ingår aldrig i "allt". Den måste kryssas i för just den enheten och kräver
+  enhetens egen nyckel, så `FEED_KEY` räcker inte. Svaret har inga platser, nycklar eller id:n.
 - Enheter från före valet delar `FEED_KEY` och app-nyckeln. Ett urval byter deras läsnyckel på enheten, men den som redan
   känner till `FEED_KEY` kan använda den tills den byts. App-nyckeln byts inte.
 - `mobil` kräver ägaren. `LAUNCHER_BUILD_KEY` kan sedan Mobilkontroll även styra uppdateringar, kopior och hämta app-nyckeln.

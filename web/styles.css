@@ -1319,6 +1319,9 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 #launcher-bygg, #mk-spar { display: contents; }
 /* Launcherns backend: egen avdelning överst, den styr mest webbsidan och inte enheterna (Niklas 2026-12-27) */
 .mk-avd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 4px 0 16px; padding: 10px 12px; border: 1px solid var(--kant); border-radius: 12px; background: var(--falt); }
+/* Bekräftelsen som en knapp byts mot, se bekrafta() i mobil.js */
+.knapp.mk-ja { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; max-width: 320px; white-space: normal; text-align: center; color: var(--text); border-color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
+.mk-ja span { font-weight: 400; font-size: .85em; }
 .mk-avd .adm-grupp { margin: 0; } .mk-avd p { margin: 0; }
 /* Alla enheter på spåret har versionen (Niklas 2026-12-27) */
 #launcher-cards .value.mk-klar { color: var(--neon); text-shadow: 0 0 12px color-mix(in srgb, var(--neon) 45%, transparent); }
