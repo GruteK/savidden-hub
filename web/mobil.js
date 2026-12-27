@@ -113,6 +113,14 @@
     if (svar && svar.nya) NYA = svar.nya;
     if (svar && svar.mobil) D = svar.mobil;
     if (svar && svar.modeller) NAMN = svar.modeller;
+    byggen();
+  }
+  /* Launchern hör sällan av sig med släckt skärm. Fjärrhjälp på samma enhet vet vilket bygge som är inlagt, så det högsta numret gäller. */
+  function byggen() {
+    if (D && HJ) D.phones.forEach(function (p) {
+      var e = hjalpEnhet(p), har = e && e !== 'flera' && e.lage && Number((e.lage.appar || {})['se.grutek.launcher']) || 0;
+      if (p.versionCode && har > p.versionCode) p.versionCode = har;
+    });
   }
   function gor(params, klart) {
     if (upptagen) return Promise.resolve();
@@ -286,6 +294,7 @@
   function taHjalp(enheter) {
     if (upptagen || !synlig) return;
     var fore = JSON.stringify(HJ); HJ = enheter || [];
+    byggen();
     if (D && !skriver() && !fraga && JSON.stringify(HJ) !== fore) ritaEnheter();
   }
   function paKnappar(p, fore) {
@@ -658,7 +667,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=137';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=138';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
