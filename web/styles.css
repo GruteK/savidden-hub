@@ -1297,6 +1297,23 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-dlg .kp-stang { min-width: 44px; min-height: 44px; }  .mk-dlg .kp-stang:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
 .mk-dlg-kropp { container: mk-kort / inline-size; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 20px 12px; }
 .mk-dlg .mk-enhet { padding: 0; border: 0; }
+/* Skärmarna i en säkerhetskopia (kopiavisning.js) */
+.rc-dlg.mk-kv { width: min(1080px, 94vw); }
+.mk-kv .mk-vem { display: grid; gap: 2px; } .mk-kv .mk-vem strong { color: var(--stark); font-size: 15px; }
+.mk-kv-fot { flex: none; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; padding: 12px 20px; border-top: 1px solid var(--meny-kant); }
+.mk-kv-fot select { font: inherit; padding: 9px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); max-width: 100%; }
+.kv-info { margin: 14px 0 0; } .kv-not { margin: 0 0 16px; padding-left: 18px; } .kv-not:empty { display: none; } .kv-not li { margin: 3px 0; }
+.kv-skarmar { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; margin: 16px 0; align-items: start; }
+.kv-skarmar.platta { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); }
+.kv-skarm { all: unset; box-sizing: border-box; min-width: 0; cursor: zoom-in; text-align: center; }
+.kv-skarm svg { display: block; width: 100%; height: auto; border: 1px solid var(--meny-kant); border-radius: 14px; }
+.kv-skarm > span { display: block; margin-top: 6px; font-size: 12px; color: var(--dov); }
+.kv-skarm:focus-visible svg { outline: 2px solid var(--accent); outline-offset: 2px; }
+.kv-skarm[aria-expanded="true"] { grid-column: 1 / -1; justify-self: center; width: min(100%, 400px); cursor: zoom-out; }
+.platta .kv-skarm[aria-expanded="true"] { width: 100%; }
+.kv-rad { display: grid; grid-template-columns: minmax(7em, 12em) minmax(0, 1fr); gap: 4px 14px; padding: 9px 0; border-top: 1px solid var(--kant); }
+.kv-rad > span { overflow-wrap: anywhere; }
+@container mk-kort (max-width: 400px) { .kv-skarmar:not(.platta) { grid-template-columns: 1fr 1fr; gap: 12px; } .kv-rad { grid-template-columns: 1fr; } }
 .mk-delning { display: grid; }
 .mk-del { min-width: 0; padding: 14px 0; border-top: 1px solid var(--kant); }
 .mk-del:first-child { border-top: 0; }
