@@ -33,10 +33,10 @@ på familjens egna enheter. Webbdelen är fliken **Mobilkontroll → Fjärrhjäl
 Android kräver wifi för trådlös felsökning. På ett nytt wifi måste någon trycka Tillåt på skärmen en gång.
 10. Appen uppdaterar sig själv från 1.15, bara över wifi och aldrig under pågående hjälp (`Hjalp.nyVersion`). Hubben säger vilken version. Våra enheter
    får den direkt, Ronnys platta när den har fungerat ett dygn på någon av våra (`hjalpNy_`). GK Launchers senaste stabila bygge läggs in
-   en natt i veckan (`hjalpLauncher_`). Det sker utan signerat uppdrag. Skyddet är att adressen till appens egna versioner är fast, att versionen måste
+   på fredag kväll, eller under helgen om det inte går då (`hjalpLauncher_`). Det sker utan signerat uppdrag. Skyddet är att adressen till appens egna versioner är fast, att versionen måste
    vara högre och att filen måste vara signerad med vår nyckel. Den som har både signeringsnyckeln och skrivrätt till repot
    behöver alltså inte lösenfrasen. Ronnys platta står på Stabil eller Beta, vilket bara väljs i hubben: på Beta läggs varje ny version av Ronnys Hub och Fjärrhjälp
-   in direkt (`hjalpRonny_`), annars natten till måndag. Launchern kan också själv lämna över ett bygge när någon trycker på att installera det (`Installera.java`). Efter ett byte av en hemskärmsapp öppnas hemskärmen igen,
+   in direkt (`hjalpRonny_`), annars på samma tider som launchern. Launchern kan också själv lämna över ett bygge när någon trycker på att installera det (`Installera.java`). Efter ett byte av en hemskärmsapp öppnas hemskärmen igen,
    om den eller appen själv var framme (`Uppdrag.hem`). Vägen tillbaka från en trasig version är en ny, högre version.
 
 ## Installera på en enhet (en gång, med dator)

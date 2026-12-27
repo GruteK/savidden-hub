@@ -494,7 +494,7 @@
           if (bekrafta('Ta bort den stabila versionen? Enheter på Stabil får då inga uppdateringar.')) gor({ gor: 'stabil', versionCode: 0 }, 'Inget bygge är stabilt.');
         }) : knapp('Gör stabil', null, function () {
           var till = D.phones.filter(function (p) { return p.channel === 'stabil'; }).map(function (p) { return p.name; });
-          if (bekrafta('Göra bygge ' + v.versionCode + ' till stabil version? ' + (till.length ? 'Går ut till ' + till.join(', ') + '.' : 'Ingen enhet har valt Stabil än.') + ' Enheter med Fjärrhjälp får det även själva natten till måndag, om de har ett äldre bygge.')) gor({ gor: 'stabil', versionCode: v.versionCode }, 'Bygge ' + v.versionCode + ' är nu stabilt.');
+          if (bekrafta('Göra bygge ' + v.versionCode + ' till stabil version? ' + (till.length ? 'Går ut till ' + till.join(', ') + '.' : 'Ingen enhet har valt Stabil än.') + ' Enheter med Fjärrhjälp får det även själva på fredag från kl. 20, om de har ett äldre bygge.')) gor({ gor: 'stabil', versionCode: v.versionCode }, 'Bygge ' + v.versionCode + ' är nu stabilt.');
         })))
       ]);
     })))));
@@ -563,7 +563,7 @@
   }
   function hamtaVisning() {
     var id = visad, ram = $('mk-ram');
-    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=129';
+    if (!ram.getAttribute('src')) ram.src = 'mobil-visning.html?v=130';
     ram.hidden = false;
     if (visning[id]) { skicka(); return; }
     $('mk-visa-not').textContent = 'Hämtar ' + namn(id) + '…';
@@ -584,7 +584,7 @@
   });
 
   /* ---------- Launcherns backend ---------- */
-  /* Gör nyaste stabil och skicka ut det direkt, utan att vänta till natten till måndag (Niklas 2026-12-27). Frågan och svaret står vid knappen. */
+  /* Gör nyaste stabil och skicka ut det direkt, utan att vänta till fredag (Niklas 2026-12-27). Frågan och svaret står vid knappen. */
   var snabbFraga = 0, snabbSvar = '', snabbFel = false;
   function ritaSnabb() {
     var v = D && D.versions[0], delar;
