@@ -92,6 +92,7 @@
       .forEach(function (k) { localStorage.removeItem(k); });
     mem = null;
     if (window.HubEkoflik) window.HubEkoflik.glom();
+    if (window.HubOppnaData) window.HubOppnaData.glom();
     if (window.HubHjalp) window.HubHjalp.las();
     if (window.HubReflektion) window.HubReflektion.glom();
     if (window.HubMobil) { window.HubMobil.glom(); window.HubMobil.stang(); }   // en öppen popup får inte ligga över inloggningen
@@ -757,6 +758,7 @@
       if (window.HubLuft) window.HubLuft.render(core);
       if (window.HubWebbkam) window.HubWebbkam.render(core, agareNu);
       if (window.HubNyheter) window.HubNyheter.render(core, state.view);
+      if (window.HubExperiment) window.HubExperiment.render(core);
       if (window.HubRegler) window.HubRegler.render(core, agareNu);
       if (window.HubRecept) window.HubRecept.render(core);
       if (window.HubInsikt) window.HubInsikt.render(core);

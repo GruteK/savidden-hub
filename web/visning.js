@@ -3,7 +3,7 @@
  * valet hamnar i article.kort[data-vald]). Kortets egen kod bygger en modell och anropar HubVisning.rita,
  * som ritar vald visning, eller returnerar false så att kortet ritar sin vanliga (Auto) visning.
  *
- * Modell: { varde, under, cls, graf: [{v, cls, title, label}], rader: [{tagg, text, detalj, cls, oppna}],
+ * Modell: { varde, under, cls, graf: [{v, cls, title, label}], rader: [{tagg, text, detalj, cls, oppna, lank}],
  *           delar: [{namn, v, text, cls}], matare: {andel, borde} }
  */
 (function () {
@@ -34,8 +34,13 @@
     if (m.matare.borde != null) { var p = el('div', 'eko-matare-takt'); p.style.left = Math.min(100, m.matare.borde * 100) + '%'; b.appendChild(p); }
     host.appendChild(b);
   }
-  /** Radens text. Med r.oppna blir den en knapp som gäller hela raden. */
+  /** Radens text. Med r.oppna blir den en knapp som gäller hela raden, med r.lank en länk i ny flik. */
   function radText(r, cls) {
+    if (r.lank) {
+      var a = el('a', (cls ? cls + ' ' : '') + 'rad-oppna', r.text);
+      a.href = r.lank; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      return a;
+    }
     if (!r.oppna) return el('div', cls, r.text);
     var b = el('button', (cls ? cls + ' ' : '') + 'rad-oppna', r.text);
     b.type = 'button'; b.setAttribute('aria-haspopup', 'dialog');

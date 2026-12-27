@@ -16,7 +16,10 @@
 
   function run(action, params) {
     fel('');
-    return C.api(action, params).then(render).catch(function (e) {
+    return C.api(action, params).then(function (d) {
+      if (window.HubOppnaData && (action === 'adminSetKey' || action === 'adminSetSetting')) window.HubOppnaData.glom();
+      return render(d);
+    }).catch(function (e) {
       fel(e.message);
     });
   }

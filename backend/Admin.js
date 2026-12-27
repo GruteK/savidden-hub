@@ -22,7 +22,11 @@ var ADMIN_KEYS_ = Object.freeze({
   NEDIS_TILLATNA: { label: 'Nedis-enheter som får styras (id, kommaseparerade)', re: /^[A-Za-z0-9]{6,40}(,[A-Za-z0-9]{6,40}){0,49}$/ },
   AIRTHINGS_CLIENT_ID: { label: 'Airthings client id', re: /^[\w-]{8,100}$/ },
   AIRTHINGS_CLIENT_SECRET: { label: 'Airthings client secret', secret: true, re: /^\S{8,300}$/ },
-  KALENDER_ICS: { label: 'Kalender till launchern (hemlig iCal-adress)', secret: true, re: /^https:\/\/calendar\.google\.com\/calendar\/ical\/[^\/\s?#]+\/private-[0-9a-f]+\/basic\.ics$/ },
+  TRAFIKVERKET_NYCKEL: { label: 'Trafikverket, nyckel till öppna API:et (trafik och väglag)', secret: true, re: /^[\w-]{20,100}$/ },
+  HEM_PLATS: { label: 'Hemmets läge för trafik och solprognos, "lat, lon" (valfritt, annars adressen hos Tibber)', re: /^(5[5-9]|6\d)(\.\d+)?\s*,\s*(1\d|2[0-4])(\.\d+)?$/ },
+  TRAFIK_RESOR: { label: 'Till och från jobbet, "Namn 07:00-16:00 lat,lon väg 1 2" eller "Namn kalender lat,lon väg 1 2", semikolon mellan personerna', re: /^[^<>"&]{8,400}$/ },
+  HEM_LAN: { label: 'Hemmets län för krisinformation, t.ex. "Uppsala län" (valfritt)', re: /^[A-Za-zÅÄÖåäö ]{3,30} län$/ },
+  KALENDER_ICS: { label: 'Kalender till launchern och kortet Till och från jobbet (hemlig iCal-adress)', secret: true, re: /^https:\/\/calendar\.google\.com\/calendar\/ical\/[^\/\s?#]+\/private-[0-9a-f]+\/basic\.ics$/ },
   // Hela innehållet i Firebases två filer (Brand.js). Radbrytningar försvinner i fältet, men filerna är giltiga ändå.
   FIREBASE_NYCKEL: { label: 'Firebase, tjänstkontots nyckelfil (brandlarmet i appen)', secret: true, re: /^\{(?=[\s\S]*"private_key")(?=[\s\S]*"client_email")(?=[\s\S]*"project_id")[\s\S]{500,4500}\}$/ },
   FIREBASE_APP: { label: 'Firebase, google-services.json (brandlarmet i appen)', secret: true, re: /^\{(?=[\s\S]*"mobilesdk_app_id")(?=[\s\S]*"se\.grutek\.savidden")[\s\S]{200,8000}\}$/ },
@@ -116,16 +120,23 @@ function apiAdminSetKey_(session, params) {
     what = 'tog bort ' + key;
   } else {
     var value = typeof params.value === 'string' ? params.value.trim() : '';
-    if (!def.re.test(value)) throw httpError_(400, def.label + ': värdet ser inte rätt ut');
+    if (!def.re.test(value) || (key === 'TRAFIK_RESOR' && !value.split(';').every(function (d) { return TRAFIK_RESA_RE_.test(d.trim()); }))) throw httpError_(400, def.label + ': värdet ser inte rätt ut');
     props.setProperty(key, value);
     what = 'ändrade ' + key;
   }
   // Rensa cachade svar som byggts med den gamla nyckeln
   CacheService.getScriptCache().removeAll(['tibber:homeId', 'tibber:prices', 'vrm:diag', 'kalender:ics'].concat(AIRTHINGS_CACHE_NYCKLAR_));
+  oppnaDataRensa_();
   if (key === 'FIREBASE_NYCKEL') CacheService.getScriptCache().remove('brand:token');
   if (key === 'AIRTHINGS_CLIENT_ID') props.deleteProperty('AIRTHINGS_ACCOUNT_ID');
   adminAudit_(session, what);
   return apiAdminOverview_(session);
+}
+
+/** Nyckel, läge eller avstånd har ändrats: hämta öppna data på nytt (Trafik.js, Kris.js, Solprognos.js, Plats.js). */
+function oppnaDataRensa_() {
+  var alla = PLATS_CACHE_.concat(TRAFIK_CACHE_, KRIS_CACHE_, SOLPROGNOS_CACHE_);
+  CacheService.getScriptCache().removeAll(alla.concat(alla.map(function (k) { return k + ':ok'; })));
 }
 
 /** De senaste ändringarna och inloggningsspärrarna (från fliken logg). */
@@ -154,6 +165,7 @@ var ADMIN_SETTINGS_ = Object.freeze({
   REGLER_MIN: { group: 'Synk', label: 'Automationsreglerna kollar enheterna, var', unit: 'min', options: [1, 5], dflt: 1, triggers: true },
   FEED_MAX_PER_TIMME: { group: 'Mobiler', label: 'Högst antal anrop från telefonerna per timme', unit: 'anrop', min: 10, max: 600, dflt: 60 },
   FEED_GAMMAL_MIN: { group: 'Mobiler', label: 'Telefonerna visar "gammal data" efter', unit: 'minuter', min: 2, max: 120, dflt: 10 },
+  TRAFIK_RADIE_KM: { group: 'Experiment', label: 'Visa trafik och väglag inom', unit: 'km från hemmet', min: 5, max: 150, dflt: 30 },
   FEED_EKONOMI: { group: 'Ekonomi', label: 'Skicka månadens budget till telefonerna (0 = av, 1 = på)', options: [0, 1], dflt: 1 },
   EKO_KONFIG: { group: 'Ekonomi', label: 'Ekonomins kalkylark (JSON med gemensam och personer)', json: true }
 });
@@ -205,6 +217,7 @@ function apiAdminSetSetting_(session, params) {
     props.setProperty(key, String(n));
     text = key + ' = ' + n;
   }
+  if (key === 'TRAFIK_RADIE_KM') oppnaDataRensa_();
   var note = '';
   if (d.triggers) note = ' (schema: ' + setupTriggers_(true) + ')';
   adminAudit_(session, 'ändrade ' + text + note);
