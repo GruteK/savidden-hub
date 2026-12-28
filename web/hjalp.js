@@ -599,6 +599,18 @@
     }
     if (!pop.dlg.open) { pop.dlg.showModal(); pop.sida.scrollTop = 0; }
   }
+  /* Ringens röda färg läses ur skärmbilden, så att Avsluta hjälpen växer ihop med den (Niklas 2026-12-28). Ringen är lite genomskinlig, så färgen
+   * skiftar med det som ligger under. Syns ingen röd ring i bilden behålls den senaste färgen, först den i styles.css. */
+  function ringfarg(img) {
+    try {
+      var c = document.createElement('canvas'), k = c.getContext('2d'), b = img.naturalWidth, r = 0, g = 0, bl = 0, i, d;
+      c.width = 8; c.height = 1;
+      k.drawImage(img, b * 0.25, Math.round(img.naturalHeight * 0.002), b * 0.5, 2, 0, 0, 8, 1);
+      d = k.getImageData(0, 0, 8, 1).data;
+      for (i = 0; i < 32; i += 4) { r += d[i] / 8; g += d[i + 1] / 8; bl += d[i + 2] / 8; }
+      if (r > 150 && g < r / 2 && bl < r / 2) pop.scen.style.setProperty('--ring', 'rgb(' + [r, g, bl].map(Math.round).join() + ')');
+    } catch (x) { /* bilden gick inte att läsa */ }
+  }
   function ritaPop(e) {
     if (!popOppen()) return;
     if (!e || !privat || e.av) { stangPop(); return; }
@@ -606,7 +618,9 @@
     pop.namn.textContent = namnet(e);
     // Knappen ligger mitt på överkanten och täcker remsan "Niklas hjälper till", som bara Ronny behöver se
     var av = app(e, JAG) >= 3 ? knapp('Avsluta hjälpen', 'hj-avsluta', function () { skicka(e, 'slut'); }) : null;
-    pop.scen.replaceChildren(egen ? nod('div', 'hj-ram' + (bild.h > bild.b ? ' staende' : ''), [ritaBild(e), av]) : C.el('p', 'muted small', upptagen ? 'Hämtar skärmen…' : 'Ingen bild av skärmen.'));
+    var skarm = egen ? ritaBild(e) : null;
+    if (skarm) skarm.addEventListener('load', function () { ringfarg(skarm); });
+    pop.scen.replaceChildren(egen ? nod('div', 'hj-ram' + (bild.h > bild.b ? ' staende' : ''), [skarm, av]) : C.el('p', 'muted small', upptagen ? 'Hämtar skärmen…' : 'Ingen bild av skärmen.'));
     pop.sida.replaceChildren.apply(pop.sida, [
       ritaForlopp(e, 'skarm'), ritaForlopp(e, 'slut'), svarFran(e, 'skarm'),
       knappgrupp('Skärmen', [knapp('Uppdatera', 'prim', function () { skicka(e, 'skarm'); }), tangent(e, 'Väck', 224), tangent(e, 'Hem', 3), tangent(e, 'Tillbaka', 4), playKnapp(e)]),

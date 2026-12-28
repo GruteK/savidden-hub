@@ -1640,7 +1640,7 @@ html[data-mode="mobile"] .kort:not(.folj) .kar-ram { width: min(82%, 177.78cqh);
 .hj-scen { min-width: 0; min-height: 0; display: grid; place-items: center; padding: 12px; overflow: hidden; container: hj-scen / size; }
 .hj-sida { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 8px 18px 18px; border-left: 1px solid var(--meny-kant); }
 .hj-ram { position: relative; display: grid; } .hj-ram .hj-skarm { margin: 0; max-width: 100cqw; max-height: 100cqh; }
-.hj-ram > .hj-avsluta { position: absolute; top: 0; left: 50%; transform: translateX(-50%); min-width: 21%; min-height: max(34px, 5%); justify-content: center; border: 0; border-radius: 0 0 12px 12px; background: #24405A; color: #fff; } .hj-ram.staende > .hj-avsluta { min-width: 42%; }
+.hj-ram > .hj-avsluta { position: absolute; top: 0; left: 50%; transform: translateX(-50%); min-width: 21%; min-height: max(34px, 5%); justify-content: center; border: 0; border-radius: 0 0 12px 12px; } .hj-ram > .hj-avsluta, .hj-ram > .hj-avsluta:hover { background: var(--ring, #D0382F); color: #fff; font-weight: 700; } .hj-ram.staende > .hj-avsluta { min-width: 42%; }
 @media (max-width: 860px) {
   .rc-dlg.hj-dlg { width: 100vw; height: 100dvh; border-radius: 0; } .hj-popkropp { display: block; overflow: auto; } .hj-sida { overflow: visible; border-left: 0; }
   .hj-scen { container-type: inline-size; min-height: 120px; padding: 8px; } .hj-ram .hj-skarm { max-height: 62dvh; }
