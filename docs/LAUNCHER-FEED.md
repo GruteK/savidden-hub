@@ -210,8 +210,10 @@ i timmen. Hubben skriver bara i fliken **"Övertid – jobb"** i arket "Att gör
 
 Svar: `{ "ark": "<arkets id>", "antal": 1 }`. Högst 40 rader per anrop; samma id uppdaterar raden.
 Kolumner: ID, DATUM, IN, UT (TT:MM), LUNCH (tagna minuter, tomt = vanlig lunch, 0 = ingen), KOMP (uttagen komp TT:MM),
-TEXT (högst 200 tecken), STATUS (Klar/Borttagen), ÄNDRAD (telefonens tid ÅÅÅÅ-MM-DD TT:MM). Borttagna pass ligger kvar i fliken.
-Bara KOMP, utan IN och UT = uttagen komp den dagen. Ogiltiga datum eller tider ger 400 och inget i anropet skrivs.
+TEXT (högst 200 tecken), STATUS (Pågående/Klar/Borttagen), ÄNDRAD (telefonens tid ÅÅÅÅ-MM-DD TT:MM). Borttagna pass ligger kvar i fliken.
+Bara KOMP, utan IN och UT = uttagen komp den dagen.
+Pågående (2026-12-28) skickas vid instämplingen: IN, tom UT. Ändrad in-tid och utstämpling (UT, Klar) uppdaterar samma ID, ångrad
+instämpling blir Borttagen. En rad som är Klar eller Borttagen blir aldrig Pågående igen. Ogiltiga datum eller tider ger 400 och inget i anropet skrivs.
 
 ## include "nedis" och action "styr" (2026-12-18)
 

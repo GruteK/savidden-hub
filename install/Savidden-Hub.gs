@@ -7699,8 +7699,11 @@ function feedJobb_(params) {
   return jobbSkriv_(jobbBlad_, rader);
 }
 
-/** Uppdaterar raden med samma ID (första kolumnen), annars läggs den sist. blad = funktion som ger fliken. */
-function jobbSkriv_(blad, rader) {
+/**
+ * Uppdaterar raden med samma ID (första kolumnen), annars läggs den sist. blad = funktion som ger fliken.
+ * behall(gammal, ny) = true låter raden i arket stå kvar som den är (valfri).
+ */
+function jobbSkriv_(blad, rader, behall) {
   // Samma id flera gånger i ett anrop: bara den sista räknas.
   var seen = {};
   rader = rader.reverse().filter(function (r) { if (seen[r[0]]) return false; seen[r[0]] = 1; return true; }).reverse();
@@ -7713,7 +7716,10 @@ function jobbSkriv_(blad, rader) {
     var nya = [];
     rader.forEach(function (row) {
       var i = ids.indexOf(row[0]);
-      if (i >= 0) sh.getRange(i + 2, 1, 1, row.length).setNumberFormat('@').setValues([row]);
+      if (i >= 0) {
+        var rad = sh.getRange(i + 2, 1, 1, row.length);
+        if (!(behall && behall(rad.getDisplayValues()[0], row))) rad.setNumberFormat('@').setValues([row]);
+      }
       else { nya.push(row); ids.push(row[0]); }
     });
     if (nya.length) sh.getRange(sh.getLastRow() + 1, 1, nya.length, nya[0].length).setNumberFormat('@').setValues(nya);
@@ -7740,6 +7746,7 @@ function overtidDatum_(v) {
 /**
  * Egen övertid från launchern. Tar emot { rader: [{ id, datum, in, ut, lunch, komp, text, status, andrad }] }.
  * En rad per pass, samma ID uppdaterar raden och borttagna pass ligger kvar med STATUS Borttagen.
+ * Status Pågående (Niklas 2026-12-28) = instämplad: IN men tom UT. Utstämplingen uppdaterar samma rad till Klar.
  * Tom LUNCH = vanlig lunch (0 = ingen). Bara KOMP, utan IN och UT = uttagen komp den dagen.
  */
 function feedOvertid_(params) {
@@ -7750,15 +7757,20 @@ function feedOvertid_(params) {
     r = r && typeof r === 'object' ? r : {};
     var id = String(r.id || '');
     if (!/^\d{1,20}$/.test(id)) throw httpError_(400, 'Ogiltigt id');
-    var borttagen = r.status === 'Borttagen';
+    var borttagen = r.status === 'Borttagen', pagaende = r.status === 'Pågående';
     var inn = overtidTid_(r['in'], 'IN'), ut = overtidTid_(r.ut, 'UT'), komp = overtidTid_(r.komp, 'KOMP');
-    if (!borttagen && !(inn && ut) && !(komp && !inn && !ut)) throw httpError_(400, 'Passet saknar in- eller uttid');
+    if (pagaende && (!inn || ut)) throw httpError_(400, 'Pågående pass ska ha intid men ingen uttid');
+    if (!borttagen && !pagaende && !(inn && ut) && !(komp && !inn && !ut)) throw httpError_(400, 'Passet saknar in- eller uttid');
     var lunch = String(r.lunch == null ? '' : r.lunch).trim();
     if (!/^\d{0,3}$/.test(lunch)) throw httpError_(400, 'Ogiltig lunch');
     var andrad = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(String(r.andrad || '')) ? String(r.andrad) : jobbTid_(Date.now());
-    return [id, overtidDatum_(r.datum), inn, ut, lunch, komp, jobbText_(r.text, 200), borttagen ? 'Borttagen' : 'Klar', andrad];
+    return [id, overtidDatum_(r.datum), inn, ut, lunch, komp, jobbText_(r.text, 200), borttagen ? 'Borttagen' : pagaende ? 'Pågående' : 'Klar', andrad];
   });
-  return jobbSkriv_(overtidBlad_, rader);
+  var status = OVERTID_KOLUMNER_.indexOf('STATUS');
+  // Ett försenat anrop får aldrig göra ett avslutat eller borttaget pass pågående igen.
+  return jobbSkriv_(overtidBlad_, rader, function (gammal, ny) {
+    return ny[status] === 'Pågående' && (gammal[status] === 'Klar' || gammal[status] === 'Borttagen');
+  });
 }
 
 // ===== Regler.js =====
