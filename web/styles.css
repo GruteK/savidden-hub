@@ -1576,8 +1576,8 @@ html[data-mode="mobile"] .kort:not(.folj) .kar-ram { width: min(82%, 177.78cqh);
 
 /* Fjärrhjälp (hjalp.js) */
 .hj-rad { justify-content: flex-start; margin: 6px 0; }
-.hj-rad input:not([type=checkbox]) { font: inherit; padding: 7px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); }
-.hj-rad input[type=checkbox] { flex: none; min-width: 0; }
+.hj-rad input:not([type=checkbox], [type=radio]) { font: inherit; padding: 7px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); }
+.hj-rad input:is([type=checkbox], [type=radio]) { flex: none; min-width: 0; }
 .hj-rad label { display: flex; align-items: center; gap: 6px; }
 .hj-vantar { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin: 8px 0; }
 .mk-installera { justify-content: flex-start; margin-top: 10px; }

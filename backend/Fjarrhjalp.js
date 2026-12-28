@@ -62,7 +62,7 @@ function fjarrhjalp_(req) {
   }
   feedRateLimit_('hjalp:' + id, 1500);
   // Allt appens fråga läser ur cachen, i ett anrop i stället för upp till nio
-  return medForhamtat_(['hj:a:', 'hj:v:', 'hj:pr:', 'hj:u:', 'sv:p:', 'sv:nu:'].map(function (k) { return k + id; }).concat('hj:ny', 'hj:gv', 'sv:ny'), function () {
+  return medForhamtat_(['hj:a:', 'hj:fb:', 'hj:v:', 'hj:pr:', 'hj:u:', 'sv:p:', 'sv:nu:'].map(function (k) { return k + id; }).concat('hj:ny', 'hj:gv', 'sv:ny'), function () {
     return hjalpSvara_(req, id, e, cache, nu);
   });
 }
@@ -430,12 +430,14 @@ function apiHjalp_(session, params) {
       ko.push({ id: id, n: o.n, t: o.t, typ: hjalpText_(o.typ, 12), p: p, s: s });
     });
     hjalpPagar_(id, String(o.typ));
-    fbVack_(id);
+    CacheService.getScriptCache().remove('hj:fb:' + id);   // enheten ska fråga här tätt igen
+    fbVack_(id, !!params.reserv);
     if (!params.reserv) logg('uppdrag ' + hjalpText_(o.typ, 12) + ' till ' + id);   // aldrig innehållet
     return { n: o.n };
   } else if (gor === 'skickat') {   // uppdraget gick via Firebase: samma spår här som annars, utan innehållet
     if (!(Number(params.n) > 0) || (hjalpLas_('HJALP_ENHETER', {})[id] || {}).status !== 'godkand') throw httpError_(400, 'Ogiltigt uppdrag');
     CacheService.getScriptCache().put('hj:f:' + id + ':' + Number(params.n), '1', 900);
+    CacheService.getScriptCache().put('hj:fb:' + id, '1', 600);
     hjalpPagar_(id, String(params.typ));
     logg('uppdrag ' + hjalpText_(params.typ, 12) + ' till ' + id + ' via Firebase');
     return { n: Number(params.n) };

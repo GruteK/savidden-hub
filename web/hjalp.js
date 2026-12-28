@@ -196,7 +196,7 @@
    * par sekunder skickas samma uppdrag via Apps Script. Enheten kör det aldrig två gånger. Appar uppdateras och tas bort alltid via hubben,
    * som för bok över det. Inloggningen gäller den här sidan, i högst en timme, och sparas inte. */
   var KVITTO_MS = 2500, VIA_HUBBEN = /^(uppdatera|taBort)$/;
-  var fb = null, senastVia = null;
+  var fb = null, senastVia = null, hinder = '', orsak = '', efter = null;   // hinder: varför Firebase inte går att nå, orsak: varför det senaste uppdraget tog reserven
   function kanSnabbt(e) { var l = e && e.lage; return !!(window.EventSource && D && D.vag && D.vag.redo && D.vag.val === 'firebase' && l && l.wifi && l.appar && l.appar[JAG] >= 22 && !e.av); }
   function fbStang() { if (fb) { if (fb.es) fb.es.close(); clearTimeout(fb.slut); fb = null; } }
   function fbAdress(f, del) { return f.url + '/fh/' + f.id + (del ? '/' + del : '') + '.json?auth=' + encodeURIComponent(f.auth); }
@@ -214,13 +214,14 @@
       if (!s.snabb) { bort(); return null; }
       f.url = s.snabb.url;
       return fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=' + encodeURIComponent(s.snabb.nyckel), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: s.snabb.token, returnSecureToken: true }) })
-        .then(function (r) { if (!r.ok) throw new Error(); return r.json(); });
+        .then(function (r) { if (!r.ok) throw new Error('Firebase nekade inloggningen (' + r.status + ')'); return r.json(); }, function () { throw new Error('webbläsaren kom inte fram till Firebase'); });
     }).then(function (r) {
       if (!r || fb !== f) return;
       f.auth = r.idToken;
       f.slut = setTimeout(bort, 50 * 60000);   // nästa uppdrag öppnar en ny
       var es = f.es = new EventSource(fbAdress(f, ''));
       function ny(h) {
+        hinder = '';
         var m = JSON.parse(h.data), alla = m.path === '/' ? m.data || {} : {};
         if (m.path !== '/') alla[m.path.slice(1)] = m.data;
         if ('kv' in alla || m.path === '/' && h.type === 'put') f.kv = alla.kv || 0;
@@ -231,26 +232,32 @@
           try { svaret = JSON.parse(alla.ut); } catch (x) { return; }
           v = f.vantar[svaret.n];
           fbSkriv(f, 'ut', null).catch(function () {});   // läst, så det ska inte ligga kvar
-          if (v) { svaret.tid = Date.now(); svaret.text = String(svaret.text || ''); v.svar(svaret); }
+          svaret.tid = Date.now(); svaret.text = String(svaret.text || '');
+          if (v && !v.fick) { v.fick = true; v.svar(svaret); }
+          else if (efter && efter.n === svaret.n) efter.ta(svaret);   // skärmen ändrades efter den första bilden
         }
       }
       es.addEventListener('put', ny); es.addEventListener('patch', ny);
       es.addEventListener('cancel', bort); es.addEventListener('auth_revoked', bort);
-      es.onerror = function () { if (es.readyState === 2) bort(); };   // annars ansluter webbläsaren själv igen
-    }).catch(bort);
+      es.onerror = function () { if (!f.kv) hinder = 'webbläsaren kom inte fram till databasen'; if (es.readyState === 2) bort(); };   // annars ansluter webbläsaren själv igen
+    }).catch(function (x) { if (fb === f) hinder = x.message; bort(); });
   }
   /* Skickar uppdraget den snabbaste vägen som svarar. Löftet är klart när enheten har det (Firebase) eller hubben (reserven). */
   function sand(e, n, typ, p) {
     return crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privat, utf8(p)).then(function (sig) {
       var s = b64(sig), f = fb, provat = false;
       function hubben() { return C.api('hjalpAgare', { gor: 'skicka', id: e.id, p: p, s: s, reserv: provat }).then(function () { return null; }); }
-      if (!f || f.id !== e.id || !f.kv || VIA_HUBBEN.test(typ) || !kanSnabbt(e)) { if (!f) fbOppna(e); return hubben(); }
-      var v = f.vantar[n] = {}, kvitto = new Promise(function (ok) { v.kvitto = function () { ok(true); }; });
+      if (!f || f.id !== e.id || !f.kv || VIA_HUBBEN.test(typ) || !kanSnabbt(e)) {
+        orsak = VIA_HUBBEN.test(typ) || !kanSnabbt(e) ? '' : hinder || 'enheten hade inte hunnit ansluta till Firebase';
+        if (!f) fbOppna(e);
+        return hubben();
+      }
+      var v = f.vantar[n] = {}, kvitto = new Promise(function (ok) { v.kvitto = function () { v.fram = v.fram || Date.now(); ok(true); }; });
       v.klart = new Promise(function (ok) { v.svar = function (r) { v.kvitto(); ok(r); }; });
       provat = true;
       C.api('hjalpAgare', { gor: 'skickat', id: e.id, n: n, typ: typ }).catch(function () {});   // håller hjälpen öppen och skriver i loggen
       return Promise.race([fbSkriv(f, 'in', JSON.stringify({ p: p, s: s })).then(function () { return kvitto; }, function () { return false; }), new Promise(function (ok) { setTimeout(ok, KVITTO_MS, false); })])
-        .then(function (gick) { if (gick) return v; f.kv = 0; return hubben().then(function () { return v; }); });   // ett sent svar den vägen duger också
+        .then(function (gick) { if (gick) return v; f.kv = 0; orsak = 'enheten kvitterade inte i tid'; return hubben().then(function () { return v; }); });   // ett sent svar den vägen duger också
     });
   }
 
@@ -266,6 +273,12 @@
     upptagen = true; svar = '';
     jobb = { id: e.id, typ: typ, plats: plats || (typ === 'uppdatera' ? a.paket : typ === 'adb' ? 'felsok' : typ === 'taBort' ? 'appar' + (a.konto || 0) : { ring: 'ring', medd: 'medd', halsa: 'halsa', drar: 'drar', slut: 'slut' }[typ] || 'skarm'), steg: start ? 1 : 0, start: start || Date.now(), klar: false, ok: true, text: '' };
     not(''); rita();
+    efter = { n: n, ta: function (r) {
+      if (denna !== korning || !synlig || !r.bild || !bild || bild.id !== e.id) return;
+      var i = document.querySelector('img.hj-skarm'), lika = bild.b === r.b && bild.h === r.h;
+      bild = { id: e.id, src: 'data:image/jpeg;base64,' + r.bild, b: r.b, h: r.h };
+      if (i && lika) i.src = bild.src; else rita();   // samma ruta, så att ett tryck som pågår inte tappas
+    } };
     sand(e, n, typ, p)
       .then(function (v) { if (denna !== korning) throw new Error('Avbrutet.'); jobb.steg = 1; rita(); return vanta(e, n, Date.now() + Math.min(min, 6) * 60000, denna, n + min * 60000, v); })
       .then(function (r) {
@@ -338,14 +351,14 @@
     function steg2() { if (denna === korning && jobb && jobb.steg === 1) { jobb.steg = 2; jobb.text = ''; if (synlig) rita(); } }
     if (via) steg2();
     return new Promise(function (ok, fel) {
-      if (v) v.klart.then(function (r) { if (klart) return; klart = true; senastVia = { id: e.id, vag: 'Firebase', ms: Date.now() - n }; ok(r); });
+      if (v) v.klart.then(function (r) { if (klart) return; klart = true; senastVia = { id: e.id, vag: 'Firebase', ms: Date.now() - n, fram: v.fram - n, enhet: r.ms }; ok(r); });
       setTimeout(function igen() {
         if (klart) return;
         if (denna !== korning) return fel(new Error('Avbrutet.'));
         if (Date.now() > slut) return fel(new Error('Enheten har inte svarat, den sover troligen. Uppdraget ligger kvar till ' + new Date(giltig).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }) + ' och körs när den hör av sig.'));
         C.api('hjalpAgare', { gor: 'svar', id: e.id, n: n }).then(function (s) {
           if (klart) return;
-          if (s.svar) { klart = true; senastVia = { id: e.id, vag: 'Apps Script', ms: Date.now() - n }; return ok(s.svar); }
+          if (s.svar) { klart = true; senastVia = { id: e.id, vag: 'Apps Script', ms: Date.now() - n, orsak: orsak }; return ok(s.svar); }
           if (s.hamtad) steg2();
           setTimeout(igen, via && Date.now() - start < 60000 ? 4000 : 1200);
         }, function () { setTimeout(igen, 4000); });
@@ -718,7 +731,12 @@
       return l;
     }
     return del('Vägen till enheterna', [nod('div', 'adm-knappar hj-rad', [val('firebase', 'Firebase, snabbast'), val('apps', 'Apps Script, reserven')]), C.el('p', 'muted small', lage + ' Gäller alla enheter.'),
-      senastVia && senastVia.id === e.id ? C.el('p', 'muted small', 'Senaste uppdraget till ' + namnet(e) + ': ' + senastVia.vag + ', ' + (senastVia.ms / 1000).toFixed(1).replace('.', ',') + ' sekunder.') : null]);
+      senastVia && senastVia.id === e.id ? C.el('p', 'muted small', viaText(e)) : null]);
+  }
+  function viaText(e) {
+    var v = senastVia, s = function (ms) { return (Math.max(0, ms) / 1000).toFixed(1).replace('.', ','); }, t = 'Senaste uppdraget till ' + namnet(e) + ': ' + v.vag + ', ' + s(v.ms) + ' sekunder.';
+    if (v.fram >= 0 && v.enhet >= 0) t += ' Dit ' + s(v.fram) + ', på enheten ' + s(v.enhet) + ', tillbaka ' + s(v.ms - v.fram - v.enhet) + '.';
+    return t + (v.orsak && D.vag.val !== 'apps' ? ' Firebase användes inte: ' + v.orsak + '.' : '');
   }
   function ritaStatus(e) { return [ritaVersioner(e), ritaVag(e), e.grupp === 'ronny' && app(e, JAG) >= 19 ? ritaHalsa(e, (e.lage || {}).halsa) : null]; }
   function ritaKoppling(e) {

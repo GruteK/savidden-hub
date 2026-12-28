@@ -44,7 +44,8 @@ function fbEnhet_(id, e, req, ut, aktiv, alla) {
     if (aktiv && req.wifi) {
       ut.snabb = true;
       if (req.fb === 0) ut.snabbIn = fbTill_('enhet-' + id, { enhet: id }, FB_ENHET_H_);
-      if (req.fb === 2 && ut.nasta === 4) ut.nasta = 15;   // uppdragen kommer direkt, frågan hit är bara reserven
+      // Glesare frågor hit bara när webbläsaren verkligen har skickat något den vägen. Annars får reserven vänta (21 sekunder, Niklas 2026-12-28).
+      if (req.fb === 2 && ut.nasta === 4 && cacheText_('hj:fb:' + id)) ut.nasta = 15;
     }
     // Adressen för väckningen. Enheten hämtar den när värdena är nya, och skickar den när den ändrats.
     var push = fbPush_(alla), f = String(req.push || '');
@@ -62,13 +63,14 @@ function fbPush_(alla) {
   return p;
 }
 
-/** Väcker en enhet i vila, så att den frågar hubben direkt i stället för inom tre minuter. Högst en gång i minuten, och aldrig ett fel. */
-function fbVack_(id) {
+/** Väcker en enhet i vila, så att den frågar hubben direkt i stället för inom tre minuter. Högst en gång i minuten, och aldrig ett fel.
+ * genast: ett uppdrag som Firebase inte fick fram väntar här, så enheten ska fråga nu även om den nyss gjorde det. */
+function fbVack_(id, genast) {
   var cache = CacheService.getScriptCache(), e = hjalpLas_('HJALP_ENHETER', {})[id];
-  if (!e || e.av || e.status !== 'godkand' || !e.f || !fbPa_() || cache.get('hj:p:' + id)) return;
+  if (!e || e.av || e.status !== 'godkand' || !e.f || !fbPa_() || !genast && cache.get('hj:p:' + id)) return;
   var s = null;
   try { s = JSON.parse(cache.get('hj:s:' + id) || 'null'); } catch (x) { /* väck ändå */ }
-  if (s && Date.now() - s.tid < 20000) return;
+  if (s && Date.now() - s.tid < (genast ? 3000 : 20000)) return;
   cache.put('hj:p:' + id, '1', 60);
   var t = {};
   t[id] = { f: e.f };

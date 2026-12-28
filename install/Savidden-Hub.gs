@@ -10511,7 +10511,7 @@ function fjarrhjalp_(req) {
   }
   feedRateLimit_('hjalp:' + id, 1500);
   // Allt appens fråga läser ur cachen, i ett anrop i stället för upp till nio
-  return medForhamtat_(['hj:a:', 'hj:v:', 'hj:pr:', 'hj:u:', 'sv:p:', 'sv:nu:'].map(function (k) { return k + id; }).concat('hj:ny', 'hj:gv', 'sv:ny'), function () {
+  return medForhamtat_(['hj:a:', 'hj:fb:', 'hj:v:', 'hj:pr:', 'hj:u:', 'sv:p:', 'sv:nu:'].map(function (k) { return k + id; }).concat('hj:ny', 'hj:gv', 'sv:ny'), function () {
     return hjalpSvara_(req, id, e, cache, nu);
   });
 }
@@ -10879,12 +10879,14 @@ function apiHjalp_(session, params) {
       ko.push({ id: id, n: o.n, t: o.t, typ: hjalpText_(o.typ, 12), p: p, s: s });
     });
     hjalpPagar_(id, String(o.typ));
-    fbVack_(id);
+    CacheService.getScriptCache().remove('hj:fb:' + id);   // enheten ska fråga här tätt igen
+    fbVack_(id, !!params.reserv);
     if (!params.reserv) logg('uppdrag ' + hjalpText_(o.typ, 12) + ' till ' + id);   // aldrig innehållet
     return { n: o.n };
   } else if (gor === 'skickat') {   // uppdraget gick via Firebase: samma spår här som annars, utan innehållet
     if (!(Number(params.n) > 0) || (hjalpLas_('HJALP_ENHETER', {})[id] || {}).status !== 'godkand') throw httpError_(400, 'Ogiltigt uppdrag');
     CacheService.getScriptCache().put('hj:f:' + id + ':' + Number(params.n), '1', 900);
+    CacheService.getScriptCache().put('hj:fb:' + id, '1', 600);
     hjalpPagar_(id, String(params.typ));
     logg('uppdrag ' + hjalpText_(params.typ, 12) + ' till ' + id + ' via Firebase');
     return { n: Number(params.n) };
@@ -12611,7 +12613,8 @@ function fbEnhet_(id, e, req, ut, aktiv, alla) {
     if (aktiv && req.wifi) {
       ut.snabb = true;
       if (req.fb === 0) ut.snabbIn = fbTill_('enhet-' + id, { enhet: id }, FB_ENHET_H_);
-      if (req.fb === 2 && ut.nasta === 4) ut.nasta = 15;   // uppdragen kommer direkt, frågan hit är bara reserven
+      // Glesare frågor hit bara när webbläsaren verkligen har skickat något den vägen. Annars får reserven vänta (21 sekunder, Niklas 2026-12-28).
+      if (req.fb === 2 && ut.nasta === 4 && cacheText_('hj:fb:' + id)) ut.nasta = 15;
     }
     // Adressen för väckningen. Enheten hämtar den när värdena är nya, och skickar den när den ändrats.
     var push = fbPush_(alla), f = String(req.push || '');
@@ -12629,13 +12632,14 @@ function fbPush_(alla) {
   return p;
 }
 
-/** Väcker en enhet i vila, så att den frågar hubben direkt i stället för inom tre minuter. Högst en gång i minuten, och aldrig ett fel. */
-function fbVack_(id) {
+/** Väcker en enhet i vila, så att den frågar hubben direkt i stället för inom tre minuter. Högst en gång i minuten, och aldrig ett fel.
+ * genast: ett uppdrag som Firebase inte fick fram väntar här, så enheten ska fråga nu även om den nyss gjorde det. */
+function fbVack_(id, genast) {
   var cache = CacheService.getScriptCache(), e = hjalpLas_('HJALP_ENHETER', {})[id];
-  if (!e || e.av || e.status !== 'godkand' || !e.f || !fbPa_() || cache.get('hj:p:' + id)) return;
+  if (!e || e.av || e.status !== 'godkand' || !e.f || !fbPa_() || !genast && cache.get('hj:p:' + id)) return;
   var s = null;
   try { s = JSON.parse(cache.get('hj:s:' + id) || 'null'); } catch (x) { /* väck ändå */ }
-  if (s && Date.now() - s.tid < 20000) return;
+  if (s && Date.now() - s.tid < (genast ? 3000 : 20000)) return;
   cache.put('hj:p:' + id, '1', 60);
   var t = {};
   t[id] = { f: e.f };

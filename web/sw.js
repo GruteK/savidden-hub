@@ -1,6 +1,6 @@
 // Cachar bara appens egna filer. API-svar cachas aldrig här (de sparas per partition i appen).
-var CACHE = 'savidden-shell-v198';
-var SHELL = ['./', 'index.html', 'styles.css?v=198', 'app.js?v=198', 'diagram.js?v=198', 'visning.js?v=198', 'stapel.js?v=198', 'stapel.css?v=198', 'kort.js?v=198', 'layout.js?v=198', 'appvy.js?v=198', 'appvisning.js?v=198', 'appen.js?v=198', 'appen.css?v=198', 'analys.js?v=198', 'oversikt.js?v=198', 'smart.js?v=198', 'reflektion.js?v=198', 'kamfolj.js?v=198', 'luft.js?v=198', 'karusell.js?v=198', 'webbkam.js?v=198', 'nyheter.js?v=198', 'oppnadata.js?v=198', 'experiment.html', 'experiment.js?v=198', 'experimentsida.js?v=198', 'regler.js?v=198', 'recept.js?v=198', 'insikt.js?v=198', 'ekokort.js?v=198', 'ekoflik.js?v=198', 'logga.js?v=198', 'tema.js?v=198', 'icons/logo-anim.svg?v=5', 'admin.js?v=198', 'bytmobil.js?v=198', 'mobil.js?v=198', 'kopiavisning.js?v=198', 'hjalp.js?v=198', 'mobil-visning.html', 'mobil-visning.js?v=198', 'mobil-visning.css?v=198', 'ekonomi.html', 'svepmeny.js?v=198', 'avdelningar.js?v=198', 'ekonomi.js?v=198', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2', 'config.js?v=198', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.svg', 'icons/icon-192.png'];
+var CACHE = 'savidden-shell-v199';
+var SHELL = ['./', 'index.html', 'styles.css?v=199', 'app.js?v=199', 'diagram.js?v=199', 'visning.js?v=199', 'stapel.js?v=199', 'stapel.css?v=199', 'kort.js?v=199', 'layout.js?v=199', 'appvy.js?v=199', 'appvisning.js?v=199', 'appen.js?v=199', 'appen.css?v=199', 'analys.js?v=199', 'oversikt.js?v=199', 'smart.js?v=199', 'reflektion.js?v=199', 'kamfolj.js?v=199', 'luft.js?v=199', 'karusell.js?v=199', 'webbkam.js?v=199', 'nyheter.js?v=199', 'oppnadata.js?v=199', 'experiment.html', 'experiment.js?v=199', 'experimentsida.js?v=199', 'regler.js?v=199', 'recept.js?v=199', 'insikt.js?v=199', 'ekokort.js?v=199', 'ekoflik.js?v=199', 'logga.js?v=199', 'tema.js?v=199', 'icons/logo-anim.svg?v=5', 'admin.js?v=199', 'bytmobil.js?v=199', 'mobil.js?v=199', 'kopiavisning.js?v=199', 'hjalp.js?v=199', 'mobil-visning.html', 'mobil-visning.js?v=199', 'mobil-visning.css?v=199', 'ekonomi.html', 'svepmeny.js?v=199', 'avdelningar.js?v=199', 'ekonomi.js?v=199', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2', 'config.js?v=199', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { 
@@ -16,7 +16,7 @@ self.addEventListener('activate', function (e) {
 });
 
 // Sidorna hämtas från nätet först, så att en ny version alltid syns direkt; sparad kopia när nätet saknas eller servern svarar med fel.
-// Hubbens filer laddas med ?v=198, och samma adress ger samma innehåll: de visas direkt ur lagret i stället för att varje sidvisning
+// Hubbens filer laddas med ?v=199, och samma adress ger samma innehåll: de visas direkt ur lagret i stället för att varje sidvisning
 // väntar på ett trettiotal frågor. Är kopian äldre än tio minuter hämtas den om i bakgrunden, om två ändringar råkat få samma nummer.
 // Går en stilmall inte att hämta visas hellre förra versionens utseende än inget alls (2026-12-26 stod hubben helt utan stil).
 self.addEventListener('fetch', function (e) {
