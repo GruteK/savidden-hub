@@ -7,6 +7,7 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
+import android.os.Build;
 import android.provider.Settings;
 
 import java.io.IOException;
@@ -77,7 +78,8 @@ final class Lokal {
         try {
             // Android 17 kan svara 0 fast felsökningen är på. Syns enhetens egen ADB redan på nätet var den på, och då ska den vara det efteråt också.
             Integer p = null;
-            if (Settings.Global.getInt(r, "adb_wifi_enabled", 0) != 1 && (p = portar.poll(4, TimeUnit.SECONDS)) == null) slaPa(r);
+            // Äldre Android svarar rätt, och där vore väntan bara fyra sekunder till före den första bilden.
+            if (Settings.Global.getInt(r, "adb_wifi_enabled", 0) != 1 && (Build.VERSION.SDK_INT < 36 || (p = portar.poll(4, TimeUnit.SECONDS)) == null)) slaPa(r);
             long slut = System.currentTimeMillis() + 25000;
             for (; System.currentTimeMillis() < slut; p = null) {
                 if (p == null) p = portar.poll(1, TimeUnit.SECONDS);

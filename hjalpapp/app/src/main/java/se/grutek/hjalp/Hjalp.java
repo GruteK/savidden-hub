@@ -29,6 +29,7 @@ import android.provider.Settings;
 import android.util.Log;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
@@ -283,11 +284,12 @@ public class Hjalp extends Service {
             vaken.acquire(5 * 60000);
             larm(LIVLINA);   // stängs appen mitt i arbetet startar larmet den igen
             taLamnat();
+            redan = false;
             String[] direkt = snabb.ta();
             if (direkt != null) try {
                 JSONObject s = utfor(direkt[0], direkt[1], sp, true);
                 apparTid = 0;
-                if (s != null && !snabb.svara(s)) svar = s;
+                if (s != null && !redan && !snabb.svara(s)) svar = s;
             } catch (Exception e) { Log.w(LOGG, "Snabbvägen: " + e); }
             if (!fragaNu && svar == null && rapport == null && applista == null && andra == null && SystemClock.elapsedRealtime() < hubbTid) vanta = Math.max(1, hubbTid - SystemClock.elapsedRealtime());
             else try {
@@ -375,6 +377,9 @@ public class Hjalp extends Service {
         Lugn.satt(this, false);
     }
 
+    /** Bilden i svaret är redan skickad via Firebase och har inte ändrats. */
+    private boolean redan;
+
     /** null = uppdraget har redan körts och svaret är skickat, eller håller på att komma en annan väg. */
     private JSONObject utfor(String p, String s, SharedPreferences sp, boolean viaFirebase) throws Exception {
         long n = new JSONObject(p).optLong("n");
@@ -382,11 +387,12 @@ public class Hjalp extends Service {
             if (viaFirebase) return null;
             if (senastSvar != null && senastSvar.optLong("n") == n) return senastSvar;
         }
-        return senastSvar = kor(p, s, sp, n);
+        return senastSvar = kor(p, s, sp, n, viaFirebase);
     }
 
-    private JSONObject kor(String p, String s, SharedPreferences sp, long n) throws Exception {
+    private JSONObject kor(String p, String s, SharedPreferences sp, long n, boolean viaFirebase) throws Exception {
         JSONObject ut = new JSONObject().put("n", n);
+        long start = SystemClock.elapsedRealtime();
         try {
             Brev u = Brev.oppna(p, s, sp.getString("publik", ""), Plats.hash(this).substring(0, 16), sp.getLong("n", 0), System.currentTimeMillis());
             sp.edit().putLong("n", u.n).commit();   // sparas först: ett uppdrag körs aldrig två gånger
@@ -399,12 +405,19 @@ public class Hjalp extends Service {
             boolean skarmen = !Uppdrag.FRISTAENDE.contains(u.typ);
             if (skarmen || hjalpSenast > 0) hjalpSenast = System.currentTimeMillis();
             if (skarmen) { remsa(true); Lugn.satt(this, true); }
-            if (skarmen) annatKonto = Remsa.hosDenSomAnvander(adb, (int) (REMSA_KVAR / 1000));
+            if (skarmen) annatKonto = Remsa.hosDenSomAnvander(this, adb, (int) (REMSA_KVAR / 1000));
             if (skarmen) appstopp.forlang(adb);
-            Uppdrag.Svar r = new Uppdrag(this, adb, annatKonto > 0, appstopp, this::vack).kor(u);
+            Uppdrag jobb = new Uppdrag(this, adb, annatKonto > 0, appstopp, this::vack);
+            if (viaFirebase) jobb.tidig = b -> {
+                try { return snabb.tidigt(new JSONObject().put("n", n).put("ok", true).put("text", "").put("bild", b.bild).put("b", b.b).put("h", b.h).put("ms", SystemClock.elapsedRealtime() - start)); }
+                catch (JSONException e) { return false; }
+            };
+            Uppdrag.Svar r = jobb.kor(u);
             if (r.senare) { Thread.sleep(60000); throw new java.io.IOException("Hjälpappen byttes inte ut"); }
             ut.put("ok", r.ok).put("text", r.text);
             if (r.bild != null) ut.put("bild", r.bild).put("b", r.b).put("h", r.h);
+            ut.put("ms", SystemClock.elapsedRealtime() - start);   // enhetens egen tid, visas under Status i hubben
+            redan = r.redan;
         } catch (Exception e) {
             Log.w(LOGG, "Uppdrag: " + e);
             ut.put("ok", false).put("text", e.getMessage() == null ? e.toString() : e.getMessage());

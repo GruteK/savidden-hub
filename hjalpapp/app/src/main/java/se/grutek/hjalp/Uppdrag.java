@@ -11,6 +11,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Build;
 import android.os.PersistableBundle;
+import android.os.SystemClock;
 import android.os.UserManager;
 
 import org.json.JSONObject;
@@ -50,6 +51,8 @@ final class Uppdrag {
         int b, h;
         /** Svaret kommer först när den nya versionen har startat (egen uppdatering). */
         boolean senare;
+        /** Den första bilden stämmer fortfarande och är redan framme. */
+        boolean redan;
     }
 
     private final Context c;
@@ -85,6 +88,9 @@ final class Uppdrag {
         }
     }
 
+    /** Så länge efter trycket tas den första bilden, i millisekunder. */
+    private static final int TIDIG = 150;
+
     /** Uppdrag som inte rör skärmen eller hjälpen: remsan ska inte visas och inget annat ändras. */
     static final List<String> FRISTAENDE = Arrays.asList("adb", "uppdatera", "ring", "medd", "halsa", "drar");
 
@@ -114,18 +120,36 @@ final class Uppdrag {
         return s;
     }
 
-    /** Kör något på skärmen och svara med hur det ser ut efteråt. */
+    /** Tar emot en första bild direkt efter trycket. Sätts bara när uppdraget kom via Firebase. */
+    interface Tidig { boolean bild(Svar s); }
+    Tidig tidig;
+    private long senastBild;   // kontrollsumma av den senaste okomprimerade bilden, 0 = ingen
+
+    /**
+     * Kör något på skärmen och svara med hur det ser ut efteråt. Via Firebase skickas en bild så fort trycket är gjort, och en till bara om
+     * skärmen har ändrats sedan dess (Niklas 2026-12-28: klicken kändes inte snabbare).
+     */
     private Svar ror(String cmd) throws Exception {
         Adb.Svar r = adb.kor(cmd, 2000, 20000);
         if (r.kod != 0) return text(r);
-        Thread.sleep(900);
-        return skarm();
+        long gjort = SystemClock.elapsedRealtime();
+        if (tidig == null) { Thread.sleep(900); return skarm(); }
+        Thread.sleep(TIDIG);
+        Svar forst = skarm();
+        long fore = senastBild;
+        boolean gick = tidig.bild(forst);
+        Thread.sleep(Math.max(0, 900 - (SystemClock.elapsedRealtime() - gjort)));
+        Adb.Svar nu = adb.kor("screencap", 40_000_000, 30000);
+        if (gick && fore != 0 && fore == summa(nu.ut)) { forst.redan = true; return forst; }
+        return skarm(nu);
     }
 
-    private Svar skarm() throws Exception {
-        // Okomprimerat först: PNG tar en halv sekund extra att packa på plattan (mätt 2026-12-27)
-        Adb.Svar r = adb.kor("screencap", 40_000_000, 30000);
+    // Okomprimerat först: PNG tar en halv sekund extra att packa på plattan (mätt 2026-12-27)
+    private Svar skarm() throws Exception { return skarm(adb.kor("screencap", 40_000_000, 30000)); }
+
+    private Svar skarm(Adb.Svar r) throws Exception {
         Bitmap b = ra(r.ut);
+        senastBild = b == null ? 0 : summa(r.ut);
         if (b == null) { r = adb.kor("screencap -p", 30_000_000, 30000); b = BitmapFactory.decodeByteArray(r.ut, 0, r.ut.length); }
         if (b == null) throw new IOException("Skärmen gick inte att läsa: " + new String(r.fel).trim());
         Svar s = new Svar();
@@ -141,6 +165,8 @@ final class Uppdrag {
         s.bild = Base64.getEncoder().encodeToString(o.toByteArray());
         return s;
     }
+
+    static long summa(byte[] d) { java.util.zip.CRC32 k = new java.util.zip.CRC32(); k.update(d); return k.getValue() + 1; }
 
     /** screencap utan -p: bredd, höjd, format och färgrymd, fyra byte var, och sedan fyra byte per bildpunkt. null = något annat, ta PNG. */
     static int[] raMatt(byte[] d) {
