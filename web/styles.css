@@ -563,15 +563,14 @@ html[data-mode="mobile"] .logga-svg.mobil-logga { display: block; height: 26px; 
 @media (max-width: 1150px) { .logga .logga-svg { height: 34px; } }
 .logga-svg .lnamn { fill: var(--stark); }
 .logga-svg .lslang { fill: var(--gron); }
-@media (prefers-reduced-motion: no-preference) {
-  /* Namnet skrivs från vänster till höger, sedan dras slängen under */
-  .logga-svg .lnamn { animation: l-skriv .9s cubic-bezier(.45,.1,.5,1) .15s both; }
-  .logga-svg .lslang { animation: l-skriv .55s ease-out 1s both; }
-  /* Pekar man på loggan dras slängen om */
-  .logga:hover .logga-svg .lslang { animation: l-skriv-om .55s ease-out both; }
-  @keyframes l-skriv { from { clip-path: inset(-5% 100% -5% -5%); } to { clip-path: inset(-5%); } }
-  @keyframes l-skriv-om { from { clip-path: inset(-5% 100% -5% -5%); } to { clip-path: inset(-5%); } }
-}
+/* Duken som logga.js ritar animationen på. Luften runt om är till för gnistorna. */
+.logga-liv { display: block; position: relative; width: max-content; max-width: 100%; }
+.login-logga .logga-liv { margin: 0 auto; }
+.logga-liv canvas { position: absolute; left: -24px; top: -14px; width: calc(100% + 48px); height: calc(100% + 28px); pointer-events: none; }
+.logga-liv:is([data-lage="spelar"], [data-lage="vantar"]) .logga-svg, .logga-liv .lslang { opacity: 0; }
+.logga-liv.mobil-logga { display: none; }
+html[data-mode="mobile"] .logga-liv.mobil-logga { display: block; width: 84px; height: 26px; margin: 2px 0 10px; }
+.mobil-logga .logga-svg { height: 26px; width: 84px; }
 
 /* ---------- Översiktens insiktskort (oversikt.js) ---------- */
 .ovs { display: flex; flex-direction: column; gap: 12px; }
