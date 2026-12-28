@@ -3,7 +3,8 @@
 
 Bokstäverna är avritade från ett foto av skylten, inte satta med ett typsnitt, och ligger som paths i tools/skylttext.json.
 Skriver web/icons/logo.svg (statisk, fasta färger), web/icons/logo-anim.svg (läggs in i sidan av web/logga.js
-) och web/icons/icon.svg (appikon, kretsmärket).
+) och web/icons/icon.svg (appikon, kretsmärket),
+samt Androidappens startbild (start.xml) och ikon (ikon_fram.xml). Appen måste byggas om för att de ska synas.
 Kör: python3 tools/logga.py
 """
 import json, os
@@ -46,3 +47,14 @@ ikon = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><ra
         '<rect width="512" height="512" rx="112" fill="url(#r)"/>'
         '<g transform="translate(256 256) scale(6.2) translate(-31.5 -30)">%s</g></svg>\n') % krets(GRON)
 open(os.path.join(ROT, 'icon.svg'), 'w').write(ikon)
+
+# Androidappen: startbilden (288 dp, bara cirkeln på 192 dp i mitten syns) och ikonen med skyltens S (säker yta 66 dp)
+def vektor(kom, yta, skala, mitt, former):
+    return ('<!-- %s Genereras av tools/logga.py. -->\n<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="%ddp" android:height="%ddp" '
+            'android:viewportWidth="%d" android:viewportHeight="%d">\n    <group android:scaleX="%g" android:scaleY="%g" android:translateX="%.2f" android:translateY="%.2f">\n%s    </group>\n</vector>\n'
+            % (kom, yta, yta, yta, yta, skala, skala, yta / 2 - mitt[0] * skala, yta / 2 - mitt[1] * skala,
+               ''.join('        <path android:fillColor="%s" android:pathData="%s" />\n' % x for x in former)))
+
+RITAT = os.path.join(HAR, '..', 'app', 'app', 'src', 'main', 'res', 'drawable')
+open(os.path.join(RITAT, 'start.xml'), 'w').write(vektor('Skyltens logga på startbilden.', 288, .8, (116, 41.85), [(VIT, ''.join(SKYLT['namn'])), (GRON, SKYLT['slang'])]))
+open(os.path.join(RITAT, 'ikon_fram.xml'), 'w').write(vektor('Skyltens S.', 108, .74, (38.6, 36.3), [(GRON, SKYLT['namn'][0])]))
