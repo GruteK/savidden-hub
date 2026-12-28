@@ -22,7 +22,7 @@
   function delarna(p) { return p.delar || FORVAL; }
   function arForval(l) { return l.length === FORVAL.length && FORVAL.every(function (id) { return l.indexOf(id) >= 0; }); }
   var PLATTA = /pad|tab|platta|surf|\bopd\d{3,4}|\bsm-[tx]\d|\btb-?[a-z]?\d{3}/i;
-  var C = null, D = null, HJ = null, HJVER = null, APPVER = null, NYA = [], PROV = null, synlig = false, timer = null, upptagen = false;
+  var C = null, D = null, HJ = null, HJVER = null, APPVER = null, NYA = [], RONNYHUB = [], PROV = null, synlig = false, timer = null, upptagen = false;
   var oppenEnhet = '', kopiaEnhet = '', kopiaAntal = 5, utkast = {}, namnPa = {}, fraga = '', visad = null, visning = {}, visningKlar = false;
   var ruta = null;   // popupen med en enhets inställningar
 
@@ -84,7 +84,7 @@
   /* En modell som varken finns i modeller.json eller i det hubben sparat slås upp av hubben, en gång. */
   function slaUppModeller() {
     if (!listan || !D) return;
-    var saknas = D.phones.map(function (p) { return p.model; }).concat(NYA.map(function (n) { return n.modell; })).filter(function (m) {
+    var saknas = D.phones.map(function (p) { return p.model; }).concat(NYA.concat(RONNYHUB, HJ || []).map(function (n) { return n.modell; })).filter(function (m) {
       return m && !sokta[m] && !Object.prototype.hasOwnProperty.call(NAMN, m) && !Object.prototype.hasOwnProperty.call(MODELLER, m.replace(/^\S+\s+/, '')) && !/^google pixel/i.test(m);
     });
     if (!saknas.length) return;
@@ -126,6 +126,7 @@
 
   function ta(svar) {
     if (svar && svar.nya) NYA = svar.nya;
+    if (svar && svar.ronnyhub) RONNYHUB = svar.ronnyhub;
     if (svar && svar.mobil) D = svar.mobil;
     if (svar && svar.modeller) NAMN = svar.modeller;
     byggen();
@@ -189,7 +190,7 @@
     // Ronnys Hub visas först när Ronnys platta finns bland enheterna, och jämförs med plattans egen kanal
     var ronny = (hj || []).filter(function (e) { return e.grupp === 'ronny'; });
     if (ronny.length) {
-      window.HubHjalp.hamtaRonny(ritaSpar);
+      window.HubHjalp.hamtaRonny(ronnyHamtad);
       var mal = ronny.map(function (e) { var v = window.HubHjalp.ronnyMal(e); return v ? v.kod : 0; }), hogst = Math.max.apply(null, mal);
       rader.push(sparRad(ronny.some(function (e) { return e.kanal === 'beta'; }) ? 'Ronnys Hub, beta' : 'Ronnys Hub, stabil', hogst ? '1.0.' + hogst : '–', hogst,
         ronny.map(function (e, i) { return { namn: e.namn || 'Ronnys platta', har: app(e, 'se.ronnyhub.launcher'), mal: mal[i] }; }), 'versionen är inte hämtad än'));
@@ -651,9 +652,50 @@
     if (vantar && Date.now() - avstamning.start < 720000) avstamning.timer = setTimeout(foljAvstamning, 10000);
     else avstamning.timer = setTimeout(function () { avstamning = null; if (synlig && !skriver() && !fraga && !upptagen) ritaEnheter(); }, 60000);
   }
+  /* ---------- Ronnys Hub bland enheterna (Niklas 2026-12-28) ---------- */
+  /* Ronnys Hub är en egen app och finns inte i launcherns lista. Fjärrhjälp vet vilka enheter som har den, och hubben minns plattor som
+     kopplats med kod men saknar Fjärrhjälp. Den får en egen rad även på en platta som redan står här med GK Launcher. */
+  function ronnyRader() {
+    if (!HJ) return [];
+    var RH = 'se.ronnyhub.launcher', version = function (e) { return Number(e.lage ? (e.lage.appar || {})[RH] : e.rh) || 0; };
+    var med = HJ.filter(function (e) { return e.status === 'godkand' && (e.grupp === 'ronny' || version(e) > 0); });
+    function lika(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); }
+    if (med.length) window.HubHjalp.hamtaRonny(ronnyHamtad);
+    return med.map(function (e) {
+      var l = e.lage, har = version(e), mal = window.HubHjalp.ronnyMal(e), r = window.HubHjalp.ring(e), h = hjalpLage(e), senast = l ? l.tid : e.sedd;
+      var beta = e.grupp !== 'ronny' || e.kanal === 'beta', egen = e.grupp === 'ronny', namnet = egen ? e.namn || 'Ronnys platta' : 'Ronnys Hub', m = modell({ model: e.modell });
+      var b = nod('button', 'mk-grupp mk-telefon', [
+        bild({ model: e.modell, name: namnet }),
+        nod('span', 'mk-vem', [nod('span', 'mk-namn', [C.el('strong', null, namnet), C.el('span', 'mk-beta' + (beta ? '' : ' mk-stabil'), beta ? 'Beta' : 'Stabil')]),
+          C.el('span', 'muted small', egen ? 'Ronnys Hub · ' + m : 'på ' + (e.namn || m)),
+          C.el('span', 'muted small', 'hördes av ' + (senast ? sedan(new Date(senast).toISOString()) : 'aldrig')), C.el('span', h[1] + ' small', 'Fjärrhjälp: ' + h[0].toLowerCase()),
+          r ? C.el('span', 'small mk-ringtext ' + r[0], r[1]) : null]),
+        nod('span', 'mk-data', [
+          fakta('Batteri', batteri({ battery: l && l.batteri >= 0 ? l.batteri : null }), l && l.laddar ? C.el('span', 'good small', 'laddar') : null),
+          fakta('Version', har ? '1.0.' + har : '–', !har || !mal ? null : mal.kod > har ? C.el('span', 'warn small', '1.0.' + mal.kod + ' väntar') : C.el('span', 'good small', 'senaste')),
+          hjalpVersion(e),
+          fakta('Android', String(l && l.android || '–').replace(/\s*\(.*/, '')),
+          fakta('Kopia', '–')
+        ])
+      ]);
+      b.type = 'button'; b.title = 'Öppna i Fjärrhjälp';
+      b.addEventListener('click', function () { window.HubHjalp.visa(e); });
+      return nod('div', 'mk-enhetsrad' + (r ? ' ring-' + r[0] : ''), b);
+    }).concat(RONNYHUB.filter(function (k) { return !med.some(function (e) { return lika(e.modell, k.modell); }); }).map(function (k) {
+      return nod('div', 'mk-enhetsrad', nod('div', 'mk-grupp mk-telefon mk-utan', [
+        bild({ model: k.modell, name: 'platta' }),
+        nod('span', 'mk-vem', [nod('span', 'mk-namn', C.el('strong', null, 'Ronnys Hub')), C.el('span', 'muted small', 'på ' + modell({ model: k.modell })),
+          C.el('span', 'muted small', 'kopplad ' + tid(k.t)), C.el('span', 'muted small', 'Batteri och version visas när Fjärrhjälp finns på plattan.')]),
+        knapp('Ta bort ur listan', null, function () { gor({ gor: 'ronnyBort', modell: k.modell }, 'Borttagen ur listan. Plattan har kvar Ronnys sida.'); })
+      ]));
+    }));
+  }
+  function ronnyHamtad() { ritaSpar(); if (synlig && D && !skriver() && !fraga && !upptagen) ritaEnheter(); }
+
   function ritaEnheter() {
     ritaRuta();
-    if (!D.phones.length) { C.fill('mk-enheter', [C.el('p', 'muted small', 'Ingen enhet har synkat än.')]); return; }
+    var ronny = ronnyRader();
+    if (!D.phones.length && !ronny.length) { C.fill('mk-enheter', [C.el('p', 'muted small', 'Ingen enhet har synkat än.')]); return; }
     var delar = [];
     D.phones.forEach(function (p) {
       var n = nasta(p), r = ring(p), l = hordes(p).lage;   // batteriet från den som hördes av sist
@@ -674,7 +716,7 @@
       b.addEventListener('click', function () { oppnaRuta(p.id); });
       delar.push(nod('div', 'mk-enhetsrad' + (r ? ' ring-' + r[0] : ''), [b, adbKnapp(p)]));
     });
-    C.fill('mk-enheter', delar);
+    C.fill('mk-enheter', delar.concat(ronny));
   }
   function oppnaRuta(id) {
     if (!ruta) {
@@ -1036,11 +1078,11 @@
       if (vantarAdb) hamtaHjalp();   // ringen ska följa med, och listan hämtas från launcherns backend som svarar långsammare
       C.api('mobil', { gor: vantarAdb ? 'las' : 'nya', medHjalp: !vantarAdb }).then(function (s) {
         if (s.hjalp) taHjalp(s.hjalp); else if (!vantarAdb) hamtaHjalp();   // en äldre backend svarar utan
-        var fore = JSON.stringify(NYA.map(function (n) { return [n.ref, n.status]; })), foreAdb = D && JSON.stringify(D.phones.map(function (p) { return p.felsok; }));
+        var foreRonny = JSON.stringify(RONNYHUB), fore = JSON.stringify(NYA.map(function (n) { return [n.ref, n.status]; })), foreAdb = D && JSON.stringify(D.phones.map(function (p) { return p.felsok; }));
         if (upptagen) return;   // ett tryck under tiden har ett nyare svar på väg
         if (skriver()) delete s.mobil;
         ta(s);
-        if (s.mobil && JSON.stringify(D.phones.map(function (p) { return p.felsok; })) !== foreAdb) ritaEnheter();
+        if (s.mobil && JSON.stringify(D.phones.map(function (p) { return p.felsok; })) !== foreAdb || D && !skriver() && !fraga && JSON.stringify(RONNYHUB) !== foreRonny) ritaEnheter();
         if (JSON.stringify(NYA.map(function (n) { return [n.ref, n.status]; })) !== fore) { ritaNya(); slaUppModeller(); window.HubByt.rita(); }
       }).catch(function () {}).then(kollaNya);
     }, 20000);
@@ -1259,7 +1301,7 @@
     /* Uppdateringsknappen i Bygge och backend: allt kortet visar läses om. Svarar true när allt gick att läsa. */
     kolla: function () {
       hamtaVersion(ritaSpar);
-      if ((HJ || []).some(function (e) { return e.status === 'godkand' && e.grupp === 'ronny'; })) window.HubHjalp.hamtaRonny(ritaSpar, true);
+      if ((HJ || []).some(function (e) { return e.status === 'godkand' && e.grupp === 'ronny'; })) window.HubHjalp.hamtaRonny(ronnyHamtad, true);
       return Promise.all([window.HubMobil.lasOm(), kollaBackend(), hamtaHjalp()]).then(function (s) { return s[0] && s[1]; });
     },
     /* Uppdateringsknappen på Enheter: läser läget nu och följer sedan enheterna tills de har hört av sig. */

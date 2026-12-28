@@ -55,6 +55,8 @@ function fjarrhjalp_(req) {
         alla[id] = { h: hash, status: 'vantar', rsa: rsa, modell: hjalpText_(req.modell, 60) };
       }
       alla[id].sedd = nu;
+      var rh = Number((req.appar || {})[HJALP_RONNY_]) || 0;   // så att Ronnys Hub står kvar bland enheterna när plattan har varit tyst i över sex timmar
+      if (rh) alla[id].rh = rh; else delete alla[id].rh;
       return alla[id];
     });
   }
@@ -323,7 +325,7 @@ function hjalpVy_() {
     enheter: Object.keys(alla).map(function (id) {
       var e = alla[id], s = null;
       try { s = JSON.parse(cachat['hj:s:' + id] || 'null'); } catch (x) { /* visas som okänt */ }
-      return { id: id, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', kanal: e.kanal || 'stabil', normal: e.normal || null, modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, lage: s, styr: cachat['hj:y:' + id] ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
+      return { id: id, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', kanal: e.kanal || 'stabil', normal: e.normal || null, modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, rh: e.rh || 0, lage: s, styr: cachat['hj:y:' + id] ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
         ko: ko.filter(function (j) { return j.id === id && j.t > nu; }).map(function (j) { return { n: j.n, typ: j.typ, t: j.t }; }),
         applista: Object.keys(appar).filter(function (k) { return k.split('.')[0] === id; }).sort().map(function (k) { return appar[k].d; }).join() };
     })

@@ -12,7 +12,8 @@
  * Enheter från före valet använder FEED_KEY och får allt, tills ägaren gör ett urval för dem.
  *
  * Ronnys platta (typ 'ronny', Niklas 2026-12-27) godkänns i samma lista men får inget härifrån. Ronnys backend frågar med
- * 'ronnykoppling' om plattans hemlighet är godkänd och lämnar själv ut Ronnys nyckel (Koppla.gs i Ronnyhub).
+ * 'ronnykoppling' om plattans hemlighet är godkänd och lämnar själv ut Ronnys nyckel (Koppla.gs i Ronnyhub). Då sparas modell och tid
+ * (RONNY_KOPPLADE), så att plattan syns bland enheterna även utan GK Launcher och Fjärrhjälp (Niklas 2026-12-28).
  */
 var MOBIL_DELAR_ = Object.freeze(['el', 'sol', 'ekonomi', 'hemmet', 'kameror', 'kalender', 'paket', 'recept', 'luft', 'nyheter',
   'ronny', 'jobb', 'enheter', 'installningar', 'kopior']);   // samma som Delar.kt och DELAR i launcherns Code.gs
@@ -96,7 +97,23 @@ function parRonnyOk_(r) { return r.typ === 'ronny' && r.status === 'godkand' && 
 function feedRonnyKoppling_(req) {
   var hash = sha256Hex_(String(req.hemlig || ''));
   var rad = parLas_().filter(function (r) { return r.hash === hash && parRonnyOk_(r); })[0];
-  return rad ? { godkand: true, modell: rad.modell } : { godkand: false };
+  if (!rad) return { godkand: false };
+  try { ronnyKoppladeAndra_(rad.modell, true); } catch (e) { logJob_('mobil', 'FEL', 'Ronnys Hub i listan: ' + e.message); }   // kopplingen gäller ändå
+  return { godkand: true, modell: rad.modell };
+}
+
+/** Plattor som har kopplats till Ronnys Hub med kod: [{ modell, t }]. En per modell, för plattan har inget eget id här. */
+function ronnyKopplade_() {
+  try { return JSON.parse(prop_('RONNY_KOPPLADE') || '[]') || []; } catch (e) { return []; }
+}
+function ronnyKoppladeAndra_(modell, med) {
+  var lock = LockService.getUserLock();
+  if (!lock.tryLock(8000)) throw httpError_(503, 'Upptaget, försök igen');
+  try {
+    var kvar = ronnyKopplade_().filter(function (r) { return r.modell !== modell; });
+    if (med) kvar.unshift({ modell: modell, t: Date.now() });
+    PropertiesService.getScriptProperties().setProperty('RONNY_KOPPLADE', JSON.stringify(kvar.slice(0, 12)));
+  } finally { lock.releaseLock(); }
 }
 
 /** { enhetens id: { h: läsnyckelns SHA-256, d: valda delar eller null = allt } } */
@@ -177,9 +194,14 @@ function apiMobil_(session, params) {
   if (!prop_('LAUNCHER_ADMIN_URL') || !prop_('LAUNCHER_BUILD_KEY')) return { configured: false, nya: [] };
   var gor = String(params.gor || 'las');
   // Mobilkontroll frågar var tjugonde sekund: ringarna runt enheterna följer med i samma svar
-  if (gor === 'nya') return params.medHjalp ? { nya: parVy_(), hjalp: hjalpVy_().enheter } : { nya: parVy_() };
+  if (gor === 'nya') return Object.assign({ nya: parVy_(), ronnyhub: ronnyKopplade_() }, params.medHjalp ? { hjalp: hjalpVy_().enheter } : {});
   if (gor === 'modeller') return { modeller: modellerSlaUpp_(params.modeller) };
   if (gor === 'godkann' || gor === 'neka') return mobilSvaraNy_(session, gor, params);
+  if (gor === 'ronnyBort') {   // bara raden i listan, plattan behåller Ronnys sida
+    ronnyKoppladeAndra_(String(params.modell || ''), false);
+    logJob_('mobil', 'OK', 'Ronnys Hub borttagen ur listan: ' + String(params.modell || '').slice(0, 60) + ' (' + session.user + ')');
+    return { configured: true, nya: parVy_(), ronnyhub: ronnyKopplade_() };
+  }
   if (gor === 'delar' || gor === 'kopplaFran') {
     var s = gor === 'delar' ? mobilSattDelar_(params.device, params.delar) : mobilKopplaFran_(params.device);
     logJob_('mobil', 'OK', gor + ' (' + session.user + ')');
@@ -218,7 +240,7 @@ function apiMobil_(session, params) {
   if (gor === 'las' && svar.mobil) feedStada_(svar.mobil.phones || []);
   if (svar.mobil) { hjalpByggen_(svar.mobil); enheterSpara_(svar.mobil); }   // byten av kanal och nya byggen gäller direkt
   if (gor !== 'las' && gor !== 'visning' && gor !== 'kopiaVisa' && gor !== 'backend') logJob_('mobil', 'OK', gor + ' (' + session.user + ')');
-  return { configured: true, direkt: direkt, mobil: svar.mobil ? saviddenMarkera_(svar.mobil) : null, visning: svar.preview || null, kopia: svar.view || null, backend: svar.backend || null, nya: parVy_(), modeller: modellVy_() };
+  return { configured: true, direkt: direkt, mobil: svar.mobil ? saviddenMarkera_(svar.mobil) : null, visning: svar.preview || null, kopia: svar.view || null, backend: svar.backend || null, nya: parVy_(), ronnyhub: ronnyKopplade_(), modeller: modellVy_() };
 }
 
 /**
