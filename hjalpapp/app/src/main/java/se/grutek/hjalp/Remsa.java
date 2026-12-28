@@ -5,9 +5,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.os.UserManager;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.Gravity;
@@ -129,7 +131,9 @@ public class Remsa extends BroadcastReceiver {
     }
 
     /** Vilket konto som används just nu. Är det ett annat än ägarens visas remsan där först, annars avbryts uppdraget. */
-    static int hosDenSomAnvander(Lokal adb, int sek) throws Exception {
+    static int hosDenSomAnvander(Context c, Lokal adb, int sek) throws Exception {
+        // Android vet själv om ägarens konto är framme, så då behövs ingen fråga genom ADB före varje klick
+        if (Build.VERSION.SDK_INT >= 31 && c.getSystemService(UserManager.class).isUserForeground()) return konto();
         Adb.Svar r = adb.kor("am get-current-user", 100, 10000);
         int k;
         try { k = Integer.parseInt(new String(r.ut).trim()); } catch (NumberFormatException e) { throw new IOException("Kunde inte se vilket konto som används"); }

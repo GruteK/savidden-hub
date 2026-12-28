@@ -70,6 +70,12 @@ final class Snabb {
         if (c != null) new Thread(c::disconnect).start();   // kan vänta på nätet
     }
 
+    /** En första bild medan skärmen kanske fortfarande ändras. Slutsvaret kommer efter, så ett fel här gör inget. */
+    boolean tidigt(JSONObject svar) {
+        if (!ansluten) return false;
+        try { return svara(new JSONObject(svar.toString()).put("mer", true)); } catch (Exception e) { return false; }
+    }
+
     /** Skickar svaret. false = det får ta vägen via hubben. */
     boolean svara(JSONObject svar) {
         if (auth == null) return false;

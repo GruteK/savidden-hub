@@ -61,6 +61,8 @@ Android kräver wifi för trådlös felsökning. På ett nytt wifi måste någon
    Valet mellan Firebase (standard) och Apps Script finns under Status i Fjärrhjälp och kräver ingen ny app.
 13. När någon öppnar enheten i Fjärrhjälp skickar hubben en signal via Firebase Cloud Messaging (`Push.java`), så att en vilande enhet frågar hubben direkt.
    Appen visar ingen notis, och då kan Google fördröja signalen. Frågan var tredje minut är därför kvar.
+14. Från 1.23 skickas en första bild direkt efter ett tryck via Firebase, och en till bara om skärmen har ändrats (`Uppdrag.ror`). Svaret säger också hur lång
+   tid enheten själv tog (`ms`), och den står under Status i hubben.
 
 ## Installera på en enhet (en gång, med dator)
 
