@@ -8,12 +8,18 @@ html.appvy { scrollbar-width: none; }
 html.appen body { font-size: 15px; overscroll-behavior-y: contain; }
 html.appen body.ap-inne nav.ap-rad { display: flex; }
 html.appen body.ap-inlogg { display: grid; place-items: center; }
-html.appen .svep-handtag, html.appen #layout-knapp, html.appen .mobil-logga { display: none !important; }
+html.appen .svep-handtag, html.appen #layout-knapp, html.appen body:not(.ap-forst) .mobil-logga { display: none !important; }
 html.appen #ap-valj { display: inline-flex; }
 html.appen[data-mode="mobile"] main { padding: 14px 14px calc(var(--ap-rad) + 28px); }
 html.appen .sidhuvud { gap: 10px; }
 html.appen[data-mode="mobile"] .sidrub { flex: 1; min-width: 0; }
 html.appen[data-mode="mobile"] .sidrub h1 { font-size: 24px; }
+/* Första sidan har loggan överst i stället för rubriken Översikt (Niklas 2026-12-28). Rubriken finns kvar för skärmläsare. */
+html.appen[data-mode="mobile"] .ap-forst .mobil-logga { width: 148px; height: 46px; margin: 0 0 8px; }
+html.appen[data-mode="mobile"] .ap-forst .mobil-logga .logga-svg { width: 148px; height: 46px; }
+html.appen[data-mode="mobile"] .ap-forst #page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Störst text: sidan är smal och loggan ska få plats bredvid Välj kort */
+@media (max-width: 280px) { html.appen[data-mode="mobile"] .ap-forst :is(.mobil-logga, .mobil-logga .logga-svg) { width: 116px; height: 36px; } }
 html.appen .sidhuvud .knapp { min-height: 44px; }
 html.appen .filter button { min-height: 38px; }
 html.appen[data-mode="mobile"] .sidhuvud > .filter { order: 1; flex: 1 1 100%; } html.appen[data-mode="mobile"] .sidhuvud > .filter:not(#hj-val) > button { flex: 1; justify-content: center; text-align: center; }
