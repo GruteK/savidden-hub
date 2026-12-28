@@ -54,6 +54,7 @@
   });
 
   function rorlig(t) { return t === 'dyn' || t === 'jessi'; }
+  function glimrar(t) { return t === 'jessi' || t === 'grafit'; }
 
   /* ---------- Dynamisk och Jessis tema: byt färgpar med jämna mellanrum, CSS gör övergången (@property --dA/--dB/--dC) ---------- */
   var tick = null, steg = 0;
@@ -67,12 +68,12 @@
     stoppaDyn();
     steg = 0; satsFarger();
     if (lugn.matches) return; // reducerad rörelse: färgerna står still
-    glimma(9000);
-    tick = setInterval(function () { if (document.hidden) return; steg++; satsFarger(); if (steg % GLIM_VAR === 0) glimma(0); }, BYTE_MS);
+    tick = setInterval(function () { if (document.hidden) return; steg++; satsFarger(); }, BYTE_MS);
   }
   /* Jessis tema: färglinje och blänk på ett kort i taget (Niklas 2026-12-25), slumpat bland dem som syns, helst ett som inte
-   * har lyst på länge. Klassen sitter bara på det kortet och bara medan ljuset går, så att inget ritas om i pausen. */
-  var glimT = null, GLIM_MS = 5000, GLIM_VAR = 7; // ungefär en gång i minuten
+   * har lyst på länge. Grafit har samma linje, tunn och silvergrå utan blänk (2026-12-28). Klassen sitter bara på det kortet och bara medan ljuset går, så att inget ritas om i pausen. */
+  var glimT = null, glimTick = null, GLIM_FORST = 9000, GLIM_VAR = 63000; // ungefär en gång i minuten
+  var GLIM_MS = 6200; // lite längre än den längsta rörelsen i styles.css
   var glimKort = null, glimSenast = new WeakMap(), glimVarv = 0;
   function slack() { clearTimeout(glimT); if (glimKort) glimKort.classList.remove('glimmer'); glimKort = null; }
   /** Minst 60 % av kortet syns, det ligger framme i sin stapel och inget annat (meny, ruta) ligger över mitten. */
@@ -90,7 +91,6 @@
   }
   function glimma(om) {
     slack();
-    if (tema() !== 'jessi') return;
     glimT = setTimeout(function () {
       glimKort = valjKort();
       if (!glimKort) return;
@@ -99,9 +99,15 @@
       glimT = setTimeout(slack, GLIM_MS);
     }, om);
   }
+  function stoppaGlim() { clearInterval(glimTick); glimTick = null; slack(); }
+  function startaGlim() {
+    stoppaGlim();
+    if (lugn.matches) return;
+    glimma(GLIM_FORST);
+    glimTick = setInterval(function () { if (!document.hidden) glimma(0); }, GLIM_VAR);
+  }
   function stoppaDyn() {
     if (tick) clearInterval(tick); tick = null;
-    slack();
     ['--dA', '--dB', '--dC'].forEach(function (p) { rot.style.removeProperty(p); });
   }
 
@@ -110,6 +116,7 @@
     var m = document.querySelector('meta[name="theme-color"]');
     if (m) m.setAttribute('content', t === 'ljus' ? '#f2f3f5' : t === 'jessi' ? '#1a1029' : t === 'grafit' ? '#2f3032' : '#0f0f0f');
     if (rorlig(t)) startaDyn(); else stoppaDyn();
+    if (glimrar(t)) startaGlim(); else stoppaGlim();
     markera(t);
   }
   function markera(t) {
@@ -200,7 +207,7 @@
     markera(tema());
   }
 
-  if (lugn.addEventListener) lugn.addEventListener('change', function () { if (rorlig(tema())) startaDyn(); });
+  if (lugn.addEventListener) lugn.addEventListener('change', function () { if (rorlig(tema())) startaDyn(); if (glimrar(tema())) startaGlim(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', toppmeny); else toppmeny();
   // Andra flikar/fönster byter med
   window.addEventListener('storage', function (e) { if (e.key === NYCKEL || e.key === FNYCKEL) anvand(tema()); });
