@@ -3,7 +3,7 @@
 
 Bokstäverna är avritade från ett foto av skylten, inte satta med ett typsnitt, och ligger som paths i tools/skylttext.json.
 Skriver web/icons/logo.svg (statisk, fasta färger), web/icons/logo-anim.svg (läggs in i sidan av web/logga.js
-och animeras med CSS i styles.css) och web/icons/icon.svg (appikon, kretsmärket).
+) och web/icons/icon.svg (appikon, kretsmärket).
 Kör: python3 tools/logga.py
 """
 import json, os
