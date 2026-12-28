@@ -561,19 +561,16 @@ html.svep-oppen .svep-panel { transform: translateY(0); }
 html[data-mode="mobile"] .logga-svg.mobil-logga { display: block; height: 26px; margin: 2px 0 10px; }
 .logga-svg.mobil-logga { display: none; }
 @media (max-width: 1150px) { .logga .logga-svg { height: 34px; } }
-.logga-svg .lb { fill: var(--stark); }
-.logga-svg .lmark { fill: var(--gron); }
+.logga-svg .lnamn { fill: var(--stark); }
+.logga-svg .lslang { fill: var(--gron); }
 @media (prefers-reduced-motion: no-preference) {
-  /* Texten skrivs tecken för tecken som i en terminal */
-  .logga-svg .lb { animation: lb-skriv .01s steps(1) both; }
-  .logga-svg .lb:nth-child(1) { animation-delay: 0.20s; } .logga-svg .lb:nth-child(2) { animation-delay: 0.26s; } .logga-svg .lb:nth-child(3) { animation-delay: 0.32s; } .logga-svg .lb:nth-child(4) { animation-delay: 0.38s; } .logga-svg .lb:nth-child(5) { animation-delay: 0.44s; } .logga-svg .lb:nth-child(6) { animation-delay: 0.50s; } .logga-svg .lb:nth-child(7) { animation-delay: 0.56s; } .logga-svg .lb:nth-child(8) { animation-delay: 0.62s; }
-  .logga-svg .lmark { animation: lm-blink 1.06s steps(1) .2s infinite; }
-  @keyframes lb-skriv { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes lm-blink { 50% { opacity: 0; } }
-  /* Pekar man på loggan studsar tecknen */
-  .logga:hover .logga-svg .lb { animation: lb-vag .45s ease-in-out both; transform-box: fill-box; transform-origin: 50% 100%; }
-  .logga:hover .logga-svg .lb:nth-child(2) { animation-delay: 0.03s; } .logga:hover .logga-svg .lb:nth-child(3) { animation-delay: 0.06s; } .logga:hover .logga-svg .lb:nth-child(4) { animation-delay: 0.09s; } .logga:hover .logga-svg .lb:nth-child(5) { animation-delay: 0.12s; } .logga:hover .logga-svg .lb:nth-child(6) { animation-delay: 0.15s; } .logga:hover .logga-svg .lb:nth-child(7) { animation-delay: 0.18s; } .logga:hover .logga-svg .lb:nth-child(8) { animation-delay: 0.21s; }
-  @keyframes lb-vag { 50% { transform: translateY(-14%); } }
+  /* Namnet skrivs från vänster till höger, sedan dras slängen under */
+  .logga-svg .lnamn { animation: l-skriv .9s cubic-bezier(.45,.1,.5,1) .15s both; }
+  .logga-svg .lslang { animation: l-skriv .55s ease-out 1s both; }
+  /* Pekar man på loggan dras slängen om */
+  .logga:hover .logga-svg .lslang { animation: l-skriv-om .55s ease-out both; }
+  @keyframes l-skriv { from { clip-path: inset(-5% 100% -5% -5%); } to { clip-path: inset(-5%); } }
+  @keyframes l-skriv-om { from { clip-path: inset(-5% 100% -5% -5%); } to { clip-path: inset(-5%); } }
 }
 
 /* ---------- Översiktens insiktskort (oversikt.js) ---------- */

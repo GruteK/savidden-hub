@@ -1,21 +1,20 @@
 #!/usr/bin/env python3
-"""Genererar hubbens logga: texten "savidden" med blinkande understreck (Niklas 2026-12-27: utan ".hub"). Kretsmärket S och H togs bort ur
-loggan 2026-12-26 (Niklas: texten räcker) och finns bara kvar i appikonen.
+"""Genererar hubbens logga: "Savidden" i skrivstil med en släng under, som på familjens träskylt (Niklas 2026-12-28, förslag 2).
 
+Bokstäverna är avritade från ett foto av skylten, inte satta med ett typsnitt, och ligger som paths i tools/skylttext.json.
 Skriver web/icons/logo.svg (statisk, fasta färger), web/icons/logo-anim.svg (läggs in i sidan av web/logga.js
-och animeras med CSS i styles.css) och web/icons/icon.svg (appikon). Texten görs om till path
-från JetBrains Mono Medium (OFL, se web/icons/logo-jetbrainsmono-OFL.txt) så att inga webbfonter behövs.
-Kör: pip install fonttools && python3 tools/logga.py [sökväg till JetBrainsMono-Medium.ttf]
+och animeras med CSS i styles.css) och web/icons/icon.svg (appikon, kretsmärket).
+Kör: python3 tools/logga.py
 """
-import os, sys
-from fontTools.ttLib import TTFont
-from fontTools.pens.svgPathPen import SVGPathPen
-from fontTools.pens.transformPen import TransformPen
+import json, os
 
-ROT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web', 'icons')
-TTF = sys.argv[1] if len(sys.argv) > 1 else '/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Medium.ttf'
-TEXT, STORLEK, X0, BAS = 'savidden', 27, 72, 40
+HAR = os.path.dirname(os.path.abspath(__file__))
+ROT = os.path.join(HAR, '..', 'web', 'icons')
 GRON, VIT = '#39FF88', '#F2F2F2'
+VB = '5 7 222 69'
+
+with open(os.path.join(HAR, 'skylttext.json')) as f:
+    SKYLT = json.load(f)
 
 # Kretsmärket (bara appikonen): S och H som ledningsbanor; noderna är ringar och banorna slutar vid ringkanten
 SPAR = [
@@ -26,44 +25,20 @@ SPAR = [
 ]
 NODER = [(40, 14), (5, 46), (44, 8), (58, 46)]
 
-font = TTFont(TTF)
-gs, cmap, upm = font.getGlyphSet(), font.getBestCmap(), font['head'].unitsPerEm
-skala = STORLEK / upm
-
-def bokstav(ch, x):
-    pen = SVGPathPen(gs, lambda v: ('%.1f' % v).rstrip('0').rstrip('.'))
-    namn = cmap[ord(ch)]
-    gs[namn].draw(TransformPen(pen, (skala, 0, 0, -skala, x, BAS)))
-    return pen.getCommands(), gs[namn].width * skala
-
-bokst, x = [], X0
-for ch in TEXT:
-    d, w = bokstav(ch, x)
-    bokst.append((ch, d)); x += w
-MARK_X = x + 2          # markören efter texten
-MARK_Y = BAS - 3.4      # nederkanten på bokstävernas grundlinje (Niklas 2026-12-28)
-BREDD = MARK_X + 14
-VB = '%d 3 %.1f 54' % (X0, BREDD - X0)
-
 def krets(farg, nodfyll='none'):
     s = ''.join('<path class="lspar" pathLength="1" fill="none" stroke="%s" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="%s"/>' % (farg, d) for d in SPAR)
     s += ''.join('<circle class="lnod" cx="%g" cy="%g" r="3.2" fill="%s" stroke="%s" stroke-width="2.2"/>' % (cx, cy, nodfyll, farg) for cx, cy in NODER)
     return s
 
-# Statisk logga (img-reserv och ekonomisidan om skriptet inte hinner)
-stat = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="%s" role="img" aria-label="Savidden Hub">' % VB]
-for ch, d in bokst:
-    stat.append('<path fill="%s" d="%s"/>' % (VIT, d))
-stat.append('<rect x="%.1f" y="%.1f" width="11" height="3.4" rx="1" fill="%s"/></svg>' % (MARK_X, MARK_Y, GRON))
-open(os.path.join(ROT, 'logo.svg'), 'w').write(''.join(stat) + '\n')
+def logga(attr, namn, slang):
+    return ('<svg xmlns="http://www.w3.org/2000/svg"%s viewBox="%s" role="img" aria-label="Savidden Hub"><g %s>%s</g><path %s d="%s"/></svg>\n'
+            % (attr, VB, namn, ''.join('<path d="%s"/>' % d for d in SKYLT['namn']), slang, SKYLT['slang']))
+
+# Statisk logga (img-reserv om skriptet inte hinner)
+open(os.path.join(ROT, 'logo.svg'), 'w').write(logga('', 'fill="%s"' % VIT, 'fill="%s"' % GRON))
 
 # Animerad logga: klasser styrs av styles.css (färger följer temat)
-anim = ['<svg xmlns="http://www.w3.org/2000/svg" class="logga-svg" viewBox="%s" role="img" aria-label="Savidden Hub">' % VB,
-        '<g class="lbokst">']
-for ch, d in bokst:
-    anim.append('<path class="lb" d="%s"/>' % d)
-anim.append('</g><rect class="lmark" x="%.1f" y="%.1f" width="11" height="3.4" rx="1"/></svg>' % (MARK_X, MARK_Y))
-open(os.path.join(ROT, 'logo-anim.svg'), 'w').write(''.join(anim) + '\n')
+open(os.path.join(ROT, 'logo-anim.svg'), 'w').write(logga(' class="logga-svg"', 'class="lnamn"', 'class="lslang"'))
 
 # Appikon 512x512: märket centrerat på mörkgrön platta
 ikon = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><radialGradient id="r" cx=".5" cy=".4" r=".7">'
@@ -71,4 +46,3 @@ ikon = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><ra
         '<rect width="512" height="512" rx="112" fill="url(#r)"/>'
         '<g transform="translate(256 256) scale(6.2) translate(-31.5 -30)">%s</g></svg>\n') % krets(GRON)
 open(os.path.join(ROT, 'icon.svg'), 'w').write(ikon)
-print('bredd', round(BREDD - X0, 1), 'bokstäver', len(bokst))
