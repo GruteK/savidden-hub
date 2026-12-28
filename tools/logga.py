@@ -41,6 +41,7 @@ for ch in TEXT:
     d, w = bokstav(ch, x)
     bokst.append((ch, d)); x += w
 MARK_X = x + 2          # markören efter texten
+MARK_Y = BAS - 3.4      # nederkanten på bokstävernas grundlinje (Niklas 2026-12-28)
 BREDD = MARK_X + 14
 VB = '%d 3 %.1f 54' % (X0, BREDD - X0)
 
@@ -53,7 +54,7 @@ def krets(farg, nodfyll='none'):
 stat = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="%s" role="img" aria-label="Savidden Hub">' % VB]
 for ch, d in bokst:
     stat.append('<path fill="%s" d="%s"/>' % (VIT, d))
-stat.append('<rect x="%.1f" y="35" width="11" height="3.4" rx="1" fill="%s"/></svg>' % (MARK_X, GRON))
+stat.append('<rect x="%.1f" y="%.1f" width="11" height="3.4" rx="1" fill="%s"/></svg>' % (MARK_X, MARK_Y, GRON))
 open(os.path.join(ROT, 'logo.svg'), 'w').write(''.join(stat) + '\n')
 
 # Animerad logga: klasser styrs av styles.css (färger följer temat)
@@ -61,7 +62,7 @@ anim = ['<svg xmlns="http://www.w3.org/2000/svg" class="logga-svg" viewBox="%s" 
         '<g class="lbokst">']
 for ch, d in bokst:
     anim.append('<path class="lb" d="%s"/>' % d)
-anim.append('</g><rect class="lmark" x="%.1f" y="35" width="11" height="3.4" rx="1"/></svg>' % MARK_X)
+anim.append('</g><rect class="lmark" x="%.1f" y="%.1f" width="11" height="3.4" rx="1"/></svg>' % (MARK_X, MARK_Y))
 open(os.path.join(ROT, 'logo-anim.svg'), 'w').write(''.join(anim) + '\n')
 
 # Appikon 512x512: märket centrerat på mörkgrön platta

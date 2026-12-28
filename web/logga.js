@@ -6,7 +6,7 @@
   'use strict';
   var imgs = document.querySelectorAll('img[src^="icons/logo.svg"]');
   if (!imgs.length || !window.fetch || !window.DOMParser) return;
-  fetch('icons/logo-anim.svg?v=5').then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (txt) {
+  fetch('icons/logo-anim.svg?v=6').then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (txt) {
     var doc = new DOMParser().parseFromString(txt, 'image/svg+xml'), svg = doc.documentElement;
     if (!svg || svg.nodeName !== 'svg' || svg.querySelector('script, foreignObject')) return;
     Array.prototype.forEach.call(imgs, function (img) {
