@@ -91,6 +91,7 @@
   function visaDelar() {
     var d = del('launcher'); if (d) d.hidden = ADMINVYER.indexOf(vy) < 0;
     document.body.classList.toggle('ap-admin', ADMINVYER.indexOf(vy) >= 0);
+    document.body.classList.toggle('ap-forst', pahubben() && vy === 'now');   // loggan i stället för rubriken Översikt
   }
 
   /* ---------- Appens egna kort ---------- */
