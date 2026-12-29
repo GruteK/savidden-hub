@@ -52,6 +52,14 @@ var OWNER_ACTIONS_ = Object.freeze({
   ekoTransaktioner: function (params) { return ekoTransaktioner_(params); },
   ekoKonton: function (params) { return ekoKonton_(params); },
   ekoSparande: function (params) { return ekoSparande_(params); },
+  ekoSparaSaldo: function (params) { return ekoSparaSaldo_(params); },
+  ekoInstallningar: function () { return ekoInstallningar_(); },
+  ekoSparaInst: function (params) { return ekoSparaInst_(params); },
+  ekoForetagSpara: function (params) { return ekoForetagSpara_(params); },
+  ekoForetagTaBort: function (params) { return ekoForetagTaBort_(params); },
+  ekoFakturaStatus: function (params) { return ekoFakturaStatus_(params); },
+  ekoForetagFlytta: function (params) { return ekoForetagFlytta_(params); },
+  ekoElrakning: function () { var e = elRakningOversikt_(); return e.rakning ? { manad: e.manad, kr: e.rakning.kr } : null; },
   ekoSkatt: function (params) { return ekoSkatt_(params); },
   ekoForetag: function () { return ekoForetag_(); },
   ekoBudget: function (params) { return ekoBudget_(params); },
@@ -127,7 +135,7 @@ function doPost(e) {
   try {
     var body = (e && e.postData && e.postData.contents) || '';
     // Bara import av kontoutdrag och reglerlistan får skicka mer (en hel fil med rader)
-    if (body.length > 10000 && !(body.length <= 1500000 && /^\{"action":"eko(Import|SparaRegler|SparaBudget)"/.test(body)) &&
+    if (body.length > 10000 && !(body.length <= 1500000 && /^\{"action":"eko(Import|SparaRegler|SparaBudget|SparaInst|ForetagSpara|ForetagFlytta)"/.test(body)) &&
       // 40 övertidspass med text i samma anrop (telefonens kö) blir mer än 10 000 tecken
       !(body.length <= 60000 && /^\{"action":"overtid"/.test(body)) &&
       // Hela hubbens layout, alla flikar (Layout.js)

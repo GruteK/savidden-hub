@@ -299,48 +299,6 @@ function ekoKonton_(params) {
   });
 }
 
-/* ---------- Sparande: ögonblicksbilden av fliken Sparande (fas 1) ---------- */
-function ekoSparandeTolka_(snap) {
-  var o = { rutor: [], konton: [], totalt: 0, mal: [], ar: [], fel: '' };
-  if (!snap) { o.fel = 'Inget sparande sparat.'; return o; }
-  var v = snap.varden, d = snap.visas, fm = snap.formler, n = d.length, i;
-  if (n >= 6) [1, 3, 5, 7].forEach(function (c) { if (d[3][c]) o.rutor.push({ l: d[3][c], v: d[4][c], s: d[5][c] }); });
-  var h = -1;
-  for (i = 0; i < n; i++) { if (d[i][1] === 'Konto') { h = i; break; } }
-  if (h >= 0) {
-    for (i = h + 1; i < n; i++) {
-      if (d[i][1] === 'Totalt') { o.totalt = ekoNum_(v[i][6]) || 0; break; }
-      if (!d[i][1]) continue;
-      var val = typeof v[i][6] === 'number' ? v[i][6] : (ekoNum_(d[i][6]) || 0);
-      o.konton.push({ rad: i + 1, auto: !!fm[i][3], n: d[i][1], t: d[i][2], v: val, andel: d[i][7], senast: d[i][8], per: d[i][4], dagar: d[i][10], hur: d[i][9] });
-    }
-  }
-  var g = -1;
-  for (i = 0; i < n; i++) { if (d[i][1] === 'Sparmål') { g = i; break; } }
-  if (g >= 0) for (i = g + 1; i < n; i++) { if (/^Takten bygger/.test(d[i][1])) break; if (d[i][1] && d[i][2]) o.mal.push({ l: d[i][1], v: d[i][2] }); }
-  var y = -1;
-  for (i = 0; i < n; i++) { if (d[i][1] === 'Värdeökning år för år') { y = i; break; } }
-  if (y >= 0 && y + 1 < n) {
-    o.arRubrik = [d[y + 1][1], d[y + 1][2], d[y + 1][3], d[y + 1][4]];
-    for (i = y + 2; i < n; i++) {
-      if (!d[i][1]) { if (o.ar.length) break; else continue; }
-      o.ar.push([d[i][1], d[i][2], d[i][3], d[i][4]]);
-      if (d[i][1] === 'Totalt') break;
-    }
-  }
-  return o;
-}
-function ekoSparande_(params) {
-  return ekoCached_('sparande', params, function () {
-    var konfig = ekoKonfigJson_(), out = { personer: [] };
-    konfig.personer.forEach(function (p) { var o = ekoSparandeTolka_(ekoLas_('sparande-' + p.id)); o.id = p.id; o.namn = p.namn; out.personer.push(o); });
-    out.gemensam = ekoSparandeTolka_(ekoLas_('sparande-gem'));
-    out.gemensam.namn = 'Gemensamt';
-    out.ogonblick = konfig.flyttad;
-    return out;
-  });
-}
-
 /* ---------- Skatt: Avanza-transaktioner per år och konto ---------- */
 function ekoSkatt_(params) {
   return ekoCached_('skatt', params, function () {
@@ -369,9 +327,6 @@ function ekoSkatt_(params) {
     return out;
   });
 }
-
-/* ---------- Företaget ---------- */
-function ekoForetag_() { var f = ekoLas_('foretag', {}); f.version = ekoVersion_(); return f; }
 
 /* Vem som är inloggad och vilka personer som finns, för att visa "dina" siffror först. */
 function ekoStart_(session) {
