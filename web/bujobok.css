@@ -65,7 +65,7 @@
 /* ---------- Flikarna ---------- */
 .bb-flik { all: unset; box-sizing: border-box; position: absolute; left: calc(var(--sp) + var(--w)); width: 32px; padding-left: 7px; display: grid; place-items: center; cursor: pointer; writing-mode: vertical-rl; font: 650 11px Inter, sans-serif; letter-spacing: .3px; color: var(--ft, #33291f); border-radius: 0 7px 7px 0; background: linear-gradient(90deg, rgba(0,0,0,.28), transparent 35%), var(--f); box-shadow: 1px 2px 4px rgba(0,0,0,.35); transition: width .15s; overflow: hidden; }
 .bb-flik.v { left: calc(var(--sp) - var(--w) - 32px); padding: 0 7px 0 0; border-radius: 7px 0 0 7px; background: linear-gradient(270deg, rgba(0,0,0,.28), transparent 35%), var(--f); } .bb-flik:hover { filter: brightness(1.07); } .bb-flik.nu { font-weight: 800; box-shadow: 1px 2px 4px rgba(0,0,0,.35), inset 0 0 0 1.5px rgba(40,25,10,.55); } .bb-flik:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
-.bb-bok:not(.oppen) .bb-flik.v { visibility: hidden; } .bb.enkel .bb-flik { width: 26px; padding-left: 4px; font-size: 10px; }
+.bb-bok:not(.oppen) .bb-flik.v { visibility: hidden; } .bb.enkel .bb-flik { width: 26px; padding-left: 4px; font-size: 9px; letter-spacing: 0; }
 
 /* ---------- Det som är skrivet ---------- */
 .bb-t.klar { opacity: .62; } .bb-hov { fill: #f2c14e; opacity: .24; pointer-events: none; } .bb-los { cursor: move; touch-action: none; } .bb-los.lyfts { filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
@@ -89,7 +89,7 @@
 
 /* ---------- Verktygen under boken ---------- */
 .bb-verktyg { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 26px; } .bb-mitt { display: flex; align-items: center; gap: 8px; } .bb-namn { min-width: 150px; text-align: center; font-weight: 650; font-size: 14px; color: var(--stark); }
-.bb-kn { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; border: 1px solid var(--meny-kant); background: var(--yta); color: var(--text); border-radius: 10px; padding: 6px 11px; font: 600 12px Inter, sans-serif; } .bb-kn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; } .bb-kn:hover, .bb-kn[aria-expanded="true"] { color: var(--stark); border-color: rgb(var(--ink) / .3); }
+.bb-kn { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; border: 1px solid var(--meny-kant); background: var(--yta); color: var(--text); border-radius: 10px; padding: 6px 11px; white-space: nowrap; font: 600 12px Inter, sans-serif; } .bb-kn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; } .bb-kn:hover, .bb-kn[aria-expanded="true"] { color: var(--stark); border-color: rgb(var(--ink) / .3); }
 .bb-status { min-width: 60px; font-size: 12px; color: var(--dov); } .bb-status.fel { color: var(--bad); }
 .bb-lada { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--meny-kant); display: grid; gap: 14px; } .bb-lada p { margin: 0; } .bb-lada > .bb-lrad { gap: 12px 18px; }
 .bb-val { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; } .bb-val select, .bb-titel { font: inherit; font-size: 13px; padding: 8px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); max-width: 100%; } .bb-titel { width: min(320px, 100%); box-sizing: border-box; } .bb-kryss { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }

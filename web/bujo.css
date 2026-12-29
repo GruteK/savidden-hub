@@ -27,3 +27,11 @@ header button { flex: none; padding: 10px 20px; border: 0; border-radius: 999px;
 .forhand .blad { width: 100%; height: auto; margin: 0 !important; }
 .forhand .halva + .halva { box-shadow: inset 6px 0 8px -7px rgba(0,0,0,.45); }
 @media print { body { background: #fff; } header { display: none !important; } .ark { margin: 0; } }
+/* Telefonen: arken fyller skärmens bredd, och Skriv ut ligger kvar längst ner. Gäller bara skärmen, aldrig pappret. */
+@media screen { .ark { zoom: var(--skala, 1); } .forhand .ark { zoom: 1; } #tillbaka, #webben { background: #ece8f5; color: #3d2673; } }
+@media screen and (max-width: 700px) {
+  header { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px 16px 16px; font-size: 16px; } header div { flex: none; } header p { font-size: 14px; } header li + li { margin-top: 6px; }
+  header button { min-height: 48px; font-size: 16px; } #tillbaka { align-self: flex-start; min-height: 44px; }
+  #skriv { position: fixed; z-index: 2; left: 16px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); min-height: 54px; font-size: 17px; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+  body:not(.forhand) main { padding-bottom: 90px; }
+}

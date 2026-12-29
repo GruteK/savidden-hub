@@ -860,7 +860,25 @@
     ], info: bara ? (tom ? 'Första bladets framsida och sista bladets baksida är tomma.' : 'Första bladet börjar med försättssidan. Utan anteckningssida är sista bladets baksida tom.') + ' Då hamnar översiktens sidor bredvid varandra när pärmen är uppslagen.' : 'Det är meningen att två veckor som inte följer på varandra ligger på samma ark. Skriver du ut hela året ligger till exempel en vecka i januari ihop med en i juli. Den vänstra högen är första halvan av tiden och den högra är resten, så du slipper sortera efter klippningen.' };
   }
 
-  window.Bujo = { prick: function () { return ark('h', {}, '<circle cx="' + (B - 8) + '" cy="' + (H - 8) + '" r=".35" fill="#888"/>'); }, MOTIV: MOTIV, 
+  /** Samma steg, men med orden i telefonens ruta. Där finns ingen skala att välja. */
+  function mobilsteg(S) {
+    var ut = Object.assign({}, S); ut.steg = S.steg.slice();
+    ut.steg[0] = S.steg[0].replace('i skrivarens ruta', 'i telefonens ruta').replace(', skala 100\u00a0%', '') + ' Ser du inte valen trycker du på pilen under skrivarens namn.';
+    return ut;
+  }
+  /** Adressen till sidan som skrivs ut när Savidden-appen lämnar över till webbläsaren. Med http räknas den som utanför hubben, och GitHub skickar vidare till https.
+      Webbläsaren har inte appens lager, så en egen bild följer med i mindre format efter # (det skickas aldrig till någon server). */
+  function utanfor(fraga, klar) {
+    var q = new URLSearchParams(fraga), egen = Array.from(q).some(function (p) { return /^(tema|ta|t\d+)$/.test(p[0]) && p[1] === 'egen'; }), bild = null;
+    function ut() { klar(new URL('utskrift.html#' + q, location.href).href.replace(/^https:/, 'http:')); }
+    if (egen) { try { bild = localStorage.getItem('hub:bujo:bild'); } catch (e) { /* spärrat */ } }
+    if (!bild) { ut(); return; }
+    var i = new Image(); i.onerror = ut;
+    i.onload = function () { var c = document.createElement('canvas'); c.width = 1024; c.height = 120; c.getContext('2d').drawImage(i, 0, 0, 1024, 120); q.set('bild', c.toDataURL('image/jpeg', .72)); ut(); };
+    i.src = bild;
+  }
+
+  window.Bujo = { mobilsteg: mobilsteg, utanfor: utanfor, prick: function () { return ark('h', {}, '<circle cx="' + (B - 8) + '" cy="' + (H - 8) + '" r=".35" fill="#888"/>'); }, MOTIV: MOTIV, 
     steg: steg,
     TEMAN: TEMAN, ARSTID: ARSTID, MAN: MAN, tid: tid, veckor: veckor, dagen: dagen, vecka: vecka, manen: manen, del: del, temat: temat,
     /** Färgerna och motiven, en gång per sida. Sidorna hänvisar till dem. */

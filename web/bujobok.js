@@ -747,7 +747,7 @@
     if (!p) return ''; var m = p[1];
     return p[0] === 'ls' || p[0] === 'vecka' ? 'Vecka ' + Bujo.vecka(p[1]) : p[0] === 'es' || p[0] === 'ms' ? Bujo.MAN[m[1] - 1] : p[0] === 'as' || p[0] === 'fs' || p[0] === 'insida' ? 'Årsöversikt' : p[0] === 'logg' ? 'Loggen' : p[0] === 'e' ? (egna().filter(function (e) { return e.id === m; })[0] || {}).titel || 'Egen sida' : 'Egna sidor';
   }
-  function ritaRad() { var p = sidor[matt.enkel ? i : i + 1]; if (delar.namn) delar.namn.textContent = sidnamn(p) + (p && /^(logg|e|eg|egna)$/.test(p[0]) ? '' : ' ' + ar); if (delar.stang) { delar.stang.lastChild.textContent = oppen ? 'Stäng' : 'Öppna'; } ritaStatus(); }
+  function ritaRad() { var p = sidor[matt.enkel ? i : i + 1]; if (delar.namn) delar.namn.textContent = sidnamn(p) + (p && /^(logg|e|innehall|ny)$/.test(p[0]) ? '' : ' ' + ar); if (delar.stang) { delar.stang.lastChild.textContent = oppen ? 'Stäng' : 'Öppna'; } ritaStatus(); }
   function ritaStatus() { var s = delar.status; if (!s) return; s.classList.toggle('fel', !!fel); s.textContent = fel ? fel + (ko.length ? '. Det du skrivit skickas igen av sig själv.' : '.') : ko.length ? 'Sparar …' : data.alltid ? 'Sparat' : 'Hämtar …'; }
   function mata() {
     if (!rot || !rot.clientWidth) return false;

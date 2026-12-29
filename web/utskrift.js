@@ -13,7 +13,8 @@
       q.getAll('hogtid').slice(0, 60).map(function (f) { var a = /^([a-z]+)-(\d{1,2})-(\d{1,2})-(\d{4})?-(.{1,30})$/.exec(f); return a && Bujo.MOTIV.hasOwnProperty(a[1]) && { man: +a[2], d: +a[3], ar: +a[4] || null, namn: a[5], m: a[1] }; })).filter(Boolean);
     o.sidor = {}; q.forEach(function (v, k) { if (/^([lmev]s(1[0-2]|[1-9])?|t(1[0-2]|[1-9])|as|ta|fs)$/.test(k)) o.sidor[k] = v; });
     var egna = Object.keys(o.sidor).filter(function (k) { return k[0] === 't' && o.sidor[k] === 'egen'; });   // t1 till t12: eget tema för en månad
-    if (o.tema === 'egen' || egna.length) { try { o.bild = localStorage.getItem('hub:bujo:bild'); } catch (e) { /* spärrat */ } if (!/^data:image\/jpeg;base64,[\w+/=]+$/.test(o.bild || '')) { o.bild = null; if (o.tema === 'egen') o.tema = 'arstid'; egna.forEach(function (k) { delete o.sidor[k]; }); } }
+    if (o.sidor.ta === 'egen' && egna.indexOf('ta') < 0) egna.push('ta');
+    if (o.tema === 'egen' || egna.length) { o.bild = q.get('bild'); if (!o.bild) try { o.bild = localStorage.getItem('hub:bujo:bild'); } catch (e) { /* spärrat */ } if (!/^data:image\/jpeg;base64,[\w+/=]+$/.test(o.bild || '')) { o.bild = null; if (o.tema === 'egen') o.tema = 'arstid'; egna.forEach(function (k) { delete o.sidor[k]; }); } }
     return o;
   }
   /** Arken i utskriftsordning: varje ark är de sidor (nummer i sidor) som ligger från vänster till höger. null = tom halva. */
@@ -54,11 +55,24 @@
   // En helt tom första sida hoppas över av en del skrivare, och då byter alla sidor efter den plats med varandra. En liten prick räcker för att den ska komma med.
   if (o.papper === 'a5' && !sidor[0]) sidor[0] = Bujo.prick();
   rita(ark, sidor, o);
+  // I telefonen: arken i skärmens bredd, och i Savidden-appen från version 7 skriver appen ut själv (app/, Skarm.skrivUt)
+  var app = /SaviddenApp\/(\d+)/.exec(navigator.userAgent), mobil = /Android|iPhone/.test(navigator.userAgent);
+  function bredd() { var b = arken.firstElementChild && (o.papper === 'a5' ? 148 : 297) * 96 / 25.4, plats = document.documentElement.clientWidth - 20; document.body.style.setProperty('--skala', String(Math.min(1, plats / b))); }
+  bredd(); window.addEventListener('resize', bredd);
   var S = Bujo.steg(o.papper, sidor.length, bara, tom), lista = document.getElementById('steg');
+  if (mobil) S = Bujo.mobilsteg(S);
   S.steg.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; lista.appendChild(li); });
   document.getElementById('hur').textContent = S.info;
   if (S.halad) { document.getElementById('halad').hidden = false; document.getElementById('halrubrik').textContent = S.halrubrik; S.halad.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; document.getElementById('hallista').appendChild(li); }); }
   document.title = bara ? 'Årsöversikt ' + Bujo.del(o.fran).ar : 'Bujosidor ' + q.get('fran') + ' till ' + q.get('till');
-  document.getElementById('skriv').addEventListener('click', function () { window.print(); });
+  document.getElementById('skriv').addEventListener('click', function () {
+    if (app) location.href = 'savidden://skriv-ut?papper=' + o.papper + '&namn=' + encodeURIComponent(document.title); else window.print();
+  });
+  if (app) {
+    window.HubAppen = { bak: function () { history.back(); return true; } };   // telefonens bakåtknapp
+    document.getElementById('tillbaka').hidden = document.getElementById('webben').hidden = false;
+    document.getElementById('tillbaka').addEventListener('click', function () { history.back(); });
+    document.getElementById('webben').addEventListener('click', function () { Bujo.utanfor(location.hash.slice(1), function (u) { location.href = u; }); });
+  }
   document.fonts.load('10px Allison').then(function () { return document.fonts.ready; }).then(function () { document.body.dataset.klar = '1'; });
 })();
