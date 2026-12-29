@@ -128,7 +128,7 @@ var OWNER_ACTIONS_ = Object.freeze({
   // Lapparna mellan Niklas och Jessi (Lappar.js, Niklas 2026-12-29) på Översikten. Heter inte "lappar": det är launcherns namn och kräver feednyckel.
   hubbLappar: function (params, session) { return apiHubbLappar_(params, session); },
   // Födelsedagarna i utskrifterna på Jessis grejer (Dagar.js, Niklas 2026-12-29). Alla inloggade.
-  hubbDagar: function (params, session) { return apiHubbDagar_(params); },
+  hubbDagar: function (params, session) { return apiHubbDagar_(params, session); },
   // Kortet Dagen på Jessis grejer (Dagen.js, Niklas 2026-12-29): kalendern i dag och i morgon. Bara läsning, bara Niklas och Jessi.
   hubbDagen: function (params, session) { return apiHubbDagen_(session); },
   // Den interaktiva bujon (Bujon.js, Niklas 2026-12-29): var och en ser och ändrar bara sin egen bok.

@@ -3,7 +3,7 @@
  * Fler saker till Jessi läggs som nya flikar eller kort i index.html. */
 (function () {
   'use strict';
-  var C = null, dagar = null, dagfel = '', kanHogtid = false, hamtar = false, NYCKEL = 'hub:bujo', BILD = 'hub:bujo:bild', DOLDA = 'hub:bujo:dolda', TID = 'hub:bujo:tid', ritat = false, ram = null, delar = {}, val;
+  var C = null, dagar = null, dagfel = '', kanHogtid = false, kanDela = false, hamtar = false, NYCKEL = 'hub:bujo', BILD = 'hub:bujo:bild', DOLDA = 'hub:bujo:dolda', TID = 'hub:bujo:tid', ritat = false, ram = null, delar = {}, val;
   var KRYSS = [['namn', 'Namnsdagar'], ['temadagar', 'Temadagar, som kanelbullens dag'], ['manen', 'Månens faser'], ['manader', 'Ett uppslag för varje månad'], ['arsoversikt', 'Årsöversikten först, när du skriver ut hela året'], ['forsatt', 'Försättssida till årsöversikten'], ['anteck', 'Anteckningssida sist, när det är flera månader'], ['hal', 'Ringar där hålen ska sitta']];
   var PLATSER = [['ls', 'Listan bredvid veckan'], ['vs', 'Veckans sida'], ['es', 'Månadens extrasida'], ['ms', 'Månadens sida'], ['as', 'Årsöversikten'], ['fs', 'Årsöversiktens försättssida']], galler = 0, vald = '', visa = 'vecka', del_ = 0;   // visa = uppslaget i förhandsvisningen: vecka, manad eller ar (del_ = vilket uppslag, -1 = försättssidan). galler: 0 = alla månader
   var PAPPER = [['a4', 'A4, dubbelsidigt, klipps i mitten'], ['a5', 'A5, dubbelsidigt'], ['enkel', 'A4, enkelsidigt, klipps i mitten']];
@@ -126,7 +126,7 @@
   function dagAnrop(p, klar) {
     if (hamtar || !C) return;
     hamtar = true;
-    C.api('hubbDagar', p).then(function (d) { dagar = d.dagar || []; kanHogtid = !!d.hogtid; dagfel = ''; hamtar = false; if (klar) klar(); ritaDagar(); andrad(); }, function (e) {
+    C.api('hubbDagar', p).then(function (d) { dagar = d.dagar || []; kanHogtid = !!d.hogtid; kanDela = !!d.dela; dagfel = ''; hamtar = false; if (klar) klar(); ritaDagar(); andrad(); if (p.gor !== 'las' && window.HubBujobok) HubBujobok.nyaDagar(); }, function (e) {
       hamtar = false; dagfel = /Okänd|unknown/i.test(e.message) ? 'Dagarna kommer om några minuter, hubben uppdateras.' : e.message; ritaDagar();
     });
   }
@@ -136,18 +136,30 @@
     var h = hogtid ? delar.hogtid : delar.dagar; if (!h) return;
     var lista = (dagar || []).filter(function (f) { return !!f.motiv === hogtid; }), antal = hogtid ? delar.antalHogtid : delar.antalDagar;
     function rakna() { var med = lista.filter(function (f) { return val.utan.indexOf(f.id) < 0; }).length; antal.textContent = !lista.length ? '' : med === lista.length ? String(med) : med + ' av ' + lista.length; }
-    h.replaceChildren.apply(h, lista.map(function (f) {
+    function rad(f) {
       var r = el('div', 'jg-dag'), l = el('label'), c = el('input'), b = knapp('Ta bort', 'jg-bort', function () {
         if (b.dataset.saker) { dagAnrop({ gor: 'bort', id: f.id }); return; }
         b.dataset.saker = '1'; b.textContent = 'Tryck igen'; setTimeout(function () { delete b.dataset.saker; b.textContent = 'Ta bort'; }, 4000);
       });
       c.type = 'checkbox'; c.checked = val.utan.indexOf(f.id) < 0; b.setAttribute('aria-label', 'Ta bort ' + f.namn);
       c.addEventListener('change', function () { val.utan = val.utan.filter(function (x) { return x !== f.id; }); if (!c.checked) val.utan.push(f.id); rakna(); andrad(); });
-      l.append(c, f.namn + ', ' + f.d + ' ' + Bujo.MAN[f.man - 1].toLowerCase() + (hogtid && f.ar ? ' ' + f.ar : '')); r.append(l, b); return r;
-    }).concat(dagfel ? el('p', 'muted small', dagfel) : dagar ? [] : el('p', 'muted small', 'Hämtar dagarna …'),
+      l.append(c, f.namn + ', ' + f.d + ' ' + Bujo.MAN[f.man - 1].toLowerCase() + (hogtid && f.ar ? ' ' + f.ar : '')); r.append(l);
+      if (kanDela && f.min) r.append(delknapp(f)); r.append(b); return r;
+    }
+    var delade = lista.filter(function (f) { return f.delad !== false; }), mina = lista.filter(function (f) { return f.delad === false; });
+    function grupp(namn, l) { return l.length ? (kanDela ? [el('h4', 'jg-delhuvud', namn)] : []).concat(l.map(rad)) : []; }
+    h.replaceChildren.apply(h, grupp('Delade', delade).concat(grupp('Bara dina', mina), dagfel ? el('p', 'muted small', dagfel) : dagar ? [] : el('p', 'muted small', 'Hämtar dagarna …'),
       hogtid && dagar && !dagfel && !lista.length ? el('p', 'muted small', kanHogtid ? 'Till exempel dagen ni blev ihop eller bröllopsdagen.' : 'Högtidsdagarna kommer om några minuter, hubben uppdateras. Ladda om sidan då.') : []));
     rakna();
-    if (hogtid) delar.nyHogtid.hidden = !kanHogtid;   // en äldre backend skulle spara dagen som en födelsedag
+    if (hogtid) delar.nyHogtid.hidden = !kanHogtid || !kanDela; else delar.nyDag.hidden = !kanDela;   // en äldre backend skulle spara dagen som en födelsedag, eller dela den fast man inte valt det
+  }
+  /** Dela en dag eller ha den för sig själv (Niklas 2026-12-29). Att sluta dela tar bort den för de andra, så då trycker man två gånger. */
+  function delknapp(f) {
+    var b = knapp(f.delad ? 'Sluta dela' : 'Dela', 'jg-bort jg-dela', function () {
+      if (!f.delad || b.dataset.saker) { dagAnrop({ gor: 'dela', id: f.id, dela: !f.delad }); return; }
+      b.dataset.saker = '1'; b.textContent = 'Tryck igen'; setTimeout(function () { delete b.dataset.saker; b.textContent = 'Sluta dela'; }, 4000);
+    });
+    b.setAttribute('aria-label', (f.delad ? 'Sluta dela ' : 'Dela ') + f.namn); return b;
   }
   function dagform(hogtid) {
     var f = el('form', 'jg-ny'), namn = el('input'), d = el('input'), ar = el('input'), m = el('select'), motiv = null, arText = hogtid ? 'Vilket år, även framåt (valfritt)' : 'Födelseår (valfritt)';
@@ -164,10 +176,11 @@
       Object.keys(Bujo.MOTIV).forEach(function (k) { if (k === 'fest') return; var o = el('option', null, 'Motiv: ' + Bujo.MOTIV[k].namn.toLowerCase()); o.value = k; motiv.appendChild(o); });
       f.append(motiv);
     }
-    f.append(b);
+    var dl = el('label', 'jg-delval'), dc = el('input'); dc.type = 'checkbox'; dl.append(dc, 'Dela dagen. Utan bock är det bara du som ser den.');
+    f.append(dl, b);
     f.addEventListener('submit', function (e) {
       e.preventDefault();
-      var p = { gor: 'ny', id: nyttId(), namn: namn.value, man: +m.value, d: +d.value, ar: ar.value ? +ar.value : null };
+      var p = { gor: 'ny', id: nyttId(), namn: namn.value, man: +m.value, d: +d.value, ar: ar.value ? +ar.value : null, dela: dc.checked };
       if (motiv) p.motiv = motiv.value;
       dagAnrop(p, function () { f.reset(); });
     });
@@ -303,7 +316,7 @@
     ritat = true; delar.host = host; delar.nollstall = knapp('Återställ till standard', 'rc-knapp', aterstall);
     var vanster = el('div', 'jg-val'), hoger = el('div', 'jg-visa'), fil = el('input'); fil.type = 'file'; fil.accept = 'image/*'; fil.hidden = true;
     fil.addEventListener('change', function () { if (fil.files[0]) lasBild(fil.files[0]); fil.value = ''; });
-    delar.lagen = el('div', 'seg'); delar.temaval = el('div'); delar.nummer = el('div'); delar.visa = el('div', 'seg'); delar.halvar = el('div', 'jg-halvar'); delar.sidor = el('div', 'jg-sidor'); delar.dagar = el('div', 'jg-kryss'); delar.hogtid = el('div', 'jg-kryss'); delar.nyHogtid = dagform(true); delar.antalDagar = el('span', 'muted small'); delar.antalHogtid = el('span', 'muted small'); delar.visa.setAttribute('role', 'group'); delar.visa.setAttribute('aria-label', 'Visa uppslag'); delar.tid = el('div', 'jg-tid'); delar.teman = el('div', 'jg-teman'); delar.fel = el('p', 'error jg-fel'); delar.fel.setAttribute('role', 'alert');
+    delar.lagen = el('div', 'seg'); delar.temaval = el('div'); delar.nummer = el('div'); delar.visa = el('div', 'seg'); delar.halvar = el('div', 'jg-halvar'); delar.sidor = el('div', 'jg-sidor'); delar.dagar = el('div', 'jg-kryss'); delar.hogtid = el('div', 'jg-kryss'); delar.nyHogtid = dagform(true); delar.nyDag = dagform(false); delar.antalDagar = el('span', 'muted small'); delar.antalHogtid = el('span', 'muted small'); delar.visa.setAttribute('role', 'group'); delar.visa.setAttribute('aria-label', 'Visa uppslag'); delar.tid = el('div', 'jg-tid'); delar.teman = el('div', 'jg-teman'); delar.fel = el('p', 'error jg-fel'); delar.fel.setAttribute('role', 'alert');
     delar.valjBild = knapp('', 'rc-knapp', function () { fil.click(); });
     delar.taBort = knapp('Ta bort egen bild', 'rc-knapp', function () { localStorage.removeItem(BILD); if (val.tema === 'egen') val.tema = 'arstid'; Object.keys(val.sidor).forEach(function (k) { if (k[0] === 't' && val.sidor[k] === 'egen') delete val.sidor[k]; }); ritaTeman(); andrad(); });
     delar.skriv = knapp('Skriv ut', 'rc-knapp rc-prim', function () { skriv(mobil() ? egen() : ''); }); delar.antal = el('span', 'muted small'); delar.hur = el('p', 'muted small'); delar.steg = el('ol', 'jg-steg'); delar.halad = el('div', 'jg-halad');
@@ -314,7 +327,7 @@
     var ut = el('div', 'jg-rad jg-ut'); ut.append(delar.skriv, delar.antal);
     var nar = el('div', 'jg-nar'), papper = el('div', 'jg-papper'); nar.append(el('h3', null, 'Tid'), delar.lagen, delar.tid);
     papper.append(el('h3', null, 'Papper'), valjare(PAPPER, val.papper, 'Papper', function (v) { val.papper = v; }));
-    vanster.append(nar, avdelning('med', 'Med på sidorna', [kryss]), avdelning('fodelse', 'Födelsedagar', [delar.dagar, dagform(false)], delar.antalDagar),
+    vanster.append(nar, avdelning('med', 'Med på sidorna', [kryss]), avdelning('fodelse', 'Födelsedagar', [delar.dagar, delar.nyDag], delar.antalDagar),
       avdelning('hogtid', 'Högtidsdagar', [delar.hogtid, delar.nyHogtid], delar.antalHogtid), avdelning('sidor', 'Sidorna', [delar.sidor]), papper, delar.fel, ut, app, avdelning('gor', 'Så gör du', [delar.steg, delar.hur, delar.halad]), delar.nollstall);
     ram = el('iframe', 'jg-ram'); ram.title = 'Så ser ett uppslag ut'; ram.tabIndex = -1; ram.src = 'utskrift.html#forhand=1&' + fraga();
     ram.addEventListener('load', function () { andrad(); });
@@ -336,7 +349,7 @@
 
   window.HubJessi = {
     /** Utloggad: namnen ska inte ligga kvar på sidan. */
-    glom: function () { dagar = null; kanHogtid = false; dagfel = ''; ritat = false; ram = null; delar = {}; var h = document.querySelector('.jg'); if (h) h.replaceChildren(); },
+    glom: function () { dagar = null; kanHogtid = kanDela = false; dagfel = ''; ritat = false; ram = null; delar = {}; var h = document.querySelector('.jg'); if (h) h.replaceChildren(); },
     render: function (core) {
     C = core;
     var k = window.HubKort && HubKort.visad('bujo', 'utskrifter'), host = k && k.querySelector('.jg');
