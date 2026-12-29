@@ -7,11 +7,11 @@
 
   function val(q) {
     var o = { fran: Bujo.tid(q.get('fran')), till: Bujo.tid(q.get('till')), tema: q.get('tema') || 'arstid', papper: q.get('papper') || 'a4', bild: null };
-    ['namn', 'temadagar', 'manen', 'hal', 'manader'].forEach(function (k) { o[k] = q.get(k) !== '0'; });
+    ['namn', 'temadagar', 'manen', 'hal', 'manader', 'arsoversikt'].forEach(function (k) { o[k] = q.get(k) !== '0'; });
     // Födelsedagar: fest=månad-dag-födelseår-namn, en per person. Högtidsdagar: hogtid=motiv-månad-dag-år-namn. Efter # i adressen, så de lämnar aldrig webbläsaren.
     o.fest = q.getAll('fest').slice(0, 60).map(function (f) { var a = /^(\d{1,2})-(\d{1,2})-(\d{4})?-(.{1,30})$/.exec(f); return a && { man: +a[1], d: +a[2], ar: +a[3] || null, namn: a[4], m: 'fest' }; }).concat(
       q.getAll('hogtid').slice(0, 60).map(function (f) { var a = /^([a-z]+)-(\d{1,2})-(\d{1,2})-(\d{4})?-(.{1,30})$/.exec(f); return a && Bujo.MOTIV.hasOwnProperty(a[1]) && { man: +a[2], d: +a[3], ar: +a[4] || null, namn: a[5], m: a[1] }; })).filter(Boolean);
-    o.sidor = {}; q.forEach(function (v, k) { if (/^([lmev]s(1[0-2]|[1-9])?|t(1[0-2]|[1-9]))$/.test(k)) o.sidor[k] = v; });
+    o.sidor = {}; q.forEach(function (v, k) { if (/^([lmev]s(1[0-2]|[1-9])?|t(1[0-2]|[1-9])|as|ta)$/.test(k)) o.sidor[k] = v; });
     var egna = Object.keys(o.sidor).filter(function (k) { return k[0] === 't' && o.sidor[k] === 'egen'; });   // t1 till t12: eget tema för en månad
     if (o.tema === 'egen' || egna.length) { try { o.bild = localStorage.getItem('hub:bujo:bild'); } catch (e) { /* spärrat */ } if (!/^data:image\/jpeg;base64,[\w+/=]+$/.test(o.bild || '')) { o.bild = null; if (o.tema === 'egen') o.tema = 'arstid'; egna.forEach(function (k) { delete o.sidor[k]; }); } }
     return o;
@@ -37,7 +37,7 @@
     q = new URLSearchParams(q); var o = val(q); if (!o.fran || !o.till) return;
     // visa=manad: uppslaget med extrasidan och månadens sida. Annars en hel vecka, så att uppslaget visar den månad man valt.
     var m = +q.get('visaman') || 0, t0 = m ? Bujo.tid(Bujo.del(o.fran).ar + '-' + ('0' + m).slice(-2) + '-01') : o.fran, a = Bujo.del(t0), v = Bujo.veckor(t0, m ? t0 + 14 * 864e5 : o.till);
-    rita([[0, 1]], Bujo.sidor(o, q.get('visa') === 'manad' ? [['es', [a.ar, a.man]], ['ms', [a.ar, a.man]]] : [['ls', v[1] || v[0]], ['vecka', v[1] || v[0]]]), o);
+    rita([[0, 1]], Bujo.sidor(o, q.get('visa') === 'ar' ? Bujo.arsplan(Bujo.del(o.fran).ar, o).slice(1 + 2 * (Math.min(+q.get('del') || 0, Bujo.arlag(o).sidor / 2 - 1))).slice(0, 2) : q.get('visa') === 'manad' ? [['es', [a.ar, a.man]], ['ms', [a.ar, a.man]]] : [['ls', v[1] || v[0]], ['vecka', v[1] || v[0]]]), o);
   } };
 
   if (q.get('forhand')) { document.documentElement.classList.add('forhand'); document.body.classList.add('forhand'); window.Utskrift.forhand(q); return; }
@@ -50,12 +50,12 @@
   }
   document.body.classList.add(o.papper === 'a5' ? 'a5' : 'klipp');
   if (o.papper === 'a5') { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'papper-a5.css?v=' + (/v=(\d+)/.exec(document.scripts[0].src) || [])[1]; document.head.appendChild(l); }
-  var sidor = Bujo.sidor(o), ark = ordna(sidor.length, o.papper);
+  var bara = q.get('bara') === 'ar', sidor = Bujo.sidor(o, bara ? Bujo.arsplan(Bujo.del(o.fran).ar, o) : null), ark = ordna(sidor.length, o.papper);
   rita(ark, sidor, o);
-  var S = Bujo.steg(o.papper, sidor.length), lista = document.getElementById('steg');
+  var S = Bujo.steg(o.papper, sidor.length, bara), lista = document.getElementById('steg');
   S.steg.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; lista.appendChild(li); });
   document.getElementById('hur').textContent = S.info;
-  document.title = 'Bujosidor ' + q.get('fran') + ' till ' + q.get('till');
+  document.title = bara ? 'Årsöversikt ' + Bujo.del(o.fran).ar : 'Bujosidor ' + q.get('fran') + ' till ' + q.get('till');
   document.getElementById('skriv').addEventListener('click', function () { window.print(); });
   document.fonts.load('10px Allison').then(function () { return document.fonts.ready; }).then(function () { document.body.dataset.klar = '1'; });
 })();
