@@ -55,7 +55,7 @@
      Saknas något gäller det som står här. */
   var VALNYCKEL = 'hub:app:val', FLIKAR = {
     el: ['el', 'El'], smart: ['lampa', 'Hemma'], kameror: ['annat', 'Annat'], recept: ['recept', 'Recept'], ekonomi: ['ekonomi', 'Ekonomi'], launcher: ['admin', 'Admin']
-  }, UNDER = { elanalys: 'el', regler: 'smart', ekoanalys: 'ekonomi', fjarrhjalp: 'launcher', savidden: 'launcher', installningar: 'launcher' };
+  }, UNDER = { elanalys: 'el', regler: 'smart', ekoanalys: 'ekonomi', inkop: 'recept', fjarrhjalp: 'launcher', savidden: 'launcher', installningar: 'launcher' };
   var VAL = lasVal();
   function lasVal() {
     var v = {}; try { v = JSON.parse(localStorage.getItem(VALNYCKEL)) || {}; } catch (e) { /* trasigt */ }

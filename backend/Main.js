@@ -122,6 +122,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   brand: function (params, session) { return apiBrand_(params, session); },
   // Recept (Niklas 2026-12-19): fliken Recept, samma ark och åtgärder som launcherns receptkort (Recept.js). Alla inloggade.
   recept: function (params, session) { return feedRecept_(params); },
+  // Inköpslistan (Inkop.js, Niklas 2026-12-29): samma lista som launcherns widget. Alla inloggade. Alla enheter väcks, ingen av dem gjorde ändringen.
+  inkop: function (params, session) { return feedInkop_(params, ''); },
   // Automation (Regler.js, Niklas 2026-12-18): bara ägaren. Reglerna styr bara via nedisSet_ (ikryssade enheter).
   reglerLista: function (params, session) { requireOwner_(session); return reglerLista_(); },
   reglerSpara: function (params, session) { requireOwner_(session); return reglerSpara_(params, session); },
@@ -254,8 +256,8 @@ function doPost(e) {
       feedRateLimit_('lappar', 600);
       return json_({ ok: true, data: feedLappar_(req.params, lappar) });
     }
-    if (action === 'inkop') {
-      // Den gemensamma inköpslistan (Niklas 2026-12-29, Inkop.js). Skriver bara data/delat/inkop.json. Enheterna frågar ofta medan listan
+    if (action === 'inkop' && req.feedKey) {
+      // Den gemensamma inköpslistan (Niklas 2026-12-29, Inkop.js). Hubbens sida går via OWNER_ACTIONS_.inkop nedan. Skriver bara data/delat/inkop.json. Enheterna frågar ofta medan listan
       // syns, men får nästan alltid bara veta att inget är nytt. Eget tak per enhet, de äldre med gemensam nyckel delar ett.
       var handlar = requireFeedKey_(req.feedKey, 'inkop');
       feedRateLimit_('inkop:' + (handlar ? handlar.hash.slice(0, 12) : 'alla'), handlar ? 1200 : 3000);

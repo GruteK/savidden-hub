@@ -1011,6 +1011,23 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .rc-ingr label span { flex: 1; }
 .rc-ingr input:checked + span { color: var(--dov); text-decoration: line-through; }
 .rc-ingr li.har span { font-weight: 600; }
+/* Inköpslistan (Niklas 2026-12-29): knapparna i recepten och underfliken, web/inkop.js */
+.rc-ingr-topp { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 4px 0 6px; }
+.rc-ingr li { display: flex; gap: 10px; align-items: center; }
+.rc-ingr li label { flex: 1; min-width: 0; }
+.rc-ink { flex: none; min-width: 84px; justify-content: center; padding: 6px 10px; font-size: 12px; }
+.rc-ink.pa { background: rgba(60,200,180,.2); border-color: rgba(60,200,180,.55); color: var(--stark); }
+.ink, .ink-kropp { display: flex; flex-direction: column; gap: 12px; }
+.ink p { margin: 0; }
+.ink .rc-falt { flex: 1 1 180px; min-width: 0; font-size: 16px; }
+.ink-lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 0 20px; }
+.ink-lista li { display: flex; align-items: center; gap: 8px; min-height: 46px; border-bottom: 1px solid var(--meny-kant); }
+.ink-bock { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 0; border: 0; background: none; color: var(--text); text-align: left; font: 400 16px Inter, sans-serif; }
+.ink-ruta { flex: none; width: 20px; height: 20px; border: 1.5px solid var(--dov); border-radius: 6px; }
+.ink-bock:hover .ink-ruta, .ink-bock:focus-visible .ink-ruta { border-color: #3CC8B4; background: rgba(60,200,180,.25); }
+.ink-namn { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ink-bort { flex: none; width: 36px; height: 36px; border: 0; border-radius: 10px; background: none; color: var(--dov); font: 400 20px/1 Inter, sans-serif; }
+.ink-bort:hover { background: rgb(var(--ink) / .08); color: var(--text); }
 .rc-ingr small { color: var(--cheap-ink); font: 600 11px Inter, sans-serif; }
 .rc-steg { list-style: none; margin: 0; padding: 6px 24px; display: grid; gap: 10px; }
 .rc-steg li { display: flex; gap: 14px; align-items: center; padding: 12px 16px; border-radius: 16px; border: 1px solid rgb(var(--ink) / .08); background: rgb(var(--ink) / .04);

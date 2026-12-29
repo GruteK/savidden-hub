@@ -12332,6 +12332,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   brand: function (params, session) { return apiBrand_(params, session); },
   // Recept (Niklas 2026-12-19): fliken Recept, samma ark och åtgärder som launcherns receptkort (Recept.js). Alla inloggade.
   recept: function (params, session) { return feedRecept_(params); },
+  // Inköpslistan (Inkop.js, Niklas 2026-12-29): samma lista som launcherns widget. Alla inloggade. Alla enheter väcks, ingen av dem gjorde ändringen.
+  inkop: function (params, session) { return feedInkop_(params, ''); },
   // Automation (Regler.js, Niklas 2026-12-18): bara ägaren. Reglerna styr bara via nedisSet_ (ikryssade enheter).
   reglerLista: function (params, session) { requireOwner_(session); return reglerLista_(); },
   reglerSpara: function (params, session) { requireOwner_(session); return reglerSpara_(params, session); },
@@ -12464,8 +12466,8 @@ function doPost(e) {
       feedRateLimit_('lappar', 600);
       return json_({ ok: true, data: feedLappar_(req.params, lappar) });
     }
-    if (action === 'inkop') {
-      // Den gemensamma inköpslistan (Niklas 2026-12-29, Inkop.js). Skriver bara data/delat/inkop.json. Enheterna frågar ofta medan listan
+    if (action === 'inkop' && req.feedKey) {
+      // Den gemensamma inköpslistan (Niklas 2026-12-29, Inkop.js). Hubbens sida går via OWNER_ACTIONS_.inkop nedan. Skriver bara data/delat/inkop.json. Enheterna frågar ofta medan listan
       // syns, men får nästan alltid bara veta att inget är nytt. Eget tak per enhet, de äldre med gemensam nyckel delar ett.
       var handlar = requireFeedKey_(req.feedKey, 'inkop');
       feedRateLimit_('inkop:' + (handlar ? handlar.hash.slice(0, 12) : 'alla'), handlar ? 1200 : 3000);
@@ -13460,16 +13462,18 @@ function lapparUt_(o) { return { v: Number(o.v) || 0, lappar: o.lappar || [] }; 
 // ===== Inkop.js =====
 /**
  * Gemensam inköpslista (Niklas 2026-12-29): widgeten Inköpslista i GK Launcher på telefonerna och plattan, action "inkop".
+ * Hubbens sida Inköpslista och knapparna i recepten (web/inkop.js) går samma väg med inloggningen i stället för enhetens nyckel.
  * Alla enheter där delen är vald i Mobilkontroll delar samma lista. Den sparas och skickas runt av Delat.js (data/delat/inkop.json).
  *
  * Enheten skickar vilken version den har (v) och sina ändringar i den ordning de gjordes (andra). Är inget nytt blir svaret bara
  * { notModified: true }, så att den kan fråga ofta. Ändringarna tål att skickas igen: enheten gör det när svaret kom bort på vägen.
- *   { gor: 'ny', id, t }     lägg till. Ett id som redan funnits läggs aldrig till igen.
+ *   { gor: 'ny', id, t }     lägg till. Ett id som redan funnits läggs aldrig till igen. r: 1 = ur ett recept ("2 dl grädde"),
+ *                            då räknas den inte till det som köps ofta.
  *   { gor: 'klar', id }      bocka av
  *   { gor: 'angra', id }     tillbaka i listan
  *   { gor: 'bort', id }      ta bort utan att räkna den som köpt
  *
- * inkop.json: { v, poster: [{ id, t, s: tillagd, k: avbockad eller 0, b: borttagen }], vanor: [[namn, antal, senast]] }.
+ * inkop.json: { v, poster: [{ id, t, s: tillagd, k: avbockad eller 0, b: borttagen, r: ur ett recept }], vanor: [[namn, antal, senast]] }.
  * Avbockade och borttagna ligger kvar i två veckor, så att en enhet som varit utan nät inte väcker dem igen.
  */
 var INKOP_MAX_ = 300, INKOP_VANOR_ = 80, INKOP_KVAR_MS_ = 14 * 86400000;
@@ -13493,12 +13497,13 @@ function inkopAndra_(d, andra, nu) {
       // Full lista: posten hoppas över i stället för att stoppa resten av enhetens ändringar.
       if (p || !t || d.poster.filter(function (x) { return !x.k && !x.b; }).length >= INKOP_MAX_) return;
       p = per['#' + id] = { id: id, t: t, s: nu, k: 0 };
+      if (a.r) p.r = 1;
       d.poster.push(p);
     } else if (a.gor === 'klar' && p && !p.k && !p.b) {
       p.k = nu;
-      inkopVana_(d, p.t, 1, nu);
+      if (!p.r) inkopVana_(d, p.t, 1, nu);
     } else if (a.gor === 'angra' && p && (p.k || p.b)) {
-      if (p.k) inkopVana_(d, p.t, -1, nu);
+      if (p.k && !p.r) inkopVana_(d, p.t, -1, nu);
       p.k = 0; delete p.b;
     } else if (a.gor === 'bort' && p && !p.b) {
       p.b = nu;
