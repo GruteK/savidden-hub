@@ -214,7 +214,7 @@
     }).observe(holje);
     new ResizeObserver(function () { if (syns && spelat) { matt(); rita(performance.now()); } }).observe(svg);
     // Nytt tema: läs färgerna igen
-    new MutationObserver(function () { if (spelat) farger(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema', 'class', 'style'] });
+    new MutationObserver(function () { if (spelat) farger(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema', 'class'] });
     holje.addEventListener('click', function () { if (syns && !iGang()) spela(0); });
     holje.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && syns && spelat && !iGang()) spela(TILL + SVALNAR); });
   }

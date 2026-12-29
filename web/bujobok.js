@@ -1235,7 +1235,7 @@
     if (hel) helskarm(false);
     rot = host; delar = { alla: true }; host.tabIndex = 0; host.setAttribute('aria-label', 'Bujo. Vänd blad med pilarna');
     var t = idag(), x = Bujo.del(Bujo.mandag(t) + 3 * DYGN); ar = x.ar; loggman = man(t); sidor = byggSidor(ar); matt.w = 0;
-    var motiv = el('div', 'bb-motiv'); motiv.innerHTML = Bujo.motiv(); var bord = delar.bord = el('div', 'bb-bord'); bok = el('div', 'bb-bok');
+    var motiv = el('div', 'bb-motiv'); motiv.innerHTML = Bujo.motiv(); var bord = delar.bord = el('div', 'bb-bord'); bord.dataset.fast = ''; bok = el('div', 'bb-bok');
     bok.append(el('div', 'bb-parm v'), el('div', 'bb-parm h'), el('div', 'bb-rygg'), delar.flikar = el('div', 'bb-flikar'), el('div', 'bb-bunt v'), el('div', 'bb-bunt h'), delar.v = el('div', 'bb-plats v'), delar.h = el('div', 'bb-plats h'), delar.ringar = ringarna());
     var lock = delar.lock = knapp('', 'bb-lock', function () { parmen(true); }); lock.setAttribute('aria-label', 'Öppna bujon'); lock.append(el('span', 'bb-lfram'), el('span', 'bb-lbak'));
     lock.firstChild.append(el('b', null, 'Bujjo'), el('i', 'bb-spanne'));

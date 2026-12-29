@@ -234,10 +234,11 @@
     v.vakt = new MutationObserver(function (poster) { if (poster.some(andrarHojd)) v.snart(); });
     v.vakt.observe(rot, { childList: true, subtree: true, characterData: true });
   }
-  /** Kan ändringen påverka utläggningen? Bara kort som följer innehållet ändrar höjd. _utanHojd: text som räknas upp eller följer ett reglage. */
+  /** Kan ändringen påverka utläggningen? Bara kort som följer innehållet ändrar höjd. _utanHojd: text som räknas upp eller följer ett reglage. data-fast: en yta med egen höjd, som boken i Bujjo.
+      Det som redan är borttaget räknas inte, borttagningen är en egen ändring i rutan det låg i. */
   function andrarHojd(m) {
     var e = m.target.nodeType === 1 ? m.target : m.target.parentElement;
-    if (!e || e._utanHojd) return false;
+    if (!e || e._utanHojd || !e.isConnected || e.closest('[data-fast]')) return false;
     var k = e.closest('.kort');
     return !k || k.classList.contains('folj') || !!e.closest('.kort-huv');
   }

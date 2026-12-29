@@ -13332,10 +13332,8 @@ function fbKollaVidByte_() {
 var DELAT_AMNEN_ = Object.freeze({ lappar: 'lappar', inkop: 'inkop' });   // ämne -> delen i MOBIL_DELAR_ som krävs
 var DELAT_LAUNCHER_ = 'se.grutek.launcher', DELAT_MAX_ = 12, DELAT_GLOM_MS_ = 60 * 86400000;
 
-function delatFil_(amne) {
-  var it = dataFolder_('delat').getFilesByName(amne + '.json');
-  return it.hasNext() ? it.next() : null;
-}
+/** Filens id ligger i cachen (partFile_ i Store.js), så att den inte letas upp på namn vid varje ändring. */
+function delatFil_(amne) { return partFile_({ cacheKey: 'delat:' + amne, dir: 'delat', name: amne + '.json' }); }
 
 /** Ämnets sparade objekt, { v: 0 } innan något finns. Går filen inte att läsa blir det ett fel, aldrig en tom lista. */
 function delatLas_(amne) {
@@ -13369,8 +13367,9 @@ function delatAndra_(amne, enhet, fn, lugn) {
     if (fn(o) === false) return o;
     o.v = (Number(o.v) || 0) + 1;
     var text = JSON.stringify(o), fil = delatFil_(amne);
-    CacheService.getScriptCache().remove('delat:' + amne);   // går skrivningen fel ska nästa läsning gå till Drive
-    if (fil) fil.setContent(text); else dataFolder_('delat').createFile(amne + '.json', text, 'application/json');
+    var cache = CacheService.getScriptCache();
+    cache.remove('delat:' + amne);   // går skrivningen fel ska nästa läsning gå till Drive
+    if (fil) fil.setContent(text); else cache.put('id:delat:' + amne, dataFolder_('delat').createFile(amne + '.json', text, 'application/json').getId(), ID_TTL_);
     delatCacha_(amne, text);
   } finally { lock.releaseLock(); }
   delatVack_(amne, enhet, o.v, lugn);
@@ -13751,15 +13750,18 @@ function apiHubbBujo_(params, session) {
   var andra = Array.isArray(params.andra) ? params.andra : [], fragar = params.filer && typeof params.filer === 'object' ? params.filer : {};
   if (andra.length > 60 || Object.keys(fragar).length > 16) throw httpError_(400, 'För mycket på en gång');
   if (andra.length) ut.sparat = bujonAndra_(vem, andra, lappVem_(session));
-  Object.keys(fragar).forEach(function (fil) {
-    if (!BUJON_LAS_.test(fil)) throw httpError_(400, 'Ogiltig sida');
-    var o = bujonLas_(vem, fil);
-    if (Number(fragar[fil]) !== o.v) ut.filer[fil] = o;
+  var jag = lappVem_(session), namn = Object.keys(fragar);
+  // Alla filer hämtas med en fråga till cachen. Först efter sparningen: under låset ska den läsa det som gäller just då.
+  medForhamtat_(namn.map(function (fil) { return bujonNyckel_(vem, fil); }).concat(jag ? [bujonNyckel_('', 'delat')] : []), function () {
+    namn.forEach(function (fil) {
+      if (!BUJON_LAS_.test(fil)) throw httpError_(400, 'Ogiltig sida');
+      var o = bujonLas_(vem, fil);
+      if (Number(fragar[fil]) !== o.v) ut.filer[fil] = o;
+    });
+    if (jag) { ut.jag = jag; ut.delade = bujonDelade_(jag); }
   });
   // Kalendern (Kalender.js) finns för en månad framåt, och bara för Niklas och Jessi, som i kortet Dagen
-  var jag = lappVem_(session);
   if (params.kalender) ut.kalender = jag ? bujonKalender_() : [];
-  if (jag) { ut.jag = jag; ut.delade = bujonDelade_(jag); }
   return ut;
 }
 
@@ -13817,18 +13819,18 @@ function bujonDelade_(jag) {
   return Object.keys(p).filter(function (k) { return p[k].av !== jag; }).map(function (k) { return p[k]; });
 }
 
-function bujonFil_(vem, fil) {
-  var it = dataFolder_('bujo').getFilesByName(vem + '~' + fil + '.json');
-  return it.hasNext() ? it.next() : null;
-}
+function bujonNyckel_(vem, fil) { return 'bujon:' + vem + ':' + fil; }
+/** Filens id ligger i cachen (partFile_ i Store.js), så att den inte letas upp på namn vid varje sparning. */
+function bujonFil_(vem, fil) { return partFile_({ cacheKey: bujonNyckel_(vem, fil), dir: 'bujo', name: vem + '~' + fil + '.json' }); }
 function bujonCacha_(vem, fil, text) {
-  var cache = CacheService.getScriptCache(), k = 'bujon:' + vem + ':' + fil;
+  var cache = CacheService.getScriptCache(), k = bujonNyckel_(vem, fil);
+  delaText_(k, text);
   try { if (text.length < 90000) { cache.put(k, text, 21600); return; } } catch (e) { /* för stort: läses från Drive */ }
   cache.remove(k);
 }
 /** En fil som inte finns är tom. Går den inte att läsa blir det ett fel, aldrig en tom sida. */
 function bujonLas_(vem, fil) {
-  var hit = CacheService.getScriptCache().get('bujon:' + vem + ':' + fil);
+  var hit = cacheText_(bujonNyckel_(vem, fil));
   if (hit) return JSON.parse(hit);
   var f = bujonFil_(vem, fil), o = f ? driveJson_(f) : { v: 0, p: {} };
   bujonCacha_(vem, fil, JSON.stringify(o));
@@ -13841,8 +13843,9 @@ function bujonSpara_(vem, fil, fn) {
   o.v = (Number(o.v) || 0) + 1;
   var text = JSON.stringify(o);
   if (text.length > BUJON_MAX_) throw httpError_(400, 'Sidan är full');
-  CacheService.getScriptCache().remove('bujon:' + vem + ':' + fil);   // går skrivningen fel ska nästa läsning gå till Drive
-  if (f) f.setContent(text); else dataFolder_('bujo').createFile(vem + '~' + fil + '.json', text, 'application/json');
+  var cache = CacheService.getScriptCache(), k = bujonNyckel_(vem, fil);
+  cache.remove(k);   // går skrivningen fel ska nästa läsning gå till Drive
+  if (f) f.setContent(text); else cache.put('id:' + k, dataFolder_('bujo').createFile(vem + '~' + fil + '.json', text, 'application/json').getId(), ID_TTL_);
   bujonCacha_(vem, fil, text);
   return o.v;
 }

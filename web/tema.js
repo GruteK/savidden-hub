@@ -58,11 +58,12 @@
 
   /* ---------- Dynamisk och Jessis tema: byt färgpar med jämna mellanrum, CSS gör övergången (@property --dA/--dB/--dC) ---------- */
   var tick = null, steg = 0;
+  /** Färgerna ärvs inte (se styles.css), så pricken i temaknappen får dem för sig. */
   function satsFarger() {
     var f = tema() === 'jessi' ? JESSI : farger(), n = f.length;
-    rot.style.setProperty('--dA', f[steg % n]);
-    rot.style.setProperty('--dB', f[(steg + 1) % n]);
-    rot.style.setProperty('--dC', f[(steg + 2) % n]);
+    [rot, document.querySelector('.tema-knapp-prov')].forEach(function (e) {
+      if (e) ['--dA', '--dB', '--dC'].forEach(function (p, i) { e.style.setProperty(p, f[(steg + i) % n]); });
+    });
   }
   function startaDyn() {
     stoppaDyn();
@@ -200,6 +201,7 @@
     // Bakom prickarna (Niklas 2026-12-25). Sidor utan #dolda har väljaren bredvid Avdelning.
     var dolda = document.getElementById('dolda');
     if (dolda) dolda.prepend(g); else avd.after(g);
+    if (rorlig(tema())) satsFarger();
     function satt(ut) { g.classList.toggle('oppen', ut); knapp.setAttribute('aria-expanded', String(ut)); }
     knapp.addEventListener('click', function (e) { e.stopPropagation(); avd.classList.remove('oppen'); satt(!g.classList.contains('oppen')); });
     document.addEventListener('click', function (e) { if (!g.contains(e.target)) satt(false); }, true);
