@@ -133,3 +133,55 @@ function bujonKalender_() {
   });
   return ut.slice(0, 400);
 }
+
+/* ---------- Widgeten Bujjo i GK Launcher ----------
+ * Enhetens nyckel säger inte vems telefonen är (de äldre enheterna delar en), så boken kopplas för sig. Den inloggade tar fram en kod på sidan Bujjo och
+ * skriver in den i widgeten, som då får en egen nyckel till just den boken. Bara nyckelns SHA-256 sparas, i Script Property BUJON_WIDGET.
+ */
+var BUJON_KOD_S_ = 600, BUJON_KOPPLADE_ = 6;
+
+function bujonKopplade_() { try { return JSON.parse(prop_('BUJON_WIDGET') || '[]'); } catch (e) { return []; } }
+function bujonKoppladeAndra_(fn) {
+  var lock = LockService.getUserLock();
+  if (!lock.tryLock(10000)) throw httpError_(503, 'Upptaget, försök igen');
+  try { var l = fn(bujonKopplade_()); PropertiesService.getScriptProperties().setProperty('BUJON_WIDGET', JSON.stringify(l)); } finally { lock.releaseLock(); }
+}
+function bujonKodRen_(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+
+/** Action "hubbBujoWidget", från sidan Bujjo. gor: 'kod' = ny engångskod, 'bort' = koppla från id. Svarar alltid med de egna kopplade telefonerna. */
+function apiHubbBujoWidget_(params, session) {
+  var vem = String(session.user || ''), ut = {};
+  if (!vem) throw httpError_(401, 'Logga in');
+  if (params.gor === 'kod') {
+    var kod = parKod_(sha256Hex_(Utilities.getUuid() + Utilities.getUuid()));
+    CacheService.getScriptCache().put('bujonkod:' + bujonKodRen_(kod), vem, BUJON_KOD_S_);
+    ut.kod = kod; ut.minuter = BUJON_KOD_S_ / 60;
+  } else if (params.gor === 'bort') {
+    bujonKoppladeAndra_(function (l) { return l.filter(function (x) { return !(x.u === vem && x.i === String(params.id)); }); });
+  }
+  ut.telefoner = bujonKopplade_().filter(function (x) { return x.u === vem; }).map(function (x) { return { id: x.i, namn: x.n, t: x.t }; });
+  return ut;
+}
+
+/** Action "bujowidget", från launchern. params.kod byts mot en nyckel. Annars params.nyckel och samma filer och ändringar som hubbBujo. */
+function feedBujo_(params) {
+  params = params || {};
+  if (params.kod) {
+    feedRateLimit_('bujokod', 40);
+    var cache = CacheService.getScriptCache(), k = 'bujonkod:' + bujonKodRen_(params.kod), vem = cache.get(k);
+    if (!vem) throw httpError_(400, 'Koden stämmer inte eller har gått ut');
+    cache.remove(k);   // gäller en gång
+    var nyckel = nyLasnyckel_(), id = sha256Hex_(nyckel);
+    bujonKoppladeAndra_(function (l) {
+      var egna = l.filter(function (x) { return x.u === vem; }).slice(-(BUJON_KOPPLADE_ - 1));
+      return l.filter(function (x) { return x.u !== vem; }).concat(egna, [{ i: id.slice(0, 10), h: id, u: vem, n: String(params.namn || 'Telefon').replace(/[<>]/g, '').slice(0, 40), t: Date.now() }]);
+    });
+    return { nyckel: nyckel };
+  }
+  if (typeof params.nyckel !== 'string' || params.nyckel.length !== 64) throw httpError_(403, 'Inte kopplad');
+  var h = sha256Hex_(params.nyckel), hit = bujonKopplade_().filter(function (x) { return x.h === h; })[0];
+  // En borttagen användares telefon får inte läsa vidare
+  if (!hit || !prop_('HUB_HASH_' + hit.u)) throw httpError_(403, 'Inte kopplad');
+  feedRateLimit_('bujo:' + hit.i, 600);
+  return apiHubbBujo_({ filer: params.filer, andra: params.andra, kalender: params.kalender }, { user: hit.u });
+}
