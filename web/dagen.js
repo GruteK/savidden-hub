@@ -11,6 +11,7 @@
     varning: '<path d="M12 4 2.5 20h19zM12 10v4.5M12 17v.5"/>', tarta: '<path d="M4 20v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7M3 20h18M4 15c2 2 3 2 4 0 1 2 3 2 4 0 1 2 3 2 4 0 1 2 2 2 4 0M12 11V7M12 4v.5"/>',
     hjarta: '<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/>', kalender: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     lapp: '<path d="M4 4h16v11l-5 5H4zM15 20v-5h5M8 9h8M8 13h4"/>', sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    bok: '<path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6zM9 3v18M4 7h3M4 12h3M4 17h3"/>',
     blixt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', lista: '<path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/>', tidning: '<path d="M4 5h13v13a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2zM17 9h3v9a2 2 0 0 1-4 0M7 9h7M7 13h7M7 16h4"/>'
   };
   var NIVA = { RED: 'Röd varning', ORANGE: 'Orange varning', YELLOW: 'Gul varning', MESSAGE: 'Meddelande' };
@@ -35,6 +36,7 @@
     });
     ['varningar', 'vader'].forEach(function (k) { HubOppnaData.hamta(C, k, rita); });
     HubLappar.hamta(C, rita);
+    if (window.HubBujobok) HubBujobok.hamtaDag(C, dagnyckel(Date.now()));
     HubInkop.hamta(C);
     HubNyheter.hamta(C, rita);
   }
@@ -69,6 +71,11 @@
       var i = l.filter(function (h) { return h.dagar[0] && (h.h || h.e > nu); }).map(rad), m = l.filter(function (h) { return h.dagar[1]; }).map(rad);
       if (!i.length && !m.length) return null;
       return { ikon: 'kalender', text: i.length ? i.join(', ') : 'I morgon: ' + m.join(', '), under: i.length && m.length ? 'I morgon: ' + m.join(', ') : '' };
+    },
+    function bujon() {
+      if (!window.HubBujobok) return null;
+      var l = HubBujobok.dagen(dagnyckel(Date.now()));
+      return l.length ? { ikon: 'bok', text: l.slice(0, 3).join(', ') + (l.length > 3 ? ' med mera' : ''), under: l.length === 1 ? 'I bujon i dag' : l.length + ' saker i bujon i dag', ga: ['bujobok', 'boken'] } : null;
     },
     function vader() {
       var d = HubOppnaData.las('vader').data, nu = Date.now();
@@ -148,5 +155,6 @@
     /** Utloggad: nästa som loggar in får inte se något av det som stod här. */
     glom: function () { varv++; egna = {}; sist = ''; var h = document.querySelector('.dg'); if (h) h.replaceChildren(); }
   };
+  if (window.HubBujobok) HubBujobok.andrad(function () { rita(); });
   if (window.HubInkop) HubInkop.andrad(function () { rita(); });
 })();

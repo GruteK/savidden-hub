@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="styles.css?v=237">
   <link rel="stylesheet" href="stapel.css?v=237">
   <link rel="stylesheet" href="appen.css?v=237">
+  <link rel="stylesheet" href="bujobok.css?v=237">
   <script src="appvy.js?v=237"></script>
   <script src="appen.js?v=237"></script>
   <script src="tema.js?v=237"></script>
@@ -44,6 +45,7 @@
   <script src="lappar.js?v=237" defer></script>
   <script src="recept.js?v=237" defer></script>
   <script src="bujo.js?v=237" defer></script>
+  <script src="bujobok.js?v=237" defer></script>
   <script src="jessi.js?v=237" defer></script>
   <script src="dagen.js?v=237" defer></script>
   <script src="ekokort.js?v=237" defer></script>
@@ -313,6 +315,10 @@
          ligger där från början, resten väljs med Lägg till kort. En ny flik på sidan = en ny sektion med data-under="jessi" och data-namn. -->
     <section data-view="jessi" class="view rut" data-gaster="now.lappar inkop.inkoplista:2 el.prisdiagram:6 kameror.egna" hidden>
       <article class="kort" data-id="dagen" data-w="2" data-w6="2" data-h="a" data-ikon="sol"><h2>Dagen <small>det viktigaste i dag</small></h2><div class="dg"></div></article>
+    </section>
+    <!-- Bujon att bläddra och skriva i på skärmen (Niklas 2026-12-29), web/bujobok.js. Samma sidor som i utskrifterna -->
+    <section data-view="bujobok" data-under="jessi" data-namn="Bujjo" class="view rut" hidden>
+      <article class="kort" data-id="boken" data-w="4" data-w6="6" data-h="a" data-ikon="lista"><h2>Bujjo <small>skriv, bocka av och bläddra</small></h2><div class="bb"></div></article>
     </section>
     <section data-view="bujo" data-under="jessi" data-namn="Bujjo utskrifter" class="view rut" hidden>
       <article class="kort" data-id="utskrifter" data-w="4" data-w6="6" data-h="a" data-ikon="lista"><h2>Utskrifter <small>sidor till bujon</small></h2><div class="jg"></div></article>
