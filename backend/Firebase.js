@@ -54,9 +54,10 @@ function fbEnhet_(id, e, req, ut, aktiv, alla) {
   } catch (x) { console.error('Firebase: ' + x.message); }   // reserven fungerar ändå
 }
 
-function fbPush_(alla) {
+/** paket = appen som ska ta emot, Fjärrhjälp om inget anges. */
+function fbPush_(alla, paket) {
   var g = JSON.parse((alla ? alla.FIREBASE_APP : prop_('FIREBASE_APP')) || 'null');
-  var c = g && g.client.filter(function (k) { return k.client_info.android_client_info.package_name === FB_HJALP_; })[0];
+  var c = g && g.client.filter(function (k) { return k.client_info.android_client_info.package_name === (paket || FB_HJALP_); })[0];
   if (!c) return null;
   var p = { projekt: g.project_info.project_id, avsandare: g.project_info.project_number, app: c.client_info.mobilesdk_app_id, nyckel: c.api_key[0].current_key };
   p.k = sha256Hex_(JSON.stringify(p)).slice(0, 12);

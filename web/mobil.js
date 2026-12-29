@@ -12,6 +12,7 @@
     ['el', 'El och elpris', 'även vad elen kostar'], ['sol', 'Solceller och batteri', 'även vad solelen är värd'], ['ekonomi', 'Ekonomi och budget'],
     ['hemmet', 'Lampor och smart hem', 'går att styra'], ['kameror', 'Kameror', 'livebild'], ['kalender', 'Kalendern från hubben'], ['paket', 'Paket'], ['recept', 'Recept'],
     ['luft', 'Luftkvalitet'], ['nyheter', 'Nyheter'], ['ronny', 'Ronnys dag och mat'], ['jobb', 'Jobb och övertid', 'skickas till hubben'],
+    ['lappar', 'Lappar till varandra', 'läsa och skriva'],
     ['enheter', 'Enheternas status', 'widget med batteri och bygge för alla enheter, väljs för sig'],
     ['installningar', 'Utseende och appsortering', 'från GK Launcher'], ['kopior', 'Säkerhetskopior', 'en per dygn']
   ];

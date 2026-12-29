@@ -172,7 +172,7 @@ function brandToken_(k) {
   return svar.access_token;
 }
 
-/** Skickar till Google. Returnerar vilka som togs emot. En adress som inte finns längre tas bort, resten försöker nästa minut igen. */
+/** Skickar till Google (lugn = får vänta tills telefonen ändå vaknar). Returnerar vilka som togs emot. En adress som inte finns längre tas bort, resten försöker nästa minut igen. */
 function brandSkicka_(ut, telefoner) {
   if (!ut.length) return [];
   var gick = ut.map(function () { return false; }), doda = [];
@@ -184,7 +184,7 @@ function brandSkicka_(ut, telefoner) {
       return {
         url: 'https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(k.project_id) + '/messages:send', method: 'post', contentType: 'application/json', muteHttpExceptions: true,
         headers: { Authorization: 'Bearer ' + token },
-        payload: JSON.stringify({ message: { token: telefoner[m.tel].f, data: data, android: { priority: 'HIGH', ttl: m.prov ? '600s' : '3600s' } } })
+        payload: JSON.stringify({ message: { token: telefoner[m.tel].f, data: data, android: { priority: m.lugn ? 'NORMAL' : 'HIGH', ttl: m.prov ? '600s' : '3600s' } } })
       };
     })).forEach(function (r, i) {
       var kod = r.getResponseCode();

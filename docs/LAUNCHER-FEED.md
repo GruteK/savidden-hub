@@ -294,6 +294,25 @@ kalenderns hemliga iCal-adress (`KALENDER_ICS`, Inställningar → Nycklar). Tv�
 `b`/`e` är ms sedan 1970. `h` = heldag, då är `b`/`e` midnatt i UTC som i Androids kalender. Launchern visar bara dessa när
 telefonens egen kalender med samma namn saknar händelser, så inget visas dubbelt.
 
+## Delade listor: action `delat` (2026-12-29)
+
+Vägen för sådant som familjens launchers delar med varandra (Delat.js, launcherns sync/Delat.kt). Varje ämne har ett nummer som höjs vid
+varje ändring, och enheten hämtar innehållet med ämnets egen action bara när numret är nytt.
+
+`{action:"delat", feedKey, params:{enhet, amnen:["lappar"], f, k}}` ger `{v:{lappar:3}, push?}`. `enhet` = enhetens id (UUID), `f` =
+adressen för push (får vara tom), `k` = vilka push-värden enheten redan har. Tom `amnen` avanmäler. `push` finns när
+google-services.json i hubbens Inställningar har med `se.grutek.launcher`. Pushen är `{typ:"delat", amne, v}`, aldrig innehåll.
+Högst 3000 anrop i timmen.
+
+Nytt ämne: en rad i `DELAT_AMNEN_`, en egen action som ändrar med `delatAndra_(amne, enhet, fn, lugn)`, och ett `Delat.Amne` i launchern.
+
+## Lappar till varandra: action `lappar` (2026-12-29)
+
+`{action:"lappar", feedKey, params:{enhet, gor, ...}}`, delen `lappar`. `gor` = `las`, `skriv` (`id` 16 hexsiffror från enheten, `fran`
+niklas|jessi, `text` högst 240 tecken, `farg` 0-3), `last` (`ids`) eller `bort` (`id`). Svarar alltid med
+`{v, lappar:[{id, fran, text, farg, t, last}]}`, nyast först, tider i ms, `last` = null när den är oläst. Samma `id` igen ändrar inget,
+så en lapp kan skickas om. Högst 40 lappar, då ger den äldsta lästa plats. Högst 600 anrop i timmen.
+
 ## Enheternas status: action `enheter` (2026-12-27)
 
 `{action:"enheter", feedKey, params:{}}`, bara läsning, för widgeten Enheter på telefonen. Kräver enhetens egen nyckel och att
