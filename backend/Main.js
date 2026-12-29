@@ -13,6 +13,7 @@
  *  - "pollen" med FEED_KEY läser bara pollenprognosen (Pollen.js, cachad). Bara läsning.
  *  - "delat" kräver FEED_KEY och svarar bara med vilka delade listor som ändrats (Delat.js).
  *  - "lappar" kräver FEED_KEY och läser/skriver bara lapparna mellan Niklas och Jessi (Lappar.js).
+ *  - "bujowidget" kräver FEED_KEY och dessutom widgetens egen nyckel till en enda bok (Bujon.js).
  *  - "inkop" kräver FEED_KEY och läser/skriver bara den gemensamma inköpslistan (Inkop.js).
  *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
  *  - "fjarrhjalp" är hjälpappens brevlåda (Fjarrhjalp.js). Uppdragen signeras i ägarens webbläsare, inte här.
@@ -132,6 +133,7 @@ var OWNER_ACTIONS_ = Object.freeze({
   hubbDagen: function (params, session) { return apiHubbDagen_(session); },
   // Den interaktiva bujon (Bujon.js, Niklas 2026-12-29): var och en ser och ändrar bara sin egen bok.
   hubbBujo: function (params, session) { return apiHubbBujo_(params, session); },
+  hubbBujoWidget: function (params, session) { return apiHubbBujoWidget_(params, session); },
   // Automation (Regler.js, Niklas 2026-12-18): bara ägaren. Reglerna styr bara via nedisSet_ (ikryssade enheter).
   reglerLista: function (params, session) { requireOwner_(session); return reglerLista_(); },
   reglerSpara: function (params, session) { requireOwner_(session); return reglerSpara_(params, session); },
@@ -263,6 +265,11 @@ function doPost(e) {
       var lappar = requireFeedKey_(req.feedKey, 'lappar');
       feedRateLimit_('lappar', 600);
       return json_({ ok: true, data: feedLappar_(req.params, lappar) });
+    }
+    if (action === 'bujowidget') {
+      // Launcherns widget Bujjo (Bujon.js, Niklas 2026-12-29). Enhetens nyckel räcker inte: widgeten har en egen nyckel till en enda bok.
+      requireFeedKey_(req.feedKey);
+      return json_({ ok: true, data: feedBujo_(req.params) });
     }
     if (action === 'inkop' && req.feedKey) {
       // Den gemensamma inköpslistan (Niklas 2026-12-29, Inkop.js). Hubbens sida går via OWNER_ACTIONS_.inkop nedan. Skriver bara data/delat/inkop.json. Enheterna frågar ofta medan listan

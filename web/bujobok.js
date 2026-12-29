@@ -317,8 +317,21 @@
       else { a.t.split('\n').forEach(function (t, n) { skrivet(inre, 0, n * 5, t, 5, a.f); }); inre.prepend(sv('rect', { x: -1, y: -4.5, width: Math.max(6, bredd(a.t, 5) + 2), height: 6, fill: 'transparent' })); }
       e.append(inre); g.append(e);
     });
+    flyttaIn(p, karta, F);
     svg.append(g); karta.traffar = traffar; karta.sort = s.split('.')[0] + '.' + sortId;
     return karta;
+  }
+  /** Det widgeten på telefonen lagt till (n:) får en ledig rad på sidan, helst med en ruta att bocka i. */
+  function flyttaIn(p, karta, F) {
+    var ny = Object.keys(F).filter(function (k) { return k[0] === 'n' && F[k].p === sid(p); }).sort(function (a, b) { return F[a].s - F[b].s; }); if (!ny.length) return;
+    var led = karta.linjer.filter(function (l) { return !F[l.id]; }), f = fil(p), mitt = varv; led = led.filter(function (l) { return l.bock; }).concat(led.filter(function (l) { return !l.bock; }));
+    setTimeout(function () {
+      if (mitt !== varv) return;
+      ny.forEach(function (k, n) {
+        var x = p_(f)[k], l = led[n]; if (!x || !l || p_(f)[l.id]) return;
+        satt(f, l.id, { t: x.t, f: x.f, b: l.bock ? l.bock.id : undefined }); if (x.k && l.bock) satt(f, l.bock.id, { t: x.k, f: x.f }); satt(f, k, null);
+      });
+    }, 0);
   }
   function fyllDag(g, y, sort, traffar) {
     var L = y.linjer, tagen = [], alla = dagensPoster(y.d), P = alla.concat(dagensKal(y.d)), kvar = [], over = 0;
@@ -503,7 +516,7 @@
   function skrivLinje(e, l) {
     var p = e.sid, x = p_(fil(p))[l.id];
     skriv(e, { x: l.x, y: l.y, w: l.w, s: l.s, t: x && x.t, f: x && x.f }, function (t, enter) {
-      if (t !== null) satt(fil(p), l.id, t ? { t: t, f: x ? x.f : val().penna } : null, t ? { typ: 'skrev', text: t } : null);
+      if (t !== null) satt(fil(p), l.id, t ? { t: t, f: x ? x.f : val().penna, b: l.bock ? l.bock.id : undefined } : null, t ? { typ: 'skrev', text: t } : null);
       var ny = enter && uppe(sid(p)), n = ny && ny.karta.linjer.filter(function (q) { return Math.abs(q.x - l.x) < .5 && q.y > l.y + 1 && q.y < l.y + 8; })[0];
       if (n && !p_(fil(p))[n.id]) skrivLinje(ny, n);
     });
@@ -667,7 +680,7 @@
     } else if (lada === 'parm') {
       var pr = el('div', 'bb-lrad'); PARMAR.forEach(function (f) { var b = knapp('', 'bb-parmval' + (v.parm === f[0] ? ' vald' : ''), function () { sattVal(function (q) { q.parm = f[0]; }); ritaLada(); }); b.dataset.parm = f[0]; b.setAttribute('aria-label', f[1]); b.title = f[1]; b.setAttribute('aria-pressed', v.parm === f[0]); pr.append(b); });
       var kr = el('div', 'bb-lrad'); [['namn', 'Namnsdagar'], ['temadagar', 'Temadagar'], ['manen', 'Månens faser']].forEach(function (q) { var l = el('label', 'bb-kryss'), c = el('input'); c.type = 'checkbox'; c.checked = v[q[0]]; c.addEventListener('change', function () { sattVal(function (x) { x[q[0]] = c.checked; }); }); l.append(c, q[1]); kr.append(l); });
-      kr.append(valjare('Bilder', teman(), v.tema, function (t) { sattVal(function (x) { x.tema = t; }); })); ut.push(pr, kr);
+      kr.append(valjare('Bilder', teman(), v.tema, function (t) { sattVal(function (x) { x.tema = t; }); })); ut.push(pr, kr, telefonDel());
     } else if (lada === 'ny') {
       var titel = el('input', 'bb-titel'); titel.type = 'text'; titel.maxLength = 30; titel.placeholder = 'Vad ska sidan heta?'; titel.setAttribute('aria-label', 'Sidans namn');
       var S = Bujo.SORTER.filter(function (s) { return Bujo.passar(s, 'es'); });
@@ -678,6 +691,22 @@
       }));
     } else if (lada === 'byt') ut = bytLada(v);
     h.hidden = !lada; h.replaceChildren.apply(h, ut); if (window.HubKort) HubKort.layout('bujobok');
+  }
+  /** Widgeten Bujjo i GK Launcher: koden som kopplar en telefon till just den här boken, och de som redan är kopplade. */
+  function telefonDel() {
+    var h = el('div', 'bb-telefon'), rad = el('div', 'bb-lrad'), lista = el('div', 'bb-lrad'), text = el('p', 'muted small', 'Widgeten Bujjo i GK Launcher visar din bok på telefonen. Ta fram en kod och skriv in den i widgeten.');
+    var kod = knapp('Koppla en telefon', 'rc-knapp', function () { fraga({ gor: 'kod' }); });
+    function fraga(q) {
+      if (!C) return; var mitt = varv; kod.disabled = true;
+      C.api('hubbBujoWidget', q).then(function (d) {
+        if (mitt !== varv) return; kod.disabled = false;
+        if (d.kod) { rad.replaceChildren(el('strong', 'bb-kod', d.kod), el('span', 'muted small', 'Skriv koden i widgeten på telefonen. Den gäller i ' + d.minuter + ' minuter och kan bara användas en gång.')); }
+        lista.replaceChildren.apply(lista, d.telefoner.map(function (t) {
+          var s = el('span', 'bb-tel', t.namn), b = knapp('Koppla från', 'rc-knapp', function () { fraga({ gor: 'bort', id: t.id }); }); b.setAttribute('aria-label', 'Koppla från ' + t.namn); s.append(b); return s;
+        })); if (window.HubKort) HubKort.layout('bujobok');
+      }, function (e) { if (mitt !== varv) return; kod.disabled = false; text.textContent = String(e && e.message || 'Hubben svarar inte'); });
+    }
+    rad.append(kod); h.append(el('h4', 'bb-lrub', 'Bujjo på telefonen'), text, rad, lista); fraga({}); return h;
   }
   function grupperat(l) { var g = []; l.forEach(function (s) { if (g.indexOf(s.g) < 0) g.push(s.g); }); return l.slice().sort(function (a, b) { return g.indexOf(a.g) - g.indexOf(b.g); }); }
   function bytbar(p) { return p && PLATS[p[0]]; }
