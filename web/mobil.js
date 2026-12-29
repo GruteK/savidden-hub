@@ -134,7 +134,7 @@
   /* Launchern hör sällan av sig med släckt skärm. Fjärrhjälp på samma enhet vet vilket bygge som är inlagt, så det högsta numret gäller. */
   function byggen() {
     if (D && HJ) D.phones.forEach(function (p) {
-      var e = hjalpEnhet(p), har = e && e !== 'flera' && e.lage && Number((e.lage.appar || {})['se.grutek.launcher']) || 0;
+      var har = harAppar(hjalpEnhet(p))['se.grutek.launcher'] || 0;
       if (p.versionCode && har > p.versionCode) p.versionCode = har;
     });
     ritaSpar();
@@ -168,7 +168,7 @@
     if (!h || !C) return;
     var tel = D && telefoner();
     var hj = HJ && HJ.filter(function (e) { return e.status === 'godkand'; });
-    function app(e, paket) { return Number((e.lage && e.lage.appar || {})[paket]) || 0; }
+    function app(e, paket) { return Number(harAppar(e)[paket]) || 0; }
     function spar(stabil) { return tel && tel.filter(function (p) { return (p.channel === 'stabil') === stabil; }).map(function (p) { return { namn: p.name, har: p.versionCode || 0 }; }); }
     function apk(etikett, stabil) {
       var mal = D && (stabil ? D.stable : D.versions[0] && D.versions[0].versionCode) || 0;
@@ -249,7 +249,7 @@
   /** Krysset, versionen och Uppdatera nu. etikett: enhetens namn när raden står för sig själv. */
   function appRad(p, etikett) {
     if (p.appen === undefined || p.franko || p.sekundar) return null;
-    var e = hjalpEnhet(p), lage = e && e !== 'flera' && e.status === 'godkand' && e.lage && e.lage.appar || {}, har = Number(lage['se.grutek.savidden']) || 0;
+    var e = hjalpEnhet(p), lage = e && e.status === 'godkand' ? harAppar(e) : {}, har = Number(lage['se.grutek.savidden']) || 0;
     var text = har ? 'Version 1.' + har + ' är installerad.' + (p.appen ? ' Fjärrhjälp håller den uppdaterad.' : ' Kryssa i för att Fjärrhjälp ska hålla den uppdaterad.')
       : !p.appen ? 'Inte vald. Kryssa i så lägger Fjärrhjälp in den.'
       : !lage['se.grutek.hjalp'] ? 'Kräver Fjärrhjälp på enheten.'
@@ -413,11 +413,14 @@
     if (vara.length) lika = vara;
     return lika.length > 1 ? 'flera' : lika[0] || null;
   }
+  /* Versionerna av våra appar på enheten. Hubben glömmer läget efter sex timmars tystnad men minns de senast kända versionerna (kand). */
+  function harAppar(e) { return e && e !== 'flera' && (e.lage ? e.lage.appar : e.kand) || {}; }
+  function tyst(e) { return !e.lage || Date.now() - e.lage.tid > 3600000; }
   /* [text, klass] */
   function hjalpLage(e) {
     if (e.status !== 'godkand') return ['Väntar på att godkännas', 'warn'];
     if (e.av) return ['Av', 'muted'];
-    if (!e.lage || Date.now() - e.lage.tid > 3600000) return ['Svarar inte', 'warn'];
+    if (tyst(e)) return ['Svarar inte', 'warn'];
     return window.HubHjalp.brist(e) ? ['Behöver ses över', 'warn'] : ['På', 'good'];
   }
   /* Installera direkt genom Fjärrhjälp (Niklas 2026-12-26). Knappen öppnar fliken Fjärrhjälp på rätt enhet, där uppdraget signeras. */
@@ -436,8 +439,8 @@
   /* Fjärrhjälps version på raden, som Bygge (Niklas 2026-12-27) */
   function hjalpFakta(p) { return hjalpVersion(hjalpEnhet(p)); }
   function hjalpVersion(e) {
-    var v = e && e.lage && (e.lage.appar || {})['se.grutek.hjalp'];
-    return fakta('Fjärrhjälp', v ? '1.' + v : '–', !v || !HJVER ? null : HJVER.kod > v ? C.el('span', 'warn small', '1.' + HJVER.kod + ' väntar') : C.el('span', 'good small', 'senaste'));
+    var v = harAppar(e)['se.grutek.hjalp'], osaker = v && tyst(e);   // senast kända versionen i svart när enheten inte svarar (Niklas 2026-12-29)
+    return fakta('Fjärrhjälp', osaker ? C.el('span', 'mk-osaker', '1.' + v) : v ? '1.' + v : '–', !v ? null : HJVER && HJVER.kod > v ? C.el('span', 'warn small', '1.' + HJVER.kod + ' väntar') : osaker ? C.el('span', 'muted small', 'senast känd') : HJVER ? C.el('span', 'good small', 'senaste') : null);
   }
   function hjalpRad(p) {
     var e = hjalpEnhet(p);
@@ -456,7 +459,7 @@
     if (!HJ) return text('Hämtar läget…');
     if (!e) return text('Inte installerad. Installeras från datorn en gång.');
     if (e === 'flera') return text('Flera enheter av samma modell har Fjärrhjälp. Se fliken Fjärrhjälp.');
-    var l = hjalpLage(e), v = (e.lage && e.lage.appar || {})['se.grutek.hjalp'], ok = e.status === 'godkand';
+    var l = hjalpLage(e), v = harAppar(e)['se.grutek.hjalp'], ok = e.status === 'godkand';
     var info = [v ? 'version 1.' + v : '', e.sedd ? 'hördes av ' + sedan(new Date(e.sedd).toISOString()) : '', ok && e.grupp === 'ronny' ? 'ligger under Ronny' : '', p.sekundar ? 'gäller hela enheten, alla konton' : ''].filter(Boolean).join(' · ');
     var brist = ok && !e.av ? window.HubHjalp.brist(e) : '';
     return grupp(rubrik, [nod('div', 'mk-sida', [
@@ -1124,7 +1127,7 @@
     var uppe = alder < Math.max(15 * 60000, l ? (l.nasta || 180) * 1000 + 180000 : 0);
     var brist = e && !e.av && window.HubHjalp.brist(e);
     // Som i Mobilkontroll: Fjärrhjälp vet vilket bygge som är inlagt även när launchern inte har hört av sig
-    var bygge = Math.max(p && p.versionCode || 0, l && Number((l.appar || {})['se.grutek.launcher']) || 0);
+    var bygge = Math.max(p && p.versionCode || 0, harAppar(e)['se.grutek.launcher'] || 0);
     return {
       id: p ? p.id : e.id, p: p, e: e, bygge: bygge, kanal: p ? (p.channel === 'stabil' ? 'stabil' : 'beta') : e.grupp === 'ronny' ? e.kanal : '', hub: !p && l && (l.appar || {})['se.ronnyhub.launcher'] || 0, nasta: p && K.d ? nasta(Object.assign({}, p, { versionCode: bygge }), K.d) : {},
       android: String(p && p.android || l && l.android || '–').replace(/\s*\(.*/, ''), kopia: p ? (K.kopior || {})[p.id] : null,
@@ -1208,7 +1211,7 @@
     var kort = h.closest('.kort'), rader = kortAgare ? kortRader(K.hj || []) : [];
     var text = !kortAgare ? 'Bara ägaren ser enheterna.' : !K.telTid && !kortFel ? 'Hämtar enheterna …' : rader.length ? '' : kortFel || 'Ingen enhet är kopplad än.';   // utan launcherns lista saknas namnen
     var liten = kort.dataset.storlek === 'liten', vald = window.HubVisning.vald(h);
-    var marke = JSON.stringify([text, kortFel, liten, vald, rader.map(function (r) { return [r.namn, modell(r.bildAv), kortStatus(r), r.tyst, r.batteri, r.laddar, r.ring, r.obs, r.bygge, r.nasta, r.android, r.kanal, r.hub, r.kopia && sedan(r.kopia), hjalpVersion(r.e).textContent]; })]);
+    var marke = JSON.stringify([text, kortFel, liten, vald, rader.map(function (r) { return [r.namn, modell(r.bildAv), kortStatus(r), r.tyst, r.batteri, r.laddar, r.ring, r.obs, r.bygge, r.nasta, r.android, r.kanal, r.hub, r.kopia && sedan(r.kopia), hjalpVersion(r.e).innerHTML]; })]);
     if (h.dataset.marke === marke && h.firstChild || h.querySelector('.stapel.ror')) return;   // inget nytt, eller någon bläddrar just nu: låt fokus och animationer vara
     h.dataset.marke = marke;
     if (text) { if (window.HubDiagram) window.HubDiagram.stoppaVaxla(h); h.replaceChildren(C.el('p', 'muted', text)); return; }
@@ -1254,7 +1257,7 @@
     Promise.all([
       hj && C.api('hjalpAgare', { gor: 'las' }).then(klart(function (s) {
         K.hjTid = Date.now();
-        K.hj = (s.enheter || []).map(function (e) { return plocka(e, ['id', 'namn', 'grupp', 'modell', 'status', 'av', 'kanal', 'sedd', 'lage', 'styr']); });
+        K.hj = (s.enheter || []).map(function (e) { return plocka(e, ['id', 'namn', 'grupp', 'modell', 'status', 'av', 'kanal', 'sedd', 'lage', 'kand', 'styr']); });
       })).catch(miss),
       tel && C.api('mobil', { gor: 'las' }).then(klart(function (s) {
         taLauncher(s);
