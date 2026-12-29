@@ -136,9 +136,10 @@ function bujonKalender_() {
 
 /* ---------- Widgeten Bujjo i GK Launcher ----------
  * Enhetens nyckel säger inte vems telefonen är (de äldre enheterna delar en), så boken kopplas för sig. Den inloggade tar fram en kod på sidan Bujjo och
- * skriver in den i widgeten, som då får en egen nyckel till just den boken. Bara nyckelns SHA-256 sparas, i Script Property BUJON_WIDGET.
+ * skriver in den i widgeten, som då får en egen nyckel till just den boken. Samma kod går att använda på flera enheter medan den gäller (Niklas 2026-12-29:
+ * plattan och mobilen till samma bok), och varje enhet får sin egen nyckel, så de tidigare kopplade ligger kvar. Bara nyckelns SHA-256 sparas, i Script Property BUJON_WIDGET.
  */
-var BUJON_KOD_S_ = 600, BUJON_KOPPLADE_ = 6;
+var BUJON_KOD_S_ = 600, BUJON_KOPPLADE_ = 12;
 
 function bujonKopplade_() { try { return JSON.parse(prop_('BUJON_WIDGET') || '[]'); } catch (e) { return []; } }
 function bujonKoppladeAndra_(fn) {
@@ -168,9 +169,8 @@ function feedBujo_(params) {
   params = params || {};
   if (params.kod) {
     feedRateLimit_('bujokod', 40);
-    var cache = CacheService.getScriptCache(), k = 'bujonkod:' + bujonKodRen_(params.kod), vem = cache.get(k);
-    if (!vem) throw httpError_(400, 'Koden stämmer inte eller har gått ut');
-    cache.remove(k);   // gäller en gång
+    var vem = CacheService.getScriptCache().get('bujonkod:' + bujonKodRen_(params.kod));
+    if (!vem) throw httpError_(400, 'Koden stämmer inte eller har gått ut. Ta fram en ny kod i Bujjo på hubben, under Pärm.');
     var nyckel = nyLasnyckel_(), id = sha256Hex_(nyckel);
     bujonKoppladeAndra_(function (l) {
       var egna = l.filter(function (x) { return x.u === vem; }).slice(-(BUJON_KOPPLADE_ - 1));
