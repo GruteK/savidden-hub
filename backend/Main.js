@@ -11,6 +11,8 @@
  *  - "kamera" kräver FEED_KEY och ger bara en tillfällig videoadress för ikryssade kameror. FEED_KAMERA=0 stänger av.
  *  - "luftHistorik" kräver FEED_KEY och läser bara Airthings-historik (Airthings.js, cachad). Bara läsning.
  *  - "pollen" med FEED_KEY läser bara pollenprognosen (Pollen.js, cachad). Bara läsning.
+ *  - "delat" kräver FEED_KEY och svarar bara med vilka delade listor som ändrats (Delat.js).
+ *  - "lappar" kräver FEED_KEY och läser/skriver bara lapparna mellan Niklas och Jessi (Lappar.js).
  *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
  *  - "fjarrhjalp" är hjälpappens brevlåda (Fjarrhjalp.js). Uppdragen signeras i ägarens webbläsare, inte här.
  *  - "ronnyrapport" får hubben att läsa Ronnys felrapporter ur hans ark (Felrapport.js). Öppen, men tar inte emot eller lämnar ut något.
@@ -238,6 +240,18 @@ function doPost(e) {
       var fragar = requireFeedKey_(req.feedKey, 'enheter');
       feedRateLimit_('enheter:' + fragar.hash.slice(0, 12), 120);
       return json_({ ok: true, data: feedEnheterStatus_(fragar.id) });
+    }
+    if (action === 'delat') {
+      // Vad som är nytt bland det familjens launchers delar, och anmälan till push (Delat.js). Bara nummer, inget innehåll.
+      var delare = requireFeedKey_(req.feedKey);
+      feedRateLimit_('delat', 3000);
+      return json_({ ok: true, data: feedDelat_(req.params, delare) });
+    }
+    if (action === 'lappar') {
+      // Lappar till varandra (Lappar.js, Niklas 2026-12-29). Läser och skriver bara data/delat/lappar.json.
+      var lappar = requireFeedKey_(req.feedKey, 'lappar');
+      feedRateLimit_('lappar', 600);
+      return json_({ ok: true, data: feedLappar_(req.params, lappar) });
     }
     if (action === 'styr') {
       // Launcherns Styrning-widget (Niklas 2026-12-18): samma regler som nedisSet, bara ikryssade enheter.

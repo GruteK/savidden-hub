@@ -5835,7 +5835,6 @@ var qrcode = function() {
 
 }();
 
-
 // ===== Kamerabild.js =====
 /**
  * Förhandsbilder för kamerorna (Niklas 2026-12-20). Smart Life ger ingen stillbild och Apps Script kan inte
@@ -9985,7 +9984,7 @@ function feedKalender_() {
  * (RONNY_KOPPLADE), så att plattan syns bland enheterna även utan GK Launcher och Fjärrhjälp (Niklas 2026-12-28).
  */
 var MOBIL_DELAR_ = Object.freeze(['el', 'sol', 'ekonomi', 'hemmet', 'kameror', 'kalender', 'paket', 'recept', 'luft', 'nyheter',
-  'ronny', 'jobb', 'enheter', 'installningar', 'kopior']);   // samma som Delar.kt och DELAR i launcherns Code.gs
+  'ronny', 'jobb', 'lappar', 'enheter', 'installningar', 'kopior']);   // samma som Delar.kt och DELAR i launcherns Code.gs
 /** Ingår aldrig i "allt" (null): måste kryssas i för just den enheten (Niklas 2026-12-27, enheternas status är bara till ägaren). */
 var MOBIL_VALJS_ = Object.freeze(['enheter']);
 var PAR_BYGGE_ = 268;   // första bygget som förstår ett urval
@@ -11728,7 +11727,7 @@ function brandToken_(k) {
   return svar.access_token;
 }
 
-/** Skickar till Google. Returnerar vilka som togs emot. En adress som inte finns längre tas bort, resten försöker nästa minut igen. */
+/** Skickar till Google (lugn = får vänta tills telefonen ändå vaknar). Returnerar vilka som togs emot. En adress som inte finns längre tas bort, resten försöker nästa minut igen. */
 function brandSkicka_(ut, telefoner) {
   if (!ut.length) return [];
   var gick = ut.map(function () { return false; }), doda = [];
@@ -11740,7 +11739,7 @@ function brandSkicka_(ut, telefoner) {
       return {
         url: 'https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(k.project_id) + '/messages:send', method: 'post', contentType: 'application/json', muteHttpExceptions: true,
         headers: { Authorization: 'Bearer ' + token },
-        payload: JSON.stringify({ message: { token: telefoner[m.tel].f, data: data, android: { priority: 'HIGH', ttl: m.prov ? '600s' : '3600s' } } })
+        payload: JSON.stringify({ message: { token: telefoner[m.tel].f, data: data, android: { priority: m.lugn ? 'NORMAL' : 'HIGH', ttl: m.prov ? '600s' : '3600s' } } })
       };
     })).forEach(function (r, i) {
       var kod = r.getResponseCode();
@@ -12187,6 +12186,8 @@ function ekoForetagFlytta_(params) {
  *  - "kamera" kräver FEED_KEY och ger bara en tillfällig videoadress för ikryssade kameror. FEED_KAMERA=0 stänger av.
  *  - "luftHistorik" kräver FEED_KEY och läser bara Airthings-historik (Airthings.js, cachad). Bara läsning.
  *  - "pollen" med FEED_KEY läser bara pollenprognosen (Pollen.js, cachad). Bara läsning.
+ *  - "delat" kräver FEED_KEY och svarar bara med vilka delade listor som ändrats (Delat.js).
+ *  - "lappar" kräver FEED_KEY och läser/skriver bara lapparna mellan Niklas och Jessi (Lappar.js).
  *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
  *  - "fjarrhjalp" är hjälpappens brevlåda (Fjarrhjalp.js). Uppdragen signeras i ägarens webbläsare, inte här.
  *  - "ronnyrapport" får hubben att läsa Ronnys felrapporter ur hans ark (Felrapport.js). Öppen, men tar inte emot eller lämnar ut något.
@@ -12414,6 +12415,18 @@ function doPost(e) {
       var fragar = requireFeedKey_(req.feedKey, 'enheter');
       feedRateLimit_('enheter:' + fragar.hash.slice(0, 12), 120);
       return json_({ ok: true, data: feedEnheterStatus_(fragar.id) });
+    }
+    if (action === 'delat') {
+      // Vad som är nytt bland det familjens launchers delar, och anmälan till push (Delat.js). Bara nummer, inget innehåll.
+      var delare = requireFeedKey_(req.feedKey);
+      feedRateLimit_('delat', 3000);
+      return json_({ ok: true, data: feedDelat_(req.params, delare) });
+    }
+    if (action === 'lappar') {
+      // Lappar till varandra (Lappar.js, Niklas 2026-12-29). Läser och skriver bara data/delat/lappar.json.
+      var lappar = requireFeedKey_(req.feedKey, 'lappar');
+      feedRateLimit_('lappar', 600);
+      return json_({ ok: true, data: feedLappar_(req.params, lappar) });
     }
     if (action === 'styr') {
       // Launcherns Styrning-widget (Niklas 2026-12-18): samma regler som nedisSet, bara ikryssade enheter.
@@ -13114,9 +13127,10 @@ function fbEnhet_(id, e, req, ut, aktiv, alla) {
   } catch (x) { console.error('Firebase: ' + x.message); }   // reserven fungerar ändå
 }
 
-function fbPush_(alla) {
+/** paket = appen som ska ta emot, Fjärrhjälp om inget anges. */
+function fbPush_(alla, paket) {
   var g = JSON.parse((alla ? alla.FIREBASE_APP : prop_('FIREBASE_APP')) || 'null');
-  var c = g && g.client.filter(function (k) { return k.client_info.android_client_info.package_name === FB_HJALP_; })[0];
+  var c = g && g.client.filter(function (k) { return k.client_info.android_client_info.package_name === (paket || FB_HJALP_); })[0];
   if (!c) return null;
   var p = { projekt: g.project_info.project_id, avsandare: g.project_info.project_number, app: c.client_info.mobilesdk_app_id, nyckel: c.api_key[0].current_key };
   p.k = sha256Hex_(JSON.stringify(p)).slice(0, 12);
@@ -13235,4 +13249,168 @@ function fbKollaVidByte_() {
   PropertiesService.getScriptProperties().setProperty('FIREBASE_KOLL', nytt);
   logJob_('firebase', ok ? 'OK' : 'FEL', text);
 }
+
+// ===== Delat.js =====
+/**
+ * Sådant som familjens launchers delar med varandra (Niklas 2026-12-29): lapparna (Lappar.js) och andra listor av samma slag.
+ *
+ * Varje ämne är en fil i Drive, data/delat/<ämne>.json, med ett nummer (v) som höjs vid varje ändring. Launchern (sync/Delat.kt) frågar
+ * efter numren med action "delat" och hämtar innehållet bara när numret är nytt. Enheter som följer ett ämne väcks dessutom med en push
+ * när någon annan ändrat något. Pushen bär bara ämnet och numret, aldrig innehållet.
+ *
+ * Push kräver att google-services.json (FIREBASE_APP, se Brand.js) har med launchern. Annars frågar enheterna själva, ungefär var 15:e minut.
+ *
+ * Script Property DELAT_ENHETER: { enhetens id: { a: [ämnen], f: push-adress, t: senast anmäld } }
+ */
+var DELAT_AMNEN_ = Object.freeze({ lappar: 'lappar' });   // ämne -> delen i MOBIL_DELAR_ som krävs
+var DELAT_LAUNCHER_ = 'se.grutek.launcher', DELAT_MAX_ = 12, DELAT_GLOM_MS_ = 60 * 86400000;
+
+function delatFil_(amne) {
+  var it = dataFolder_('delat').getFilesByName(amne + '.json');
+  return it.hasNext() ? it.next() : null;
+}
+
+/** Ämnets sparade objekt, { v: 0 } innan något finns. Går filen inte att läsa blir det ett fel, aldrig en tom lista. */
+function delatLas_(amne) {
+  var cache = CacheService.getScriptCache(), hit = cache.get('delat:' + amne);
+  if (hit) return JSON.parse(hit);
+  var fil = delatFil_(amne);
+  if (!fil) return { v: 0 };
+  var o = driveJson_(fil);
+  delatCacha_(amne, JSON.stringify(o));
+  return o;
+}
+
+function delatCacha_(amne, text) {
+  var cache = CacheService.getScriptCache();
+  if (text.length < 90000) cache.put('delat:' + amne, text, 21600); else cache.remove('delat:' + amne);
+}
+
+/**
+ * Läser, ändrar och sparar ett ämne under lås, och väcker sedan de andra enheterna som följer det. Svarar med det sparade objektet.
+ * Svarar fn false blev inget annorlunda: då sparas och skickas inget (enheter skickar om en ändring när svaret kom bort).
+ * enhet = den som ändrade, och som därför inte ska väckas. lugn = ändringen ger ingen notis: pushen får då vänta tills telefonen
+ * ändå är vaken. (Google sänker annars prioriteten för en app som väcks ofta utan att visa något.)
+ */
+function delatAndra_(amne, enhet, fn, lugn) {
+  var lock = LockService.getUserLock(), o;
+  if (!lock.tryLock(10000)) throw httpError_(503, 'Upptaget, försök igen');
+  try {
+    o = delatLas_(amne);
+    if (fn(o) === false) return o;
+    o.v = (Number(o.v) || 0) + 1;
+    var text = JSON.stringify(o), fil = delatFil_(amne);
+    CacheService.getScriptCache().remove('delat:' + amne);   // går skrivningen fel ska nästa läsning gå till Drive
+    if (fil) fil.setContent(text); else dataFolder_('delat').createFile(amne + '.json', text, 'application/json');
+    delatCacha_(amne, text);
+  } finally { lock.releaseLock(); }
+  delatVack_(amne, enhet, o.v, lugn);
+  return o;
+}
+
+function delatEnheter_() { return hjalpLas_('DELAT_ENHETER', {}); }
+
+/** Väcker de andra enheterna. Får aldrig stoppa ändringen, som redan är sparad. */
+function delatVack_(amne, enhet, v, lugn) {
+  try {
+    var alla = delatEnheter_(), ut = Object.keys(alla).filter(function (id) { return id !== enhet && alla[id].f && alla[id].a.indexOf(amne) >= 0; })
+      .map(function (id) { return { tel: id, lugn: !!lugn, data: { typ: 'delat', amne: amne, v: v } }; });
+    if (ut.length) brandSkicka_(ut, alla);
+  } catch (e) { console.error('Delat: ' + e.message); }
+}
+
+/** Enhetens id: det hubben själv vet för en enhet med egen nyckel, annars det enheten uppger (samma id som i Mobilkontroll). */
+function delatEnhetId_(params, enhet) {
+  var id = enhet ? enhet.id : String(params && params.enhet || '');
+  if (!/^[0-9a-fA-F-]{36}$/.test(id)) throw httpError_(400, 'Ogiltig enhet');
+  return id;
+}
+
+/**
+ * Action "delat". params: { enhet, amnen: ['lappar'], f: push-adress, k: vilka push-värden enheten har }.
+ * Svarar med ämnenas nummer { v: { lappar: 3 } } och push-värdena när enheten inte redan har dem. Tom lista = enheten följer inget längre.
+ */
+function feedDelat_(params, enhet) {
+  params = params && typeof params === 'object' ? params : {};
+  var id = delatEnhetId_(params, enhet), f = String(params.f || ''), delar = enhet && enhet.delar, v = {};
+  var amnen = Object.keys(DELAT_AMNEN_).filter(function (a) {
+    return Array.isArray(params.amnen) && params.amnen.indexOf(a) >= 0 && (!delar || delar.indexOf(DELAT_AMNEN_[a]) >= 0);
+  });
+  if (!/^[\w:.-]{60,400}$/.test(f)) f = '';
+  var har = delatEnheter_()[id];
+  if (amnen.length ? !har || har.f !== f || har.a.join() !== amnen.join() || Date.now() - har.t > 86400000 : har) {
+    hjalpAndra_('DELAT_ENHETER', {}, function (alla) {
+      Object.keys(alla).forEach(function (k) { if (k === id || f && alla[k].f === f || Date.now() - alla[k].t > DELAT_GLOM_MS_) delete alla[k]; });
+      if (!amnen.length) return;
+      if (Object.keys(alla).length >= DELAT_MAX_) throw httpError_(429, 'För många enheter');
+      alla[id] = { a: amnen, f: f, t: Date.now() };
+    });
+  }
+  amnen.forEach(function (a) { v[a] = Number(delatLas_(a).v) || 0; });
+  var ut = { v: v }, push = amnen.length ? delatPush_() : null;
+  if (push && push.k !== params.k) ut.push = push;
+  return ut;
+}
+
+/** Värdena launchern behöver för att kunna ta emot push, eller null när Firebase inte är inställt för den. */
+function delatPush_() {
+  try { return prop_('FIREBASE_NYCKEL') ? fbPush_(null, DELAT_LAUNCHER_) : null; } catch (e) { return null; }
+}
+
+// ===== Lappar.js =====
+/**
+ * Lappar till varandra (Niklas 2026-12-29): Niklas och Jessi skriver post-it-lappar i GK Launcher, som en lapp på kylskåpet.
+ * Alla enheter med delen "lappar" ser alla lappar. Läst sätts av den lappen är till, och vem som helst av dem kan slänga en lapp.
+ * Texterna finns bara i data/delat/lappar.json i Drive (Delat.js). De loggas aldrig och går aldrig med i en push.
+ *
+ * { v, lappar: [{ id, fran, text, farg, t: skriven, last: tiden den lästes eller null }] }, nyast först.
+ */
+var LAPP_VEM_ = ['niklas', 'jessi'], LAPP_MAX_ = 40, LAPP_TEXT_ = 240, LAPP_FARGER_ = 4;
+
+/** Action "lappar". params: { enhet, gor: 'las' | 'skriv' | 'last' | 'bort', ... }. Svarar alltid med alla lappar. */
+function feedLappar_(params, enhet) {
+  params = params && typeof params === 'object' ? params : {};
+  var gor = String(params.gor || 'las'), nu = Date.now();
+  if (gor === 'las') return lapparUt_(delatLas_('lappar'));
+  var id = delatEnhetId_(params, enhet), fn;
+  if (gor === 'skriv') {
+    var text = String(params.text || '').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+    if (!text) throw httpError_(400, 'Lappen är tom');
+    if (text.length > LAPP_TEXT_) throw httpError_(400, 'Lappen är för lång');
+    var lapp = { id: lappId_(params.id), fran: String(params.fran || ''), text: text, farg: Math.floor(Number(params.farg)) || 0, t: nu, last: null };
+    if (LAPP_VEM_.indexOf(lapp.fran) < 0) throw httpError_(400, 'Vem skrev lappen?');
+    if (lapp.farg < 0 || lapp.farg >= LAPP_FARGER_) lapp.farg = 0;
+    fn = function (l) {
+      if (l.some(function (x) { return x.id === lapp.id; })) return false;   // samma lapp skickad en gång till
+      if (l.length >= LAPP_MAX_) {
+        // Full tavla: den äldsta lästa ger plats. En oläst försvinner aldrig av sig själv.
+        for (var i = l.length - 1; i >= 0 && !l[i].last; i--);
+        if (i < 0) throw httpError_(400, 'Det finns för många olästa lappar. Släng någon först.');
+        l.splice(i, 1);
+      }
+      l.unshift(lapp);
+    };
+  } else if (gor === 'last') {
+    var ids = (Array.isArray(params.ids) ? params.ids : []).map(String);
+    fn = function (l) {
+      var nya = l.filter(function (x) { return !x.last && ids.indexOf(x.id) >= 0; });
+      nya.forEach(function (x) { x.last = nu; });
+      return nya.length > 0;
+    };
+  } else if (gor === 'bort') {
+    var bort = lappId_(params.id);
+    fn = function (l) {
+      for (var i = l.length - 1; i >= 0; i--) if (l[i].id === bort) { l.splice(i, 1); return true; }
+      return false;
+    };
+  } else throw httpError_(400, 'Okänd åtgärd');
+  return lapparUt_(delatAndra_('lappar', id, function (o) { return fn(o.lappar = o.lappar || []); }, gor !== 'skriv'));
+}
+
+function lappId_(v) {
+  var id = String(v || '');
+  if (!/^[0-9a-f]{16}$/.test(id)) throw httpError_(400, 'Ogiltig lapp');
+  return id;
+}
+function lapparUt_(o) { return { v: Number(o.v) || 0, lappar: o.lappar || [] }; }
 
