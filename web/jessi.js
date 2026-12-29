@@ -14,15 +14,15 @@
   function las() {
     var nu = new Date(), nasta = new Date(nu.getFullYear(), nu.getMonth() + (nu.getDate() > 19 ? 1 : 0), 1), s = {};   // sent i månaden är det nästa man vill ha
     try { s = JSON.parse(localStorage.getItem(NYCKEL)) || {}; } catch (e) { /* trasigt */ }
-    var v = { tid: 'manad', man: nasta.getMonth() + 1, ar: nasta.getFullYear(), fran: '', till: '', tema: 'arstid', papper: 'a4', namn: true, temadagar: true, manen: true, hal: true, manader: true, arsoversikt: true, forsatt: true, anteck: false, sidor: {}, utan: [] };
-    ['tema', 'papper', 'namn', 'temadagar', 'manen', 'hal', 'manader', 'arsoversikt', 'forsatt', 'anteck'].forEach(function (k) { if (typeof s[k] === typeof v[k]) v[k] = s[k]; });
-    Object.keys(s.sidor || {}).forEach(function (k) { if (/^([lmev]s\d*|t\d+|as|ta|fs)$/.test(k) && typeof s.sidor[k] === 'string') v.sidor[k] = s.sidor[k]; });
+    var v = { tid: 'manad', man: nasta.getMonth() + 1, ar: nasta.getFullYear(), fran: '', till: '', tema: 'arstid', papper: 'a4', namn: true, temadagar: true, manen: true, hal: true, manader: true, arsoversikt: true, forsatt: true, anteck: false, los: 'tradgard', blad: 2, sidor: {}, utan: [] };
+    ['tema', 'papper', 'namn', 'temadagar', 'manen', 'hal', 'manader', 'arsoversikt', 'forsatt', 'anteck', 'los', 'blad'].forEach(function (k) { if (typeof s[k] === typeof v[k]) v[k] = s[k]; });
+    Object.keys(s.sidor || {}).forEach(function (k) { if (/^([lmev]s\d*|t\d+|as|ta|tl|fs)$/.test(k) && typeof s.sidor[k] === 'string') v.sidor[k] = s.sidor[k]; });
     if (Array.isArray(s.utan)) v.utan = s.utan.map(String);   // födelsedagar och högtidsdagar som inte ska med: bara deras id sparas här
     if (!PAPPER.some(function (p) { return p[0] === v.papper; })) v.papper = 'a4';
     v.fran = v.ar + '-' + tva(v.man) + '-01'; v.till = slut(v.ar, v.man);
     return v;
   }
-  function spara() { try { localStorage.setItem(NYCKEL, JSON.stringify({ tema: val.tema, papper: val.papper, namn: val.namn, temadagar: val.temadagar, manen: val.manen, hal: val.hal, manader: val.manader, arsoversikt: val.arsoversikt, forsatt: val.forsatt, anteck: val.anteck, sidor: val.sidor, utan: val.utan })); } catch (e) { /* fullt */ } }
+  function spara() { try { localStorage.setItem(NYCKEL, JSON.stringify({ tema: val.tema, papper: val.papper, namn: val.namn, temadagar: val.temadagar, manen: val.manen, hal: val.hal, manader: val.manader, arsoversikt: val.arsoversikt, forsatt: val.forsatt, anteck: val.anteck, los: val.los, blad: val.blad, sidor: val.sidor, utan: val.utan })); } catch (e) { /* fullt */ } }
   /** Tiden man valt ligger kvar när man kommer tillbaka från utskriften. */
   function minnsTid(v) { try { var t = JSON.parse(sessionStorage.getItem(TID)); if (Array.isArray(t) && /^(manad|ar|eget)$/.test(t[0]) && +t[1] >= 1 && +t[1] <= 12 && +t[2] > 2000) { v.tid = t[0]; v.man = +t[1]; v.ar = +t[2]; v.fran = String(t[3] || ''); v.till = String(t[4] || ''); } } catch (e) { /* trasigt */ } return v; }
   function slut(ar, man) { return ar + '-' + tva(man) + '-' + tva(new Date(ar, man, 0).getDate()); }
@@ -38,13 +38,13 @@
   }
   /** Året för årsöversikten: det man valt, eller året där det egna intervallet börjar. */
   function aret() { return +tider()[0].slice(0, 4) || val.ar; }
-  /** bara: årsöversikten för sig, alltid ett helt kalenderår. */
+  /** bara: 'ar' = årsöversikten för sig, alltid ett helt kalenderår. 'losa' = lösa sidor, månaden avgör bara bilden överst. */
   function fraga(bara) {
-    var t = bara ? [aret() + '-01-01', aret() + '-12-31'] : tider(), q = new URLSearchParams({ fran: t[0], till: t[1], tema: val.tema, papper: val.papper });
+    var t = bara === 'ar' ? [aret() + '-01-01', aret() + '-12-31'] : tider(), q = new URLSearchParams({ fran: t[0], till: t[1], tema: val.tema, papper: val.papper });
     KRYSS.forEach(function (k) { if (!val[k[0]]) q.set(k[0], '0'); });
     Object.keys(val.sidor).forEach(function (k) { q.set(k, val.sidor[k]); });
-    (dagar || []).forEach(function (f) { if (val.utan.indexOf(f.id) < 0) q.append(f.motiv ? 'hogtid' : 'fest', (f.motiv ? f.motiv + '-' : '') + f.man + '-' + f.d + '-' + (f.ar || '') + '-' + f.namn); });
-    if (bara) q.set('bara', 'ar');
+    if (bara === 'losa') { q.set('los', val.los); q.set('blad', val.blad); } else (dagar || []).forEach(function (f) { if (val.utan.indexOf(f.id) < 0) q.append(f.motiv ? 'hogtid' : 'fest', (f.motiv ? f.motiv + '-' : '') + f.man + '-' + f.d + '-' + (f.ar || '') + '-' + f.namn); });
+    if (bara) q.set('bara', bara);
     return q.toString();
   }
   function iAppen() { return document.documentElement.classList.contains('appen') || /SaviddenApp\//.test(navigator.userAgent); }
@@ -105,7 +105,7 @@
     ritaVisa();
   }
   function ritaNummer() {
-    delar.nummer.replaceChildren.apply(delar.nummer, (visa === 'vecka' ? ['ls', 'vs'] : visa === 'manad' ? ['es', 'ms'] : del_ < 0 ? ['fs'] : ['as']).map(function (plats, i) {
+    delar.nummer.replaceChildren.apply(delar.nummer, (visa === 'vecka' ? ['ls', 'vs'] : visa === 'losa' ? [] : visa === 'manad' ? ['es', 'ms'] : del_ < 0 ? ['fs'] : ['as']).map(function (plats, i) {
       var b = knapp(String(nummer(plats)), 'jg-nr jg-nr-stor' + (i || plats === 'fs' ? ' hoger' : '') + (vald === plats ? ' vald' : ''), function () {
         var a = delar.host.querySelector('[data-avd=sidor]'), q = delar.sidor.querySelector('[data-plats=' + plats + '] select');
         a.open = true; q.focus(); q.scrollIntoView({ block: 'nearest' });
@@ -189,18 +189,29 @@
   }
   function falt(namn, inne) { var l = el('label', 'jg-datum', namn); l.appendChild(inne); return l; }
   function ritaVisa() {
-    delar.visa.replaceChildren.apply(delar.visa, [['vecka', 'Vecka'], ['manad', 'Månad'], ['ar', 'Årsöversikt']].map(function (x) {
+    delar.visa.replaceChildren.apply(delar.visa, [['vecka', 'Vecka'], ['manad', 'Månad'], ['ar', 'Årsöversikt'], ['losa', 'Lösa sidor']].map(function (x) {
       var b = knapp(x[1], visa === x[0] ? 'active aktiv' : '', function () { visa = x[0]; vald = ''; ritaVisa(); andrad(); }); b.setAttribute('aria-pressed', String(visa === x[0])); return b;
     }));
-    delar.halvar.hidden = visa !== 'ar';
+    delar.halvar.hidden = !egen();
+    if (visa === 'losa') { ritaLosa(); ritaTemaval(); ritaNummer(); return; }
     // Årsöversikten: ett uppslag i taget, och en egen utskrift
     var L = Bujo.arlag(val), st = 24 / L.sidor, delval = el('div', 'seg'), bitar = val.forsatt ? [[-1, 'Försättssida']] : [];
     for (var i = 0; i < L.sidor / 2; i++) bitar.push([i, L.sidor > 2 ? Bujo.MAN[i * st] + ' till ' + Bujo.MAN[(i + 1) * st - 1].toLowerCase() : 'Hela året']);
     if (del_ >= L.sidor / 2 || del_ < 0 && !val.forsatt) del_ = 0;
     bitar.forEach(function (x) { var b = knapp(x[1], del_ === x[0] ? 'active aktiv' : '', function () { del_ = x[0]; vald = ''; ritaVisa(); andrad(); }); b.setAttribute('aria-pressed', String(del_ === x[0])); delval.appendChild(b); });
-    delar.halvar.replaceChildren.apply(delar.halvar, (bitar.length > 1 ? [delval] : []).concat(knapp('Skriv ut årsöversikten', 'rc-knapp rc-prim jg-arsknapp', function () { skriv(true); })));
+    delar.halvar.replaceChildren.apply(delar.halvar, (bitar.length > 1 ? [delval] : []).concat(knapp('Skriv ut årsöversikten', 'rc-knapp rc-prim jg-arsknapp', function () { skriv('ar'); })));
     ritaTemaval();
     ritaNummer();
+  }
+  /** Det man tittar på som har en egen utskrift, eller tomt. */
+  function egen() { return visa === 'ar' || visa === 'losa' ? visa : ''; }
+  /** Lösa sidor (Niklas 2026-12-29): en sort för sig, samma sida på båda sidor av bladet. */
+  function ritaLosa() {
+    var antal = []; for (var i = 1; i <= 20; i++) antal.push([i, i + ' blad']);
+    val.los = Bujo.lossort(val).id;
+    delar.halvar.replaceChildren(falt('Sida', valjare(Bujo.losa().map(function (s) { return [s.id, s.namn, s.g]; }), val.los, 'Lös sida', function (v) { val.los = v; })),
+      falt('Antal', valjare(antal, val.blad, 'Antal blad', function (v) { val.blad = +v; })), knapp('Skriv ut lösa sidor', 'rc-knapp rc-prim jg-arsknapp', function () { skriv('losa'); }),
+      el('p', 'muted small jg-lostips', 'Hör inte till någon vecka eller månad. På dubbelsidigt papper blir det samma sida på båda sidor av bladet.'));
   }
   /** Droplistan med teman: ovanför sidorna och i sidomenyn (man = 0, gäller alla månader) eller för en månad. */
   function temaval(man) {
@@ -212,12 +223,13 @@
       ritaTemaval(); ritaSidor();
     });
   }
-  /** Årsöversikten har en egen bild överst (Niklas 2026-12-29). */
+  /** Årsöversikten (ta) och de lösa sidorna (tl) har en egen bild överst (Niklas 2026-12-29). */
   function artema() {
     var l = [['', 'Samma som resten'], ['arstid', 'Byter med årstiden']].concat(Bujo.TEMAN.map(function (t) { return [t.id, t.namn]; })); if (bild()) l.push(['egen', 'Egen bild']);
-    return valjare(l, val.sidor.ta || '', 'Årsöversiktens bild', function (v) { if (v) val.sidor.ta = v; else delete val.sidor.ta; });
+    var k = visa === 'losa' ? 'tl' : 'ta';
+    return valjare(l, val.sidor[k] || '', k === 'tl' ? 'De lösa sidornas bild' : 'Årsöversiktens bild', function (v) { if (v) val.sidor[k] = v; else delete val.sidor[k]; });
   }
-  function ritaTemaval() { var l = el('label', 'jg-temaval', visa === 'ar' ? 'Bild överst' : 'Tema'); l.appendChild(visa === 'ar' ? artema() : temaval(0)); delar.temaval.replaceChildren(l); }
+  function ritaTemaval() { var l = el('label', 'jg-temaval', egen() ? 'Bild överst' : 'Tema'); l.appendChild(egen() ? artema() : temaval(0)); delar.temaval.replaceChildren(l); }
   /** Bilderna under sidorna är bara till för att titta på (Niklas 2026-12-29). */
   function temabild(namn, prov) {
     var b = el('div', 'jg-tema'), ruta = el('span', 'jg-prov'); prov(ruta);
@@ -252,8 +264,8 @@
 
   /** Den stora knappen: i mobilen skriver den ut det man tittar på, på datorn alltid den valda tiden. */
   function ritaKnapp(antal) {
-    var arsknapp = mobil() && visa === 'ar', S = arsknapp && Bujo.steg(val.papper, Bujo.arsplan(aret(), val).length, true, !val.forsatt && !val.anteck);
-    delar.skriv.textContent = arsknapp ? 'Skriv ut årsöversikten' : 'Skriv ut'; if (S) antal = aret() + ', ' + S.ark + (val.papper === 'a5' ? ' A5-ark' : ' A4-ark');
+    var e = mobil() && egen(), S = e && (e === 'losa' ? Bujo.steg(val.papper, val.blad * 2, 'losa') : Bujo.steg(val.papper, Bujo.arsplan(aret(), val).length, true, !val.forsatt && !val.anteck));
+    delar.skriv.textContent = e === 'losa' ? 'Skriv ut lösa sidor' : e ? 'Skriv ut årsöversikten' : 'Skriv ut'; if (S) antal = (e === 'losa' ? val.blad + ' blad, ' : aret() + ', ') + S.ark + (val.papper === 'a5' ? ' A5-ark' : ' A4-ark');
     delar.skriv.dataset.antal = delar.antal.textContent = antal; return S;
   }
   function andrad() {
@@ -270,10 +282,10 @@
     delar.halad.hidden = !S.halad; delar.halad.replaceChildren.apply(delar.halad, S.halad ? [el('h4', null, S.halrubrik), el('ul', 'jg-steg')] : []);
     (S.halad || []).forEach(function (x) { delar.halad.lastChild.appendChild(el('li', null, x)); });
     var w = ram.contentWindow;
-    if (w && w.Utskrift) w.Utskrift.forhand(fraga(visa === 'ar') + '&visa=' + visa + (visa === 'ar' ? (del_ < 0 ? '&fsida=1' : '&del=' + del_) : '') + (galler ? '&visaman=' + galler : ''));
+    if (w && w.Utskrift) w.Utskrift.forhand(fraga(egen()) + '&visa=' + visa + (visa === 'ar' ? (del_ < 0 ? '&fsida=1' : '&del=' + del_) : '') + (galler ? '&visaman=' + galler : ''));
   }
   function skriv(bara) {
-    var f = fraga(bara === true), m = /SaviddenApp\/(\d+)/.exec(navigator.userAgent);
+    var f = fraga(typeof bara === 'string' ? bara : ''), m = /SaviddenApp\/(\d+)/.exec(navigator.userAgent);
     try { sessionStorage.setItem(TID, JSON.stringify([val.tid, val.man, val.ar, val.fran, val.till])); } catch (e) { /* spärrat */ }
     // Appen skriver ut själv från version 7. Äldre appar lämnar över till webbläsaren.
     if (m && +m[1] >= 7) location.href = 'utskrift.html#' + f;
@@ -294,7 +306,7 @@
     delar.lagen = el('div', 'seg'); delar.temaval = el('div'); delar.nummer = el('div'); delar.visa = el('div', 'seg'); delar.halvar = el('div', 'jg-halvar'); delar.sidor = el('div', 'jg-sidor'); delar.dagar = el('div', 'jg-kryss'); delar.hogtid = el('div', 'jg-kryss'); delar.nyHogtid = dagform(true); delar.antalDagar = el('span', 'muted small'); delar.antalHogtid = el('span', 'muted small'); delar.visa.setAttribute('role', 'group'); delar.visa.setAttribute('aria-label', 'Visa uppslag'); delar.tid = el('div', 'jg-tid'); delar.teman = el('div', 'jg-teman'); delar.fel = el('p', 'error jg-fel'); delar.fel.setAttribute('role', 'alert');
     delar.valjBild = knapp('', 'rc-knapp', function () { fil.click(); });
     delar.taBort = knapp('Ta bort egen bild', 'rc-knapp', function () { localStorage.removeItem(BILD); if (val.tema === 'egen') val.tema = 'arstid'; Object.keys(val.sidor).forEach(function (k) { if (k[0] === 't' && val.sidor[k] === 'egen') delete val.sidor[k]; }); ritaTeman(); andrad(); });
-    delar.skriv = knapp('Skriv ut', 'rc-knapp rc-prim', function () { skriv(mobil() && visa === 'ar'); }); delar.antal = el('span', 'muted small'); delar.hur = el('p', 'muted small'); delar.steg = el('ol', 'jg-steg'); delar.halad = el('div', 'jg-halad');
+    delar.skriv = knapp('Skriv ut', 'rc-knapp rc-prim', function () { skriv(mobil() ? egen() : ''); }); delar.antal = el('span', 'muted small'); delar.hur = el('p', 'muted small'); delar.steg = el('ol', 'jg-steg'); delar.halad = el('div', 'jg-halad');
     var apv = /SaviddenApp\/(\d+)/.exec(navigator.userAgent), app = el('p', 'muted small jg-app', 'Sidorna öppnas i webbläsaren, där skriver du ut dem.'); app.hidden = !iAppen() || !!apv && +apv[1] >= 7;
     var kryss = el('div', 'jg-kryss');
     KRYSS.forEach(function (k) { var l = el('label'), c = el('input'); c.type = 'checkbox'; c.checked = val[k[0]]; c.addEventListener('change', function () { val[k[0]] = c.checked; if (k[0] === 'forsatt') { ritaVisa(); ritaSidor(); } andrad(); }); l.append(c, k[1]); kryss.appendChild(l); });
