@@ -348,6 +348,8 @@
   }
 
   window.HubJessi = {
+    /** En dag har lagts till med pluset i boken. */
+    nyaDagar: function (d) { if (!dagar) return; dagar = d.dagar || []; if (ritat) { ritaDagar(); andrad(); } },
     /** Utloggad: namnen ska inte ligga kvar på sidan. */
     glom: function () { dagar = null; kanHogtid = kanDela = false; dagfel = ''; ritat = false; ram = null; delar = {}; var h = document.querySelector('.jg'); if (h) h.replaceChildren(); },
     render: function (core) {

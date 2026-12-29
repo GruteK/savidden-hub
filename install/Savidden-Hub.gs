@@ -13912,6 +13912,9 @@ function feedBujo_(params) {
   // En borttagen användares telefon får inte läsa vidare
   if (!hit || !prop_('HUB_HASH_' + hit.u)) throw httpError_(403, 'Inte kopplad');
   feedRateLimit_('bujo:' + hit.i, 600);
-  return apiHubbBujo_({ filer: params.filer, andra: params.andra, kalender: params.kalender }, { user: hit.u });
+  var ut = apiHubbBujo_({ filer: params.filer, andra: params.andra, kalender: params.kalender }, { user: hit.u });
+  // Födelsedagar och högtidsdagar, med samma regler för delning som i boken (Niklas 2026-12-29: "widgeten ska visa allt som finns i hubben")
+  if (params.kalender) ut.dagar = dagarUt_(delatLas_('dagar'), hit.u).dagar;
+  return ut;
 }
 
