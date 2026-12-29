@@ -88,7 +88,7 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
   och går aldrig med i en push, som bara säger att något ändrats. Enheten uppger själv vem som skrev, så det är ingen inloggning.
 - Den interaktiva bujon (2026-12-29, action `hubbBujo`, backend/Bujon.js) kräver inloggning. Varje inloggning har sin egen bok, och
   hubbens ägare kan inte läsa någon annans genom hubben. Filerna ligger i ägarens Drive. Bara det som uttryckligen delas syns för den
-  andra av Niklas och Jessi. Widgeten Bujjo i launchern kopplas med en engångskod (tio minuter) från sidan Bujjo och får en egen nyckel till
+  andra av Niklas och Jessi. Widgeten Bujjo i launchern kopplas med en kod (gäller i tio minuter, även för flera enheter) från sidan Bujjo och får en egen nyckel till
   en enda bok, där bara nyckelns SHA-256 sparas. Den kopplas från på samma sida. Texterna loggas aldrig, går aldrig i en push och sparas aldrig i webbläsarens lager.
 - Den gemensamma inköpslistan (2026-12-29, action `inkop`) ligger bara i `data/delat/inkop.json` i Drive och kräver att delen är vald för
   enheten. Pushen bär inget av innehållet.
