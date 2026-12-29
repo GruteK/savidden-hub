@@ -10,7 +10,10 @@ Webbappen finns kvar för datorn och är oförändrad där.
 * **Snabb start (`Skal.java`).** Hubbens filer ligger i telefonen. Listan är `SHELL` i `web/sw.js`, så en ny fil i hubben kommer med av sig själv. En ny version
   hämtas i bakgrunden och gäller först när alla filer är på plats.
 * **Kort.** Valda kort sparas i appens egen lagring. Datorns kort och knappen Layout påverkar inte appen, och tvärtom.
-* **Förhandsvisning på datorn.** Kortet Savidden-appen i Mobilkontroll (`web/appvisning.js`) visar sidan i en ram i appens läge. `web/appvy.js` ger ramen appens
+* **Baslayout och inställningar.** Sidan Savidden-appen under Mobilkontroll (`web/saviddensida.js`). Ägaren ställer i ordning korten i förhandsvisningen, väljer raden
+  längst ner, startsida, logga och maskiner, och skickar ut allt till alla eller bara till nya installationer (`backend/Layout.js`, `appSkicka`, `appNy`, `appAngra`).
+  Appen byter en gång per utskick (`kollaAppen` i `web/layout.js`), sedan gäller var och ens egna ändringar. Ett nytt val i appen läggs i `lasVal` (`web/appen.js`) och `appKolla_`.
+* **Förhandsvisning på datorn.** Kortet Förhandsvisning på samma sida (`web/appvisning.js`) visar sidan i en ram i appens läge. `web/appvy.js` ger ramen appens
   namn och ett eget lager, så att datorns kort, tema och inloggning inte ändras. En ny sida i `web/` som appen visar ska ladda `appvy.js` före `appen.js`.
 * **Större text.** Androids textstorlek förstorar hela sidan. Prova alltid med 1,3 och 1,5.
 * **Ingen brygga.** Sidan kan inte anropa appen. Appen läser inloggningen och färgerna ur hubbens egen sida (`Skarm.lasAv`), och sidan öppnar appens

@@ -16,7 +16,7 @@
   var BREDDER = [1, 2, 4, 6];
   // Hubbens, Ekonomins och Experiments flikar: layouten sparas och byts för alla sidorna oavsett vilken man står på.
   // GK Admin har samma adress och egna flikar i samma localStorage, därför en lista och inte alla nycklar.
-  var FLIKAR = ['now', 'el', 'elanalys', 'ekonomi', 'ekoanalys', 'smart', 'kameror', 'regler', 'recept', 'experiment', 'launcher', 'fjarrhjalp', 'installningar',
+  var FLIKAR = ['now', 'el', 'elanalys', 'ekonomi', 'ekoanalys', 'smart', 'kameror', 'regler', 'recept', 'experiment', 'launcher', 'fjarrhjalp', 'savidden', 'installningar',
     'eo', 'et', 'eb', 'ei', 'ek', 'es', 'ef', 'ey'];
   var api = null, haller = false;
 
@@ -163,8 +163,8 @@
     Object.keys(gamla).forEach(function (k) { localStorage.setItem(k, gamla[k]); });
   }
   /** lv: numret på den utskickade layouten enligt servern (saknas i en äldre backend). */
-  function kolla(lv) {
-    if (window.HubAppen) return;   // appen har egna kort, som inte ska bytas mot datorns (Niklas 2026-12-27)
+  function kolla(lv, appLv) {
+    if (window.HubAppen) { kollaAppen(appLv); return; }   // appen har egna kort, som inte ska bytas mot datorns (Niklas 2026-12-27)
     if (lv == null || haller || lv === (json(LAGE).lv || 0)) return;
     haller = true;
     api('layout', { gor: 'las' }).then(function (d) {
@@ -183,6 +183,37 @@
         sparaStandard(d.layout);
         localStorage.setItem(LAGE, JSON.stringify(nytt));
       } catch (e) { laggTillbaka(gamla); throw e; /* fullt lager: behåll det gamla */ }
+      HubKort.omrita();
+    }).catch(function (e) { console.warn(e); }).then(function () { haller = false; });
+  }
+
+  /* ---------- Androidappen: utskick från Mobilkontroll, Savidden-appen (Niklas 2026-12-29) ---------- */
+  /** Korten och appens egna val (raden, startsidan, loggan, maskinerna) i ett paket. */
+  function appPaket() { var l = paket(); l.app = window.HubAppen.val(); return l; }
+  function appAnvand(l) {
+    anvand(l);
+    window.HubAppen.sattVal(l.app || null);
+    // Layouten har redan appens egna kort på sina platser: de ska inte läggas först igen (plats i appen.js)
+    ['now', 'el', 'smart', 'kameror'].forEach(function (f) { localStorage.setItem('hub:app:egna:' + f, '1'); });
+  }
+  /* En ny installation får standarden, en gång. De andra byter när ägaren skickar ut, och får tillbaka sin egen om utskicket ångras.
+     Förhandsvisningen är ägarens arbetsyta: den hämtar standarden när den är tom, men byts aldrig av ett utskick. */
+  function kollaAppen(lv) {
+    var ny = localStorage.getItem('hub:app:ny') === '1', nu = json(LAGE).lv || 0;
+    if (lv == null || haller || !ny && (lv === nu || document.documentElement.classList.contains('appvy'))) return;
+    haller = true;
+    api('layout', { gor: 'appLas' }).then(function (d) {
+      if (!ny && d.lv === nu || document.querySelector('.kp-bg') || document.body.classList.contains('kort-drar')) return;
+      var fore = json(LAGE).fore, gamla = allt(), val = window.HubAppen.val(), nytt = { lv: d.lv };
+      function tillbaka(g, v) { laggTillbaka(g); window.HubAppen.sattVal(v); }
+      try {
+        if (ny) { if (d.ny) appAnvand(d.ny); }
+        else if (d.lv > nu) { nytt.fore = { lv: nu, nycklar: gamla, val: val }; appAnvand(d.layout); }
+        else if (fore) { if (fore.lv >= d.lv || !d.layout) tillbaka(fore.nycklar, fore.val); else appAnvand(d.layout); }
+        sparaStandard(d.ny || d.layout);
+        localStorage.setItem(LAGE, JSON.stringify(nytt));
+        localStorage.removeItem('hub:app:ny');
+      } catch (e) { tillbaka(gamla, val); throw e; }
       HubKort.omrita();
     }).catch(function (e) { console.warn(e); }).then(function () { haller = false; });
   }
@@ -278,6 +309,6 @@
       // "Återställ flikens layout" går till den utskickade standarden när det finns en
       HubKort.standardlayout(function (vy) { var l = json(STANDARD); if (l.val) anvand(l, vy); });
     },
-    oppna: oppna, kolla: kolla
+    oppna: oppna, kolla: kolla, appPaket: appPaket
   };
 })();

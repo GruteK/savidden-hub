@@ -25,7 +25,7 @@
     lampa: '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/>',
     admin: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     ekonomi: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/>', annat: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>',
-    uttag: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>', kamera: '<path d="M15 10l5-3v10l-5-3z"/><rect x="2" y="6" width="13" height="12" rx="2"/>',
+    recept: '<path d="M6 13.9A4 4 0 0 1 7.5 6a5 5 0 0 1 9 0A4 4 0 0 1 18 13.9V20H6z"/><path d="M6 17h12"/>', uttag: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>', kamera: '<path d="M15 10l5-3v10l-5-3z"/><rect x="2" y="6" width="13" height="12" rx="2"/>',
     platta: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M11 16h2"/>', pil: '<path d="m9 6 6 6-6 6"/>', varning: '<path d="M12 4 2.5 20h19zM12 10v4.5M12 17v.5"/>',
     sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     mane: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
@@ -45,13 +45,45 @@
   function knapp(cls, barn, fn) { var b = el('button', cls, barn); b.addEventListener('click', fn); return b; }
   function pahubben() { return !document.body.classList.contains('eko'); }
   function tillFlik(v) {
-    if (!pahubben()) { location.href = v === 'now' ? './' : './#' + v; return; }
+    if (!pahubben()) { location.href = './#' + v; return; }
     if (v === 'now') document.getElementById('logga').click(); else location.hash = v;
     window.scrollTo(0, 0);
   }
 
+  /* ---------- Appens egna val ---------- */
+  /* Raden, startsidan, loggan och maskinerna följer med layouten som ägaren skickar ut från Mobilkontroll, Savidden-appen (Niklas 2026-12-29).
+     Saknas något gäller det som står här. */
+  var VALNYCKEL = 'hub:app:val', FLIKAR = {
+    el: ['el', 'El'], smart: ['lampa', 'Hemma'], kameror: ['annat', 'Annat'], recept: ['recept', 'Recept'], ekonomi: ['ekonomi', 'Ekonomi'], launcher: ['admin', 'Admin']
+  }, UNDER = { elanalys: 'el', regler: 'smart', ekoanalys: 'ekonomi', fjarrhjalp: 'launcher', savidden: 'launcher', installningar: 'launcher' };
+  var VAL = lasVal();
+  function lasVal() {
+    var v = {}; try { v = JSON.parse(localStorage.getItem(VALNYCKEL)) || {}; } catch (e) { /* trasigt */ }
+    var r = (Array.isArray(v.rad) ? v.rad : []).filter(function (f, i, l) { return FLIKAR.hasOwnProperty(f) && l.indexOf(f) === i; }).slice(0, 4);
+    return {
+      start: FLIKAR.hasOwnProperty(v.start) ? v.start : 'now', rad: r.length ? r : ['el', 'smart', 'kameror', 'launcher'], logga: v.logga !== false,
+      maskiner: Array.isArray(v.maskiner) ? v.maskiner : [['Tvättmaskin', 1.5, 2], ['Torktumlare', 2.5, 1.5], ['Diskmaskin', 1.2, 2], ['Elbil', 22, 6]]
+    };
+  }
+  /** Admin är bara ägarens: de andra får Ekonomi på den platsen. */
+  function forMig(f) { return f === 'launcher' && !agare ? 'ekonomi' : f; }
+  function sattVal(v) {
+    if (v) localStorage.setItem(VALNYCKEL, JSON.stringify(v)); else localStorage.removeItem(VALNYCKEL);
+    VAL = lasVal();
+    if (!document.body) return;
+    if (rad) ritaRad();
+    if (C) { visaDelar(); ritaPris(); }
+  }
+  /* Startsidan gäller när appen öppnas, inte när sidan laddas om eller öppnas från en notis. Körs innan app.js läser adressen. */
+  (function () {
+    var forsta = true;
+    try { forsta = !sessionStorage.getItem('hub:app:oppnad'); sessionStorage.setItem('hub:app:oppnad', '1'); } catch (e) { /* utan lager: varje gång */ }
+    if (rot.classList.contains('appvy')) forsta = true;
+    if (forsta && VAL.start !== 'now' && !location.hash && !location.search && /\/(index\.html)?$/.test(location.pathname) && localStorage.getItem('hub:token')) history.replaceState(null, '', '#' + forMig(VAL.start));
+  })();
+
   /* ---------- Raden längst ner ---------- */
-  var ADMINVYER = ['launcher', 'fjarrhjalp', 'installningar'], rad = null, ritad = '', grepp = null;
+  var ADMINVYER = ['launcher', 'fjarrhjalp', 'savidden', 'installningar'], rad = null, ritad = '', grepp = null;
   /* Menyn (alla flikar, avdelningar, tema) dras upp ur raden. Strecket visar var, och går också att trycka på (Niklas 2026-12-27). */
   function ritaRad() {
     if (!rad) {
@@ -60,13 +92,12 @@
       document.body.appendChild(rad);
       window.HubSvepmeny.drag(rad);
     }
-    var eko = !pahubben(), nyckel = [vy, agare, eko].join();
+    var eko = !pahubben(), poster = VAL.rad.map(forMig).filter(function (f, i, l) { return l.indexOf(f) === i; }), nyckel = [vy, agare, eko].concat(poster).join();
     if (nyckel === ritad) return;
     ritad = nyckel;
-    var poster = [['now', 'hem', 'Översikt'], ['el', 'el', 'El'], ['smart', 'lampa', 'Hemma'], ['kameror', 'annat', 'Annat'], agare ? ['launcher', 'admin', 'Admin'] : ['ekonomi', 'ekonomi', 'Ekonomi']];
-    rad.replaceChildren.apply(rad, [grepp].concat(poster.map(function (p) {
+    rad.replaceChildren.apply(rad, [grepp].concat([['now', 'hem', 'Översikt']].concat(poster.map(function (f) { return [f].concat(FLIKAR[f]); })).map(function (p) {
       var b = knapp('ap-flik', [ikon(p[1]), el('span', null, p[2])], function () { tillFlik(p[0]); });
-      var nu = eko ? p[0] === 'ekonomi' : vy === p[0] || p[0] === 'el' && vy === 'elanalys' || p[0] === 'smart' && vy === 'regler' || p[0] === 'launcher' && ADMINVYER.indexOf(vy) >= 0 || p[0] === 'ekonomi' && vy === 'ekoanalys';
+      var nu = eko ? p[0] === 'ekonomi' : (UNDER[vy] || vy) === p[0];
       if (nu) b.setAttribute('aria-current', 'page');
       return b;
     })));
@@ -91,7 +122,7 @@
   function visaDelar() {
     var d = del('launcher'); if (d) d.hidden = ADMINVYER.indexOf(vy) < 0;
     document.body.classList.toggle('ap-admin', ADMINVYER.indexOf(vy) >= 0);
-    document.body.classList.toggle('ap-forst', pahubben() && vy === 'now');   // loggan i stället för rubriken Översikt
+    document.body.classList.toggle('ap-forst', pahubben() && vy === 'now' && VAL.logga);   // loggan i stället för rubriken Översikt
   }
 
   /* ---------- Appens egna kort ---------- */
@@ -172,7 +203,6 @@
     return b;
   }
   function dagtid(d, tim) { var h = d.getHours() + d.getMinutes() / 60; return h >= 7 && h + tim <= 22; }
-  var MASKINER = [['Tvättmaskin', 1.5, 2], ['Torktumlare', 2.5, 1.5], ['Diskmaskin', 1.2, 2], ['Elbil', 22, 6]];
   var valdTimme = null;
   function dagStaplar(namn, dag, medel, max) {
     var info = el('span', 'ap-dag-info'), nuT = Math.floor(Date.now() / H) * H;
@@ -209,7 +239,7 @@
       el('p', 'dov', [nasta ? 'Nästa timme ' + C.ore(nasta.p) + ' öre. ' : '', rader && rader.cost != null ? 'Köpt el i dag: ' + C.kr(rader.cost) + '.' : ''].join(''))
     ]);
     fyll('ap-tid', '', [
-      el('div', 'ap-maskiner', MASKINER.map(function (m) {
+      el('div', 'ap-maskiner', VAL.maskiner.map(function (m) {
         var b = basta(slots, m[1], m[2]), dag = basta(slots, m[1], m[2], dagtid);
         if (!b) return el('div', 'ap-maskin', [el('b', null, m[0]), el('span', 'dov', 'För få priser än')]);
         var kor = b.nu || b.kostarNu - b.kr < Math.max(0.1, Math.abs(b.kostarNu) * 0.08);
@@ -403,7 +433,7 @@
   function ritaAdmin(host) {
     if (!agare) { host.replaceChildren(); return; }
     var l = ronny && ronny.lage;
-    var flikar = el('div', 'ap-val', [['launcher', 'Enheter'], ['fjarrhjalp', 'Fjärrhjälp'], ['installningar', 'Hubben']].map(function (x) {
+    var flikar = el('div', 'ap-val', [['launcher', 'Enheter'], ['fjarrhjalp', 'Fjärrhjälp'], ['savidden', 'Appen'], ['installningar', 'Hubben']].map(function (x) {
       var b = knapp(null, x[1], function () { tillFlik(x[0]); }); b.setAttribute('aria-pressed', String(vy === x[0])); return b;
     }));
     var delar = [flikar];
@@ -454,6 +484,7 @@
       localStorage.setItem(k, JSON.stringify(g));
     });
     localStorage.setItem('hub:app:start', '1');
+    localStorage.setItem('hub:app:ny', '1');   // layout.js: en ny installation får ägarens standard, när den finns
   }
   try { forstaGangen(); } catch (e) { /* fullt lager */ }
 
@@ -466,7 +497,7 @@
     var bg = Array.prototype.slice.call(document.querySelectorAll('.kp-bg')).pop();
     if (bg) { var s = bg.querySelector('.kp-stang'); if (s) s.click(); else bg.remove(); return true; }
     if (document.getElementById('side').hidden) return false;
-    if (!pahubben() || vy !== 'now') { tillFlik(!pahubben() ? 'now' : vy === 'fjarrhjalp' || vy === 'installningar' ? 'launcher' : 'now'); return true; }
+    if (!pahubben() || vy !== 'now') { tillFlik(!pahubben() ? 'now' : ADMINVYER.indexOf(vy) > 0 ? 'launcher' : 'now'); return true; }
     return false;
   }
 
@@ -476,6 +507,8 @@
   window.HubAppen = {
     skala: SKALA, egnaKort: egnaKort, bak: bak, valjKort: valjKort,
     enhet: function () { var m = /Android [\d.]+; ([^;)]+?)(?: Build\/| wv|[;)])/.exec(navigator.userAgent); return 'Appen (' + (m ? m[1] : 'Android') + ')'; },
+    /* Till layout.js och sidan Savidden-appen */
+    val: function () { return JSON.parse(JSON.stringify(VAL)); }, sattVal: sattVal, flikar: FLIKAR,
     arAgare: function () { return agare; },
     agare: function (ja) { if (agare !== !!ja) { agare = !!ja; if (document.body) ritaRad(); } },
     smart: function (api) { SM = api; if (C) { ritaSmart(); if (vy === 'now') ritaNu(); } },

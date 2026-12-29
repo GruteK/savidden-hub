@@ -180,7 +180,7 @@
       if (res.now) gotNow(res.now);
       else if (withNow) refreshNow(); // äldre backend utan withNow
       if (changed.length) renderAll();
-      if (!withNow) HubLayout.kolla(res.layout); // vid start sköts det när vi vet vem som är inloggad (checkOwner)
+      if (!withNow) HubLayout.kolla(res.layout, res.appLayout); // vid start sköts det när vi vet vem som är inloggad (checkOwner)
     }).catch(function (e) { setStatus('Offline: visar sparad data'); console.warn(e); });
   }
 
@@ -779,6 +779,7 @@
   function laddaAgarflikar() {
     [['launcher', function () { loadLauncher(); window.HubMobil.load(core); }, function () { clearTimeout(launcherTimer); launcherTimer = null; window.HubMobil.stang(); }],
       ['fjarrhjalp', function () { window.HubHjalp.load(core); }, function () { window.HubHjalp.stang(); }],
+      ['savidden', function () { window.HubSavidden.load(core); }, function () { window.HubSavidden.stang(!!laddade.launcher); }],
       ['installningar', function () { if (window.HubAdmin) window.HubAdmin.load(core); }, function () { $('adm-fel').hidden = true; }]].forEach(function (x) {
       var pa = HubKort.syns(x[0]);
       if (pa === !!laddade[x[0]]) return;
@@ -800,19 +801,23 @@
   var GAMLA_FLIKAR = { prices: 'el', history: 'elanalys', analys: 'elanalys' };
   /** Fliken i menyn som en vy hör till: underflikar (data-under) hör till sin flik. */
   function flikFor(vy) { var s = document.querySelector('main .view[data-view="' + vy + '"]'); return s && s.dataset.under || vy; }
+  /** Knapparna Översikt och en per underflik. Underflikar med data-agare visas bara för ägaren. */
+  function ritaUnderflikar() {
+    var flik = flikFor(state.view), under = Array.prototype.filter.call(document.querySelectorAll('main .view[data-under="' + flik + '"]'), function (s) { return agareNu || !('agare' in s.dataset); });
+    $('underflikar').hidden = !under.length;
+    $('underflikar').replaceChildren.apply($('underflikar'), [[flik, 'Översikt']].concat(under.map(function (s) { return [s.dataset.view, s.dataset.namn || 'Analys']; })).map(function (x) {
+      var b = el('button', x[0] === state.view ? 'active aktiv' : null, x[1]);
+      b.type = 'button'; b.dataset.vy = x[0]; b.setAttribute('aria-pressed', String(x[0] === state.view));
+      return b;
+    }));
+  }
   function visaFlik(vy) {
     vy = GAMLA_FLIKAR[vy] || vy;
     var flik = flikFor(vy), b = document.querySelector('#tabs button[data-view="' + flik + '"]');
     if (!b) return;
     state.view = vy;
     $('page-title').textContent = b.textContent.trim();
-    var under = document.querySelector('main .view[data-under="' + flik + '"]');
-    $('underflikar').hidden = !under || ('agare' in under.dataset && !agareNu);
-    if (under) $('underflikar').querySelectorAll('button').forEach(function (x) {
-      var topp = x.dataset.lage === 'topp', har = topp ? flik : under.dataset.view;
-      if (!topp) x.textContent = under.dataset.namn || 'Analys';
-      x.dataset.vy = har; x.classList.toggle('active', har === vy); x.classList.toggle('aktiv', har === vy); x.setAttribute('aria-pressed', String(har === vy));
-    });
+    ritaUnderflikar();
     document.querySelectorAll('#tabs button[data-view]').forEach(function (x) {
       x.classList.toggle('active', x === b); x.classList.toggle('aktiv', x === b);
     });
@@ -822,6 +827,7 @@
     // Ett flikbyte hämtar alltid på nytt
     if (laddade.launcher) window.HubMobil.stang();
     if (laddade.fjarrhjalp) window.HubHjalp.stang();
+    if (laddade.savidden) window.HubSavidden.stang();
     laddade = {};
     renderAll();
   }
@@ -862,6 +868,8 @@
     { vy: 'now', lv: ':2', kvar: true }, { vy: 'prices', id: { insikt: 'insikt-pris' } },
     { vy: 'history', id: { insikt: 'insikt-hist' } }, { vy: 'analys', id: { insikt: 'insikt-analys' } }
   ]);
+  // Förhandsvisningen av Savidden-appen har flyttat från Mobilkontroll till en egen underflik (2026-12-29)
+  if (!window.HubAppen) HubKort.flyttaVal('saviddensida', ['savidden'], [{ vy: 'launcher', kvar: true }]);
   HubKort.flikar({
     namn: function (vy) {
       var s = document.querySelector('main .view[data-view="' + vy + '"]'), b = document.querySelector('#tabs button[data-view="' + flikFor(vy) + '"]');
@@ -896,8 +904,7 @@
     document.body.classList.toggle('agare', agare);
     $('tab-installningar').hidden = !agare;
     // Underflikar bara för ägaren (Automation på Smarta hem)
-    var under = document.querySelector('main .view[data-under="' + flikFor(state.view) + '"][data-agare]');
-    if (under) $('underflikar').hidden = !agare;
+    ritaUnderflikar();
     document.querySelectorAll('.owner-only').forEach(function (x) { x.hidden = !agare; });
   }
   if (state.token && localStorage.getItem('hub:agare') === '1') { agareNu = true; visaAgareFlikar(true); }
@@ -912,7 +919,7 @@
       if (!agare && flik && flik.hidden) visaFlik('now');
       else if (!agare && document.querySelector('main .view[data-view="' + state.view + '"][data-agare]')) visaFlik(flikFor(state.view));
       if (byte) renderAll();
-      HubLayout.kolla(me.layout);
+      HubLayout.kolla(me.layout, me.appLayout);
       byggeHamta();
     }).catch(function () {});
   }

@@ -10,43 +10,44 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=205">
-  <link rel="stylesheet" href="stapel.css?v=205">
-  <link rel="stylesheet" href="appen.css?v=205">
-  <script src="appvy.js?v=205"></script>
-  <script src="appen.js?v=205"></script>
-  <script src="tema.js?v=205"></script>
-  <script src="logga.js?v=205" defer></script>
-  <script src="config.js?v=205"></script>
-  <script src="diagram.js?v=205" defer></script>
-  <script src="visning.js?v=205" defer></script>
-  <script src="stapel.js?v=205" defer></script>
-  <script src="appvisning.js?v=205" defer></script>
-  <script src="kort.js?v=205" defer></script>
-  <script src="layout.js?v=205" defer></script>
-  <script src="analys.js?v=205" defer></script>
-  <script src="oversikt.js?v=205" defer></script>
-  <script src="reflektion.js?v=205" defer></script>
-  <script src="kamfolj.js?v=205" defer></script>
-  <script src="smart.js?v=205" defer></script>
-  <script src="luft.js?v=205" defer></script>
-  <script src="karusell.js?v=205" defer></script>
-  <script src="webbkam.js?v=205" defer></script>
-  <script src="nyheter.js?v=205" defer></script>
-  <script src="oppnadata.js?v=205" defer></script>
-  <script src="regler.js?v=205" defer></script>
-  <script src="kopiavisning.js?v=205" defer></script>
-  <script src="bytmobil.js?v=205" defer></script>
-  <script src="mobil.js?v=205" defer></script>
-  <script src="hjalp.js?v=205" defer></script>
-  <script src="recept.js?v=205" defer></script>
-  <script src="ekokort.js?v=205" defer></script>
-  <script src="ekoflik.js?v=205" defer></script>
-  <script src="insikt.js?v=205" defer></script>
-  <script src="admin.js?v=205" defer></script>
-  <script src="svepmeny.js?v=205" defer></script>
-  <script src="avdelningar.js?v=205" defer></script>
-  <script src="app.js?v=205" defer></script>
+  <link rel="stylesheet" href="styles.css?v=206">
+  <link rel="stylesheet" href="stapel.css?v=206">
+  <link rel="stylesheet" href="appen.css?v=206">
+  <script src="appvy.js?v=206"></script>
+  <script src="appen.js?v=206"></script>
+  <script src="tema.js?v=206"></script>
+  <script src="logga.js?v=206" defer></script>
+  <script src="config.js?v=206"></script>
+  <script src="diagram.js?v=206" defer></script>
+  <script src="visning.js?v=206" defer></script>
+  <script src="stapel.js?v=206" defer></script>
+  <script src="appvisning.js?v=206" defer></script>
+  <script src="saviddensida.js?v=206" defer></script>
+  <script src="kort.js?v=206" defer></script>
+  <script src="layout.js?v=206" defer></script>
+  <script src="analys.js?v=206" defer></script>
+  <script src="oversikt.js?v=206" defer></script>
+  <script src="reflektion.js?v=206" defer></script>
+  <script src="kamfolj.js?v=206" defer></script>
+  <script src="smart.js?v=206" defer></script>
+  <script src="luft.js?v=206" defer></script>
+  <script src="karusell.js?v=206" defer></script>
+  <script src="webbkam.js?v=206" defer></script>
+  <script src="nyheter.js?v=206" defer></script>
+  <script src="oppnadata.js?v=206" defer></script>
+  <script src="regler.js?v=206" defer></script>
+  <script src="kopiavisning.js?v=206" defer></script>
+  <script src="bytmobil.js?v=206" defer></script>
+  <script src="mobil.js?v=206" defer></script>
+  <script src="hjalp.js?v=206" defer></script>
+  <script src="recept.js?v=206" defer></script>
+  <script src="ekokort.js?v=206" defer></script>
+  <script src="ekoflik.js?v=206" defer></script>
+  <script src="insikt.js?v=206" defer></script>
+  <script src="admin.js?v=206" defer></script>
+  <script src="svepmeny.js?v=206" defer></script>
+  <script src="avdelningar.js?v=206" defer></script>
+  <script src="app.js?v=206" defer></script>
 </head>
 <body class="hubb">
   <header class="menyrad" id="side" hidden>
@@ -106,8 +107,6 @@
         <div id="page-date" class="dov"></div>
       </div>
       <div class="filter" id="underflikar" role="group" aria-label="Underflikar" hidden>
-        <button type="button" data-lage="topp">Översikt</button>
-        <button type="button" data-lage="under">Analys</button>
       </div>
       <div id="hj-val" role="group" aria-label="Enhet att hjälpa" hidden></div>
       <div class="filter" id="eko-ar" hidden><span class="filter-rub">År</span></div>
@@ -347,17 +346,6 @@
         <p class="muted small" id="mk-visa-not"></p>
         <iframe id="mk-ram" class="mk-ram" title="Förhandsvisning av launchern" sandbox="allow-scripts" hidden></iframe>
       </article>
-      <article class="kort" data-id="mk7" data-w="2" data-h="a" data-ikon="telefon">
-        <h2>Savidden-appen <span class="muted small">appen som den ser ut i telefonen, går att bläddra i</span></h2>
-        <div class="av-rad">
-          <div class="seg" id="av-text" role="group" aria-label="Telefonens textstorlek"></div>
-          <button type="button" class="knapp" id="av-bak" title="Som telefonens bakåtknapp">Bakåt</button>
-          <button type="button" class="knapp" id="av-om">Ladda om</button>
-          <button type="button" class="knapp" id="av-borja" title="Lägger tillbaka korten i förhandsvisningen som de är från början">Återställ korten</button>
-        </div>
-        <div class="av-yta"><div class="av-telefon"><iframe id="av-ram" title="Förhandsvisning av Savidden-appen"></iframe></div></div>
-        <p class="muted small" id="av-not" role="status">Flyttar du kort här ändras bara förhandsvisningen, inte telefonerna eller datorn. Lampor och andra knappar fungerar på riktigt.</p>
-      </article>
     </section>
     <section data-view="fjarrhjalp" data-under="launcher" data-namn="Fjärrhjälp" data-agare class="view rut" hidden>
       <article class="kort" data-id="hj1" data-w="4" data-h="a" data-ikon="telefon">
@@ -390,6 +378,37 @@
       <article class="kort" data-id="hj7" data-stapel="fjarrhjalp" data-w="4" data-h="a" data-ikon="klocka">
         <h2>Säkerhetskopior <span class="muted small">Ronnys data, varje natt</span></h2>
         <div id="hj-kopior"></div>
+      </article>
+    </section>
+    <!-- Savidden-appen (Niklas 2026-12-29): baslayouten, appens inställningar och förhandsvisningen (saviddensida.js, appvisning.js) -->
+    <section data-view="savidden" data-under="launcher" data-namn="Savidden-appen" data-agare class="view rut" hidden>
+      <article class="kort" data-id="mk7" data-w="2" data-h="a" data-ikon="telefon">
+        <h2>Förhandsvisning <span class="muted small">appen som den ser ut i telefonen</span></h2>
+        <div class="av-rad">
+          <div class="seg" id="av-text" role="group" aria-label="Telefonens textstorlek"></div>
+          <button type="button" class="knapp" id="av-bak" title="Som telefonens bakåtknapp">Bakåt</button>
+          <button type="button" class="knapp" id="av-om">Ladda om</button>
+          <button type="button" class="knapp" id="av-borja" title="Börjar om från layouten som nya installationer får">Börja om</button>
+        </div>
+        <div class="av-yta"><div class="av-telefon"><iframe id="av-ram" title="Förhandsvisning av Savidden-appen"></iframe></div></div>
+        <p class="muted small" id="av-not" role="status">Flytta, dölj och stapla kort här som i appen. Telefonerna ändras först när du skickar ut. Lampor och andra knappar fungerar på riktigt.</p>
+      </article>
+      <article class="kort" data-id="sv1" data-w="2" data-h="a" data-ikon="telefon">
+        <h2>Baslayout <span class="muted small">det du ser i förhandsvisningen, till allas appar</span></h2>
+        <div id="sv-layout"></div>
+      </article>
+      <article class="kort" data-id="sv2" data-w="2" data-h="a" data-ikon="kugg">
+        <h2>Inställningar <span class="muted small">följer med när du skickar ut baslayouten</span></h2>
+        <div id="sv-val"></div>
+      </article>
+      <article class="kort" data-id="sv3" data-w="2" data-h="a" data-ikon="telefon">
+        <h2>Telefoner och plattor <span class="muted small">vilka som ska ha appen, och versionen</span></h2>
+        <div id="sv-telefoner"></div>
+        <p class="muted small" id="sv-tel-not" role="status"></p>
+      </article>
+      <article class="kort" data-id="sv4" data-w="2" data-h="a" data-ikon="klocka">
+        <h2>Brandlarm <span class="muted small">slås på i varje telefon, i appens inställningar</span></h2>
+        <div id="sv-brand"></div>
       </article>
     </section>
     <section data-view="installningar" class="view rut" hidden>

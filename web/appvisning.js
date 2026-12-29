@@ -1,11 +1,14 @@
-/* Kortet Savidden-appen i Mobilkontroll (Niklas 2026-12-27): appen i telefonstorlek, att titta och bläddra i.
+/* Förhandsvisningen på sidan Savidden-appen i Mobilkontroll (Niklas 2026-12-27): appen i telefonstorlek, att titta och bläddra i.
  * Det är hubbens riktiga sida i en ram, i appens läge (appvy.js), så den visar alltid det appen visar.
  * Ramen laddas först när kortet syns och töms en minut efter att man lämnat fliken, så att den inte hämtar data i onödan. */
 (function () {
   'use strict';
   var kort = document.querySelector('.kort[data-id="mk7"]');
   if (!kort) return;
-  if (window.HubAppen) { kort.remove(); return; }   // inte appen i appen. Körs före kort.js.
+  if (window.HubAppen) {   // inte appen i appen, och inte heller det som ställs in med hjälp av den. Körs före kort.js.
+    ['mk7', 'sv1', 'sv2'].forEach(function (id) { document.querySelector('.kort[data-id="' + id + '"]').remove(); });
+    return;
+  }
 
   // Bredd och höjd på skärmen, utan Androids egna rader. Större text = samma skärm, men sidan läggs ut smalare och förstoras (appen.js).
   var STORLEKAR = [['Vanlig', 411, 1], ['Större', 384, 1.3], ['Störst', 360, 1.5]], HOJD = 800;
@@ -46,6 +49,12 @@
   });
   document.getElementById('av-om').addEventListener('click', ladda);
   document.getElementById('av-borja').addEventListener('click', function () { localStorage.removeItem('hub:appvy'); ladda(); });
+  /** Sidan i ramen, när den är klar att läsa från (saviddensida.js). */
+  window.HubAppvisning = {
+    ram: ram,
+    app: function () { var w = ram.hasAttribute('src') && ram.contentWindow; return w && w.HubAppen && w.HubLayout && w.HubKort && w.document.readyState === 'complete' ? w : null; },
+    vanlig: function () { return vald === 0; }
+  };
   ram.addEventListener('appvy', function (e) { not.textContent = e.detail; });
 
   // Appen i ramen laddas när fliken har ritats klart, annars känns bytet till fliken segt

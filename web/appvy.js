@@ -26,6 +26,7 @@
     var ut = {};
     Object.keys(lager).forEach(function (n) { if (EGNA.test(n)) ut[n] = lager[n]; });
     try { riktigt.setItem(EGET, JSON.stringify(ut)); } catch (e) { /* fullt: gäller tills sidan laddas om */ }
+    if (k === 'hub:app:val') ram.dispatchEvent(new CustomEvent('appvy-val'));   // standarden kom från hubben: saviddensida.js visar den
   }
   Object.keys(riktigt).forEach(function (k) { if (!EGNA.test(k) && k !== EGET) lager[k] = riktigt.getItem(k); });
   try { Object.assign(lager, JSON.parse(riktigt.getItem(EGET) || '{}')); } catch (e) { /* trasigt: börja om */ }
