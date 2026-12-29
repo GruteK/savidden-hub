@@ -315,7 +315,7 @@
   function valtTema(o, man) { var id = (o.sidor || {})['t' + man] || o.tema; return id === 'arstid' ? ARSTID[man - 1] : id; }
   function list(sida, o, man, vanster, hoger) {
     var id = valtTema(o, man), x = X[sida], egen = id === 'egen' && o.bild, t = temat(id), f = egen ? '#fff' : t.text;
-    var s = egen ? '<image x="' + x + '" y="' + Y0 + '" width="' + LB + '" height="' + LH + '" preserveAspectRatio="xMidYMid slice" href="' + esc(o.bild) + '"/><rect x="' + (x + 34) + '" y="' + (Y0 + 2) + '" width="60" height="11" rx="5.5" fill="#000" opacity=".38"/>'
+    var s = egen ? '<image x="' + x + '" y="' + Y0 + '" width="' + LB + '" height="' + LH + '" preserveAspectRatio="xMidYMid slice" href="' + esc(o.bild) + '"/><rect x="' + (x + 34) + '" y="' + (Y0 + 2) + '" width="60" height="11" rx="5.5" fill="#000" opacity="' + (vanster ? .38 : 0) + '"/>'
       : '<use href="#bl-' + t.id + '" x="' + x + '" y="' + Y0 + '" width="' + LB + '" height="' + LH + '"/>';
     return s + text(x + LB / 2, Y0 + 10.4, vanster, hoger && vanster.length > 16 ? 7.2 : 10.5, { s: 1, f: f, a: 'middle', c: 'smal60' }) + linjer('M' + x + ' ' + Y0 + 'h' + LB + 'v' + (Y1 - Y0) + 'h' + -LB + 'Z M' + x + ' ' + INNER + 'h' + LB, .25);
   }
@@ -508,6 +508,17 @@
       var s = rubrik(x + 5, 29.6, 'Recept att prova', 40) + tabell(x, [['Rätt', 52], ['Finns i', 32], ['Betyg', 24], ['Provat', 0]], 45, 12), d = '', i, j;
       for (i = 0; i < 12; i++) for (j = 0; j < 5; j++) d += 'M' + n(x + 89 + j * 4.2) + ' ' + n(43.3 + i * R) + 'a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0';
       return s + linjer(d, .18) + linjer(rad(x, 113, LB) + 'M' + (x + 48) + ' 113V' + Y1, .25) + rubrik(x + 5, 121.5, 'Ingredienser', 34) + bockar(x + 4, 130.5, 41, 13) + rubrik(x + 53, 121.5, 'Gör så här', 40) + rader(x + 52, 130.5, LB - 56, 13);
+    } },
+    { id: 'tradgard', namn: 'Min trädgård, fyra växter per sida', g: 'Hemma', rita: function (x) {   // efter Jessis egen sida (2026-12-29)
+      var s = rubrik(x + 5, 29, 'Min trädgård') + linjer(rad(x + 5, 32.4, LB - 10), .25), h = 42.7, pr = '', k, i, y;
+      for (k = 0; k < 4; k++) {
+        y = 32.4 + k * h; if (k) s += linjer(rad(x + 5, y, LB - 10), .25);
+        for (i = 0; i < 8; i++) pr += rad(x + 6.5, y + 2.7 + i * 5, LB - 13);
+        [['Sort', 8], ['Beskrivning', 18], ['Såtid', 9, 'Grotid', 11], ['Sådjup', 11.5, 'Plantavstånd', 20], ['Radavstånd', 17.5, 'Höjd', 9], ['Växtläge', 14.5], ['Planteringsdatum', 25.5], ['Övrigt', 11]].forEach(function (f, i) {
+          s += falt_(x, y + 5.1 + i * 5, f[0] + ':', f[1], f[2] ? 58 : LB - 10); if (f[2]) s += falt_(x + 61, y + 5.1 + i * 5, f[2] + ':', f[3], LB - 71);
+        });
+      }
+      return '<path d="' + pr + '" fill="none" stroke="#aaa" stroke-width=".35" stroke-linecap="round" stroke-dasharray="0 5"/>' + s;
     } },
     { id: 'odling', namn: 'Trädgård och odling', g: 'Hemma', rita: function (x) { return rubrik(x + 5, 29.6, 'Odling', 40) + tabell(x, [['Vad', 38], ['Sått', 23], ['Utplanterat', 27], ['Skördat', 23]], 45, 12) + linjer(rad(x, 113, LB) + 'M' + (x + 64) + ' 113V' + Y1, .25) + rubrik(x + 5, 121.5, 'Att göra', 40) + bockar(x + 4, 130.5, 57, 13) + rubrik(x + 69, 121.5, 'Rita rabatten', 40) + rutnat(x + 69, 127, 50, 70); } },
     { id: 'tacksam', namn: 'Tacksam för, en rad om dagen', g: 'Må bra', rita: function (x, c) {
@@ -822,6 +833,18 @@
   }
   /** Bara årsöversikten. Första och sista sidan är till för försättssidan och anteckningar, eller tomma, så att varje uppslag ändå möts i pärmen. */
   function arsplan(ar, o) { var ut = [['fs', [ar]]]; for (var i = 0; i < arlag(o).sidor; i++) ut.push(['as', [ar, i]]); return ut.concat([['slut', [ar, 12], true]]); }
+  /* ---------- Lösa sidor (Niklas 2026-12-29): en sort för sig, likadan på båda sidor av bladet. Bilden överst har ingen text, sidan hör inte till någon tid ---------- */
+  /** Sorterna som ser likadana ut oavsett månad och högtidsdagar. */
+  function losa() {
+    function prov(q, man) { return q.rita(X.v, { ar: 2027, man: man, v: false, farg: '#ccc', o: { sidor: {}, fest: man > 1 ? [{ m: 'ringar', ar: 2050, man: 6, d: 5, namn: 'Bröllop' }] : [] } }); }
+    return SORTER.filter(function (q) { return !q.manad && !q.vecka && prov(q, 1) === prov(q, 2); });
+  }
+  function lossort(o) { var l = losa(); return l.filter(function (q) { return q.id === o.los; })[0] || l.filter(function (q) { return q.id === 'tradgard'; })[0]; }
+  function lossida(sida, man, o) {
+    var q = o.sidor && o.sidor.tl ? Object.assign({}, o, { tema: o.sidor.tl, sidor: {} }) : o, id = valtTema(q, man), t = temat(id);
+    return ark(sida, q, list(sida, q, man, '') + lossort(o).rita(X[sida], { ar: 0, man: man, v: false, farg: id === 'egen' ? '#d9d9d9' : t.farg[1] === '#ffffff' ? '#dddddd' : t.farg[1], o: q }));
+  }
+  function losplan(blad, man) { var ut = []; for (var i = 0; i < blad; i++) ut.push(['los', ['h', man]], ['los', ['v', man]]); return ut; }
   function anteckningar(o, man) { return ark('v', o, list('v', o, man, 'Anteckningar') + rader(X.v + 4, INNER + 9, LB - 8, 31)); }
   function manader(fr, till) { var a = del(fr), b = del(till), ut = [], i; for (i = a.ar * 12 + a.man - 1; i <= b.ar * 12 + b.man - 1; i++) ut.push([Math.floor(i / 12), i % 12 + 1]); return ut; }
   /** Vilka sidor det blir, i den ordning de sitter i pärmen: höger, vänster, höger ... Antalet är alltid jämnt.
@@ -843,7 +866,14 @@
   function tid(s) { var a = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); if (!a) return null; var t = dag(+a[1], +a[2], +a[3]); return del(t).d === +a[3] ? t : null; }
 
   /** Så gör man, steg för steg (Niklas 2026-12-29). Visas i kortet och på sidan som skrivs ut. sidor = antalet A5-sidor. */
-  function steg(papper, sidor, bara, tom) {   // bara = årsöversikten för sig, tom = första och sista sidan är tomma
+  function steg(papper, sidor, bara, tom) {
+    if (bara !== 'losa') return steg_(papper, sidor, bara, tom);
+    var S = steg_(papper, sidor, true, false), hal = S.steg[S.steg.length - 1];   // alla blad är lika, så ordningen spelar ingen roll
+    S.steg = [S.steg[0], S.steg[1].split('. ')[0].replace(' och låt dem ligga kvar i ordning', '').replace(/\.$/, '') + (papper === 'enkel' ? '. Varje ark blir två blad med tom baksida.' : '. Sidan kommer på båda sidor av bladet' + (papper === 'a5' ? ', och inget behöver klippas.' : '.'))]
+      .concat(papper === 'a5' ? [] : ['Klipp arken i mitten, vid de små strecken i kanten.'], hal);
+    S.info = 'Alla blad är likadana, så ordningen spelar ingen roll.' + (papper === 'a4' && sidor % 4 ? ' Ena halvan av det sista arket blir tom.' : ''); return S;
+  }
+  function steg_(papper, sidor, bara, tom) {   // bara = årsöversikten för sig, tom = första och sista sidan är tomma
     var blad = sidor / 2, ark = papper === 'a5' ? blad : papper === 'enkel' ? blad - (tom ? 1 : 0) : Math.ceil(blad / 2), alla = ark === 1 ? 'arket' : 'alla ' + ark + ' ark';
     if (papper === 'a5') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A5, stående, dubbelsidigt, vänd längs långsidan, skala 100\u00a0%.', 'Skriv ut ' + alla + '. ' + (bara ? 'Sidorna' : 'Veckorna') + ' kommer i rätt ordning och inget behöver klippas.', 'Gör hål, om pappret inte redan har det, och sätt in bladen i pärmen.'], info: '', halrubrik: 'Papper som redan har hål', halad: [   // höger: provat av Niklas på deras skrivare 2026-12-29
       'Lägg hålen till höger i skrivaren.',
@@ -869,7 +899,7 @@
   /** Adressen till sidan som skrivs ut när Savidden-appen lämnar över till webbläsaren. Med http räknas den som utanför hubben, och GitHub skickar vidare till https.
       Webbläsaren har inte appens lager, så en egen bild följer med i mindre format efter # (det skickas aldrig till någon server). */
   function utanfor(fraga, klar) {
-    var q = new URLSearchParams(fraga), egen = Array.from(q).some(function (p) { return /^(tema|ta|t\d+)$/.test(p[0]) && p[1] === 'egen'; }), bild = null;
+    var q = new URLSearchParams(fraga), egen = Array.from(q).some(function (p) { return /^(tema|ta|tl|t\d+)$/.test(p[0]) && p[1] === 'egen'; }), bild = null;
     function ut() { klar(new URL('utskrift.html#' + q, location.href).href.replace(/^https:/, 'http:')); }
     if (egen) { try { bild = localStorage.getItem('hub:bujo:bild'); } catch (e) { /* spärrat */ } }
     if (!bild) { ut(); return; }
@@ -890,12 +920,12 @@
     FIGURER: { kanin: function () { return kanin('#a58266'); }, kanin2: function () { return kanin('#8f8a93'); }, hare: function () { return hare('#b9a48f', '#fff'); }, rav: rav, igelkott: igelkott, ekorre: ekorre, uggla: uggla, fagel: function () { return fagel('#5d636e', '#d8453f'); }, kyckling: kyckling,
       fjaril: function () { return pa(0, -2, 1.6, fjaril('#8a5bd6', '#f2b52a')); }, bi: function () { return pa(0, -2, 1.6, bi()); }, svamp: function () { return svamp(7); }, gran: function () { return gran(8, '#4f7d86'); }, tomte: function () { return tomte('#c8323c'); }, tarta: tarta, ballong: function () { return ballong('#e0457b', 0); },
       hjarta: function () { return pa(0, -3, 1, hjarta(3, '#e0457b')); }, stjarna: function () { return pa(0, -3, 1, femudd(3, '#f2b52a')); }, ringar: parringar, ljus: minnesljus, blomma: function () { return pa(0, -3, 1, blomma(3.2, '#f58fb0', '#ffd55e', 6, .3)); }, blad: function () { return pa(0, -1, 1, kvist(7, 4, 2.6, .8, 45, '#6a9a48')); } },
-    SORTER: SORTER, VECKOR: VECKOR, passar: passar, arsplan: arsplan, arlag: arlag, ARLAG: ARLAG, FORSATT: FORSATT, FORVAL: FORVAL, plan: plan,
+    SORTER: SORTER, VECKOR: VECKOR, passar: passar, losa: losa, lossort: lossort, losplan: losplan, arsplan: arsplan, arlag: arlag, ARLAG: ARLAG, FORSATT: FORSATT, FORVAL: FORVAL, plan: plan,
     sidor: function (o, p) {
       var manar = o.manen ? manen(mandag(o.fran), o.till + 7 * DYGN) : null;
       return (p || plan(o)).map(function (s) {
         var q = s[1];
-        return s[0] === 'tom' || s[0] === 'fs' && !o.forsatt || s[0] === 'slut' && !o.anteck ? '' : s[0] === 'fs' ? forsattssida(q[0], o) : s[0] === 'as' ? arsida(q[0], q[1], o) : s[0] === 'slut' ? anteckningar(s[2] ? artema(o) : o, q[1]) : s[0] === 'vecka' ? veckosida(q, o, manar) : s[0] === 'ls' ? listsida(q, o, manar) :
+        return s[0] === 'tom' || s[0] === 'fs' && !o.forsatt || s[0] === 'slut' && !o.anteck ? '' : s[0] === 'los' ? lossida(q[0], q[1], o) : s[0] === 'fs' ? forsattssida(q[0], o) : s[0] === 'as' ? arsida(q[0], q[1], o) : s[0] === 'slut' ? anteckningar(s[2] ? artema(o) : o, q[1]) : s[0] === 'vecka' ? veckosida(q, o, manar) : s[0] === 'ls' ? listsida(q, o, manar) :
           valfri(s[0] === 'ms' ? 'h' : 'v', s[0], q[0], q[1], MAN[q[1] - 1] + ' ' + q[0], o);
       });
     }
