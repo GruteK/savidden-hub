@@ -10,44 +10,45 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=215">
-  <link rel="stylesheet" href="stapel.css?v=215">
-  <link rel="stylesheet" href="appen.css?v=215">
-  <script src="appvy.js?v=215"></script>
-  <script src="appen.js?v=215"></script>
-  <script src="tema.js?v=215"></script>
-  <script src="logga.js?v=215" defer></script>
-  <script src="config.js?v=215"></script>
-  <script src="diagram.js?v=215" defer></script>
-  <script src="visning.js?v=215" defer></script>
-  <script src="stapel.js?v=215" defer></script>
-  <script src="appvisning.js?v=215" defer></script>
-  <script src="saviddensida.js?v=215" defer></script>
-  <script src="kort.js?v=215" defer></script>
-  <script src="layout.js?v=215" defer></script>
-  <script src="analys.js?v=215" defer></script>
-  <script src="oversikt.js?v=215" defer></script>
-  <script src="reflektion.js?v=215" defer></script>
-  <script src="kamfolj.js?v=215" defer></script>
-  <script src="smart.js?v=215" defer></script>
-  <script src="luft.js?v=215" defer></script>
-  <script src="karusell.js?v=215" defer></script>
-  <script src="webbkam.js?v=215" defer></script>
-  <script src="nyheter.js?v=215" defer></script>
-  <script src="oppnadata.js?v=215" defer></script>
-  <script src="regler.js?v=215" defer></script>
-  <script src="kopiavisning.js?v=215" defer></script>
-  <script src="bytmobil.js?v=215" defer></script>
-  <script src="mobil.js?v=215" defer></script>
-  <script src="hjalp.js?v=215" defer></script>
-  <script src="recept.js?v=215" defer></script>
-  <script src="ekokort.js?v=215" defer></script>
-  <script src="ekoflik.js?v=215" defer></script>
-  <script src="insikt.js?v=215" defer></script>
-  <script src="admin.js?v=215" defer></script>
-  <script src="svepmeny.js?v=215" defer></script>
-  <script src="avdelningar.js?v=215" defer></script>
-  <script src="app.js?v=215" defer></script>
+  <link rel="stylesheet" href="styles.css?v=216">
+  <link rel="stylesheet" href="stapel.css?v=216">
+  <link rel="stylesheet" href="appen.css?v=216">
+  <script src="appvy.js?v=216"></script>
+  <script src="appen.js?v=216"></script>
+  <script src="tema.js?v=216"></script>
+  <script src="logga.js?v=216" defer></script>
+  <script src="config.js?v=216"></script>
+  <script src="diagram.js?v=216" defer></script>
+  <script src="visning.js?v=216" defer></script>
+  <script src="stapel.js?v=216" defer></script>
+  <script src="appvisning.js?v=216" defer></script>
+  <script src="saviddensida.js?v=216" defer></script>
+  <script src="kort.js?v=216" defer></script>
+  <script src="layout.js?v=216" defer></script>
+  <script src="analys.js?v=216" defer></script>
+  <script src="oversikt.js?v=216" defer></script>
+  <script src="reflektion.js?v=216" defer></script>
+  <script src="kamfolj.js?v=216" defer></script>
+  <script src="smart.js?v=216" defer></script>
+  <script src="luft.js?v=216" defer></script>
+  <script src="karusell.js?v=216" defer></script>
+  <script src="webbkam.js?v=216" defer></script>
+  <script src="nyheter.js?v=216" defer></script>
+  <script src="oppnadata.js?v=216" defer></script>
+  <script src="regler.js?v=216" defer></script>
+  <script src="kopiavisning.js?v=216" defer></script>
+  <script src="bytmobil.js?v=216" defer></script>
+  <script src="mobil.js?v=216" defer></script>
+  <script src="hjalp.js?v=216" defer></script>
+  <script src="inkop.js?v=216" defer></script>
+  <script src="recept.js?v=216" defer></script>
+  <script src="ekokort.js?v=216" defer></script>
+  <script src="ekoflik.js?v=216" defer></script>
+  <script src="insikt.js?v=216" defer></script>
+  <script src="admin.js?v=216" defer></script>
+  <script src="svepmeny.js?v=216" defer></script>
+  <script src="avdelningar.js?v=216" defer></script>
+  <script src="app.js?v=216" defer></script>
 </head>
 <body class="hubb">
   <header class="menyrad" id="side" hidden>
@@ -143,7 +144,7 @@
 
     <!-- Allt om el och sol (Niklas 2026-12-25: den enda fliken med elsaker), med underfliken Analys. Kort med samma data-stapel
          ligger staplade från början (kort.js). Smarta hem-förbrukningen finns både här och på fliken Smarta hem.
-         data-under: underflik till den fliken, data-namn: knappens text (annars Analys), data-agare: bara ägaren. -->
+         data-under: underflik till den fliken, data-namn: knappens text (annars Analys, och Översikt för fliken själv), data-agare: bara ägaren. -->
     <section data-view="el" class="view rut" hidden>
       <article class="kort" data-id="pris" data-w="1" data-w6="1" data-h="1" data-ikon="blixt" data-layouter="Auto|Nyckeltal|Linje|Staplar|Insikt|Växlande|Mätare|Topplista"><h2>Elpris nu</h2><div class="kpi" id="kpi-pris"></div></article>
       <article class="kort" data-id="kostnad" data-w="1" data-w6="1" data-h="1" data-ikon="plånbok" data-layouter="Auto|Nyckeltal|Linje|Staplar|Insikt|Växlande|Mätare|Topplista"><h2>Kostnad idag <small>gården</small></h2><div class="kpi" id="kpi-kostnad"></div></article>
@@ -293,9 +294,14 @@
       <article class="kort" data-id="egna" data-layouter="Karusell|Rutor|Lista" data-w="4" data-w6="6" data-h="a" data-ikon="kamera"><h2>Kameror <small>hemma</small></h2><div class="smh"></div></article>
       <article class="kort" data-id="webbkam" data-layouter="Karusell|Rutor|Stora bilder" data-w="4" data-w6="6" data-h="a" data-ikon="kamera"><h2>Andra kameror <small>från andra ställen</small></h2><div class="smh"></div></article>
     </section>
-    <section data-view="recept" class="view rut" hidden>
+    <section data-view="recept" data-namn="Recept" class="view rut" hidden>
       <article class="kort" data-id="rsok" data-w="4" data-w6="6" data-h="a" data-ikon="lista"><h2>Har hemma <small>sök recept på ICA, Arla, Köket, 56kilo m.fl.</small></h2><div class="rc"></div></article>
       <article class="kort" data-id="rsparade" data-w="4" data-w6="6" data-h="a" data-ikon="lista"><h2>Sparade recept <small>samma som i launchern</small></h2><div class="rc"></div></article>
+    </section>
+    <!-- Samma lista som launcherns widget Inköpslista (Niklas 2026-12-29), web/inkop.js -->
+    <section data-view="inkop" data-under="recept" data-namn="Inköpslista" class="view rut" hidden>
+      <article class="kort" data-id="inkoplista" data-w="4" data-w6="4" data-h="a" data-ikon="lista"><h2>Inköpslista <small>samma som i launchern</small></h2><div class="ink"></div></article>
+      <article class="kort" data-id="inkopklara" data-w="2" data-w6="2" data-h="a" data-ikon="klocka"><h2>Avbockat <small>senaste dygnet</small></h2><div class="ink"></div></article>
     </section>
     <section data-view="regler" data-under="smart" data-namn="Automation" data-agare class="view rut" hidden>
       <article class="kort" data-id="regler" data-w="4" data-w6="4" data-h="a" data-ikon="lista"><h2>Regler <small>om det här, gör det där</small></h2><div class="rg"></div></article>

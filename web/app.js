@@ -763,6 +763,7 @@
       if (window.HubNyheter) window.HubNyheter.render(core, state.view);
       if (window.HubRegler) window.HubRegler.render(core, agareNu);
       if (window.HubRecept) window.HubRecept.render(core);
+      if (window.HubInkop) window.HubInkop.render(core);
       if (window.HubInsikt) window.HubInsikt.render(core);
       $('history-range').hidden = state.view !== 'elanalys' && !HISTORIKKORT.some(function (id) { return HubKort.visad('elanalys', id); });
       HubKort.vila(false);
@@ -805,7 +806,7 @@
   function ritaUnderflikar() {
     var flik = flikFor(state.view), under = Array.prototype.filter.call(document.querySelectorAll('main .view[data-under="' + flik + '"]'), function (s) { return agareNu || !('agare' in s.dataset); });
     $('underflikar').hidden = !under.length;
-    $('underflikar').replaceChildren.apply($('underflikar'), [[flik, 'Översikt']].concat(under.map(function (s) { return [s.dataset.view, s.dataset.namn || 'Analys']; })).map(function (x) {
+    $('underflikar').replaceChildren.apply($('underflikar'), [[flik, (document.querySelector('main .view[data-view="' + flik + '"]') || { dataset: {} }).dataset.namn || 'Översikt']].concat(under.map(function (s) { return [s.dataset.view, s.dataset.namn || 'Analys']; })).map(function (x) {
       var b = el('button', x[0] === state.view ? 'active aktiv' : null, x[1]);
       b.type = 'button'; b.dataset.vy = x[0]; b.setAttribute('aria-pressed', String(x[0] === state.view));
       return b;

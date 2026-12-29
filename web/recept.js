@@ -197,6 +197,36 @@
     api({ op: 'spara', url: u }).then(function () { hamta(true); }, function (e) { fel = e && e.message || 'Kunde inte spara'; ritaSparade(); });
   }
 
+  /* ---------- Inköpslistan (Niklas 2026-12-29, inkop.js) ---------- */
+  /* En knapp vid varje ingrediens och en för alla. Knapparna följer listan: bockas något av på en telefon går det att lägga till igen. */
+  var inkopRader = [];
+  function inkopRita() { inkopRader.forEach(function (f) { f(); }); }
+  if (window.HubInkop) HubInkop.andrad(function () { if (dlg && dlg.open) inkopRita(); });
+  function inkopKnapp(text) {
+    var b = knapp('', 'rc-knapp rc-ink', function () { if (HubInkop.finns(text)) HubInkop.taBort(text); else HubInkop.laggTill([text], true); });
+    inkopRader.push(function () {
+      var i = HubInkop.finns(text), t = i ? '✓ I listan' : 'Lägg till';
+      if (b.textContent === t) return;
+      b.textContent = t; b.classList.toggle('pa', i);
+      b.title = i ? 'Ta bort ur inköpslistan' : 'Lägg till i inköpslistan';
+      b.setAttribute('aria-label', b.title + ': ' + text);
+    });
+    return b;
+  }
+  function inkopAlla(texter) {
+    var b = knapp('', 'rc-knapp rc-prim', function () { HubInkop.laggTill(texter, true); });
+    inkopRader.push(function () {
+      var alla = texter.every(HubInkop.finns);
+      b.textContent = alla ? '✓ Alla är i inköpslistan' : 'Lägg till alla i inköpslistan'; b.disabled = alla;
+    });
+    return b;
+  }
+  function inkopFel() {
+    var p = el('p', 'rc-fel small');
+    inkopRader.push(function () { var l = HubInkop.lage(); p.hidden = !(l.fel && l.vantar); p.textContent = p.hidden ? '' : 'Inköpslistan: ' + l.fel + '. Det skickas igen av sig själv.'; });
+    return p;
+  }
+
   /* ---------- Receptrutan ---------- */
   var dlg = null;
   function oppna(r, arTraff) {
@@ -207,6 +237,7 @@
       dlg.addEventListener('cancel', function (e) { e.preventDefault(); });
       document.body.appendChild(dlg);
     }
+    if (window.HubInkop) HubInkop.hamta(C);
     ritaDlg(r, arTraff, null);
     // Raderna glider bara in när rutan öppnas, inte när den ritas om (favorit, spara)
     dlg.classList.add('rc-ny');
@@ -253,6 +284,7 @@
     kn.appendChild(knapp('Stäng', 'rc-knapp rc-stang', function () { dlg.close(); }));
     topp.appendChild(kn);
 
+    inkopRader = [];
     var nr = 0;
     function anim(e, i) { e.classList.add('rc-anim'); e.style.setProperty('--i', String(Math.min(i == null ? nr++ : i, 14))); return e; }
     anim(h, 0);
@@ -260,14 +292,20 @@
     var v = el('div', 'rc-dlg-vanster');
     if (r.bild) v.appendChild(anim(bild(r.bild, 'rc-dlg-bild'), 1));
     if (r.ingredienser.length) {
-      v.appendChild(el('div', 'rc-katrub', 'Ingredienser'));
+      var irub = el('div', 'rc-ingr-topp');
+      irub.appendChild(el('div', 'rc-katrub', 'Ingredienser'));
+      if (window.HubInkop) irub.appendChild(inkopAlla(r.ingredienser));
+      v.appendChild(irub);
+      if (window.HubInkop) v.appendChild(inkopFel());
       var ul = el('ul', 'rc-ingr');
       r.ingredienser.forEach(function (i) {
         var li = el('li'); var lb = el('label'); var cb = el('input'); cb.type = 'checkbox';
         lb.appendChild(cb); lb.appendChild(el('span', null, i));
         var stam = function (w) { return w.replace(/[rn]+$/, '') || w; };
         if (hem.some(function (w) { return lc(i).indexOf(stam(w)) !== -1; })) { li.className = 'har'; lb.appendChild(el('small', null, 'har hemma')); }
-        li.appendChild(lb); ul.appendChild(anim(li, 3 + ul.childNodes.length));
+        li.appendChild(lb);
+        if (window.HubInkop) li.appendChild(inkopKnapp(i));
+        ul.appendChild(anim(li, 3 + ul.childNodes.length));
       });
       v.appendChild(ul);
     }
@@ -294,6 +332,7 @@
     var delar = [topp];
     if (meddelande) delar.push(el('p', 'rc-fel', meddelande));
     delar.push(kropp);
+    inkopRita();
     dlg.replaceChildren.apply(dlg, delar);
   }
 
