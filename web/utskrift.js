@@ -7,7 +7,8 @@
 
   function val(q) {
     var o = { fran: Bujo.tid(q.get('fran')), till: Bujo.tid(q.get('till')), tema: q.get('tema') || 'arstid', papper: q.get('papper') || 'a4', bild: null };
-    ['namn', 'temadagar', 'manen', 'hal'].forEach(function (k) { o[k] = q.get(k) !== '0'; });
+    ['namn', 'temadagar', 'manen', 'hal', 'manader'].forEach(function (k) { o[k] = q.get(k) !== '0'; });
+    o.sidor = {}; q.forEach(function (v, k) { if (/^[lme]s(1[0-2]|[1-9])?$/.test(k)) o.sidor[k] = v; });
     if (o.tema === 'egen') { try { o.bild = localStorage.getItem('hub:bujo:bild'); } catch (e) { /* spärrat */ } if (!/^data:image\/jpeg;base64,[\w+/=]+$/.test(o.bild || '')) { o.bild = null; o.tema = 'arstid'; } }
     return o;
   }
@@ -29,10 +30,10 @@
   }
 
   window.Utskrift = { ordna: ordna, forhand: function (q) {
-    var o = val(new URLSearchParams(q)); if (!o.fran || !o.till) return;
-    // Första hela veckan i intervallet, så att uppslaget visar den månad man valt
-    var v = Bujo.veckor(o.fran, o.till), t = v[1] || v[0], s = Bujo.sidor(Object.assign({}, o, { fran: t, till: t }));
-    rita([[1, 2]], s, o);
+    q = new URLSearchParams(q); var o = val(q); if (!o.fran || !o.till) return;
+    // visa=manad: uppslaget med extrasidan och månadens sida. Annars en hel vecka, så att uppslaget visar den månad man valt.
+    var m = +q.get('visaman') || 0, t0 = m ? Bujo.tid(Bujo.del(o.fran).ar + '-' + ('0' + m).slice(-2) + '-01') : o.fran, a = Bujo.del(t0), v = Bujo.veckor(t0, m ? t0 + 14 * 864e5 : o.till);
+    rita([[0, 1]], Bujo.sidor(o, q.get('visa') === 'manad' ? [['es', [a.ar, a.man]], ['ms', [a.ar, a.man]]] : [['ls', v[1] || v[0]], ['vecka', v[1] || v[0]]]), o);
   } };
 
   if (q.get('forhand')) { document.documentElement.classList.add('forhand'); document.body.classList.add('forhand'); window.Utskrift.forhand(q); return; }
