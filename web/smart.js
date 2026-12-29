@@ -379,7 +379,7 @@
     ruta.appendChild(ram);
     var kamRad = el('div', 'smh-kam-rad');
     ruta.appendChild(kamRad);
-    ruta.appendChild(el('p', 'muted small', 'Livebild via Smart Life. Zoomen och följningen sker här i webbläsaren och sparas per kamera.'));
+    ruta.appendChild(el('p', 'muted small', 'Tryck på Markera och dra en ruta runt det som ska följas, så hålls det kvar även när det sitter still. Zoomen sparas per kamera.'));
     bg.appendChild(ruta);
     document.body.appendChild(bg);
     var hls = null, stangd = false, stoppad = false;
