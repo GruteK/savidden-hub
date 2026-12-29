@@ -55,7 +55,7 @@
         svar = { v: Number(d.v) || 0, lista: d.lista || [], klara: d.klara || [], vanliga: d.vanliga || [] };
       }
       hamtat = true;
-    }, function (e) { fel = e && e.message || 'Hubben svarar inte'; igen = false; })
+    }, function (e) { fel = (e && e.message || 'Hubben svarar inte').replace(/\.$/, ''); igen = false; })
       .then(function () { pagar = false; sag(); if (igen || !fel && ko.length) skicka(); });
   }
   function sag() { rita(); lyssnare.forEach(function (f) { f(); }); }
@@ -66,7 +66,7 @@
     timer = setInterval(function () {
       var syns = !document.hidden && HubKort.syns('inkop');
       if (!syns && !ko.length) { if (!HubKort.syns('inkop')) { clearInterval(timer); timer = null; } return; }
-      if (Date.now() - senast >= (Date.now() - andrad < 300000 || ko.length ? 9500 : 29500)) skicka();
+      if (Date.now() - senast >= (Date.now() - andrad < 300000 || ko.length || fel ? 9500 : 29500)) skicka();
     }, 5000);
   }
   document.addEventListener('visibilitychange', function () { if (C && !document.hidden && HubKort.syns('inkop') && Date.now() - senast > 5000) skicka(); });
@@ -100,7 +100,7 @@
       h.append(form, el('div', 'ink-kropp'));
     }
     var ut = [];
-    if (fel) ut.push(el('p', 'rc-fel', fel + (ko.length ? '. ' + (ko.length === 1 ? 'En ändring' : ko.length + ' ändringar') + ' väntar och skickas igen av sig själv.' : '')));
+    if (fel) ut.push(el('p', 'rc-fel', fel + (ko.length ? '. ' + (ko.length === 1 ? 'En ändring' : ko.length + ' ändringar') + ' väntar och skickas igen av sig själv.' : '.')));
     if (!hamtat && !v.lista.length) { if (!fel) ut.push(el('p', 'muted small', 'Hämtar listan …')); }
     else if (!v.lista.length) ut.push(el('p', 'muted', 'Listan är tom. Skriv här ovanför, eller öppna ett recept och lägg till det som saknas hemma.'));
     else ut.push(lista(v.lista, function (p) {
