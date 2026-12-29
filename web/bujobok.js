@@ -13,6 +13,7 @@
   var C = null, rot = null, bok = null, delar = {}, matt = { w: 0, h: 0, mm: 1, enkel: false }, varv = 0;
   var data = {}, ko = [], pagar = false, hamtas = {}, fel = '', kal = null, delade = [], kalTid = 0, fest = [], kanDagar = false, timer = null, sparTimer = null, lyssnare = [];
   var delaMed = '';   // namnet på den man kan dela med, tomt för andra än Niklas och Jessi
+  var drar = null;   // det som just nu dras: { id: pekaren, om: sidorna ska ritas om när det är släppt }
   var ar = 0, sidor = [], i = 0, oppen = false, oppnar = false, bladdrar = null, hel = false, lada = '', bytSida = 'h', loggman = '', nyss = {}, elev = {}, skriver = null;
   var FARGER = [['blyerts', '#3c4048'], ['blå', '#1f4fa8'], ['lila', '#7b3fb5'], ['rosa', '#cf3a78'], ['grön', '#2c7d52'], ['röd', '#c4302b']];
   var MARK = [['gul', '#ffe34d'], ['rosa', '#ffabcd'], ['grön', '#aeea94'], ['blå', '#9cd8ff'], ['orange', '#ffc27a']], mark = null;   // mark = vad ett klick gör när pennan markerar: { mk: färg, ft: 1 }, en av dem eller båda, eller { sudda: 1 }
@@ -139,16 +140,24 @@
      Det egna har mk (färg) och ft (fet) på sig själv. Det tryckta på en dag, som ett namn, en helgdag, en födelsedag eller något delat, känns igen på
      sin text: m: i filen alltid. Då följer markeringen med till alla sidor, till nästa år och till widgeten. Annat tryckt markeras på sin plats på sidan. */
   function norm(t) { return String(t).toLowerCase().replace(/ \d+ år$/, '').trim(); }
-  function stilar() { var p = p_('alltid'), ut = {}; for (var k in p) if (k.indexOf('m:') === 0 && p[k].t) ut[p[k].t] = { mk: p[k].mk, ft: p[k].ft }; return ut; }
-  function sattStil(text, q) { var t = norm(text), h = 2166136261, i; for (i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619) >>> 0; satt('alltid', 'm:' + ('0000000' + h.toString(16)).slice(-8), q.mk || q.ft ? rensa({ t: t, mk: q.mk, ft: q.ft }) : null); }
-  function rensa(q) { if (!q.mk) delete q.mk; if (!q.ft) delete q.ft; return q; }
+  function stilar() { var p = p_('alltid'), ut = {}; for (var k in p) if (k.indexOf('m:') === 0 && p[k].t) ut[p[k].t] = { mk: p[k].mk, ft: p[k].ft, ri: p[k].ri }; return ut; }
+  function sattStil(text, q) { var t = norm(text), h = 2166136261, i; for (i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619) >>> 0; satt('alltid', 'm:' + ('0000000' + h.toString(16)).slice(-8), q.mk || q.ft || q.ri ? rensa({ t: t, mk: q.mk, ft: q.ft, ri: q.ri }) : null); }
+  function rensa(q) { if (!q.mk) delete q.mk; if (!q.ft) delete q.ft; if (!q.ri) delete q.ri; return q; }
   /** Färg och fet sätts tillsammans när båda är valda (Niklas 2026-12-29). Ser texten redan ut så tas de bort igen. */
   function nyStil(nu, m) {
     nu = nu || {}; if (m.sudda) return {};
-    var redan = (!m.mk || nu.mk === m.mk) && (!m.ft || !!nu.ft);
-    return { mk: m.mk ? (redan ? undefined : m.mk) : nu.mk, ft: m.ft ? (redan ? undefined : 1) : nu.ft };
+    var redan = (!m.mk || nu.mk === m.mk) && (!m.ft || !!nu.ft) && (!m.ri || nu.ri === m.ri);
+    return { mk: m.mk ? (redan ? undefined : m.mk) : nu.mk, ft: m.ft ? (redan ? undefined : 1) : nu.ft, ri: m.ri ? (redan ? undefined : m.ri) : nu.ri };
   }
-  function stilaPost(p, q) { p = rensa(Object.assign({}, p, { mk: q.mk, ft: q.ft })); satt(p.d.slice(0, 7), p.id, utan(p)); return p; }
+  function stilaPost(p, q) { p = rensa(Object.assign({}, p, { mk: q.mk, ft: q.ft, ri: q.ri })); satt(p.d.slice(0, 7), p.id, utan(p)); return p; }
+  /** Ringen runt ett datum hör till dagen, m:d:<dag> i månadens fil, och syns därför på alla sidor där dagen står. */
+  function dagring(d) { var a = p_(d.slice(0, 7))['m:d:' + d]; return a && a.ri; }
+  /** Dagen som en tryckt siffra eller veckodag står för, annars ''. */
+  function dagtalet(e, K) {
+    var t = (e.firstElementChild && !e.dataset.delat ? e.firstElementChild : e).textContent.trim().toLowerCase(), x = +e.getAttribute('x'), y = +e.getAttribute('y'); if (e.closest('.bb-ifyllt') || e.parentNode !== K.svg || !/^(\d{1,2}|måndag|tisdag|onsdag|torsdag|fredag|lördag|söndag)$/.test(t)) return '';
+    var D = K.dagar.filter(function (r) { return x >= r.x - .5 && x <= r.x + r.w + .5 && y >= r.y && y <= r.y + r.h + .5; }).sort(function (a, b) { return a.w * a.h - b.w * b.h; })[0]; if (!D) return '';
+    return /^\d/.test(t) ? +t === +D.d.slice(8) ? D.d : '' : Bujo.DAGAR[Bujo.del(Bujo.tid(D.d)).v].toLowerCase() === t ? D.d : '';
+  }
   /** Orden som är tryckta på en dag. */
   function dagord(d) {
     var g = Bujo.dagen(Bujo.tid(d)); return (g.namn ? g.namn.split(', ') : []).concat(g.helg, g.tema, fest.filter(function (x) { return x.man === g.man && x.d === g.d; }).map(function (x) { return x.namn; }));
@@ -295,14 +304,15 @@
   function bredd(t, s, ft) { penslar.font = (ft ? '700 ' : '') + '100px Caveat'; return penslar.measureText(t).width * s / 100; }
   /** Markeringar på det som är tryckt. karta.G = färgerna per ord, F = sidans fil, s = sidan och sorten. */
   function stilaTryckt(svg, karta, F, s, dx) {
-    var G = stilar(), nagot = Object.keys(G).length, egna = Object.keys(F).filter(function (k) { return k.indexOf('m:' + s + ':') === 0; }); if (!nagot && !egna.length) return;
+    var R = {}, G = stilar(), nagot = Object.keys(G).length, egna = Object.keys(F).filter(function (k) { return k.indexOf('m:' + s + ':') === 0; }); karta.dagar.forEach(function (y) { if (dagring(y.d)) R[y.d] = dagring(y.d); }); if (!nagot && !egna.length && !Object.keys(R).length) return;
     [].forEach.call(svg.querySelectorAll('text'), function (e) {
+      var rd = /^\d/.test(e.textContent) && Object.keys(R).length && dagtalet(e, karta); if (rd && R[rd]) { var t_ = tryckt(e), sf = e.firstElementChild, st = sf ? +sf.getAttribute('font-size') || t_.s : t_.s; ringa(svg, t_.x, t_.y, sf ? delbredd(sf, e) : t_.w, st, R[rd], 1); }
       var a = e.parentNode === svg && F[tryckId(e, s, dx)], fs = +e.getAttribute('font-size') || 6;
-      if (a) { if (a.ft) e.setAttribute('font-weight', 800); var q = tryckt(e); if (a.mk) overstruket(e.parentNode, e, q.x, q.y, q.w, fs, a.mk); return; }
+      if (a) { if (a.ft) e.setAttribute('font-weight', 800); var q = tryckt(e); if (a.mk) overstruket(e.parentNode, e, q.x, q.y, q.w, fs, a.mk); if (a.ri) ringa(svg, q.x, q.y, q.w, fs, a.ri); return; }
       if (!nagot || e.firstElementChild) return;
       var delar_ = e.textContent.split(', '), S = delar_.map(function (t) { return G[norm(helt(e, t, karta))]; }); if (!S.some(Boolean)) return;
       e.textContent = ''; e.dataset.delat = 1; delar_.forEach(function (t, n) { var b = sv('tspan', {}, t); if (S[n] && S[n].ft) b.setAttribute('font-weight', 800); e.append(b, n < delar_.length - 1 ? ', ' : ''); });
-      var x = tryckt(e).x; [].forEach.call(e.childNodes, function (b, n) { var w = delbredd(b, e), q = n % 2 ? null : S[n / 2]; if (q && q.mk) { overstruket(e.parentNode, e, x, +e.getAttribute('y'), w, fs, q.mk); if (e.getAttribute('fill') === '#fff') b.setAttribute('fill', '#33302a'); } x += w; });
+      var x = tryckt(e).x; [].forEach.call(e.childNodes, function (b, n) { var w = delbredd(b, e), q = n % 2 ? null : S[n / 2]; if (q && q.mk) { overstruket(e.parentNode, e, x, +e.getAttribute('y'), w, fs, q.mk); if (e.getAttribute('fill') === '#fff') b.setAttribute('fill', '#33302a'); } if (q && q.ri) ringa(svg, x, +e.getAttribute('y'), w, fs, q.ri); x += w; });
     });
   }
   function tryckId(e, s, dx) { return 'm:' + s + ':' + r1(+e.getAttribute('x') - dx) + ',' + r1(+e.getAttribute('y')); }
@@ -330,6 +340,7 @@
   function skrivet(g, x, y, t, s, f, klar, nyckel, stil) {
     stil = stil || {}; if (stil.mk) overstruket(g, null, x, y, bredd(t, s, stil.ft), s, stil.mk);
     var e = sv('text', { x: r1(x), y: r1(y), 'font-size': s, fill: f || '#3c4048', 'font-family': 'Caveat', 'class': 'bb-t' + (klar ? ' klar' : '') }, t); if (stil.ft) e.setAttribute('font-weight', 700); g.append(e);
+    if (stil.ri) ringa(g, x, y, bredd(t, s, stil.ft), s, stil.ri);
     if (klar) streck(g, 'M' + r1(x - .4) + ' ' + r1(y - s * .27) + 'q' + r1(bredd(t, s) / 2) + ' ' + (t.length % 2 ? -.7 : .5) + ' ' + r1(bredd(t, s) + .8) + ' ' + (t.length % 2 ? .3 : -.2), f || '#3c4048', .32, nyckel);
     return e;
   }
@@ -338,6 +349,14 @@
     var e = sv('path', { d: 'M' + r1(x - s * .12) + ' ' + r2(y - s * .28) + 'q' + r2(w / 2) + ' ' + r2(s * .06) + ' ' + r2(w + s * .24) + ' ' + r2(-s * .03), fill: 'none', stroke: f, 'stroke-width': r2(s * .98), 'stroke-opacity': .72, 'class': 'bb-mk', pathLength: 1 }), t = nyss['mk' + f];
     if (t && performance.now() - t < 500 && !lugn()) e.classList.add('ritas');
     g.insertBefore(e, fore); return e;
+  }
+  /** En ring dragen för hand med bläckpennan, runt en text som börjar i x, y. Den går lite förbi där den började. rader = mm ned till sista raden. */
+  function ringa(g, x, y, w, s, f, tal, rader) {
+    var h = rader || 0, rx = w / 2 + Math.min(2.6, s * (tal ? .42 : .55)), ry = s * (tal ? .62 : .66) + h / 2, cx = x + w / 2, cy = y - s * (tal ? .36 : .28) + h / 2, k = w > s * 4 ? .74 : .56, v = Math.sin(x * 7 + y * 3) * .06, d = 'M' + r2(cx - rx * .35) + ' ' + r2(cy - ry * 1.04);
+    function b(x1, y1, x2, y2, x3, y3) { d += 'C' + [cx + rx * x1, cy + ry * y1, cx + rx * x2, cy + ry * y2, cx + rx * x3, cy + ry * y3].map(r2).join(' '); }
+    b(k - .1, -1.16, 1.03, -k - v, 1, .04); b(.97 + v, k + .05, k, 1.03, -.04, 1); b(-k - .06, .98, -1.05, k, -1, -.06 + v); b(-.96, -k - .1, -k, -1.02, .3, -1.12 - v);
+    var e = sv('path', { d: d, fill: 'none', stroke: f, 'stroke-width': r2(klam(s * .085, .28, .5)), 'stroke-linecap': 'round', 'stroke-opacity': .92, 'class': 'bb-ri', pathLength: 1 }), t = nyss['ri' + f];
+    if (t && performance.now() - t < 500 && !lugn()) e.classList.add('ritas'); g.append(e); return e;
   }
   /** Ett drag med pennan. Ritas in om det nyss gjordes. */
   function streck(g, d, f, w, nyckel) {
@@ -373,7 +392,7 @@
     karta.dagar.forEach(function (y) { if (y.linjer.length) fyllDag(g, y, s.split('.')[0] + '.' + sortId, traffar); });
     Object.keys(F).forEach(function (k) {   // fri text och klistermärken
       if (k.indexOf('s:' + sid(p) + ':') !== 0) return;
-      var a = F[k], e = sv('g', { 'class': 'bb-los', 'data-k': k, transform: 'translate(' + r1(a.x + dx) + ' ' + a.y + ') rotate(' + (a.r || 0) + ') scale(' + (a.z || 1) + ')' }), inre = sv('g', {});
+      var a = F[k], e = sv('g', { 'class': 'bb-los', 'data-k': k, 'data-m': a.m || '', transform: 'translate(' + r1(a.x + dx) + ' ' + a.y + ') rotate(' + (a.r || 0) + ') scale(' + (a.z || 1) + ')' }), inre = sv('g', {});
       if (a.m) { if (!Bujo.FIGURER[a.m]) return; inre.innerHTML = Bujo.FIGURER[a.m](); inre.prepend(sv('rect', { x: -5, y: -10, width: 10, height: 11, fill: 'transparent' })); if (nyss[k] && performance.now() - nyss[k] < 600) inre.classList.add('klistras'); }
       else { a.t.split('\n').forEach(function (t, n) { skrivet(inre, 0, n * 5, t, 5, a.f, 0, '', a); }); inre.prepend(sv('rect', { x: -1, y: -4.5, width: Math.max(6, bredd(a.t, 5) + 2), height: 6, fill: 'transparent' })); }
       e.append(inre); g.append(e);
@@ -390,7 +409,7 @@
       if (mitt !== varv) return;
       ny.forEach(function (k, n) {
         var x = p_(f)[k], l = led[n]; if (!x || !l || p_(f)[l.id]) return;
-        satt(f, l.id, rensa({ t: x.t, f: x.f, b: l.bock ? l.bock.id : undefined, mk: x.mk, ft: x.ft })); if (x.k && l.bock) satt(f, l.bock.id, { t: x.k, f: x.f }); satt(f, k, null);
+        satt(f, l.id, rensa({ t: x.t, f: x.f, b: l.bock ? l.bock.id : undefined, mk: x.mk, ft: x.ft, ri: x.ri })); if (x.k && l.bock) satt(f, l.bock.id, { t: x.k, f: x.f }); satt(f, k, null);
       });
     }, 0);
   }
@@ -417,7 +436,8 @@
     }
     L.forEach(function (l, n) {
       var p = tagen[n], rader = R[n], s = l.s, w = l.w - .8; l.post = p; l.n = n; if (!p || p === 1) return;
-      rader.forEach(function (t, j) { var q = passa(t, w, s, .7, p.ft), r = L[n + j]; skrivet(g, r.x + .3, r.y - .8, q.t, q.s, p.f, p.k, p.id, p); });
+      rader.forEach(function (t, j) { var q = passa(t, w, s, .7, p.ft), r = L[n + j]; skrivet(g, r.x + .3, r.y - .8, q.t, q.s, p.f, p.k, p.id, p.ri && rader.length > 1 ? Object.assign({}, p, { ri: 0 }) : p); });
+      if (p.ri && rader.length > 1) ringa(g, l.x + .3, l.y - .8, Math.max.apply(null, rader.map(function (t) { return Math.min(w, bredd(t, s, p.ft)); })), s, p.ri, 0, (rader.length - 1) * l.hog);
       if (l.bock && p.k) fyll(g, l.bock, p.f, p.id);
       if (p.dl) g.append(sv('circle', { cx: r1(l.x + l.w - 1), cy: r1(l.y - 2.2), r: .75, fill: '#a0502c' }));   // delad
       traffar.push({ x: l.x - (l.bock ? 5.5 : 0), y: l.y - s, w: l.w + (l.bock ? 5.5 : 0), h: s + 1 + (rader.length - 1) * l.hog, post: p, bock: l.bock && !p.las });
@@ -688,8 +708,8 @@
   /** Texten under pekaren när man markerar: { nu: hur den ser ut, satt(stil) }. Små tryckta namn räcker det att träffa nära. */
   function malet(e, ev, q) {
     var K = e.karta, F = fil(e.sid), los = ev.target.closest('.bb-los'), t, l; if (!K || !K.svg) return null;
-    function egen(k) { var a = p_(F)[k]; return a && a.t && { nu: a, satt: function (x) { satt(F, k, rensa(Object.assign({}, a, { mk: x.mk, ft: x.ft }))); } }; }
-    if (los) return egen(los.dataset.k);
+    function egen(k) { var a = p_(F)[k]; return a && a.t && { nu: a, satt: function (x) { satt(F, k, rensa(Object.assign({}, a, { mk: x.mk, ft: x.ft, ri: x.ri }))); } }; }
+    if (los && !los.dataset.m) return egen(los.dataset.k);
     t = K.traffar.filter(function (r) { return q.x >= r.x && q.x <= r.x + r.w && q.y >= r.y && q.y <= r.y + r.h; })[0];
     if (t) return t.post.las ? ord(t.post.text) : { nu: t.post, satt: function (x) { stilaPost(t.post, x); } };
     l = K.linjer.filter(function (r) { return p_(F)[r.id] && q.x >= r.x - 1 && q.x <= r.x + r.w + 1 && q.y > r.y - r.hog && q.y <= r.y + .9; })[0]; if (l) return egen(l.id);
@@ -698,15 +718,20 @@
       if (x.closest('.bb-ifyllt')) return; var a = x.getBoundingClientRect(), d = Math.hypot(Math.max(a.left - ev.clientX, 0, ev.clientX - a.right), Math.max(a.top + a.height * .2 - ev.clientY, 0, ev.clientY - a.bottom + a.height * .2)); if (d < nara) { nara = d; bast = x; }
     });
     if (!bast) return null;
+    var dt = dagtalet(bast, K); if (dt && mark && mark.ri) return { nu: { ri: dagring(dt) }, satt: function (y) { satt(dt.slice(0, 7), 'm:d:' + dt, y.ri ? { ri: y.ri } : null); } };
     var alla = K.dagar.reduce(function (u, y) { return u.indexOf(y.d) < 0 ? u.concat(y.d) : u; }, []).reduce(function (u, d) { return u.concat(dagord(d)); }, []).map(norm), delar_ = bast.firstElementChild && !bast.dataset.delat ? [] : bast.textContent.split(', '), a = bast.getBoundingClientRect(), n = 0, x = 0;
     if (delar_.length > 1) { var hela = delar_.map(function (t) { return t.length + 1.2; }), sum = hela.reduce(function (u, w) { return u + w; }, 0), vid = klam((ev.clientX - a.left) / a.width, 0, .999) * sum; while (n < delar_.length - 1 && (x += hela[n]) <= vid) n++; }
     var o = delar_.length ? helt(bast, delar_[n], K) : ''; if (o && alla.indexOf(norm(o)) >= 0) return ord(o);
     if (bast.parentNode !== K.svg) return null;
-    var id = tryckId(bast, K.s, K.dx), nu = p_(F)[id]; return { nu: nu, satt: function (y) { satt(F, id, y.mk || y.ft ? rensa({ mk: y.mk, ft: y.ft }) : null); } };
+    var id = tryckId(bast, K.s, K.dx), nu = p_(F)[id]; return { nu: nu, satt: function (y) { if (dt && dagring(dt) && !y.mk && !y.ft && !y.ri) satt(dt.slice(0, 7), 'm:d:' + dt, null); satt(F, id, y.mk || y.ft || y.ri ? rensa({ mk: y.mk, ft: y.ft, ri: y.ri }) : null); } };
   }
   function klick(e, ev) {
     var g = ev.target.closest('[data-ga]'), q = punkt(e, ev), v;
-    if (mark) { var mal = malet(e, ev, q); if (mal) { if (mark.mk) nyss['mk' + mark.mk] = performance.now(); if (mark.mk) delar.penna.style.setProperty('--f', mark.mk); pennan(e, q.x, q.y); setTimeout(function () { pennaBort(); delar.penna.style.setProperty('--f', val().penna); }, 480); mal.satt(nyStil(mal.nu, mark)); if (mark.mk) delar.penna.style.setProperty('--f', mark.mk); } return; }
+    if (mark) {
+      var mal = malet(e, ev, q); if (!mal) return; var fa = mark.ri || mark.mk; if (mark.mk) nyss['mk' + mark.mk] = performance.now(); if (mark.ri) nyss['ri' + mark.ri] = performance.now();
+      function pennfarg(f) { if (f) delar.penna.style.setProperty('--f', f); }
+      pennan(e, q.x, q.y); setTimeout(function () { pennaBort(); pennfarg(val().penna); }, 480); mal.satt(nyStil(mal.nu, mark)); pennfarg(fa); return;
+    }
     if (g) { var m = g.dataset.ga; if (m === 'ny') oppnaLada('ny'); else if (/^logg/.test(m)) { var d = Bujo.del(Bujo.dag(+loggman.slice(0, 4), +loggman.slice(5) + (m === 'logg+1' ? 1 : -1), 1)); loggman = d.ar + '-' + tva(d.man); nyaSidor(); ga(hitta('logg.0'), true); visa(); hamta(filer(['logg', 0])); } else ga(hitta(m)); return; }
     if (ev.target.closest('.bb-los')) return;
     v = vad(e, q); if (!v) return;
@@ -720,17 +745,57 @@
   }
 
   /* ---------- Lösa saker: klistermärken och fri text går att flytta ---------- */
-  function draLos(e, ev, g) {
-    var k = g.dataset.k, a = p_(fil(e.sid))[k], q0 = punkt(e, ev), dx = Bujo.X[sida(e.sid)], x = a.x, y = a.y, flyttad = false; if (!a) return;
-    ev.preventDefault(); ev.stopPropagation(); klarSkriven(); g.setPointerCapture(ev.pointerId); g.classList.add('lyfts');
-    function ror(m) { var q = punkt(e, m); if (!flyttad && Math.hypot(q.x - q0.x, q.y - q0.y) < 1) return; flyttad = true; x = r1(klam(a.x + q.x - q0.x, 0, 128)); y = r1(klam(a.y + q.y - q0.y, 8, 204)); g.setAttribute('transform', 'translate(' + r1(x + dx) + ' ' + y + ') rotate(' + (a.r || 0) + ') scale(' + (a.z || 1) + ')'); }
-    function slut() { g.removeEventListener('pointermove', ror); g.removeEventListener('pointerup', slut); g.removeEventListener('pointercancel', slut); g.classList.remove('lyfts'); if (flyttad) satt(fil(e.sid), k, Object.assign({}, a, { x: x, y: y })); else loslapp(e.sid, k, ev); }
-    g.addEventListener('pointermove', ror); g.addEventListener('pointerup', slut); g.addEventListener('pointercancel', slut);
+  /* Medan man drar ligger en kopia ovanpå boken och följer pekaren, så att märket kan byta sida. Sidorna ritas inte om förrän det är släppt (ritaOm),
+     annars försvinner det man håller i när en sparning eller en ny hämtning kommer. */
+  function skrivbar(p) { return !!p && !/^(logg|innehall|ny)$/.test(p[0]); }
+  /** Sidan under pekaren, eller den närmaste, med var på den det är. */
+  function under(ev) {
+    var N = [delar.v.firstChild, delar.h.firstChild].filter(function (e, n) { return e && e.sid && skrivbar(e.sid) && !(matt.enkel && !n); }).map(function (e) { var a = e.getBoundingClientRect(); return { e: e, a: a, bort: Math.max(a.left - ev.clientX, 0, ev.clientX - a.right) }; }).sort(function (a, b) { return a.bort - b.bort; })[0];
+    if (!N) return null; var q = punkt(N.e, ev); return { e: N.e, a: N.a, x: q.x - Bujo.X[sida(N.e.sid)], y: q.y };
   }
+  /** Lyfter a (ett märke eller en text) och låter det följa pekaren. klart(träff, x, y) när det släpps, träff är null om det inte flyttats. */
+  function lyft(halls, ev, a, inre, dx, dy, klart) {
+    var B0 = delar.bord, sx = ev.clientX, sy = ev.clientY, id = ev.pointerId, svg = null, g = null, sist = null; drar = { id: id };
+    function ror(m) {
+      if (m.pointerId !== id) return; if (!svg && Math.hypot(m.clientX - sx, m.clientY - sy) < (ev.pointerType === 'mouse' ? 4 : 8)) return; m.preventDefault();
+      if (!svg) { svg = sv('svg', { 'class': 'bb-lyft' }); g = sv('g', {}); g.append(inre.cloneNode(true)); svg.append(g); B0.append(svg); halls.classList.add('lyfts'); stangLapp(); }
+      var t = under(m); if (!t) return; var b = B0.getBoundingClientRect(), k = t.a.width / B, x = r1(klam(t.x + dx, 0, 128)), y = r1(klam(t.y + dy, 8, 204)); sist = { e: t.e, x: x, y: y };
+      g.setAttribute('transform', 'translate(' + r1(t.a.left - b.left + (x + Bujo.X[sida(t.e.sid)]) * k) + ' ' + r1(t.a.top - b.top + y * k) + ') scale(' + (k * (a.z || 1) * 1.08).toFixed(3) + ') rotate(' + (a.r || 0) + ')');
+    }
+    function slut(m) {
+      if (m.pointerId !== id) return; removeEventListener('pointermove', ror, true); removeEventListener('pointerup', slut, true); removeEventListener('pointercancel', slut, true);
+      if (svg) svg.remove(); halls.classList.remove('lyfts'); var om = drar.om; drar = null; klart(sist); if (om) ritaOm();
+    }
+    addEventListener('pointermove', ror, true); addEventListener('pointerup', slut, true); addEventListener('pointercancel', slut, true);
+  }
+  function draLos(e, ev, g, nara) {
+    var k = g.dataset.k, p = e.sid, a = p_(fil(p))[k]; if (!a) return; var q = punkt(e, ev);
+    ev.preventDefault(); ev.stopPropagation(); klarSkriven(); try { g.setPointerCapture(ev.pointerId); } catch (x) { /* fingret är redan släppt */ }
+    lyft(g, ev, a, g.firstChild, a.x + Bujo.X[sida(p)] - q.x, a.y - q.y, function (t) {
+      if (!t) { if (nara) klick(uppe(sid(p)) || e, ev); else loslapp(p, k, ev); return; }
+      var nu = p_(fil(p))[k], ny = Object.assign({}, nu, { x: t.x, y: t.y }); if (!nu) return;
+      if (sid(t.e.sid) === sid(p)) satt(fil(p), k, ny); else { satt(fil(t.e.sid), 's:' + sid(t.e.sid) + ':' + id8(), ny); satt(fil(p), k, null); }
+    });
+  }
+  /** Märket under pekaren. Med fingret räcker det att träffa bredvid, men ett tryck där gäller ändå det som ligger under. */
+  function losVid(ev) {
+    var g = ev.target.closest('.bb-los'); if (g || ev.pointerType === 'mouse') return g && { g: g };
+    var bast = null, nara = 12; [].forEach.call(delar.bord.querySelectorAll('.bb-plats .bb-los'), function (x) { var a = x.getBoundingClientRect(), d = Math.hypot(Math.max(a.left - ev.clientX, 0, ev.clientX - a.right), Math.max(a.top - ev.clientY, 0, ev.clientY - a.bottom)); if (d < nara && x.dataset.m) { nara = d; bast = x; } });
+    return bast && { g: bast, nara: true };
+  }
+  function nyttMarke(m, e, x, y) { var p = e.sid, f = 's:' + sid(p) + ':' + id8(); nyss[f] = performance.now(); satt(fil(p), f, { m: m, x: r1(x), y: r1(y), r: Math.round(Math.random() * 16 - 8), z: 1.6 }); }
+  /** Ett klick lägger märket mitt på sidan, där lådan inte täcker, och bredvid det förra. */
   function klistra(m) {
-    if (!oppen) return; var p = matt.enkel ? sidor[i] : sidor[i + 1], f; if (/^(logg|innehall|ny)$/.test(p[0])) p = sidor[i]; if (!p || /^(logg|innehall|ny)$/.test(p[0])) return;
-    f = 's:' + sid(p) + ':' + id8(); nyss[f] = performance.now();
-    satt(fil(p), f, { m: m, x: r1(50 + Math.random() * 28), y: r1(100 + Math.random() * 30), r: Math.round(Math.random() * 16 - 8), z: 1.6 });
+    if (!oppen || bladdrar) return; var E = [delar.h.firstChild, delar.v.firstChild].filter(function (e, n) { return e && e.sid && skrivbar(e.sid) && !(matt.enkel && n); })[0]; if (!E) return;
+    var a = E.getBoundingClientRect(), l = hel ? delar.lada.getBoundingClientRect() : null, ner = l && l.top < a.bottom && l.bottom > a.top && !delar.meny.classList.contains('uppe') ? (l.top - a.top) / a.height * H : H, upp = l && delar.meny.classList.contains('uppe') ? klam((l.bottom - a.top) / a.height * H, 0, 150) : 0, n = delar.klistrat = ((delar.klistrat || 0) + 1) % 6;
+    nyttMarke(m, E, 34 + n % 3 * 28, klam((Math.min(ner, H) + upp) / 2 + 6 + (n < 3 ? -11 : 11), 24, 196));
+  }
+  /** Med musen går märket att dra rakt ur lådan till sin plats. */
+  function draUr(b, m) {
+    b.addEventListener('pointerdown', function (ev) {
+      if (ev.button || ev.pointerType !== 'mouse' || !oppen || bladdrar) return; var i_ = sv('g', {}); i_.innerHTML = Bujo.FIGURER[m](); b.dataset.dragen = '';
+      lyft(b, ev, { z: 1.6 }, i_, 0, 7, function (t) { if (!t) return; b.dataset.dragen = 1; setTimeout(function () { b.dataset.dragen = ''; }, 60); nyttMarke(m, t.e, t.x, t.y); });
+    });
   }
 
   /* ---------- Lapparna som läggs ovanpå boken ---------- */
@@ -749,12 +814,26 @@
   /** Markeringsfärgerna och Fet på en lapp. nu() = hur texten ser ut, fn(stil) sparar. */
   function stilrad(nu, fn) {
     var r = el('div', 'bb-lrad bb-stil');
-    function rita() { var q = nu() || {}; r.replaceChildren.apply(r, [el('span', null, 'Markera')].concat(MARK.map(function (f) { var b = knapp('', 'bb-mark' + (q.mk === f[1] ? ' vald' : ''), function () { nyss['mk' + f[1]] = performance.now(); fn(nyStil(nu(), { mk: f[1] })); rita(); }); b.style.setProperty('--f', f[1]); b.setAttribute('aria-label', 'Markera med ' + f[0]); b.title = f[0]; b.setAttribute('aria-pressed', q.mk === f[1]); return b; }), (function () { var b = knapp('Fet', 'bb-lk bb-fet' + (q.ft ? ' vald' : ''), function () { fn(nyStil(nu(), { ft: 1 })); rita(); }); b.setAttribute('aria-pressed', !!q.ft); return b; })())); }
+    function rita() { var q = nu() || {}; r.replaceChildren.apply(r, [el('span', null, 'Markera')].concat(MARK.map(function (f) { var b = knapp('', 'bb-mark' + (q.mk === f[1] ? ' vald' : ''), function () { nyss['mk' + f[1]] = performance.now(); fn(nyStil(nu(), { mk: f[1] })); rita(); }); b.style.setProperty('--f', f[1]); b.setAttribute('aria-label', 'Markera med ' + f[0]); b.title = f[0]; b.setAttribute('aria-pressed', q.mk === f[1]); return b; }), (function () { var b = knapp('Fet', 'bb-lk bb-fet' + (q.ft ? ' vald' : ''), function () { fn(nyStil(nu(), { ft: 1 })); rita(); }); b.setAttribute('aria-pressed', !!q.ft); return b; })(), (function () { var b = knapp('Ringa in', 'bb-lk' + (q.ri ? ' vald' : ''), function () { var f = (nu() || {}).ri || val().penna; nyss['ri' + f] = performance.now(); fn(nyStil(nu(), { ri: f })); rita(); }); b.setAttribute('aria-pressed', !!q.ri); return b; })())); }
     rita(); return r;
   }
-  function sattMark(m) { mark = m; delar.bord.classList.toggle('markerar', !!m); var b = delar.verktyg.querySelector('[data-lada="penna"]'); b.classList.toggle('pa', !!m); b.lastChild.textContent = !m ? 'Penna' : m.mk && m.ft ? 'Markerar fett' : m.mk ? 'Markerar' : m.ft ? 'Fet text' : 'Suddar'; if (m) b.style.setProperty('--f', m.mk || 'transparent'); if (lada === 'penna') ritaLada(); }
-  /** Färgen och Fet text väljs var för sig och gäller båda tills man väljer bort dem. */
-  function valjMark(q) { var m = { mk: mark && mark.mk, ft: mark && mark.ft }; if (q.mk) m.mk = m.mk === q.mk ? undefined : q.mk; if (q.ft) m.ft = m.ft ? undefined : 1; sattMark(m.mk || m.ft ? rensa(m) : null); }
+  function sattMark(m) {
+    mark = m; delar.bord.classList.toggle('markerar', !!m); var b = delar.verktyg.querySelector('[data-lada="penna"]'); b.classList.toggle('pa', !!m);
+    b.lastChild.textContent = !m ? 'Penna' : m.sudda ? 'Suddar' : m.ri ? 'Ringar in' : m.mk && m.ft ? 'Markerar fett' : m.mk ? 'Markerar' : 'Fet text';
+    if (m) b.style.setProperty('--f', m.mk || m.ri || 'transparent'); pennval(); if (hel) placeraMeny(); if (lada === 'penna') ritaLada();
+  }
+  /** Pricken på knappen Penna visar vad som är valt när lådan är stängd: pennans färg, markeringens eller ringens. */
+  function pennval() {
+    var b = delar.verktyg && delar.verktyg.querySelector('[data-lada="penna"]'), e = b && b.querySelector('.bb-prick'); if (!b) return; if (!e) { e = el('i', 'bb-prick'); b.insertBefore(e, b.lastChild); }
+    var m = mark || {}, f = FARGER.filter(function (x) { return x[1] === val().penna; })[0]; e.hidden = !!mark && !m.mk && !m.ri; e.className = 'bb-prick' + (m.mk ? ' mk' : m.ri ? ' ri' : ''); e.style.setProperty('--f', m.mk || m.ri || val().penna); b.title = mark ? b.lastChild.textContent : 'Penna' + (f ? ', ' + f[0] : ''); b.setAttribute('aria-label', b.title);
+  }
+  /** Markering, Fet text och ring väljs var för sig och gäller tillsammans tills man väljer bort dem. */
+  function valjMark(q) {
+    var m = { mk: mark && mark.mk, ft: mark && mark.ft, ri: mark && mark.ri }; if (q.mk) m.mk = m.mk === q.mk ? undefined : q.mk; if (q.ft) m.ft = m.ft ? undefined : 1; if (q.ri) m.ri = m.ri === q.ri ? undefined : q.ri;
+    sattMark(m.mk || m.ft || m.ri ? rensa(m) : null); valt(1600);
+  }
+  /** Pennans låda stänger sig när man har valt (Niklas 2026-12-29), i helskärm ligger den ju över boken. vantar = ms, så att man hinner välja färg och Fet text ihop. */
+  function valt(vantar) { clearTimeout(delar.valtid); delar.valtid = setTimeout(function () { if (lada !== 'penna') return; if (delar.lada.contains(document.activeElement)) delar.verktyg.querySelector('[data-lada="penna"]').focus({ preventScroll: true }); lada = ''; ritaLada(); if (window.HubKort) HubKort.layout('bujobok'); framme(); }, vantar || 0); }
   /** Pluset i bokens hörn (Niklas 2026-12-29): en händelse på valfri dag, en födelsedag eller en högtidsdag. De två sista är samma dagar som i Bujjo utskrifter. */
   function nylapp(typ) {
     var l = lappen('dag'), topp = el('div', 'bb-ltopp'), val_ = el('div', 'bb-lrad'), f = el('form', 'bb-lform'), v = sidor[matt.enkel ? i : i + 1], t = idag(), hogtid = typ === 'hogtid', namn = el('input', 'bb-lfalt'), besked = el('p', 'bb-lom'), klar = el('button', 'bb-lk'), dl = el('label', 'bb-kryss'), dc = el('input');
@@ -821,7 +900,7 @@
     var l = lappen('liten', ev), rad = el('div', 'bb-lrad'), F = fil(p);
     function andra(fn) { return function () { var a = Object.assign({}, p_(F)[k]); fn(a); satt(F, k, a); }; }
     rad.append(knapp('Större', 'bb-lk', andra(function (a) { a.z = r1(Math.min(4, (a.z || 1) * 1.25)); })), knapp('Mindre', 'bb-lk', andra(function (a) { a.z = r1(Math.max(.6, (a.z || 1) / 1.25)); })), knapp('Vrid', 'bb-lk', andra(function (a) { a.r = ((a.r || 0) + 15) % 360; })), knapp('Ta bort', 'bb-lk fara', function () { stangLapp(); satt(F, k, null, p_(F)[k].t ? null : undefined); }));
-    l.append(rad); if (p_(F)[k].t) l.append(stilrad(function () { return p_(F)[k]; }, function (q) { satt(F, k, rensa(Object.assign({}, p_(F)[k], { mk: q.mk, ft: q.ft }))); }));
+    l.append(rad); if (p_(F)[k].t) l.append(stilrad(function () { return p_(F)[k]; }, function (q) { satt(F, k, rensa(Object.assign({}, p_(F)[k], { mk: q.mk, ft: q.ft, ri: q.ri }))); }));
   }
   /** Hela dagen på en lapp: allt som är skrivet, och humör, sömn och vatten. Fungerar oavsett vilka sidor som är valda. */
   function dagslapp(d) {
@@ -831,12 +910,12 @@
     var om = fest.filter(function (x) { return x.man === g.man && x.d === g.d && !(x.ar > g.ar); }).map(function (x) { return x.namn + (x.ar && g.ar > x.ar ? ' ' + (g.ar - x.ar) + ' år' : ''); }).concat(g.helg, g.tema, g.namn ? g.namn.split(', ') : []), orden = el('div', 'bb-ord'), valt = '';
     // Det som är tryckt på dagen går att markera härifrån också, för den som har svårt att träffa de små namnen på sidan
     function ritaOrden() {
-      var G = stilar(); orden.replaceChildren.apply(orden, om.map(function (o) { var q = G[norm(o)] || {}, b = knapp(o, q.ft ? 'fet' : '', function () { valt = valt === o ? '' : o; ritaOrden(); }); if (q.mk) b.style.background = q.mk; b.setAttribute('aria-expanded', valt === o); b.title = 'Markera'; return b; }).concat(valt ? [stilrad(function () { return stilar()[norm(valt)]; }, function (q) { sattStil(valt, q); })] : []));
+      var G = stilar(); orden.replaceChildren.apply(orden, om.map(function (o) { var q = G[norm(o)] || {}, b = knapp(o, q.ft ? 'fet' : '', function () { valt = valt === o ? '' : o; ritaOrden(); }); stilad(b, q); b.setAttribute('aria-expanded', valt === o); b.title = 'Markera'; return b; }).concat(valt ? [stilrad(function () { return stilar()[norm(valt)]; }, function (q) { sattStil(valt, q); })] : []));
     }
     f.type = 'text'; f.maxLength = 160; f.placeholder = 'Skriv, t.ex. 14.30 Tandläkaren'; f.enterKeyHint = 'done'; f.setAttribute('aria-label', 'Skriv på ' + dagText(d));
     f.addEventListener('keydown', function (e) { if (e.key === 'Enter' && f.value.trim()) { nyPost(d, f.value); f.value = ''; } });
     f.addEventListener('blur', function () { if (f.value.trim()) { nyPost(d, f.value); f.value = ''; } });
-    function stilad(e, p) { if (p.mk) e.style.background = p.mk; if (p.ft) e.style.fontWeight = 700; }
+    function stilad(e, p) { if (p.mk) e.style.background = p.mk; if (p.ft) e.style.fontWeight = 700; if (p.ri) { e.style.outline = '2px solid ' + p.ri; e.style.outlineOffset = '1px'; e.style.borderRadius = '14px'; } }
     l.rita = function () {
       var ut = []; ritaOrden();
       dagensKal(d).forEach(function (h) { var r = el('div', 'bb-lpost las', postText(h)); r.title = h.vem ? h.vem + ' har delat det här' : 'Från kalendern'; r.style.color = h.f; stilad(r, h); ut.push(r); });
@@ -886,14 +965,17 @@
     var h = delar.lada, v = val(), ut = []; if (!h) return;
     delar.verktyg.querySelectorAll('[data-lada]').forEach(function (b) { b.setAttribute('aria-expanded', b.dataset.lada === lada); });
     if (lada === 'penna') {
-      var r = el('div', 'bb-lrad'); FARGER.forEach(function (f) { var b = knapp('', 'bb-farg' + (v.penna === f[1] ? ' vald' : ''), function () { sattVal(function (q) { q.penna = f[1]; }); sattMark(null); ritaLada(); }); b.style.setProperty('--f', f[1]); b.setAttribute('aria-label', 'Skriv med ' + f[0]); b.title = f[0]; b.setAttribute('aria-pressed', v.penna === f[1]); r.append(b); });
+      var r = el('div', 'bb-lrad'); FARGER.forEach(function (f) { var b = knapp('', 'bb-farg' + (v.penna === f[1] ? ' vald' : ''), function () { sattVal(function (q) { q.penna = f[1]; }); sattMark(null); ritaLada(); valt(); }); b.style.setProperty('--f', f[1]); b.setAttribute('aria-label', 'Skriv med ' + f[0]); b.title = f[0]; b.setAttribute('aria-pressed', v.penna === f[1]); r.append(b); });
       var m = el('div', 'bb-lrad'); function lage(b, q, pa) { b.setAttribute('aria-pressed', !!pa); if (pa) b.classList.add('vald'); m.append(b); }
       MARK.forEach(function (f) { var pa = mark && mark.mk === f[1], b = knapp('', 'bb-mark', function () { valjMark({ mk: f[1] }); }); b.style.setProperty('--f', f[1]); b.setAttribute('aria-label', 'Markera med ' + f[0]); b.title = f[0]; lage(b, f, pa); });
-      lage(knapp('Fet text', 'rc-knapp bb-fet', function () { valjMark({ ft: 1 }); }), 0, mark && mark.ft); lage(knapp('Sudda markering', 'rc-knapp', function () { sattMark(mark && mark.sudda ? null : { sudda: 1 }); }), 0, mark && mark.sudda);
-      ut.push(el('h4', 'bb-lrub', 'Skriv med'), r, el('h4', 'bb-lrub', 'Markera'), m, el('p', 'muted small', mark ? 'Klicka på det du vill ändra, även namnsdagar, helgdagar och rubriker. Färg och Fet text går att ha på samtidigt. Samma en gång till tar bort. Välj en penna för att skriva igen.' : 'Välj en överstrykningspenna, Fet text eller båda och klicka sedan på det du vill framhäva. Ett markerat namn är markerat på alla sidor och varje år.'));
+      lage(knapp('Fet text', 'rc-knapp bb-fet', function () { valjMark({ ft: 1 }); }), 0, mark && mark.ft); lage(knapp('Sudda markering', 'rc-knapp', function () { sattMark(mark && mark.sudda ? null : { sudda: 1 }); valt(); }), 0, mark && mark.sudda);
+      var ri = el('div', 'bb-lrad'); FARGER.forEach(function (f) { var pa = !!mark && mark.ri === f[1], b = knapp('', 'bb-farg ring' + (pa ? ' vald' : ''), function () { valjMark({ ri: f[1] }); }); b.style.setProperty('--f', f[1]); b.setAttribute('aria-label', 'Ringa in med ' + f[0]); b.title = 'Ringa in, ' + f[0]; b.setAttribute('aria-pressed', pa); ri.append(b); });
+      ut.push(el('h4', 'bb-lrub', 'Skriv med'), r, el('h4', 'bb-lrub', 'Markera'), m, el('h4', 'bb-lrub', 'Ringa in'), ri, el('p', 'muted small', mark ? 'Klicka på det du vill ändra, även datum, namnsdagar, helgdagar och rubriker. Färg, Fet text och ring går att ha på samtidigt. Samma en gång till tar bort. Välj en penna för att skriva igen.' : 'Välj en överstrykningspenna, Fet text eller en ring och klicka sedan på det du vill framhäva. Ett markerat namn är markerat på alla sidor och varje år.'));
     } else if (lada === 'klister') {
-      var k = el('div', 'bb-klister'); Object.keys(Bujo.FIGURER).forEach(function (m) { var b = knapp('', 'bb-marke', function () { klistra(m); }); b.innerHTML = '<svg viewBox="-8 -12 16 14" aria-hidden="true">' + Bujo.FIGURER[m]() + '</svg>'; b.setAttribute('aria-label', 'Klistra in ' + m.replace(/\d/, '')); k.append(b); });
-      ut.push(k, el('p', 'muted small', 'Klicka på ett märke så hamnar det på sidan. Dra det dit du vill, klicka på det för att ändra eller ta bort.'));
+      var k = el('div', 'bb-klister'), G = Bujo.MARKEN || [['', Object.keys(Bujo.FIGURER).map(function (m) { return [m, m]; })]], flikar_ = el('div', 'bb-lrad'); if (!(delar.grupp < G.length)) delar.grupp = 0;
+      G.forEach(function (g, n) { var b = knapp(g[0], 'rc-knapp' + (n === delar.grupp ? ' vald' : ''), function () { delar.grupp = n; ritaLada(); }); b.setAttribute('aria-pressed', n === delar.grupp); flikar_.append(b); });
+      G[delar.grupp][1].forEach(function (m) { var b = knapp('', 'bb-marke', function () { if (!b.dataset.dragen) klistra(m[0]); }), bred = /^(e_|tejp|vimplar)/.test(m[0]); b.innerHTML = '<svg viewBox="' + (/^e_/.test(m[0]) ? '-6.8 -8 13.6 11.6' : bred ? '-9.5 -9 19 14' : '-7 -11.400 14 12.900') + '" aria-hidden="true">' + Bujo.FIGURER[m[0]]() + '</svg>'; b.title = m[1]; b.setAttribute('aria-label', 'Klistra in ' + m[1]); draUr(b, m[0]); k.append(b); });
+      ut.push(flikar_, k, el('p', 'muted small', 'Klicka på ett märke eller dra det med musen dit det ska sitta. Det går att flytta hur mycket du vill, även till andra sidan. Klicka på det för att ändra storlek, vrida eller ta bort.'));
     } else if (lada === 'parm') {
       var pr = el('div', 'bb-lrad'); PARMAR.forEach(function (f) { var b = knapp('', 'bb-parmval' + (v.parm === f[0] ? ' vald' : ''), function () { sattVal(function (q) { q.parm = f[0]; }); ritaLada(); }); b.dataset.parm = f[0]; b.setAttribute('aria-label', f[1]); b.title = f[1]; b.setAttribute('aria-pressed', v.parm === f[0]); pr.append(b); });
       var kr = el('div', 'bb-lrad'); [['namn', 'Namnsdagar'], ['temadagar', 'Temadagar'], ['manen', 'Månens faser']].forEach(function (q) { var l = el('label', 'bb-kryss'), c = el('input'); c.type = 'checkbox'; c.checked = v[q[0]]; c.addEventListener('change', function () { sattVal(function (x) { x[q[0]] = c.checked; }); }); l.append(c, q[1]); kr.append(l); });
@@ -974,6 +1056,7 @@
     }));
   }
   function visa() {
+    if (drar) drar.om = true;
     if (!bok || bladdrar || oppnar) return;
     if (oppen) { var U = uppslag(i); delar.v.replaceChildren(U[0]); delar.h.replaceChildren(U[1]); } else { delar.v.replaceChildren(); delar.h.replaceChildren(tomt('h')); }
     var f = i / sidor.length; bok.style.setProperty('--tv', r1(1 + f * 6) + 'px'); bok.style.setProperty('--th', r1(1 + (1 - f) * 6) + 'px'); bok.dataset.parm = val().parm;
@@ -982,6 +1065,7 @@
   }
   /** Efter en ändring: bara sidorna, så att fältet man skriver i ligger kvar. */
   function ritaOm() {
+    if (drar) { drar.om = true; return; }
     if (!bok || bladdrar || oppnar || !oppen) { if (bok) bok.dataset.parm = val().parm; return; }
     ['v', 'h'].forEach(function (s) {
       var g = delar[s].firstChild; if (!g || !g.sid) return;
@@ -997,7 +1081,7 @@
     if (!p) return ''; var m = p[1];
     return p[0] === 'ls' || p[0] === 'vecka' ? 'Vecka ' + Bujo.vecka(p[1]) : p[0] === 'es' || p[0] === 'ms' ? Bujo.MAN[m[1] - 1] : p[0] === 'as' || p[0] === 'fs' || p[0] === 'insida' ? 'Årsöversikt' : p[0] === 'logg' ? 'Loggen' : p[0] === 'e' ? (egna().filter(function (e) { return e.id === m; })[0] || {}).titel || 'Egen sida' : 'Egna sidor';
   }
-  function ritaRad() { var p = sidor[matt.enkel ? i : i + 1]; if (delar.namn) delar.namn.textContent = sidnamn(p) + (p && /^(logg|e|innehall|ny)$/.test(p[0]) ? '' : ' ' + ar); if (delar.stang) { delar.stang.lastChild.textContent = oppen ? 'Stäng' : 'Öppna'; } ritaStatus(); }
+  function ritaRad() { pennval(); var p = sidor[matt.enkel ? i : i + 1]; if (delar.namn) delar.namn.textContent = sidnamn(p) + (p && /^(logg|e|innehall|ny)$/.test(p[0]) ? '' : ' ' + ar); if (delar.stang) { delar.stang.lastChild.textContent = oppen ? 'Stäng' : 'Öppna'; } ritaStatus(); }
   function ritaStatus() { var s = delar.status; if (!s) return; s.classList.toggle('fel', !!fel); s.textContent = fel ? fel + (ko.length ? '. Det du skrivit skickas igen av sig själv.' : '.') : ko.length ? 'Sparar …' : data.alltid ? 'Sparat' : 'Hämtar …'; }
   function mata() {
     if (!rot || !rot.clientWidth) return false;
@@ -1066,7 +1150,7 @@
     delar.meny = el('div', 'bb-meny'); delar.meny.append(v, delar.lada); host.replaceChildren(motiv, bord, delar.meny);
     i = Math.max(0, hitta('ls.' + Bujo.iso(Bujo.mandag(t)))); mata(); if (matt.enkel) i++; oppen = false; visa(); lock.hidden = false; bok.style.transform = matt.enkel ? '' : 'translateX(' + -matt.w / 2 + 'px)';
     lyssna(bord);
-    host.addEventListener('keydown', function (e) { if (e.key === 'Escape' && mark && !hel) sattMark(null); if (e.target.closest('input, select, .bb-lapp')) return; if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); nasta(1); } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); nasta(-1); } });
+    host.addEventListener('keydown', function (e) { if (e.target.closest('input, select, .bb-lapp')) return; if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); nasta(1); } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); nasta(-1); } });
     new ResizeObserver(nyStorlek).observe(host);
     var ob = new IntersectionObserver(function (l) { if (l.some(function (x) { return x.isIntersecting; })) { ob.disconnect(); setTimeout(function () { parmen(true); }, 650); } }, { threshold: .3 }); ob.observe(bord);
     document.fonts.load('20px Caveat').then(function () { ritaOm(); }); document.fonts.load('20px Allison');
@@ -1076,9 +1160,9 @@
     var ned = null;
     function sidan(ev) { var e = ev.target.closest && ev.target.closest('.bb-plats > .bb-sida'); return e && e.sid ? e : null; }
     bord.addEventListener('pointerdown', function (ev) {
-      if (hel && mark && lada === 'penna') { lada = ''; ritaLada(); }   // färg och fet är valda, nu ska boken synas
+      if (hel && lada === 'penna') { lada = ''; ritaLada(); }   // valet är gjort, nu ska boken synas
       if (!oppen || oppnar || bladdrar || ev.button || ev.target.closest('.bb-lapp, .bb-flik, .bb-falt')) return;
-      var e = sidan(ev); if (!e) return; var g = ev.target.closest('.bb-los'); if (g && !mark) { draLos(e, ev, g); return; }
+      var e = sidan(ev); if (!e) return; if (drar) return; var los = losVid(ev); if (los && (!mark || los.g.dataset.m && !los.nara)) { draLos(e, ev, los.g, los.nara); return; }
       var q = punkt(e, ev), yttre = matt.enkel ? q.x > 132 || q.x < 12 : sida(e.sid) === 'v' ? q.x < 6 : q.x > 142, horn = yttre || q.y > 196 && (sida(e.sid) === 'v' && !matt.enkel ? q.x < 14 : q.x > 134);
       ned = { e: e, x: ev.clientX, y: ev.clientY, id: ev.pointerId, horn: horn, fram: matt.enkel ? q.x > 60 : sida(e.sid) === 'h', touch: ev.pointerType !== 'mouse' };
     });
@@ -1109,7 +1193,7 @@
     var m = delar.hov; if (m) { m.remove(); delar.hov = null; }
     ['v', 'h'].forEach(function (s) { delar[s].classList.remove('horn'); }); if (!e || !oppen || bladdrar || skriver) return;
     var q = punkt(e, ev), v = vad(e, q), s = sida(e.sid), horn = s === 'v' && !matt.enkel ? q.x < 6 || q.y > 196 && q.x < 14 : q.x > 142 || q.y > 196 && q.x > 134;
-    if (horn) { delar[s === 'v' && !matt.enkel ? 'v' : 'h'].classList.add('horn'); e.style.cursor = 'grab'; return; }
+    if (horn && !drar) { delar[s === 'v' && !matt.enkel ? 'v' : 'h'].classList.add('horn'); e.style.cursor = 'grab'; return; }
     if (mark) { e.style.cursor = malet(e, ev, q) ? 'pointer' : 'crosshair'; return; }
     e.style.cursor = ev.target.closest('.bb-los') ? 'move' : ev.target.closest('[data-ga]') || v && (v.lada || v.post || v.bockpost || v.dagen) ? 'pointer' : v ? 'text' : '';
     if (v && v.linje) { var l = v.linje; delar.hov = sv('rect', { 'class': 'bb-hov', x: l.x, y: l.y - Math.min(l.hog || 5, 5.2), width: l.w, height: Math.min(l.hog || 5, 5.2), rx: .6 }); e.querySelector('svg').append(delar.hov); }
@@ -1117,6 +1201,8 @@
 
   function taDagar(d) { kanDagar = !!(d.hogtid && d.dela); fest = (d.dagar || []).map(function (f) { return { man: f.man, d: f.d, ar: f.ar || null, namn: f.namn, m: f.motiv || 'fest' }; }); ritaOm(); }
   function hamtaDagar(klar) { var mitt = varv; C.api('hubbDagar', { gor: 'las' }).then(function (d) { if (mitt !== varv) return; taDagar(d); if (klar && kanDagar) klar(); }, function () { /* boken fungerar utan */ }); }
+  // Escape lägger ifrån sig markeringspennan, var man än klickade sist. I helskärm sköter helEsc det
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && mark && !hel && !e.defaultPrevented && rot && rot.offsetParent) sattMark(null); });
   addEventListener('beforeunload', function (e) { if (ko.length) { skicka(); e.preventDefault(); } });
   document.addEventListener('visibilitychange', function () { if (document.hidden) { if (ko.length) { clearTimeout(sparTimer); skicka(); } } else if (C && rot && kortet()) hamta(null, true); });
 
