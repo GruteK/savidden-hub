@@ -13,7 +13,7 @@
   var C = null, rot = null, bok = null, delar = {}, matt = { w: 0, h: 0, mm: 1, enkel: false }, varv = 0;
   var data = {}, ko = [], pagar = false, hamtas = {}, fel = '', kal = null, delade = [], kalTid = 0, fest = [], timer = null, sparTimer = null, lyssnare = [];
   var delaMed = '';   // namnet på den man kan dela med, tomt för andra än Niklas och Jessi
-  var ar = 0, sidor = [], i = 0, oppen = false, oppnar = false, bladdrar = null, lada = '', bytSida = 'h', loggman = '', nyss = {}, elev = {}, skriver = null;
+  var ar = 0, sidor = [], i = 0, oppen = false, oppnar = false, bladdrar = null, hel = false, lada = '', bytSida = 'h', loggman = '', nyss = {}, elev = {}, skriver = null;
   var FARGER = [['blyerts', '#3c4048'], ['blå', '#1f4fa8'], ['lila', '#7b3fb5'], ['rosa', '#cf3a78'], ['grön', '#2c7d52'], ['röd', '#c4302b']];
   var PARMAR = [['vin', 'Vinröd'], ['cognac', 'Cognac'], ['svart', 'Svart'], ['lila', 'Lila'], ['gron', 'Mossgrön'], ['rosa', 'Puderrosa']];
   var HUMOR = ['', 'Låg', 'Trött', 'Okej', 'Bra', 'Toppen'], PLATS = { ls: 'Listan', vecka: 'Veckan', es: 'Extrasidan', ms: 'Månaden', as: 'Årsöversikten', fs: 'Försättssidan', e: 'Den egna sidan' };
@@ -428,6 +428,7 @@
   /** Till sidan j (vänstersidan när hela uppslaget syns). Långt bort: flera blad efter varandra. */
   /** Boken i bild innan något rör sig, till exempel när man valt en sida längre ner. Svarar med hur länge det är värt att vänta. */
   function framme() {
+    if (hel) return 0;
     var a = bok.getBoundingClientRect(); if (Math.min(a.bottom, innerHeight) - Math.max(a.top, 60) > Math.min(a.height, innerHeight - 60) * .7) return 0;
     var y = scrollY + a.top - Math.max(80, (innerHeight - a.height) / 2 + 20); scrollTo({ top: y, behavior: lugn() ? 'auto' : 'smooth' }); return lugn() ? 0 : 420;
   }
@@ -728,6 +729,7 @@
     var bredvid = p[0] === 'ls' && Bujo.sort('vs', m.man, o).form === 'uppslag';
     if (bredvid) { ut.push(el('p', 'muted small', 'Veckan ligger över hela uppslaget. Välj ett annat upplägg för Veckan för att få tillbaka listan.')); return ut; }
     ut.push(galleri(grupperat(sorter), so, function (id) { return sidSvg(p, id); }, function (id) {
+      if (hel) lada = '';   // annars täcker lådan bladet som byts
       bytBlad(nu[0], function () {
         if (p[0] === 'e') { andra(function (a) { a.sort = id; }); }
         else if (flera && delar.alla === false) satt('alltid', egenNyckel, id);
@@ -780,8 +782,8 @@
   function ritaStatus() { var s = delar.status; if (!s) return; s.classList.toggle('fel', !!fel); s.textContent = fel ? fel + (ko.length ? '. Det du skrivit skickas igen av sig själv.' : '.') : ko.length ? 'Sparar …' : data.alltid ? 'Sparat' : 'Hämtar …'; }
   function mata() {
     if (!rot || !rot.clientWidth) return false;
-    var W = rot.clientWidth, enkel = W < 720, stor = localStorage.getItem('hub:bujobok:stor') === '1', w = enkel ? Math.min(W - 50, 560) : (W - 100) / 2;
-    if (!enkel && !stor) w = Math.min(w, Math.max(400, (innerHeight - 290) * B / H));
+    var W = hel ? innerWidth : rot.clientWidth, enkel = W < 720, w = enkel ? Math.min(W - 50, 560) : (W - 100) / 2;
+    if (hel) w = Math.min(w, (innerHeight - 44) * B / H); else if (!enkel) w = Math.min(w, Math.max(400, (innerHeight - 290) * B / H));
     w = Math.floor(w); if (w === matt.w && enkel === matt.enkel) return false;
     if (bladdrar) bladdrar.slut(true); klarSkriven();
     if (enkel !== matt.enkel && !enkel) i -= i % 2; else if (enkel && !matt.enkel && sidor[i + 1] && matt.w) i++;
@@ -789,12 +791,45 @@
     rot.classList.toggle('enkel', enkel); rot.style.setProperty('--w', w + 'px'); rot.style.setProperty('--h', matt.h + 'px'); rot.style.setProperty('--mm', matt.mm + 'px');
     return true;
   }
+  function nyStorlek() { if (!mata()) return; if (!oppen && !oppnar) bok.style.transform = matt.enkel ? '' : 'translateX(' + -matt.w / 2 + 'px)'; visa(); if (window.HubKort) HubKort.layout('bujobok'); }
+
+  /* ---------- Helskärm (Niklas 2026-12-29): boken så stor det går i en popup, med menyn flytande ovanpå och flyttbar ---------- */
+  function helskarm(pa) {
+    if (pa === hel || !rot) return; stangLapp(); klarSkriven(); if (bladdrar) bladdrar.slut(true);
+    hel = pa; var kort = rot.parentNode;
+    if (pa) { kort.style.minHeight = kort.offsetHeight + 'px'; rot.classList.add('hel'); if (rot.showPopover) { rot.setAttribute('popover', 'manual'); rot.showPopover(); } addEventListener('hashchange', utUr); addEventListener('resize', helStorlek); addEventListener('keydown', helEsc); }
+    else { if (rot.hasAttribute('popover')) { rot.hidePopover(); rot.removeAttribute('popover'); } rot.classList.remove('hel'); kort.style.minHeight = ''; removeEventListener('hashchange', utUr); removeEventListener('resize', helStorlek); removeEventListener('keydown', helEsc); }
+    document.documentElement.classList.toggle('bb-las', pa); delar.stor.lastChild.textContent = pa ? 'Avsluta helskärm' : 'Helskärm'; delar.stor.setAttribute('aria-label', delar.stor.lastChild.textContent); delar.stor.title = delar.stor.lastChild.textContent;
+    matt.w = 0; nyStorlek(); placeraMeny(); rot.focus({ preventScroll: true });
+  }
+  function helEsc(e) { if (e.key !== 'Escape' || e.defaultPrevented || skriver) return; e.preventDefault(); if (delar.lapp) stangLapp(); else if (lada) { lada = ''; ritaLada(); } else helskarm(false); }
+  function utUr() { helskarm(false); }
+  function helStorlek() { nyStorlek(); placeraMeny(); }
+  /** Menyns plats i helskärm som andel av skärmen, så att den följer med när fönstret ändras. Från början längst ner i mitten. */
+  function placeraMeny(x, y) {
+    var m = delar.meny; if (!hel) { m.style.left = m.style.top = ''; m.classList.remove('uppe'); return; }
+    var s = [.5, 1], b = innerWidth - m.offsetWidth, h = innerHeight - delar.verktyg.offsetHeight - 12;
+    if (x === undefined) { try { s = JSON.parse(localStorage.getItem('hub:bujobok:meny')) || s; } catch (e) { /* mitten */ } } else { s = [klam(x / Math.max(1, b), 0, 1), klam((y - 6) / Math.max(1, h), 0, 1)]; localStorage.setItem('hub:bujobok:meny', JSON.stringify(s)); }
+    m.style.left = Math.round(b * s[0]) + 'px'; m.style.top = Math.round(6 + h * s[1]) + 'px';
+    m.classList.toggle('uppe', s[1] < .5);   // lådan öppnas dit det finns plats
+    delar.lada.style.setProperty('--plats', Math.round(Math.max(h * s[1], h * (1 - s[1])) - 12) + 'px');
+  }
+  function greppet() {
+    var g = knapp('', 'bb-grepp', function () { }), d = null; g.setAttribute('aria-label', 'Flytta menyn. Dra eller använd pilarna'); g.title = 'Dra för att flytta menyn';
+    g.innerHTML = '<svg viewBox="0 0 12 20" aria-hidden="true"><path d="M3 4h.01M9 4h.01M3 10h.01M9 10h.01M3 16h.01M9 16h.01"/></svg>';
+    g.addEventListener('pointerdown', function (e) { var a = delar.meny.getBoundingClientRect(); d = [e.clientX - a.left, e.clientY - a.top]; g.setPointerCapture(e.pointerId); e.preventDefault(); });
+    g.addEventListener('pointermove', function (e) { if (d) placeraMeny(e.clientX - d[0], e.clientY - d[1]); });
+    ['pointerup', 'pointercancel'].forEach(function (t) { g.addEventListener(t, function () { d = null; }); });
+    g.addEventListener('keydown', function (e) { var q = { ArrowLeft: [-30, 0], ArrowRight: [30, 0], ArrowUp: [0, -30], ArrowDown: [0, 30] }[e.key]; if (!q) return; e.preventDefault(); e.stopPropagation(); var a = delar.meny.getBoundingClientRect(); placeraMeny(a.left + q[0], a.top + q[1]); });
+    return g;
+  }
   function ringarna() {
     var h = el('div', 'bb-ringar');
     for (var n = 0; n < 6; n++) { var r = el('i', 'bb-ring n' + n); r.innerHTML = '<svg viewBox="0 0 26 12" aria-hidden="true"><g class="rv"><path class="r1" d="M3 9C3 1 9 0 13 0"/><path class="r2" d="M3.600 8C3.600 2.200 9 .9 13 .9"/></g><g class="rh"><path class="r1" d="M23 9C23 1 17 0 13 0"/><path class="r2" d="M22.400 8C22.400 2.200 17 .9 13 .9"/></g></svg>'; h.append(r); }
     return h;
   }
   function bygg(host) {
+    if (hel) helskarm(false);
     rot = host; delar = { alla: true }; host.tabIndex = 0; host.setAttribute('aria-label', 'Bujo. Vänd blad med pilarna');
     var t = idag(), x = Bujo.del(Bujo.mandag(t) + 3 * DYGN); ar = x.ar; loggman = man(t); sidor = byggSidor(ar); matt.w = 0;
     var motiv = el('div', 'bb-motiv'); motiv.innerHTML = Bujo.motiv(); var bord = delar.bord = el('div', 'bb-bord'); bok = el('div', 'bb-bok');
@@ -806,14 +841,14 @@
     var v = delar.verktyg = el('div', 'bb-verktyg'), mitt = el('div', 'bb-mitt'), hoger = el('div', 'bb-lrad');
     mitt.append(ikonknapp('bak', 'Förra uppslaget', function () { nasta(-1); }), delar.namn = el('span', 'bb-namn'), ikonknapp('fram', 'Nästa uppslag', function () { nasta(1); }), ikonknapp('idag', 'Slå upp i dag', function () { if (!oppen) parmen(true); else gaDag(Bujo.iso(idag())); }, 'I dag'));
     [['byt', 'sida', 'Byt sida'], ['ny', 'ny', 'Ny sida'], ['penna', 'penna', 'Penna'], ['klister', 'klister', 'Klistermärken'], ['parm', 'parm', 'Pärm']].forEach(function (q) { var b = ikonknapp(q[1], q[2], function () { oppnaLada(q[0]); }, q[2]); b.dataset.lada = q[0]; b.setAttribute('aria-expanded', 'false'); hoger.append(b); });
-    var stor = ikonknapp('stor', 'Större eller mindre bok', function () { localStorage.setItem('hub:bujobok:stor', localStorage.getItem('hub:bujobok:stor') === '1' ? '0' : '1'); if (mata()) { visa(); HubKort.layout('bujobok'); } }); stor.classList.add('bb-storkn');
+    var stor = delar.stor = ikonknapp('stor', 'Helskärm', function () { helskarm(!hel); }, 'Helskärm'); stor.classList.add('bb-storkn');
     delar.stang = ikonknapp('stang', 'Öppna eller stäng bujon', function () { parmen(!oppen); }, 'Stäng'); hoger.append(stor, delar.stang); delar.status = el('span', 'bb-status'); delar.status.setAttribute('role', 'status');
-    v.append(mitt, hoger, delar.status); delar.lada = el('div', 'bb-lada'); delar.lada.hidden = true;
-    host.replaceChildren(motiv, bord, v, delar.lada);
+    v.append(greppet(), mitt, hoger, delar.status); delar.lada = el('div', 'bb-lada'); delar.lada.hidden = true;
+    delar.meny = el('div', 'bb-meny'); delar.meny.append(v, delar.lada); host.replaceChildren(motiv, bord, delar.meny);
     i = Math.max(0, hitta('ls.' + Bujo.iso(Bujo.mandag(t)))); mata(); if (matt.enkel) i++; oppen = false; visa(); lock.hidden = false; bok.style.transform = matt.enkel ? '' : 'translateX(' + -matt.w / 2 + 'px)';
     lyssna(bord);
     host.addEventListener('keydown', function (e) { if (e.target.closest('input, select, .bb-lapp')) return; if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); nasta(1); } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); nasta(-1); } });
-    new ResizeObserver(function () { if (mata()) { if (!oppen && !oppnar) bok.style.transform = matt.enkel ? '' : 'translateX(' + -matt.w / 2 + 'px)'; visa(); if (window.HubKort) HubKort.layout('bujobok'); } }).observe(host);
+    new ResizeObserver(nyStorlek).observe(host);
     var ob = new IntersectionObserver(function (l) { if (l.some(function (x) { return x.isIntersecting; })) { ob.disconnect(); setTimeout(function () { parmen(true); }, 650); } }, { threshold: .3 }); ob.observe(bord);
     document.fonts.load('20px Caveat').then(function () { ritaOm(); }); document.fonts.load('20px Allison');
   }
@@ -875,6 +910,6 @@
       if (!timer) timer = setInterval(function () { if (!kortet()) { clearInterval(timer); timer = null; } else if (!document.hidden && !skriver && !bladdrar) hamta(null, true); }, 60000);
     },
     /** Utloggad: nästa som loggar in får inte se något av det som stod här. */
-    glom: function () { varv++; if (bladdrar) bladdrar.slut(false); skriver = null; stangLapp(); data = {}; ko = []; pagar = false; hamtas = {}; fel = ''; kal = null; delaMed = ''; delade = []; kalTid = 0; fest = []; oppen = oppnar = false; lada = ''; clearTimeout(sparTimer); if (rot) rot.replaceChildren(); rot = bok = null; delar = {}; }
+    glom: function () { helskarm(false); varv++; if (bladdrar) bladdrar.slut(false); skriver = null; stangLapp(); data = {}; ko = []; pagar = false; hamtas = {}; fel = ''; kal = null; delaMed = ''; delade = []; kalTid = 0; fest = []; oppen = oppnar = false; lada = ''; clearTimeout(sparTimer); if (rot) rot.replaceChildren(); rot = bok = null; delar = {}; }
   };
 })();
