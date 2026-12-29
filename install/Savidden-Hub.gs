@@ -10479,13 +10479,21 @@ function hjalpHalsa_(h) {
   return { mal: hjalpText_(h.mal, 200), tid: Number(h.tid) || 0, logg: (Array.isArray(h.logg) ? h.logg : []).slice(0, 5).map(function (r) { return { t: Number(r && r.t) || 0, vad: hjalpText_(r && r.vad, 240) }; }) };
 }
 
+/** Versionerna av våra egna appar, sparade så att hubben kan visa de senast kända när enheten har varit tyst i över sex timmar (Niklas 2026-12-29). */
+function hjalpKand_(appar) {
+  var ut = {};
+  [HJALP_APP_, HJALP_GK_, SAVIDDEN_APP_].forEach(function (a) { var v = Number((appar || {})[a]) || 0; if (v > 0) ut[a] = v; });
+  return ut;
+}
+
 /** Appens fråga. En okänd enhet får bara vänta tills ägaren godkänt den. */
 function fjarrhjalp_(req) {
   var hemlig = String(req.hemlig || '');
   if (!/^[0-9a-f]{64}$/.test(hemlig)) throw httpError_(400, 'Ogiltig enhet');
   var hash = sha256Hex_(hemlig), id = hash.slice(0, 16), cache = CacheService.getScriptCache(), nu = Date.now();
   var e = hjalpLas_('HJALP_ENHETER', {})[id];
-  if (!e || e.h !== hash || nu - (e.sedd || 0) > 3600000) {
+  var kand = hjalpKand_(req.appar);
+  if (!e || e.h !== hash || nu - (e.sedd || 0) > 3600000 || JSON.stringify(e.kand || {}) !== JSON.stringify(kand)) {
     if (!e) feedRateLimit_('hjalpny', 120);
     var rsa = String(req.rsa || '');
     if (!/^[A-Za-z0-9+\/=]{300,500}$/.test(rsa)) throw httpError_(400, 'Ogiltig enhet');
@@ -10498,6 +10506,7 @@ function fjarrhjalp_(req) {
       alla[id].sedd = nu;
       var rh = Number((req.appar || {})[HJALP_RONNY_]) || 0;   // så att Ronnys Hub står kvar bland enheterna när plattan har varit tyst i över sex timmar
       if (rh) alla[id].rh = rh; else delete alla[id].rh;
+      alla[id].kand = kand;
       return alla[id];
     });
   }
@@ -10766,7 +10775,7 @@ function hjalpVy_() {
     enheter: Object.keys(alla).map(function (id) {
       var e = alla[id], s = null;
       try { s = JSON.parse(cachat['hj:s:' + id] || 'null'); } catch (x) { /* visas som okänt */ }
-      return { id: id, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', kanal: e.kanal || 'stabil', normal: e.normal || null, modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, rh: e.rh || 0, lage: s, styr: cachat['hj:y:' + id] ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
+      return { id: id, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', kanal: e.kanal || 'stabil', normal: e.normal || null, modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, rh: e.rh || 0, kand: e.kand || {}, lage: s, styr: cachat['hj:y:' + id] ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
         ko: ko.filter(function (j) { return j.id === id && j.t > nu; }).map(function (j) { return { n: j.n, typ: j.typ, t: j.t }; }),
         applista: Object.keys(appar).filter(function (k) { return k.split('.')[0] === id; }).sort().map(function (k) { return appar[k].d; }).join() };
     })
