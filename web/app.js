@@ -87,7 +87,7 @@
 
   function signedOut(message) {
     state.token = null;
-    localStorage.removeItem(TOKEN_KEY); localStorage.removeItem('hub:agare');
+    localStorage.removeItem(TOKEN_KEY); localStorage.removeItem('hub:agare'); localStorage.removeItem('hub:jessi');
     Object.keys(localStorage).filter(function (k) { return k.indexOf(LS_PREFIX) === 0; })
       .forEach(function (k) { localStorage.removeItem(k); });
     mem = null;
@@ -916,7 +916,7 @@
   /* Ägarflikarna visas direkt vid start från förra svaret (hub:agare), så Smarta hem inte dyker upp sist.
      Det är bara utseende: servern kontrollerar ägaren vid varje anrop. */
   function visaAgareFlikar(agare) {
-    if (window.HubAppen) window.HubAppen.agare(agare);
+    if (window.HubAppen) window.HubAppen.agare(agare, localStorage.getItem('hub:jessi') === '1');
     $('tab-launcher').hidden = !agare;
     document.body.classList.toggle('agare', agare);
     $('tab-installningar').hidden = !agare;
@@ -929,7 +929,7 @@
     api('me').then(function (me) {
       var agare = !!(me && me.owner), byte = agare !== agareNu || !!me.kameror !== kameror;
       agareNu = agare; kameror = !!me.kameror;
-      try { localStorage.setItem('hub:agare', agare ? '1' : '0'); } catch (e) { /* fullt */ }
+      try { localStorage.setItem('hub:agare', agare ? '1' : '0'); localStorage.setItem('hub:jessi', !agare && /^jess/i.test(me.user) ? '1' : '0'); } catch (e) { /* fullt */ }
       visaAgareFlikar(agare);
       if (!agare && window.HubOppnaData) window.HubOppnaData.glom(true);   // avdelningen Experiment är bara ägarens
       var flik = document.querySelector('#tabs button[data-view="' + flikFor(state.view) + '"]');
