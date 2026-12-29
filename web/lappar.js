@@ -4,9 +4,9 @@
  * Hubben avgör vem man är ur inloggningen. Kortet visas bara för de två som skriver lappar. Texterna sparas aldrig i webbläsaren. */
 (function () {
   'use strict';
-  var FARGER = ['Gul', 'Rosa', 'Blå', 'Grön'], MAX = 240, TAKT = 60000;
+  var FARGER = ['Gul', 'Rosa', 'Blå', 'Grön', 'Lila', 'Orange', 'Turkos', 'Vit'], MAX = 240, TAKT = 60000;
   var C, svar = null, fel = '', pagar = false, senast = 0, timer = null, varv = 0;
-  var skriver = false, arkiv = false, farg = 0, utkast = '', saker = null, sakerTimer = null;
+  var skriver = false, arkiv = false, farg = null, utkast = '', saker = null, sakerTimer = null;
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function knapp(text, cls, fn) { var b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; }
@@ -20,6 +20,8 @@
     if (dagar < 2) return (dagar > 0 ? 'i går ' : '') + d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
     return d.toLocaleDateString('sv-SE', d.getFullYear() === nu.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
   }
+  /** Färgen man valde sist. Innan dess är Jessis lappar lila (Niklas 2026-12-29) och Niklas gula. */
+  function nuFarg() { return farg !== null ? farg : svar && svar.jag === 'jessi' ? 4 : 0; }
   /** Lite snett, alltid lika för samma lapp. */
   function lutning(id) { var n = 0; for (var i = 0; i < id.length; i++) n = (n * 31 + id.charCodeAt(i)) % 997; return (n % 31 - 15) / 10; }
 
@@ -70,7 +72,7 @@
     h.children[0].hidden = !topp.length;
 
     var form = h.children[1];
-    form.hidden = !skriver;
+    form.hidden = !skriver; form._farga();
     if (svar) form.text.placeholder = 'Till ' + andra(jag);
     form.upp.disabled = pagar || !utkast.trim();
 
@@ -125,18 +127,21 @@
     var h = host(); if (h) h.children[1].text.focus();
   }
   function skrivruta() {
-    var form = el('form', 'lpp-skriv'), t = el('textarea', 'lpp-falt lpp-f' + farg), rad = el('div', 'lpp-farger');
+    var form = el('form', 'lpp-skriv'), t = el('textarea', 'lpp-falt lpp-f' + nuFarg()), rad = el('div', 'lpp-farger');
     t.name = 'text'; t.maxLength = MAX; t.rows = 4; t.value = utkast; t.setAttribute('aria-label', 'Text på lappen');
     var upp = el('button', 'rc-knapp rc-prim', 'Sätt upp'); upp.type = 'submit'; upp.name = 'upp';
     t.addEventListener('input', function () { utkast = t.value; upp.disabled = pagar || !utkast.trim(); });
     var prickar = FARGER.map(function (n, i) {
       var b = knapp('', 'lpp-farg lpp-f' + i, function () {
-        farg = i; t.className = 'lpp-falt lpp-f' + i;
-        prickar.forEach(function (p, j) { p.setAttribute('aria-pressed', String(i === j)); });
+        farg = i; form._farga();
       });
-      b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', String(i === farg));
+      b.setAttribute('aria-label', n);
       return b;
     });
+    form._farga = function () {
+      t.className = 'lpp-falt lpp-f' + nuFarg();
+      prickar.forEach(function (p, j) { p.setAttribute('aria-pressed', String(j === nuFarg())); });
+    };
     rad.append.apply(rad, prickar.concat([el('span', 'lpp-luft'), knapp('Avbryt', 'rc-knapp', function () { skriver = false; utkast = t.value = ''; fel = ''; rita(); }), upp]));
     form.append(t, rad);
     // Samma id om man trycker igen efter ett fel: då blir det aldrig två lappar av samma text
@@ -145,7 +150,7 @@
       e.preventDefault();
       if (pagar || !utkast.trim()) return;
       var skickad = utkast;
-      anrop({ gor: 'skriv', id: id, text: skickad, farg: farg }).then(function (ok) {
+      anrop({ gor: 'skriv', id: id, text: skickad, farg: nuFarg() }).then(function (ok) {
         if (!ok) return;
         id = nyttId();
         if (utkast === skickad) { utkast = t.value = ''; skriver = false; }
@@ -158,7 +163,7 @@
   window.HubLappar = {
     /** Utloggad: nästa som loggar in får inte se något av det som låg här. */
     glom: function () {
-      varv++; svar = null; fel = ''; pagar = false; senast = 0; skriver = arkiv = false; utkast = '';
+      varv++; svar = null; fel = ''; pagar = false; senast = 0; skriver = arkiv = false; utkast = ''; farg = null;
       var h = document.querySelector('.lpp'); if (h) h.replaceChildren();
     },
     render: function (core) {
