@@ -137,11 +137,13 @@ html.appen[data-tema="ljus"] .ap-varning.yellow { --niv: #b58900; } html.appen[d
 /* Admin */
 .ap-val { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; padding: 4px; border-radius: 16px; background: var(--falt); border: 1px solid var(--kant); }
 .ap-val button { all: unset; box-sizing: border-box; min-height: 42px; border-radius: 12px; text-align: center; font: 600 14px Inter, sans-serif; color: var(--dov); cursor: pointer; } .ap-val button[aria-pressed="true"] { background: rgb(var(--ink) / .12); color: var(--stark); }
+/* Störst text: fyra flikar får inte plats bredvid varandra */
+@media (max-width: 310px) { .ap-val { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } }
 .ap-hjalp { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 20px; background: var(--yta); border: 1px solid var(--gron); cursor: pointer; color: var(--stark); }
 .ap-hjalp > span:nth-child(2) { flex: 1; min-width: 0; display: grid; gap: 3px; } .ap-hjalp b { font: 600 17px Inter, sans-serif; } .ap-hjalp small { color: var(--dov); font-size: 13px; line-height: 1.35; }
 .ap-genvagar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .ap-genvagar .knapp { min-height: 46px; justify-content: center; font-size: 13.5px; text-align: center; }
-html.appen[data-mode="mobile"] :is([data-view="launcher"], [data-view="fjarrhjalp"], [data-view="installningar"]) .knapp { min-height: 42px; font-size: 13.5px; }
-html.appen[data-mode="mobile"] :is([data-view="launcher"], [data-view="fjarrhjalp"], [data-view="installningar"]) :is(input:not([type="checkbox"]), select) { min-height: 42px; font-size: 16px; max-width: 100%; }
+html.appen[data-mode="mobile"] :is([data-view="launcher"], [data-view="fjarrhjalp"], [data-view="savidden"], [data-view="installningar"]) .knapp { min-height: 42px; font-size: 13.5px; }
+html.appen[data-mode="mobile"] :is([data-view="launcher"], [data-view="fjarrhjalp"], [data-view="savidden"], [data-view="installningar"]) :is(input:not([type="checkbox"]), select) { min-height: 42px; font-size: 16px; max-width: 100%; }
 html.appen[data-mode="mobile"] .hj-rad { gap: 8px; } html.appen[data-mode="mobile"] .hj-rad > .knapp { flex: 1 1 auto; justify-content: center; }
 html.appen[data-mode="mobile"] .hj-rad > input:not([type="checkbox"]) { flex: 1 1 100%; min-width: 0; }
 html.appen[data-mode="mobile"] .hj-skarm { width: 100%; }

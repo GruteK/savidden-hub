@@ -163,6 +163,7 @@
     return D.phones.filter(function (p) { return !p.franko && !(p.sekundar && D.phones.some(function (q) { return !q.sekundar && modellen(q) === modellen(p); })); });
   }
   function ritaSpar() {
+    ritaAppen();
     var h = $('mk-spar');
     if (!h || !C) return;
     var tel = D && telefoner();
@@ -239,6 +240,14 @@
     enheter.reduce(function (kedja, p) { return kedja.then(function (ok) { return ok && gor({ gor: 'appenNu', device: p.id }, 'Skickat. Appen byts inom ett par minuter om enheten är på och har wifi. Är den öppen stängs den.'); }); }, Promise.resolve(true));
   }
   function appGrupp(p) {
+    var r = appRad(p);
+    if (!r) return null;
+    var g = grupp('Savidden-appen', [C.el('p', 'muted small', 'Hubben som egen app på enheten. Hör inte ihop med GK Launcher eller det som synkas ovanför.')].concat(r), 'hel');
+    g.classList.add('mk-appen');
+    return g;
+  }
+  /** Krysset, versionen och Uppdatera nu. etikett: enhetens namn när raden står för sig själv. */
+  function appRad(p, etikett) {
     if (p.appen === undefined || p.franko || p.sekundar) return null;
     var e = hjalpEnhet(p), lage = e && e !== 'flera' && e.status === 'godkand' && e.lage && e.lage.appar || {}, har = Number(lage['se.grutek.savidden']) || 0;
     var text = har ? 'Version 1.' + har + ' är installerad.' + (p.appen ? ' Fjärrhjälp håller den uppdaterad.' : ' Kryssa i för att Fjärrhjälp ska hålla den uppdaterad.')
@@ -255,13 +264,17 @@
     var c = C.el('input'); c.type = 'checkbox'; c.checked = p.appen; c.disabled = upptagen;
     c.setAttribute('aria-label', 'Savidden-appen på ' + p.name);
     c.addEventListener('change', function () { gor({ gor: 'appen', device: p.id, pa: c.checked }, c.checked ? 'Sparat. Appen läggs in när skärmen är släckt.' : 'Sparat. Appen skickas inte till enheten.'); });
-    var g = grupp('Savidden-appen', [
-      C.el('p', 'muted small', 'Hubben som egen app på enheten. Hör inte ihop med GK Launcher eller det som synkas ovanför.'),
-      nod('div', 'mk-delar', [nod('label', null, [c, nod('span', null, ['Ska finnas på enheten', C.el('span', 'muted small', ' ' + text)])])]),
-      vantar || null
-    ], 'hel');
-    g.classList.add('mk-appen');
-    return g;
+    return [nod('div', etikett ? 'sv-enhet' : 'mk-delar', [nod('label', null, [c, nod('span', null, [C.el(etikett ? 'b' : 'span', null, etikett || 'Ska finnas på enheten'), C.el('span', 'muted small', ' ' + text)])])]), vantar || null];
+  }
+  /* Kortet Telefoner och plattor på sidan Savidden-appen: samma kryss som i enhetens ruta. */
+  function ritaAppen() {
+    var h = $('sv-telefoner');
+    if (!h || !C || !D || !HubKort.visad('savidden', 'sv3')) return;
+    var rader = telefoner().map(function (p) { var r = appRad(p, p.name); return r && nod('div', 'sv-rad', r); }).filter(Boolean);
+    if (!rader.length) rader = [C.el('p', 'muted small', 'Ingen enhet går att välja än.')];
+    if (APPVER) rader.unshift(C.el('p', 'muted small', 'Senaste versionen är 1.' + APPVER.kod + '. Fjärrhjälp lägger in den på enheterna du kryssar i.'));
+    function bild(l) { return l.map(function (r) { return r.outerHTML + Array.prototype.map.call(r.querySelectorAll('input'), function (i) { return i.checked; }).join(); }).join(''); }
+    if (bild(Array.prototype.slice.call(h.children)) !== bild(rader)) h.replaceChildren.apply(h, rader);
   }
   function synkGrupp(p) {
     if (p.delar === undefined) return grupp('Synkas från hubben', [C.el('p', 'muted small', 'Allt. Publicera backend först, i kortet Bygge och backend. Sedan går det att välja.')], 'hel');
@@ -1064,7 +1077,7 @@
     ritaNya();
     if (!D) return;
     slaUppModeller();
-    ritaSnabb(); ritaKommande(); ritaEnheter(); ritaVersioner(); ritaKopior(); ritaVisning();
+    ritaAppen(); ritaSnabb(); ritaKommande(); ritaEnheter(); ritaVersioner(); ritaKopior(); ritaVisning();
     window.HubByt.rita();
   }
 
@@ -1257,6 +1270,13 @@
   }
 
   window.HubMobil = {
+    /* Till sidan Savidden-appen: enheterna och krysset, utan resten av Mobilkontroll. */
+    appen: function (core) {
+      C = core; synlig = true;
+      hamtaVersion(ritaAppen); hamtaHjalp(); ritaAppen();
+      return C.api('mobil', { gor: 'las' }).then(function (s) { if (s.mobil) ta(s); else throw new Error('Launcherns backend är inte inställd i hubben.'); });
+    },
+    bekrafta: bekrafta,
     kort: function (core, vy, agare) {
       C = core; kortVy = vy; kortAgare = agare;
       if (vy !== 'now') return;

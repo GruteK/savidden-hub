@@ -1345,7 +1345,7 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-cell span { display: block; height: 100%; background: currentColor; border-radius: 1px; }
 .mk-cell .halv { background: var(--warn); } .mk-cell .lag { background: var(--bad); }
 /* Korten i Mobilkontroll rättar sig efter sin egen bredd, inte skärmens: i en stapel är de smala även på en dator (Niklas 2026-12-26) */
-.kort[data-hem="launcher"] .kort-inne { container: mk-kort / inline-size; }
+.kort:is([data-hem="launcher"], [data-hem="savidden"]) .kort-inne { container: mk-kort / inline-size; }
 #mk-not:empty { margin: 0; } #launcher-note:empty { display: none; }
 .mk-bygg { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 #launcher-bygg, #mk-spar { display: contents; }
@@ -1500,6 +1500,21 @@ html[data-tema="ljus"] #launcher-cards .value.mk-klar, html[data-tema="ljus"] .m
 /* Savidden-appen i telefonstorlek (appvisning.js sätter måtten) */
 .av-rad { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
 .av-telefon { box-sizing: content-box; position: relative; overflow: hidden; margin: 0 auto; border: 1px solid var(--meny-kant); border-radius: 28px; background: var(--bg); }
+/* Sidan Savidden-appen (saviddensida.js) */
+.sv-knappar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.sv-del { margin: 18px 0 8px; } .sv-del:first-child { margin-top: 0; }
+.sv-lista { display: grid; gap: 6px; }
+.sv-post { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.sv-post label, .sv-kryss, .sv-enhet label { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; min-height: 40px; cursor: pointer; }
+.sv-post input[type=checkbox], .sv-kryss input, .sv-enhet input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--accent, currentColor); }
+.sv-post .knapp { width: 38px; min-height: 38px; padding: 0; justify-content: center; font-size: 15px; }
+.sv-start { display: flex; flex-wrap: wrap; }
+.sv-maskin { display: grid; grid-template-columns: minmax(0, 1fr) 5em 5em 38px; gap: 8px; align-items: center; }
+.sv-maskin input { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); }
+.sv-maskin input:invalid { border-color: var(--bad); }
+.sv-maskin .knapp { min-height: 38px; padding: 0; justify-content: center; }
+.sv-rad { padding: 10px 0; border-top: 1px solid var(--kant); } .sv-rad:first-child { border-top: 0; }
+.sv-enhet b { color: var(--stark); display: block; }
 .av-telefon iframe { position: absolute; left: 0; top: 0; display: block; border: 0; transform-origin: 0 0; }
 
 /* Högersidan i menyn (Avdelning och prickarna) har samma mått på alla sidor, oavsett hur många flikar sidan har (Niklas 2026-12-25).
