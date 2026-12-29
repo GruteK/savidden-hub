@@ -94,6 +94,7 @@
     if (window.HubEkoflik) window.HubEkoflik.glom();
     if (window.HubOppnaData) window.HubOppnaData.glom();
     if (window.HubHjalp) window.HubHjalp.las();
+    if (window.HubLappar) window.HubLappar.glom();
     if (window.HubReflektion) window.HubReflektion.glom();
     if (window.HubMobil) { window.HubMobil.glom(); window.HubMobil.stang(); }   // en öppen popup får inte ligga över inloggningen
     clearTimeout(nowTimer); nowTimer = null;
@@ -766,6 +767,7 @@
       if (window.HubRegler) window.HubRegler.render(core, agareNu);
       if (window.HubRecept) window.HubRecept.render(core);
       if (window.HubInkop) window.HubInkop.render(core);
+      if (window.HubLappar) window.HubLappar.render(core);
       if (window.HubInsikt) window.HubInsikt.render(core);
       $('history-range').hidden = state.view !== 'elanalys' && !HISTORIKKORT.some(function (id) { return HubKort.visad('elanalys', id); });
       HubKort.vila(false);
