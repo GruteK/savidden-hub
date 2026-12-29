@@ -18,6 +18,8 @@ Webbappen finns kvar för datorn och är oförändrad där.
 * **Större text.** Androids textstorlek förstorar hela sidan. Prova alltid med 1,3 och 1,5.
 * **Ingen brygga.** Sidan kan inte anropa appen. Appen läser inloggningen och färgerna ur hubbens egen sida (`Skarm.lasAv`), och sidan öppnar appens
   inställningar med länken `savidden://installningar`.
+* **Utskrift (från 1.7).** `web/utskrift.html` visas i appen och öppnar Androids utskriftsruta med länken `savidden://skriv-ut?papper=a4|a5|enkel&namn=...` (`Skarm.skrivUt`), med
+  papper, riktning och dubbelsidigt valt. Äldre appar och knappen Öppna i webbläsaren lämnar över sidan med `Bujo.utanfor`.
 * **Notiser (`Koll.java`).** Larm, morgondagens elpris och, bara för ägaren, när Ronny rapporterar fel. Avslaget från början. Android bestämmer takten, ungefär varje halvtimme.
 * **Brandlarmet (`Brand.java`, `Push.java`, `backend/Brand.js`).** För alla inloggade, avslaget från början. Hubben läser varnarna varje minut och skickar push med
   hög prioritet via Firebase, som väcker en telefon i vila. Det ringer med alarmljudet, även på ljudlös, tills någon rör notisen. Kommer pushen bort visar

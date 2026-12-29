@@ -185,7 +185,8 @@ public class Skarm extends Activity {
             Uri u = r.getUrl();
             if (!r.isForMainFrame()) return !String.valueOf(u.getScheme()).matches("https?|about|blob|data");
             if ("savidden".equals(u.getScheme())) {
-                if (pahubben()) startActivity(new Intent(Skarm.this, Installningar.class));
+                if (!pahubben()) return true;
+                if ("skriv-ut".equals(u.getHost())) skrivUt(u); else startActivity(new Intent(Skarm.this, Installningar.class));
                 return true;
             }
             if (hubbens(u)) return false;
@@ -225,6 +226,25 @@ public class Skarm extends Activity {
             w.loadUrl(BuildConfig.BAS);
             return true;
         }
+    }
+
+    /**
+     * Skriver ut sidan som visas (web/utskrift.html, länken savidden://skriv-ut). Androids egen ruta öppnas med pappret redan valt:
+     * A4 liggande vänds längs kortsidan och klipps, A5 stående vänds längs långsidan.
+     */
+    private void skrivUt(Uri u) {
+        android.print.PrintManager m = getSystemService(android.print.PrintManager.class);
+        if (m == null) { android.widget.Toast.makeText(this, "Telefonen kan inte skriva ut", android.widget.Toast.LENGTH_LONG).show(); return; }
+        String papper = String.valueOf(u.getQueryParameter("papper")), namn = u.getQueryParameter("namn");
+        if (namn == null || namn.isEmpty()) namn = "Savidden";
+        boolean a5 = "a5".equals(papper), enkel = "enkel".equals(papper);
+        android.print.PrintAttributes a = new android.print.PrintAttributes.Builder()
+                .setMediaSize(a5 ? android.print.PrintAttributes.MediaSize.ISO_A5 : android.print.PrintAttributes.MediaSize.ISO_A4.asLandscape())
+                .setColorMode(android.print.PrintAttributes.COLOR_MODE_COLOR)
+                .setDuplexMode(enkel ? android.print.PrintAttributes.DUPLEX_MODE_NONE : a5 ? android.print.PrintAttributes.DUPLEX_MODE_LONG_EDGE : android.print.PrintAttributes.DUPLEX_MODE_SHORT_EDGE)
+                .setMinMargins(android.print.PrintAttributes.Margins.NO_MARGINS).build();
+        try { m.print(namn, w.createPrintDocumentAdapter(namn), a); }
+        catch (RuntimeException e) { Log.w("Savidden", "Utskriften: " + e); android.widget.Toast.makeText(this, "Utskriften gick inte att starta. Öppna i webbläsaren i stället.", android.widget.Toast.LENGTH_LONG).show(); }
     }
 
     /** Hela ytan när sidan inte går att visa. */
