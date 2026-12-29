@@ -18,6 +18,8 @@
   // GK Admin har samma adress och egna flikar i samma localStorage, därför en lista och inte alla nycklar.
   var FLIKAR = ['now', 'el', 'elanalys', 'ekonomi', 'ekoanalys', 'smart', 'kameror', 'regler', 'recept', 'inkop', 'jessi', 'bujobok', 'bujo', 'experiment', 'launcher', 'fjarrhjalp', 'savidden', 'installningar',
     'eo', 'et', 'eb', 'ei', 'ek', 'es', 'ef', 'ey'];
+  // Niklas grejer och Jessis grejer (Niklas 2026-12-29) är samma sidor, men var och en har sina egna kort: ett utskick rör dem aldrig
+  var PERSONLIGA = ['jessi', 'bujobok', 'bujo'], JAG = 'hub:jag', UNDAN = 'hub:undan:';
   var api = null, haller = false;
 
   function json(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }
@@ -107,10 +109,10 @@
     });
   }
 
-  /** Byter ut layouten i den här webbläsaren mot paketet (bara: en enda flik). Flikar som inte finns i paketet blir som från början. */
-  function anvand(l, bara) {
+  /** Byter ut layouten i den här webbläsaren mot paketet (lista: bara de flikarna). Flikar som inte finns i paketet blir som från början. */
+  function anvand(l, lista) {
     var har = sidans();
-    (bara ? [bara] : flikar()).forEach(function (vy) {
+    (lista || flikar()).forEach(function (vy) {
       var gammalt = json('hub:kortval:' + vy), val = kopia(l.val[vy] || {}), borta = {}, tappat = false;
       HubKort.rensaVal(vy);
       // Kort som den inloggade inte har något i eller inte får se tas bort, så att det inte blir hål efter dem
@@ -158,9 +160,33 @@
     flikar().forEach(function (vy) { nycklar(vy).forEach(function (k) { ut[k] = localStorage.getItem(k); }); });
     return ut;
   }
-  function laggTillbaka(gamla) {
-    flikar().forEach(function (vy) { HubKort.rensaVal(vy); });
-    Object.keys(gamla).forEach(function (k) { localStorage.setItem(k, gamla[k]); });
+  function laggTillbaka(gamla, lista) {
+    (lista || flikar()).forEach(function (vy) { HubKort.rensaVal(vy); });
+    Object.keys(gamla).forEach(function (k) { if (!lista || lista.indexOf(k.split(':')[2]) >= 0) localStorage.setItem(k, gamla[k]); });
+  }
+  /** Flikarna som ett utskick byter. */
+  function delade() { return flikar().filter(function (vy) { return PERSONLIGA.indexOf(vy) < 0; }); }
+
+  /* ---------- Två som använder samma webbläsare ---------- */
+  /** Byter den egna sidans kort och valen till utskrifterna när någon annan än sist har loggat in. Den andras läggs undan tills de loggar in igen. */
+  function person(namn) {
+    var fore = localStorage.getItem(JAG);
+    if (fore === namn || document.documentElement.classList.contains('appvy')) return false;   // förhandsvisningen är ägarens
+    localStorage.setItem(JAG, namn);
+    if (!fore) return false;
+    var undan = {}, mina = json(UNDAN + namn);
+    Object.keys(localStorage).filter(function (k) { return /^hub:bujo(bok)?(:|$)/.test(k); }).concat(PERSONLIGA.reduce(function (l, vy) { return l.concat(nycklar(vy)); }, [])).forEach(function (k) {
+      undan[k] = localStorage.getItem(k);
+      localStorage.removeItem(k);
+    });
+    PERSONLIGA.forEach(function (vy) { HubKort.rensaVal(vy); });
+    localStorage.removeItem(UNDAN + namn);
+    try { localStorage.setItem(UNDAN + fore, JSON.stringify(undan)); } catch (e) {   // fullt lager: den egna bilden till utskrifterna är det enda stora
+      delete undan['hub:bujo:bild'];
+      try { localStorage.setItem(UNDAN + fore, JSON.stringify(undan)); } catch (e2) { console.warn(e2); }
+    }
+    Object.keys(mina).forEach(function (k) { try { localStorage.setItem(k, mina[k]); } catch (e) { console.warn(e); } });
+    return true;
   }
   /** lv: numret på den utskickade layouten enligt servern (saknas i en äldre backend). */
   function kolla(lv, appLv) {
@@ -175,10 +201,10 @@
       try {
         if (d.lv > nu) {
           nytt.fore = { lv: nu, nycklar: gamla };
-          anvand(d.layout);
+          anvand(d.layout, delade());
         } else if (fore) {
           // Ångrat: tillbaka till det man hade, eller till förra utskicket om man aldrig hann få det
-          if (fore.lv >= d.lv || !d.layout) laggTillbaka(fore.nycklar); else anvand(d.layout);
+          if (fore.lv >= d.lv || !d.layout) laggTillbaka(fore.nycklar, delade()); else anvand(d.layout, delade());
         }
         sparaStandard(d.layout);
         localStorage.setItem(LAGE, JSON.stringify(nytt));
@@ -191,7 +217,7 @@
   /** Korten och appens egna val (raden, startsidan, loggan, maskinerna) i ett paket. */
   function appPaket() { var l = paket(); l.app = window.HubAppen.val(); return l; }
   function appAnvand(l) {
-    anvand(l);
+    anvand(l, delade());
     window.HubAppen.sattVal(l.app || null);
     // Layouten har redan appens egna kort på sina platser: de ska inte läggas först igen (plats i appen.js)
     ['now', 'el', 'smart', 'kameror'].forEach(function (f) { localStorage.setItem('hub:app:egna:' + f, '1'); });
@@ -205,7 +231,7 @@
     api('layout', { gor: 'appLas' }).then(function (d) {
       if (!ny && d.lv === nu || document.querySelector('.kp-bg') || document.body.classList.contains('kort-drar')) return;
       var fore = json(LAGE).fore, gamla = allt(), val = window.HubAppen.val(), nytt = { lv: d.lv };
-      function tillbaka(g, v) { laggTillbaka(g); window.HubAppen.sattVal(v); }
+      function tillbaka(g, v) { laggTillbaka(g, delade()); window.HubAppen.sattVal(v); }
       try {
         if (ny) { if (d.ny) appAnvand(d.ny); }
         else if (d.lv > nu) { nytt.fore = { lv: nu, nycklar: gamla, val: val }; appAnvand(d.layout); }
@@ -282,7 +308,7 @@
         }));
         if (agare()) {
           rad.append(knapp('Skicka ut som standard', '', function () {
-            fraga = { text: 'Layouten du ser nu sparas och blir standard hos alla, även på dina andra enheter. Den ersätter det de har i dag en gång, sedan kan var och en ändra sin egen. Du kan ångra utskicket.' +
+            fraga = { text: 'Layouten du ser nu sparas och blir standard hos alla, även på dina andra enheter. Den ersätter det de har i dag en gång, sedan kan var och en ändra sin egen. Era egna sidor, Niklas grejer och Jessis grejer, ändras inte. Du kan ångra utskicket.' +
               (HubKort.kol() < 4 ? ' Du är på en smal skärm. Skicka hellre från datorn, annars följer bara kortens ordning med dit.' : ''), ja: 'Skicka ut till alla', fn: skicka };
             not = ''; rita();
           }));
@@ -307,8 +333,8 @@
     start: function (fn) {
       api = fn;
       // "Återställ flikens layout" går till den utskickade standarden när det finns en
-      HubKort.standardlayout(function (vy) { var l = json(STANDARD); if (l.val) anvand(l, vy); });
+      HubKort.standardlayout(function (vy) { var l = json(STANDARD); if (l.val && PERSONLIGA.indexOf(vy) < 0) anvand(l, [vy]); });
     },
-    oppna: oppna, kolla: kolla, appPaket: appPaket
+    oppna: oppna, kolla: kolla, person: person, appPaket: appPaket
   };
 })();

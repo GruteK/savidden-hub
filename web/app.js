@@ -917,8 +917,15 @@
   var launcherTimer = null, launcherBygger = false, launcherSvar = null, launcherLast = 0, agareNu = false, kameror = false;   // kameror: får se bilderna från kamerorna hemma
   /* Ägarflikarna visas direkt vid start från förra svaret (hub:agare), så Smarta hem inte dyker upp sist.
      Det är bara utseende: servern kontrollerar ägaren vid varje anrop. */
+  /** Den egna sidan heter efter den som är inloggad, så att var och en bara ser sin (Niklas 2026-12-29). Vyerna är desamma: jessi, bujobok och bujo. */
+  function egenSida() {
+    var namn = !state.token ? 'Mina grejer' : localStorage.getItem('hub:agare') === '1' ? 'Niklas grejer' : localStorage.getItem('hub:jessi') === '1' ? 'Jessis grejer' : 'Mina grejer';
+    $('tab-jessi').querySelector('span').textContent = namn;
+    if (flikFor(state.view) === 'jessi') $('page-title').textContent = namn;
+  }
   function visaAgareFlikar(agare) {
     if (window.HubAppen) window.HubAppen.agare(agare, localStorage.getItem('hub:jessi') === '1');
+    egenSida();
     $('tab-launcher').hidden = !agare;
     document.body.classList.toggle('agare', agare);
     $('tab-installningar').hidden = !agare;
@@ -926,13 +933,14 @@
     ritaUnderflikar();
     document.querySelectorAll('.owner-only').forEach(function (x) { x.hidden = !agare; });
   }
-  if (state.token && localStorage.getItem('hub:agare') === '1') { agareNu = true; visaAgareFlikar(true); }
+  if (state.token && localStorage.getItem('hub:agare') === '1') { agareNu = true; visaAgareFlikar(true); } else egenSida();
   function checkOwner() {
     api('me').then(function (me) {
       var agare = !!(me && me.owner), byte = agare !== agareNu || !!me.kameror !== kameror;
       agareNu = agare; kameror = !!me.kameror;
       try { localStorage.setItem('hub:agare', agare ? '1' : '0'); localStorage.setItem('hub:jessi', !agare && /^jess/i.test(me.user) ? '1' : '0'); } catch (e) { /* fullt */ }
       visaAgareFlikar(agare);
+      if (HubLayout.person(String(me.user || '').toLowerCase())) { window.HubJessi.glom(); byte = true; }
       if (!agare && window.HubOppnaData) window.HubOppnaData.glom(true);   // avdelningen Experiment är bara ägarens
       var flik = document.querySelector('#tabs button[data-view="' + flikFor(state.view) + '"]');
       if (!agare && flik && flik.hidden) visaFlik('now');
