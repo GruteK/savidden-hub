@@ -313,6 +313,13 @@ niklas|jessi, `text` högst 240 tecken, `farg` 0-3), `last` (`ids`) eller `bort`
 `{v, lappar:[{id, fran, text, farg, t, last}]}`, nyast först, tider i ms, `last` = null när den är oläst. Samma `id` igen ändrar inget,
 så en lapp kan skickas om. Högst 40 lappar, då ger den äldsta lästa plats. Högst 600 anrop i timmen.
 
+## Gemensam inköpslista: action `inkop` (2026-12-29)
+
+`{action:"inkop", feedKey, params:{enhet, v, andra:[{gor:"ny"|"klar"|"angra"|"bort", id, t}]}}` (Inkop.js, delen `inkop`). `v` = listan enheten
+redan har, `andra` = enhetens ändringar i ordning, högst 100. `id` hittar enheten på (8–40 tecken, helst en UUID). Samma ändring får skickas igen.
+Svar: `{notModified:true, v}` eller `{v, lista:[{id,t}], klara:[{id,t}], vanliga:[text]}`, där `klara` är avbockat senaste dygnet och `vanliga`
+det som köps oftast. Högst 300 saker i listan. Ämnet `inkop` ingår i `delat`.
+
 ## Enheternas status: action `enheter` (2026-12-27)
 
 `{action:"enheter", feedKey, params:{}}`, bara läsning, för widgeten Enheter på telefonen. Kräver enhetens egen nyckel och att

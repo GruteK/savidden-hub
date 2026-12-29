@@ -13,6 +13,7 @@
  *  - "pollen" med FEED_KEY läser bara pollenprognosen (Pollen.js, cachad). Bara läsning.
  *  - "delat" kräver FEED_KEY och svarar bara med vilka delade listor som ändrats (Delat.js).
  *  - "lappar" kräver FEED_KEY och läser/skriver bara lapparna mellan Niklas och Jessi (Lappar.js).
+ *  - "inkop" kräver FEED_KEY och läser/skriver bara den gemensamma inköpslistan (Inkop.js).
  *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
  *  - "fjarrhjalp" är hjälpappens brevlåda (Fjarrhjalp.js). Uppdragen signeras i ägarens webbläsare, inte här.
  *  - "ronnyrapport" får hubben att läsa Ronnys felrapporter ur hans ark (Felrapport.js). Öppen, men tar inte emot eller lämnar ut något.
@@ -252,6 +253,13 @@ function doPost(e) {
       var lappar = requireFeedKey_(req.feedKey, 'lappar');
       feedRateLimit_('lappar', 600);
       return json_({ ok: true, data: feedLappar_(req.params, lappar) });
+    }
+    if (action === 'inkop') {
+      // Den gemensamma inköpslistan (Niklas 2026-12-29, Inkop.js). Skriver bara data/delat/inkop.json. Enheterna frågar ofta medan listan
+      // syns, men får nästan alltid bara veta att inget är nytt. Eget tak per enhet, de äldre med gemensam nyckel delar ett.
+      var handlar = requireFeedKey_(req.feedKey, 'inkop');
+      feedRateLimit_('inkop:' + (handlar ? handlar.hash.slice(0, 12) : 'alla'), handlar ? 1200 : 3000);
+      return json_({ ok: true, data: feedInkop_(req.params, handlar ? handlar.id : String(req.params && req.params.enhet || '')) });
     }
     if (action === 'styr') {
       // Launcherns Styrning-widget (Niklas 2026-12-18): samma regler som nedisSet, bara ikryssade enheter.
