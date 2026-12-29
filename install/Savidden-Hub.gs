@@ -12334,6 +12334,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   recept: function (params, session) { return feedRecept_(params); },
   // Inköpslistan (Inkop.js, Niklas 2026-12-29): samma lista som launcherns widget. Alla inloggade. Alla enheter väcks, ingen av dem gjorde ändringen.
   inkop: function (params, session) { return feedInkop_(params, ''); },
+  // Lapparna mellan Niklas och Jessi (Lappar.js, Niklas 2026-12-29) på Översikten. Heter inte "lappar": det är launcherns namn och kräver feednyckel.
+  hubbLappar: function (params, session) { return apiHubbLappar_(params, session); },
   // Automation (Regler.js, Niklas 2026-12-18): bara ägaren. Reglerna styr bara via nedisSet_ (ikryssade enheter).
   reglerLista: function (params, session) { requireOwner_(session); return reglerLista_(); },
   reglerSpara: function (params, session) { requireOwner_(session); return reglerSpara_(params, session); },
@@ -13413,12 +13415,35 @@ function delatPush_() {
  */
 var LAPP_VEM_ = ['niklas', 'jessi'], LAPP_MAX_ = 40, LAPP_ARKIV_ = 150, LAPP_TEXT_ = 240, LAPP_FARGER_ = 4;
 
-/** Action "lappar". params: { enhet, gor: 'las' | 'skriv' | 'last' | 'bort', ... }. Svarar alltid med alla lappar. */
+/** Action "lappar" från launchern. params: { enhet, gor: 'las' | 'skriv' | 'last' | 'bort', ... }. Svarar alltid med alla lappar. */
 function feedLappar_(params, enhet) {
   params = params && typeof params === 'object' ? params : {};
-  var gor = String(params.gor || 'las'), nu = Date.now();
+  return lapparGor_(params, String(params.gor || 'las') === 'las' ? '' : delatEnhetId_(params, enhet));
+}
+
+/**
+ * Action "hubbLappar": kortet på hubbens Översikt (web/lappar.js). Eget namn, så att en backend som är äldre än sidan svarar 400 och inte
+ * launcherns 401 "Fel nyckel", som loggar ut webben. Vem som skriver kommer ur inloggningen, aldrig ur anropet. Är man varken Niklas eller
+ * Jessi blir jag null och inga lappar följer med. v = numret webben redan har. Alla launchrar väcks, ingen av dem gjorde ändringen.
+ */
+function apiHubbLappar_(params, session) {
+  var jag = lappVem_(session), gor = String(params.gor || 'las');
+  if (!jag) return { v: 0, jag: null, lappar: [] };
+  if (gor === 'las' && Number(params.v) === (Number(delatLas_('lappar').v) || 0)) return { notModified: true };
+  var ut = lapparGor_({ gor: gor, id: params.id, ids: params.ids, text: params.text, farg: params.farg, fran: jag }, '');
+  ut.jag = jag;
+  return ut;
+}
+/** Ägaren är Niklas. Jessi känns igen på användarnamnet. */
+function lappVem_(session) {
+  if (session.user === hubOwner_()) return 'niklas';
+  return /^jess/.test(String(session.user || '')) ? 'jessi' : null;
+}
+
+/** id = enheten som gör ändringen, tomt från hubbens sida. */
+function lapparGor_(params, id) {
+  var gor = String(params.gor || 'las'), nu = Date.now(), fn;
   if (gor === 'las') return lapparUt_(delatLas_('lappar'));
-  var id = delatEnhetId_(params, enhet), fn;
   if (gor === 'skriv') {
     var text = String(params.text || '').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
     if (!text) throw httpError_(400, 'Lappen är tom');
