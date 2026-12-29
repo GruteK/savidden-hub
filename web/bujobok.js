@@ -236,9 +236,10 @@
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
   function lasSida(svg) {
-    var L = [], K = [], D = [], G = [];
+    var L = [], K = [], D = [], G = [], T = [];
     [].forEach.call(svg.children, function (e) {
-      if (e.tagName === 'path') {
+      if (e.tagName === 'text') T.push(e);
+      else if (e.tagName === 'path') {
         var d = e.getAttribute('d'), prick = e.getAttribute('stroke-dasharray') === '.25 .55', tunn = e.getAttribute('stroke-width') === '0.13' && e.getAttribute('stroke') === '#aaa';
         if ((prick || tunn) && !/v/.test(d)) d.split('M').forEach(function (s) { var a = /^(-?[\d.]+) (-?[\d.]+)H(-?[\d.]+)\s*$/.exec(s); if (a && a[3] - a[1] >= 6 && a[3] - a[1] < 126) L.push({ x: +a[1], y: +a[2], w: a[3] - a[1], tunn: tunn }); });
         else if (e.getAttribute('fill') === 'none' && /[Za]/.test(d) && +e.getAttribute('stroke-width') <= .2) d.split('M').forEach(function (s) { var r = s && lada_(s); if (r && r.w > 1.5 && r.w < 10.5 && r.h > 1.5 && r.h < 10.5) { r.d = 'M' + s; r.rut = /^\S+ \S+?h/.test(s); K.push(r); } });
@@ -254,6 +255,9 @@
       L = L.filter(function (l) { if (!i_(y, l.x, l.y) || !i_(y, l.x + l.w, l.y)) return true; l.s = 4.8; l.hog = 5.3; y.linjer.push(l); return false; });
       y.linjer.sort(function (a, b) { return a.x - b.x > 1 ? 1 : b.x - a.x > 1 ? -1 : a.y - b.y; });
     });
+    // En rad där det redan står något tryckt, som en helgdag eller en temadag, är upptagen: det skrivna hamnar under (Niklas 2026-12-29)
+    T = T.map(tryckt);
+    D.forEach(function (y) { y.linjer.forEach(function (l) { l.tryckt = T.some(function (t) { return t.x < l.x + l.w && t.x + t.w > l.x && Math.min(t.y + t.s * .1, l.y - .8) - Math.max(t.y - t.s * .74, l.y - .8 - l.s * .62) > .3; }); }); });
     K = K.filter(function (k) {
       k.logg = G.filter(function (g) { return i_(g, k.x + k.w / 2, k.y + k.h / 2); })[0];
       var hit = false;
@@ -268,6 +272,12 @@
   /* ---------- Handstilen ---------- */
   var penslar = document.createElement('canvas').getContext('2d');
   function bredd(t, s) { penslar.font = '100px Caveat'; return penslar.measureText(t).width * s / 100; }
+  /** Var en tryckt rad står på sidan. */
+  function tryckt(e) {
+    var s = +e.getAttribute('font-size') || 6, x = +e.getAttribute('x'), a = e.getAttribute('text-anchor'), w; penslar.font = (e.getAttribute('font-weight') || 400) + ' 100px ' + (e.getAttribute('font-family') || 'Inter');
+    w = penslar.measureText(e.textContent).width * s / 100 + (+e.getAttribute('letter-spacing') || 0) * e.textContent.length;
+    return { x: a === 'end' ? x - w : a === 'middle' ? x - w / 2 : x, y: +e.getAttribute('y'), w: w, s: s };
+  }
   /** Texten i den storlek som får plats, ned till minst gånger s, sedan kapas den. */
   function passa(t, w, s, minst) {
     var b = bredd(t, s), q = klam(b ? w / b : 1, minst || .62, 1);
@@ -336,25 +346,32 @@
   function fyllDag(g, y, sort, traffar) {
     var L = y.linjer, tagen = [], alla = dagensPoster(y.d), P = alla.concat(dagensKal(y.d)), kvar = [], over = 0;
     function lagg(p, n) { tagen[n] = p; }
+    L.forEach(function (l, n) { if (l.tryckt) tagen[n] = 1; });
     P.forEach(function (p) {
       var n = p.r && p.r[0] === sort ? p.r[1] : y.tim && p.kl ? klam(parseInt(p.kl, 10) - y.tim, 0, L.length - 1) : -1;
       if (n >= 0 && n < L.length && !tagen[n]) lagg(p, n); else kvar.push(p);
     });
-    kvar.forEach(function (p) { for (var n = 0; n < L.length; n++) if (!tagen[n]) { lagg(p, n); return; } over++; });
-    L.forEach(function (l, n) {
-      var p = tagen[n]; l.post = p; l.n = n; if (!p || p === 1) return;
-      var s = l.s, w = l.w - .8, ord = postText(p).split(' '), rader = [''], m = n;
+    var R = [], vantar = kvar.length;
+    tagen.forEach(function (p, n) { if (p !== 1) R[n] = dela(p, n); });
+    kvar.forEach(function (p) { vantar--; for (var n = 0; n < L.length; n++) if (!tagen[n]) { lagg(p, n); R[n] = dela(p, n); return; } over++; });
+    /** Långa rader fortsätter på nästa tomma linje, så länge resten av dagens saker också får plats. */
+    function dela(p, n) {
+      var l = L[n], w = l.w - .8, ord = postText(p).split(' '), rader = [''], m = n, lediga = -vantar; L.forEach(function (x, j) { if (!tagen[j]) lediga++; });
       if (y.tim && p.kl) ord = p.t.split(' ');
-      ord.forEach(function (o) {   // långa rader fortsätter på nästa tomma linje
+      ord.forEach(function (o) {
         var j = rader.length - 1, nasta = rader[j] ? rader[j] + ' ' + o : o;
-        if (rader[j] && bredd(nasta, s) > w && L[m + 1] && !tagen[m + 1] && Math.abs(L[m + 1].x - l.x) < 1 && rader.length < 3) { m++; tagen[m] = 1; rader.push(o); } else rader[j] = nasta;
+        if (rader[j] && lediga > 0 && bredd(nasta, l.s) > w && L[m + 1] && !tagen[m + 1] && Math.abs(L[m + 1].x - l.x) < 1 && rader.length < 3) { m++; lediga--; tagen[m] = 1; rader.push(o); } else rader[j] = nasta;
       });
+      return rader;
+    }
+    L.forEach(function (l, n) {
+      var p = tagen[n], rader = R[n], s = l.s, w = l.w - .8; l.post = p; l.n = n; if (!p || p === 1) return;
       rader.forEach(function (t, j) { var q = passa(t, w, s, .7), r = L[n + j]; skrivet(g, r.x + .3, r.y - .8, q.t, q.s, p.f, p.k, p.id); });
       if (l.bock && p.k) fyll(g, l.bock, p.f, p.id);
       if (p.dl) g.append(sv('circle', { cx: r1(l.x + l.w - 1), cy: r1(l.y - 2.2), r: .75, fill: '#a0502c' }));   // delad
       traffar.push({ x: l.x - (l.bock ? 5.5 : 0), y: l.y - s, w: l.w + (l.bock ? 5.5 : 0), h: s + 1 + (rader.length - 1) * l.hog, post: p, bock: l.bock && !p.las });
     });
-    if (over) { var e = sv('text', { x: r1(y.x + y.w - 1), y: r1(y.y + y.h - .8), 'font-size': 2.3, 'text-anchor': 'end', fill: '#c2246a', 'font-family': 'Inter', 'font-weight': 650 }, '+' + over + ' till'); g.append(e); }
+    if (over) { var e = sv('text', { x: r1(y.x + y.w - .8), y: r1(y.h < 22 ? y.y + 3 : y.y + y.h - .8), 'font-size': y.h < 22 ? 2 : 2.3, 'text-anchor': 'end', fill: '#c2246a', 'font-family': 'Inter', 'font-weight': 650 }, '+' + over + ' till'); g.append(e); }
   }
 
   /** En hel sida: papper, hål och innehåll. */
