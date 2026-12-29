@@ -9984,7 +9984,7 @@ function feedKalender_() {
  * (RONNY_KOPPLADE), så att plattan syns bland enheterna även utan GK Launcher och Fjärrhjälp (Niklas 2026-12-28).
  */
 var MOBIL_DELAR_ = Object.freeze(['el', 'sol', 'ekonomi', 'hemmet', 'kameror', 'kalender', 'paket', 'recept', 'luft', 'nyheter',
-  'ronny', 'jobb', 'lappar', 'enheter', 'installningar', 'kopior']);   // samma som Delar.kt och DELAR i launcherns Code.gs
+  'ronny', 'jobb', 'inkop', 'lappar', 'enheter', 'installningar', 'kopior']);   // samma som Delar.kt och DELAR i launcherns Code.gs
 /** Ingår aldrig i "allt" (null): måste kryssas i för just den enheten (Niklas 2026-12-27, enheternas status är bara till ägaren). */
 var MOBIL_VALJS_ = Object.freeze(['enheter']);
 var PAR_BYGGE_ = 268;   // första bygget som förstår ett urval
@@ -12188,6 +12188,7 @@ function ekoForetagFlytta_(params) {
  *  - "pollen" med FEED_KEY läser bara pollenprognosen (Pollen.js, cachad). Bara läsning.
  *  - "delat" kräver FEED_KEY och svarar bara med vilka delade listor som ändrats (Delat.js).
  *  - "lappar" kräver FEED_KEY och läser/skriver bara lapparna mellan Niklas och Jessi (Lappar.js).
+ *  - "inkop" kräver FEED_KEY och läser/skriver bara den gemensamma inköpslistan (Inkop.js).
  *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
  *  - "fjarrhjalp" är hjälpappens brevlåda (Fjarrhjalp.js). Uppdragen signeras i ägarens webbläsare, inte här.
  *  - "ronnyrapport" får hubben att läsa Ronnys felrapporter ur hans ark (Felrapport.js). Öppen, men tar inte emot eller lämnar ut något.
@@ -12427,6 +12428,13 @@ function doPost(e) {
       var lappar = requireFeedKey_(req.feedKey, 'lappar');
       feedRateLimit_('lappar', 600);
       return json_({ ok: true, data: feedLappar_(req.params, lappar) });
+    }
+    if (action === 'inkop') {
+      // Den gemensamma inköpslistan (Niklas 2026-12-29, Inkop.js). Skriver bara data/delat/inkop.json. Enheterna frågar ofta medan listan
+      // syns, men får nästan alltid bara veta att inget är nytt. Eget tak per enhet, de äldre med gemensam nyckel delar ett.
+      var handlar = requireFeedKey_(req.feedKey, 'inkop');
+      feedRateLimit_('inkop:' + (handlar ? handlar.hash.slice(0, 12) : 'alla'), handlar ? 1200 : 3000);
+      return json_({ ok: true, data: feedInkop_(req.params, handlar ? handlar.id : String(req.params && req.params.enhet || '')) });
     }
     if (action === 'styr') {
       // Launcherns Styrning-widget (Niklas 2026-12-18): samma regler som nedisSet, bara ikryssade enheter.
@@ -13252,7 +13260,7 @@ function fbKollaVidByte_() {
 
 // ===== Delat.js =====
 /**
- * Sådant som familjens launchers delar med varandra (Niklas 2026-12-29): lapparna (Lappar.js) och andra listor av samma slag.
+ * Sådant som familjens launchers delar med varandra (Niklas 2026-12-29): lapparna (Lappar.js) och inköpslistan (Inkop.js).
  *
  * Varje ämne är en fil i Drive, data/delat/<ämne>.json, med ett nummer (v) som höjs vid varje ändring. Launchern (sync/Delat.kt) frågar
  * efter numren med action "delat" och hämtar innehållet bara när numret är nytt. Enheter som följer ett ämne väcks dessutom med en push
@@ -13262,7 +13270,7 @@ function fbKollaVidByte_() {
  *
  * Script Property DELAT_ENHETER: { enhetens id: { a: [ämnen], f: push-adress, t: senast anmäld } }
  */
-var DELAT_AMNEN_ = Object.freeze({ lappar: 'lappar' });   // ämne -> delen i MOBIL_DELAR_ som krävs
+var DELAT_AMNEN_ = Object.freeze({ lappar: 'lappar', inkop: 'inkop' });   // ämne -> delen i MOBIL_DELAR_ som krävs
 var DELAT_LAUNCHER_ = 'se.grutek.launcher', DELAT_MAX_ = 12, DELAT_GLOM_MS_ = 60 * 86400000;
 
 function delatFil_(amne) {
@@ -13414,3 +13422,82 @@ function lappId_(v) {
 }
 function lapparUt_(o) { return { v: Number(o.v) || 0, lappar: o.lappar || [] }; }
 
+// ===== Inkop.js =====
+/**
+ * Gemensam inköpslista (Niklas 2026-12-29): widgeten Inköpslista i GK Launcher på telefonerna och plattan, action "inkop".
+ * Alla enheter där delen är vald i Mobilkontroll delar samma lista. Den sparas och skickas runt av Delat.js (data/delat/inkop.json).
+ *
+ * Enheten skickar vilken version den har (v) och sina ändringar i den ordning de gjordes (andra). Är inget nytt blir svaret bara
+ * { notModified: true }, så att den kan fråga ofta. Ändringarna tål att skickas igen: enheten gör det när svaret kom bort på vägen.
+ *   { gor: 'ny', id, t }     lägg till. Ett id som redan funnits läggs aldrig till igen.
+ *   { gor: 'klar', id }      bocka av
+ *   { gor: 'angra', id }     tillbaka i listan
+ *   { gor: 'bort', id }      ta bort utan att räkna den som köpt
+ *
+ * inkop.json: { v, poster: [{ id, t, s: tillagd, k: avbockad eller 0, b: borttagen }], vanor: [[namn, antal, senast]] }.
+ * Avbockade och borttagna ligger kvar i två veckor, så att en enhet som varit utan nät inte väcker dem igen.
+ */
+var INKOP_MAX_ = 300, INKOP_VANOR_ = 80, INKOP_KVAR_MS_ = 14 * 86400000;
+
+/** Ett nytt objekt saknar listorna. */
+function inkopHel_(d) { d.poster = d.poster || []; d.vanor = d.vanor || []; return d; }
+
+function inkopText_(v) {
+  return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]+/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, 80);
+}
+
+/** Gör ändringarna i d. Svarar om något blev annorlunda. */
+function inkopAndra_(d, andra, nu) {
+  var per = {}, nytt = false;
+  d.poster.forEach(function (p) { per['#' + p.id] = p; });
+  andra.forEach(function (a) {
+    var id = String(a && a.id || ''), p = per['#' + id];
+    if (!/^[\w-]{8,40}$/.test(id)) return;
+    if (a.gor === 'ny') {
+      var t = inkopText_(a.t);
+      // Full lista: posten hoppas över i stället för att stoppa resten av enhetens ändringar.
+      if (p || !t || d.poster.filter(function (x) { return !x.k && !x.b; }).length >= INKOP_MAX_) return;
+      p = per['#' + id] = { id: id, t: t, s: nu, k: 0 };
+      d.poster.push(p);
+    } else if (a.gor === 'klar' && p && !p.k && !p.b) {
+      p.k = nu;
+      inkopVana_(d, p.t, 1, nu);
+    } else if (a.gor === 'angra' && p && (p.k || p.b)) {
+      if (p.k) inkopVana_(d, p.t, -1, nu);
+      p.k = 0; delete p.b;
+    } else if (a.gor === 'bort' && p && !p.b) {
+      p.b = nu;
+    } else return;
+    nytt = true;
+  });
+  if (nytt) d.poster = d.poster.filter(function (p) { return !(p.k || p.b) || nu - Math.max(p.k || 0, p.b || 0) < INKOP_KVAR_MS_; });
+  return nytt;
+}
+
+/** Hur ofta något köps, till förslagen. Stor eller liten bokstav spelar ingen roll. */
+function inkopVana_(d, t, steg, nu) {
+  var k = t.toLowerCase(), rad = d.vanor.filter(function (v) { return v[0].toLowerCase() === k; })[0];
+  if (!rad && steg > 0) d.vanor.push(rad = [t, 0, nu]);
+  if (!rad) return;
+  rad[1] += steg; rad[2] = nu;
+  d.vanor = d.vanor.filter(function (v) { return v[1] > 0; }).sort(function (a, b) { return b[1] - a[1] || b[2] - a[2]; }).slice(0, INKOP_VANOR_);
+}
+
+/** Det enheten får: listan i den ordning den skrevs, det som bockats av senaste dygnet (för Ångra) och det som köps oftast. */
+function inkopSvar_(d, nu) {
+  return {
+    v: d.v,
+    lista: d.poster.filter(function (p) { return !p.k && !p.b; }).map(function (p) { return { id: p.id, t: p.t }; }),
+    klara: d.poster.filter(function (p) { return p.k && !p.b && nu - p.k < 86400000; }).sort(function (a, b) { return b.k - a.k; }).slice(0, 20)
+      .map(function (p) { return { id: p.id, t: p.t }; }),
+    vanliga: d.vanor.slice(0, 40).map(function (v) { return v[0]; })
+  };
+}
+
+/** enhet: id för den som frågar, så att bara de andra väcks. En ändring ger ingen notis, så pushen är lugn. */
+function feedInkop_(params, enhet) {
+  params = params && typeof params === 'object' ? params : {};
+  var andra = Array.isArray(params.andra) ? params.andra.slice(0, 100) : [], nu = Date.now();
+  var d = inkopHel_(andra.length ? delatAndra_('inkop', enhet, function (o) { return inkopAndra_(inkopHel_(o), andra, nu); }, true) : delatLas_('inkop'));
+  return Number(params.v) === d.v && d.v ? { notModified: true, v: d.v } : inkopSvar_(d, nu);
+}

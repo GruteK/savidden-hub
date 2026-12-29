@@ -85,6 +85,8 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
   enhetens egen nyckel, så `FEED_KEY` räcker inte. Svaret har inga platser, nycklar eller id:n.
 - Lapparna mellan Niklas och Jessi (2026-12-29, action `lappar`) ligger bara i `data/delat/lappar.json` i Drive. Texterna loggas aldrig
   och går aldrig med i en push, som bara säger att något ändrats. Enheten uppger själv vem som skrev, så det är ingen inloggning.
+- Den gemensamma inköpslistan (2026-12-29, action `inkop`) ligger bara i `data/delat/inkop.json` i Drive och kräver att delen är vald för
+  enheten. Pushen bär inget av innehållet.
 - Enheter från före valet delar `FEED_KEY` och app-nyckeln. Ett urval byter deras läsnyckel på enheten, men den som redan
   känner till `FEED_KEY` kan använda den tills den byts. App-nyckeln byts inte.
 - `mobil` kräver ägaren. `LAUNCHER_BUILD_KEY` kan sedan Mobilkontroll även styra uppdateringar, kopior och hämta app-nyckeln.

@@ -1,5 +1,5 @@
 /**
- * Sådant som familjens launchers delar med varandra (Niklas 2026-12-29): lapparna (Lappar.js) och andra listor av samma slag.
+ * Sådant som familjens launchers delar med varandra (Niklas 2026-12-29): lapparna (Lappar.js) och inköpslistan (Inkop.js).
  *
  * Varje ämne är en fil i Drive, data/delat/<ämne>.json, med ett nummer (v) som höjs vid varje ändring. Launchern (sync/Delat.kt) frågar
  * efter numren med action "delat" och hämtar innehållet bara när numret är nytt. Enheter som följer ett ämne väcks dessutom med en push
@@ -9,7 +9,7 @@
  *
  * Script Property DELAT_ENHETER: { enhetens id: { a: [ämnen], f: push-adress, t: senast anmäld } }
  */
-var DELAT_AMNEN_ = Object.freeze({ lappar: 'lappar' });   // ämne -> delen i MOBIL_DELAR_ som krävs
+var DELAT_AMNEN_ = Object.freeze({ lappar: 'lappar', inkop: 'inkop' });   // ämne -> delen i MOBIL_DELAR_ som krävs
 var DELAT_LAUNCHER_ = 'se.grutek.launcher', DELAT_MAX_ = 12, DELAT_GLOM_MS_ = 60 * 86400000;
 
 function delatFil_(amne) {

@@ -16,7 +16,7 @@
  * (RONNY_KOPPLADE), så att plattan syns bland enheterna även utan GK Launcher och Fjärrhjälp (Niklas 2026-12-28).
  */
 var MOBIL_DELAR_ = Object.freeze(['el', 'sol', 'ekonomi', 'hemmet', 'kameror', 'kalender', 'paket', 'recept', 'luft', 'nyheter',
-  'ronny', 'jobb', 'lappar', 'enheter', 'installningar', 'kopior']);   // samma som Delar.kt och DELAR i launcherns Code.gs
+  'ronny', 'jobb', 'inkop', 'lappar', 'enheter', 'installningar', 'kopior']);   // samma som Delar.kt och DELAR i launcherns Code.gs
 /** Ingår aldrig i "allt" (null): måste kryssas i för just den enheten (Niklas 2026-12-27, enheternas status är bara till ägaren). */
 var MOBIL_VALJS_ = Object.freeze(['enheter']);
 var PAR_BYGGE_ = 268;   // första bygget som förstår ett urval

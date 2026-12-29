@@ -12,6 +12,7 @@
     ['el', 'El och elpris', 'även vad elen kostar'], ['sol', 'Solceller och batteri', 'även vad solelen är värd'], ['ekonomi', 'Ekonomi och budget'],
     ['hemmet', 'Lampor och smart hem', 'går att styra'], ['kameror', 'Kameror', 'livebild'], ['kalender', 'Kalendern från hubben'], ['paket', 'Paket'], ['recept', 'Recept'],
     ['luft', 'Luftkvalitet'], ['nyheter', 'Nyheter'], ['ronny', 'Ronnys dag och mat'], ['jobb', 'Jobb och övertid', 'skickas till hubben'],
+    ['inkop', 'Inköpslista', 'gemensam för alla som har den'],
     ['lappar', 'Lappar till varandra', 'läsa och skriva'],
     ['enheter', 'Enheternas status', 'widget med batteri och bygge för alla enheter, väljs för sig'],
     ['installningar', 'Utseende och appsortering', 'från GK Launcher'], ['kopior', 'Säkerhetskopior', 'en per dygn']
@@ -300,7 +301,8 @@
             gor({ gor: 'delar', device: p.id, delar: arForval(v) ? null : v }, 'Sparat. Det bortvalda raderas på enheten vid nästa synk.').then(function () {
               // En äldre backend i launchern känner inte till delen och släpper den utan att säga till
               var ny = enhet(p.id);
-              if (ny && v.indexOf('enheter') >= 0 && delarna(ny).indexOf('enheter') < 0) fel('Enheternas status kunde inte väljas. Publicera backend i kortet Bygge och backend, och välj sedan igen.');
+              var saknas = ny ? DELAR.filter(function (d) { return v.indexOf(d[0]) >= 0 && delarna(ny).indexOf(d[0]) < 0; }) : [];
+              if (saknas.length) fel(saknas[0][1] + ' kunde inte väljas. Publicera backend i kortet Bygge och backend, och välj sedan igen.');
             });
           })
         ])
