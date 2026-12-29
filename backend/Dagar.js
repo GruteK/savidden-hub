@@ -19,7 +19,8 @@ function apiHubbDagar_(params) {
     var motiv = params.motiv ? String(params.motiv) : null;
     if (motiv && DAGAR_MOTIV_.indexOf(motiv) < 0) throw httpError_(400, 'Okänt motiv');
     if (!(man >= 1 && man <= 12 && man % 1 === 0 && d >= 1 && d % 1 === 0 && d <= new Date(2028, man, 0).getDate())) throw httpError_(400, 'Datumet finns inte');
-    if (ar !== null && !(ar % 1 === 0 && ar >= 1900 && ar <= nu)) throw httpError_(400, 'Året stämmer inte');
+    if (ar !== null && !(ar % 1 === 0 && ar >= 1900 && ar <= nu + (motiv ? 20 : 0)))   // en högtidsdag får ligga framåt
+      throw httpError_(400, 'Året stämmer inte');
     fn = function (l) {
       if (l.some(function (x) { return x.id === id; })) return false;   // samma skickad en gång till
       if (l.length >= DAGAR_MAX_) throw httpError_(400, 'Det finns för många dagar. Ta bort någon först');
