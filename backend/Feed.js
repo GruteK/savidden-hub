@@ -162,7 +162,7 @@ function feedBuildV1_(opts, delar) {
   if (opts.nyheter) {
     try { out.nyheter = feedNyheter_(); } catch (e) { out.nyheter = null; out.errors = Object.assign(out.errors || {}, { nyheter: { code: 'unavailable', message: 'Nyheterna svarar inte' } }); }
   }
-  // Ronnys matlista på Liljegården (Matlista.js), sparad i 3 h. FEED_MATLISTA=0 stänger av.
+  // Ronnys matlista (Matlista.js), sparad i 3 h. FEED_MATLISTA=0 stänger av.
   if (opts.matlista) {
     try { out.matlista = feedMatlista_(); } catch (e) { out.matlista = null; out.errors = Object.assign(out.errors || {}, { matlista: { code: 'unavailable', message: 'Matlistan svarar inte' } }); }
   }
