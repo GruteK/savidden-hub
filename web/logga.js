@@ -1,10 +1,10 @@
-/* Animerad logga: "Savidden" i skyltens skrivstil och en släng under (formerna genereras av tools/logga.py).
+/* Animerad logga: "Savidden" i skyltens skrivstil (formerna genereras av tools/logga.py).
  * Filen läggs in i sidan i stället för <img src="icons/logo.svg"> så att färgerna följer temat.
  *
- * Samma animation som widgeten Savidden i GK Launcher (Niklas 2026-12-28, ui/LoggaWidget.kt där): en ljuspunkt skriver
- * namnet, flyger tillbaka och sätter pricken över i, och slår ner i slängen som far ut åt båda hållen. Sedan står namnet
- * still och bara slängen rör sig lite. Spelas när loggan visas och vid tryck, och slängen när man pekar på den.
- * Ritas på en egen duk ovanpå loggan, så att inget annat på sidan ritas om. Vilar när loggan inte syns.
+ * Nästan samma animation som widgeten Savidden i GK Launcher (ui/LoggaWidget.kt där), men utan slängen under namnet: den finns bara
+ * kvar i widgeten (Niklas 2026-12-29). En ljuspunkt skriver namnet, flyger tillbaka och sätter pricken över i, och ett ljus sveper över
+ * namnet. Sedan står allt still och inget ritas. Spelas när loggan visas och vid tryck, och ljuset när man pekar på den.
+ * Ritas på en egen duk ovanpå loggan, så att inget annat på sidan ritas om.
  * Vid reducerad rörelse, eller om något går fel, visas loggan stilla. */
 (function () {
   'use strict';
@@ -21,16 +21,9 @@
     [7, '174,44.5 181,42.6 187.5,39.8 190.6,36 187.5,33.3 181,35.3 176,40.5 173.8,46.5 176,50.5 181,51 188,48 194.5,42 199.5,36 202.5,34'],
     [7, '203,33.8 200.5,38 196.5,45 192.5,51.8 196.5,45 203,38.3 209,34.7 215,34.3 216.3,37.5 212.5,43 209.2,49.5 210,55 215,57.8 220.5,56 224.6,51']
   ];
-  // Slängen: vänster ögla, höger övre, höger nedre och den lilla kroken, som börjar när öglan är framme
-  var DRAG = [
-    [5, '107,61.2 95,64 80,68 66,70.2 57,69.3 53.8,66 58,62 68,59 82,58.2 95,59.3 107,62 116,64.3 123.3,66.4'],
-    [5, '107,61.2 120,59.4 135,57.6 152,56.2 168,57.6 180.6,60.7'],
-    [5, '107,61.2 118,60.2 132,60.8 148,63.2 165,66.4 180,67.6 190,66.2 195.5,63 194,60.2'],
-    [5, '123.3,66.2 113,66 105,67.6 100,70.5 100.3,73.2 105,74 110.3,73']
-  ];
-  var X = 5, Y = 7, B = 222, H = 69, KORS = [107, 61.2], PRICKEN = [121.4, 26.6], VIT = [255, 255, 255];
-  // Tider i sekunder: skriver, svalnar, pricken landar, slaget i slängen, ljussvepet, klart
-  var FRAN = 0.2, TILL = 1.85, SVALNAR = 0.4, PRICK = 2.15, SLAG = 2.34, UT = 0.55, SVEP = 2.55, SLUT = 4.2, GLODER = 150;
+  var X = 5, Y = 1.8, B = 222, H = 69, PRICKEN = [121.4, 26.6], VIT = [255, 255, 255];
+  // Tider i sekunder: skriver, svalnar, pricken landar, ljussvepet, klart
+  var FRAN = 0.2, TILL = 1.85, SVALNAR = 0.4, PRICK = 2.15, SVEP = 2.35, SLUT = 3.25, GLODER = 150;
   var sin = Math.sin, cos = Math.cos, exp = Math.exp, PI = Math.PI;
 
   function kl(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
@@ -59,10 +52,10 @@
     return bage(s.p[i - 1], s.p[i], kl((l - s.l[i - 1]) / (s.l[i] - s.l[i - 1] || 1)), 0);
   }
 
-  var skrivna, dragen, vagen, hela, gnistor;
+  var skrivna, vagen, hela, gnistor;
   function forbered() {
     if (skrivna) return;
-    skrivna = SKRIV.map(linje); dragen = DRAG.map(linje); vagen = []; gnistor = []; hela = 0;
+    skrivna = SKRIV.map(linje); vagen = []; gnistor = []; hela = 0;
     skrivna.forEach(function (s, i) {
       if (i) {
         // Ett hopp genom luften till nästa bokstav
@@ -76,18 +69,17 @@
       t = FRAN + (TILL - FRAN) * (i + r()) / 110; v = r() * 2 * PI; fart = 14 + 75 * r() * r();
       gnistor.push({ t: t, p: punkt(t), v: [cos(v) * fart, sin(v) * fart - 8], liv: 0.35 + 0.55 * r(), r: 0.25 + 0.4 * r(), vit: r() < 0.4 });
     }
-    // När pricken landar och när slängen slår ut
+    // När pricken landar
     for (i = 0; i < 16; i++) {
       v = PI * i / 8; fart = 45 + 30 * r();
       gnistor.push({ t: PRICK, p: PRICKEN, v: [cos(v) * fart, sin(v) * fart], liv: 0.5, r: 0.45, vit: i % 2 === 0 });
     }
-    for (i = 0; i < 64; i++) gnistor.push({ t: SLAG + 0.05 * r(), p: KORS, v: [(i % 2 ? -1 : 1) * (40 + 330 * r()), -75 + 110 * r()], liv: 0.5 + 0.6 * r(), r: 0.3 + 0.5 * r(), vit: r() < 0.35 });
   }
 
   /** Hur långt på vägen ljuspunkten har kommit: mjuk start och mjukt slut. */
   function langs(t) { var p = kl((t - FRAN) / (TILL - FRAN)); return hela * (p - 0.7 * sin(2 * PI * p) / (2 * PI)); }
 
-  /** Ljuspunktens plats: skriver, flyger till pricken, slår ner i slängen. */
+  /** Ljuspunktens plats: skriver, flyger till pricken och stannar där. */
   function punkt(t) {
     if (t < TILL) {
       var l = langs(t), i = 0;
@@ -95,32 +87,19 @@
       var b = vagen[i];
       return b.s ? plats(b.s, l - b.fran) : bage(b.a, b.b, (l - b.fran) / (b.till - b.fran), 9);
     }
-    if (t < PRICK) { var s = skrivna[skrivna.length - 1].p; return bage(s[s.length - 1], PRICKEN, mjuk((t - TILL) / (PRICK - TILL)), 26); }
-    var p = kl((t - PRICK) / (SLAG - PRICK));
-    return bage(PRICKEN, KORS, p * p, 0);
-  }
-
-  /** Var en punkt i slängen är just nu. Vågen är störst längst ut, och slaget rullar ut från korsningen. */
-  function bolja(x, y, t, v) {
-    var ut = Math.min(Math.abs(x - KORS[0]) / 85, 1.1), vila = 1.7 * mjuk((v - SLAG) / 2.5) * (0.3 + 0.7 * ut); // större än i launchern, loggan är mindre här
-    var dy = vila * (1.25 * sin(x * 0.045 - v * 1.25) + 0.55 * sin(x * 0.024 + v * 0.8));
-    if (t < SLUT) { var d = Math.max(t - SLAG, 0); dy += 7 * ut * exp(-2.7 * d) * mjuk((SLUT - t) / 0.5) * sin(ut * 4.2 - d * 13); }
-    return [x + vila * 0.7 * sin(v * 0.7 + y * 0.08), y + dy];
+    var s = skrivna[skrivna.length - 1].p;
+    return bage(s[s.length - 1], PRICKEN, mjuk((t - TILL) / (PRICK - TILL)), 26);
   }
 
   /** Linjen s från längden a till b. */
-  function dra(c, s, a, b, flytta) {
-    function till(o, forst) { if (flytta) o = flytta(o); if (forst) c.moveTo(o[0], o[1]); else c.lineTo(o[0], o[1]); }
+  function dra(c, s, a, b) {
+    function till(o, forst) { if (forst) c.moveTo(o[0], o[1]); else c.lineTo(o[0], o[1]); }
     c.beginPath(); till(plats(s, a), true);
     for (var i = 0; i < s.l.length; i++) if (s.l[i] > a && s.l[i] < b) till(s.p[i]);
     till(plats(s, b)); c.stroke();
   }
 
   function ritaNamn(c, f, t) {
-    // Slaget: hela namnet hoppar till och fjädrar tillbaka
-    var h = t < SLAG ? 0 : exp(-5.5 * (t - SLAG)) * sin(15 * (t - SLAG)), k = 1 + 0.055 * h;
-    c.save();
-    c.translate(KORS[0], KORS[1] - 2.2 * h); c.scale(k, k); c.translate(-KORS[0], -KORS[1]);
     if (t >= TILL + SVALNAR) { c.fillStyle = rgba(f.namn, 1); c.fill(f.bokstaver); }
     else if (t > FRAN) {
       // Det skrivna så långt, inuti bokstäverna: nyss skrivet glöder i accentfärgen och svalnar
@@ -155,7 +134,6 @@
       [[0, f.accent, 0], [0.25, f.accent, 0.95], [0.5, f.ljus, 1], [0.75, f.accent, 0.95], [1, f.accent, 0]].forEach(function (q) { g.addColorStop(q[0], rgba(q[1], q[2])); });
       c.fillStyle = g; c.fill(f.bokstaver); c.fill(f.prick);
     }
-    c.restore();
   }
 
   function ritaGnistor(c, f, t) {
@@ -170,9 +148,9 @@
   }
 
   function ritaPunkt(c, f, t) {
-    var slag = kl((t - SLAG) / 0.45), p = punkt(t), a = mjuk((t - FRAN) / 0.12) * (1 - slag), r = 13 + 34 * mjuk(slag) + 1.5 * sin(t * 46);
+    var slut = kl((t - PRICK) / 0.35), p = punkt(t), a = mjuk((t - FRAN) / 0.12) * (1 - slut), r = 13 + 12 * mjuk(slut) + 1.5 * sin(t * 46);
     // Svansen, tydligast när punkten flyger
-    if (!slag) for (var i = 1; i < 10; i++) {
+    if (!slut) for (var i = 1; i < 10; i++) {
       var o = punkt(Math.max(t - i * 0.011, FRAN)), e = punkt(Math.max(t - (i - 1) * 0.011, FRAN));
       c.strokeStyle = rgba(f.accent, 0.55 * (1 - i / 10)); c.lineWidth = 2.6 * (1 - i / 11);
       c.beginPath(); c.moveTo(o[0], o[1]); c.lineTo(e[0], e[1]); c.stroke();
@@ -180,61 +158,25 @@
     var g = c.createRadialGradient(p[0], p[1], 0, p[0], p[1], r);
     [[0, VIT, 0.9], [0.12, f.accent, 0.7], [0.4, f.accent, 0.22], [1, f.accent, 0]].forEach(function (q) { g.addColorStop(q[0], rgba(q[1], q[2] * a)); });
     c.fillStyle = g; c.beginPath(); c.arc(p[0], p[1], r, 0, 2 * PI); c.fill();
-    if (!slag) { c.fillStyle = rgba(VIT, a); c.beginPath(); c.arc(p[0], p[1], 1.9, 0, 2 * PI); c.fill(); }
-  }
-
-  /** t = inledningen, v = vågens klocka. */
-  function ritaSlang(c, f, t, v) {
-    if (t < SLAG) return;
-    c.beginPath();
-    f.slang.forEach(function (n) {
-      if (!n.length) { c.closePath(); return; }
-      var a = bolja(n[0], n[1], t, v);
-      if (n.length === 2) { c.moveTo(a[0], a[1]); return; }
-      var b = bolja(n[2], n[3], t, v), e = bolja(n[4], n[5], t, v);
-      c.bezierCurveTo(a[0], a[1], b[0], b[1], e[0], e[1]);
-    });
-    var p = (t - SLAG) / UT;
-    if (p >= 1.6) { c.fillStyle = rgba(f.accent, 1); c.fill(); return; }
-    c.save(); c.clip();
-    // Vitglödgad när den slår ut, svalnar till accentfärgen
-    c.strokeStyle = rgba(bland(f.ljus, f.accent, mjuk(p / 1.6)), 1);
-    dragen.forEach(function (s, i) {
-      // Kroken fortsätter där öglan slutar
-      var q = kl(i === 3 ? (p - 0.92) / 0.6 : p);
-      if (!q) return;
-      c.lineWidth = s.bredd + 1;
-      dra(c, s, 0, s.langd * (1 - (1 - q) * (1 - q)), function (o) { return bolja(o[0], o[1], t, v); });
-    });
-    c.restore();
-  }
-
-  /** "M1 2C3 4 5 6 7 8Z" som listor med tal: två = flytta, sex = kurva, inga = stäng. */
-  function noder(d) {
-    var ut = [];
-    (d.match(/[MCZ][^MCZ]*/g) || []).forEach(function (s) {
-      var n = (s.match(/-?[\d.]+/g) || []).map(Number);
-      if (n.length <= 6) ut.push(n); else for (var i = 0; i < n.length; i += 6) ut.push(n.slice(i, i + 6));
-    });
-    return ut;
+    if (!slut) { c.fillStyle = rgba(VIT, a); c.beginPath(); c.arc(p[0], p[1], 1.9, 0, 2 * PI); c.fill(); }
   }
 
   /** Lägger duken ovanpå loggan och spelar när den syns. */
   function levande(svg) {
-    var namn = svg.querySelectorAll('.lnamn path'), sl = svg.querySelector('.lslang');
+    var namn = svg.querySelectorAll('.lnamn path');
     var duk = document.createElement('canvas'), c = duk.getContext('2d');
-    if (namn.length !== 3 || !sl || !c) return;
+    if (namn.length !== 3 || !c) return;
     forbered();
-    var f = { bokstaver: new Path2D(namn[0].getAttribute('d') + namn[1].getAttribute('d')), prick: new Path2D(namn[2].getAttribute('d')), slang: noder(sl.getAttribute('d')) };
-    var holje = document.createElement('span'), syns = false, spelat = false, start = 0, id = 0, vanta = 0;
+    var f = { bokstaver: new Path2D(namn[0].getAttribute('d') + namn[1].getAttribute('d')), prick: new Path2D(namn[2].getAttribute('d')) };
+    var holje = document.createElement('span'), syns = false, spelat = false, start = 0, id = 0;
     holje.className = 'logga-liv' + (svg.classList.contains('mobil-logga') ? ' mobil-logga' : '');
     holje.dataset.lage = 'vantar';
     svg.classList.remove('mobil-logga'); duk.setAttribute('aria-hidden', 'true');
     svg.replaceWith(holje); holje.appendChild(svg); holje.appendChild(duk);
 
     function farger() {
-      function las(e) { return (getComputedStyle(e).fill.match(/[\d.]+/g) || VIT).slice(0, 3).map(Number); }
-      f.namn = las(namn[0]); f.accent = las(sl);
+      function las(v) { return (v.match(/[\d.]+/g) || VIT).slice(0, 3).map(Number); }
+      f.namn = las(getComputedStyle(namn[0]).fill); f.accent = las(getComputedStyle(holje).color);
       // Det som glöder vitt på mörkt skulle försvinna på en ljus bakgrund
       f.ljus = f.namn[0] + f.namn[1] + f.namn[2] > 384 ? VIT : bland(f.accent, VIT, 0.4);
     }
@@ -245,21 +187,19 @@
       c.lineCap = c.lineJoin = 'round';
     }
     function rita(nu) {
-      var v = (nu - start) / 1000, t = Math.min(v, SLUT);
+      var t = (nu - start) / 1000;
       c.clearRect(X - B, Y - H, 3 * B, 3 * H);
-      ritaSlang(c, f, t, v);
       if (t >= SLUT) return false;
       ritaNamn(c, f, t); ritaGnistor(c, f, t);
-      if (t > FRAN && t < SLAG + 0.45) ritaPunkt(c, f, t);
+      if (t > FRAN && t < PRICK + 0.35) ritaPunkt(c, f, t);
       return true;
     }
     function bild(nu) {
       if (rita(nu)) { id = requestAnimationFrame(bild); return; }
-      // Klart: namnet är den vanliga bilden igen, och bara slängen ritas, i lugnare takt
-      if (holje.dataset.lage !== 'vila') holje.dataset.lage = 'vila';
-      vanta = setTimeout(function () { id = requestAnimationFrame(bild); }, 55);
+      // Klart: duken är tom och namnet är den vanliga bilden igen
+      holje.dataset.lage = 'vila';
     }
-    function stopp() { cancelAnimationFrame(id); clearTimeout(vanta); }
+    function stopp() { cancelAnimationFrame(id); }
     function spela(fran) {
       stopp(); farger(); matt(); spelat = true; holje.dataset.lage = 'spelar';
       start = performance.now() - fran * 1000; id = requestAnimationFrame(bild);
@@ -276,10 +216,10 @@
     // Nytt tema: läs färgerna igen
     new MutationObserver(function () { if (spelat) farger(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema', 'class', 'style'] });
     holje.addEventListener('click', function () { if (syns && !iGang()) spela(0); });
-    holje.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && syns && spelat && !iGang()) spela(SLAG); });
+    holje.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && syns && spelat && !iGang()) spela(TILL + SVALNAR); });
   }
 
-  fetch('icons/logo-anim.svg?v=7').then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (txt) {
+  fetch('icons/logo-anim.svg?v=8').then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (txt) {
     var doc = new DOMParser().parseFromString(txt, 'image/svg+xml'), svg = doc.documentElement;
     if (!svg || svg.nodeName !== 'svg' || svg.querySelector('script, foreignObject')) return;
     var ror = window.Path2D && window.IntersectionObserver && window.ResizeObserver && !matchMedia('(prefers-reduced-motion: reduce)').matches;
