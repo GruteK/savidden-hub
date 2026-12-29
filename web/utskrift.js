@@ -8,8 +8,9 @@
   function val(q) {
     var o = { fran: Bujo.tid(q.get('fran')), till: Bujo.tid(q.get('till')), tema: q.get('tema') || 'arstid', papper: q.get('papper') || 'a4', bild: null };
     ['namn', 'temadagar', 'manen', 'hal', 'manader'].forEach(function (k) { o[k] = q.get(k) !== '0'; });
-    // Födelsedagar: fest=månad-dag-födelseår-namn, en per person. Efter # i adressen, så de lämnar aldrig webbläsaren.
-    o.fest = q.getAll('fest').slice(0, 60).map(function (f) { var a = /^(\d{1,2})-(\d{1,2})-(\d{4})?-(.{1,30})$/.exec(f); return a && { man: +a[1], d: +a[2], ar: +a[3] || null, namn: a[4] }; }).filter(Boolean);
+    // Födelsedagar: fest=månad-dag-födelseår-namn, en per person. Högtidsdagar: hogtid=motiv-månad-dag-år-namn. Efter # i adressen, så de lämnar aldrig webbläsaren.
+    o.fest = q.getAll('fest').slice(0, 60).map(function (f) { var a = /^(\d{1,2})-(\d{1,2})-(\d{4})?-(.{1,30})$/.exec(f); return a && { man: +a[1], d: +a[2], ar: +a[3] || null, namn: a[4], m: 'fest' }; }).concat(
+      q.getAll('hogtid').slice(0, 60).map(function (f) { var a = /^([a-z]+)-(\d{1,2})-(\d{1,2})-(\d{4})?-(.{1,30})$/.exec(f); return a && Bujo.MOTIV.hasOwnProperty(a[1]) && { man: +a[2], d: +a[3], ar: +a[4] || null, namn: a[5], m: a[1] }; })).filter(Boolean);
     o.sidor = {}; q.forEach(function (v, k) { if (/^[lme]s(1[0-2]|[1-9])?$/.test(k)) o.sidor[k] = v; });
     if (o.tema === 'egen') { try { o.bild = localStorage.getItem('hub:bujo:bild'); } catch (e) { /* spärrat */ } if (!/^data:image\/jpeg;base64,[\w+/=]+$/.test(o.bild || '')) { o.bild = null; o.tema = 'arstid'; } }
     return o;
