@@ -28,6 +28,8 @@
       body: JSON.stringify({ action: action, params: params || {}, token: token }), redirect: 'follow', credentials: 'omit'
     }).then(function (r) { return r.json(); }).then(function (res) {
       if (res.ok) return res.data;
+      // "Fel nyckel" kommer från launcherns väg: hubbens kod är äldre än sidan. Det säger inget om inloggningen, så ingen loggas ut (2026-12-29).
+      if (res.status === 401 && res.error === 'Fel nyckel') throw new Error('Hubben håller på att uppdateras. Försök igen om några minuter.');
       if (res.status === 401) { HubOppnaData.glom(); localStorage.removeItem(TOKEN_KEY); location.replace('./?till=experiment'); }
       var e = new Error(res.error || 'Fel från servern'); e.status = res.status; throw e;
     });

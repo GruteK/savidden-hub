@@ -122,6 +122,8 @@
     if (!state.token) return Promise.reject(new Error('Inte inloggad'));
     return post({ action: action, params: params || {}, token: state.token }).then(function (res) {
       if (res.ok) return res.data;
+      // "Fel nyckel" kommer från launcherns väg: hubbens kod är äldre än sidan. Det säger inget om inloggningen, så ingen loggas ut (2026-12-29).
+      if (res.status === 401 && res.error === 'Fel nyckel') throw new Error('Hubben håller på att uppdateras. Försök igen om några minuter.');
       if (res.status === 401) signedOut(res.error);
       throw new Error(res.error || 'Fel från servern');
     });
