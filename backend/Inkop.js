@@ -10,15 +10,26 @@
  *   { gor: 'klar', id }      bocka av
  *   { gor: 'angra', id }     tillbaka i listan
  *   { gor: 'bort', id }      ta bort utan att räkna den som köpt, även en som redan är avbockad
- *   { gor: 'glom', t }       ta bort ur det som köps ofta (felskrivet), tills den köps igen
+ *   { gor: 'glom', t }       ta bort ur förslagen (felskrivet), tills den skrivs eller köps igen
  *
- * inkop.json: { v, poster: [{ id, t, s: tillagd, k: avbockad eller 0, b: borttagen, r: ur ett recept }], vanor: [[namn, antal, senast]] }.
+ * inkop.json: { v, poster: [{ id, t, s: tillagd, k: avbockad eller 0, b: borttagen, r: ur ett recept }], vanor: [[namn, antal, senast]],
+ * skrivet: [namn] }. skrivet = allt som skrivits in, senast först, till förslagen medan man skriver på hubbens sida.
  * Avbockade och borttagna ligger kvar i två veckor, så att en enhet som varit utan nät inte väcker dem igen.
  */
-var INKOP_MAX_ = 300, INKOP_VANOR_ = 80, INKOP_KVAR_MS_ = 14 * 86400000;
+var INKOP_MAX_ = 300, INKOP_VANOR_ = 80, INKOP_SKRIVET_ = 300, INKOP_KVAR_MS_ = 14 * 86400000;
 
-/** Ett nytt objekt saknar listorna. */
-function inkopHel_(d) { d.poster = d.poster || []; d.vanor = d.vanor || []; return d; }
+/** Ett nytt objekt saknar listorna. Listor från före skrivet får med det som finns i dem. */
+function inkopHel_(d) {
+  d.poster = d.poster || []; d.vanor = d.vanor || [];
+  if (!d.skrivet) {
+    d.skrivet = [];
+    d.vanor.map(function (v) { return v[0]; }).concat(d.poster.filter(function (p) { return !p.r; }).map(function (p) { return p.t; }))
+      .forEach(function (t) { inkopSkrivet_(d, t); });
+  }
+  return d;
+}
+function inkopUtan_(l, t) { t = t.toLowerCase(); return l.filter(function (x) { return x.toLowerCase() !== t; }); }
+function inkopSkrivet_(d, t) { d.skrivet = [t].concat(inkopUtan_(d.skrivet, t)).slice(0, INKOP_SKRIVET_); }
 
 function inkopText_(v) {
   return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]+/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, 80);
@@ -31,9 +42,10 @@ function inkopAndra_(d, andra, nu) {
   andra.forEach(function (a) {
     var id = String(a && a.id || ''), p = per['#' + id];
     if (a && a.gor === 'glom') {
-      var bort = inkopText_(a.t).toLowerCase(), fore = d.vanor.length;
-      d.vanor = d.vanor.filter(function (v) { return v[0].toLowerCase() !== bort; });
-      if (d.vanor.length !== fore) nytt = true;
+      var bort = inkopText_(a.t), fore = d.vanor.length + d.skrivet.length;
+      d.vanor = d.vanor.filter(function (v) { return v[0].toLowerCase() !== bort.toLowerCase(); });
+      d.skrivet = inkopUtan_(d.skrivet, bort);
+      if (d.vanor.length + d.skrivet.length !== fore) nytt = true;
       return;
     }
     if (!/^[\w-]{8,40}$/.test(id)) return;
@@ -42,7 +54,7 @@ function inkopAndra_(d, andra, nu) {
       // Full lista: posten hoppas över i stället för att stoppa resten av enhetens ändringar.
       if (p || !t || d.poster.filter(function (x) { return !x.k && !x.b; }).length >= INKOP_MAX_) return;
       p = per['#' + id] = { id: id, t: t, s: nu, k: 0 };
-      if (a.r) p.r = 1;
+      if (a.r) p.r = 1; else inkopSkrivet_(d, t);
       d.poster.push(p);
     } else if (a.gor === 'klar' && p && !p.k && !p.b) {
       p.k = nu;
@@ -76,7 +88,8 @@ function inkopSvar_(d, nu) {
     lista: d.poster.filter(function (p) { return !p.k && !p.b; }).map(function (p) { return { id: p.id, t: p.t }; }),
     klara: d.poster.filter(function (p) { return p.k && !p.b && nu - p.k < 86400000; }).sort(function (a, b) { return b.k - a.k; }).slice(0, 20)
       .map(function (p) { return { id: p.id, t: p.t }; }),
-    vanliga: d.vanor.slice(0, 40).map(function (v) { return v[0]; })
+    vanliga: d.vanor.slice(0, 40).map(function (v) { return v[0]; }),
+    tidigare: d.skrivet
   };
 }
 
