@@ -13496,7 +13496,8 @@ function lapparUt_(o) { return { v: Number(o.v) || 0, lappar: o.lappar || [] }; 
  *                            då räknas den inte till det som köps ofta.
  *   { gor: 'klar', id }      bocka av
  *   { gor: 'angra', id }     tillbaka i listan
- *   { gor: 'bort', id }      ta bort utan att räkna den som köpt
+ *   { gor: 'bort', id }      ta bort utan att räkna den som köpt, även en som redan är avbockad
+ *   { gor: 'glom', t }       ta bort ur det som köps ofta (felskrivet), tills den köps igen
  *
  * inkop.json: { v, poster: [{ id, t, s: tillagd, k: avbockad eller 0, b: borttagen, r: ur ett recept }], vanor: [[namn, antal, senast]] }.
  * Avbockade och borttagna ligger kvar i två veckor, så att en enhet som varit utan nät inte väcker dem igen.
@@ -13516,6 +13517,12 @@ function inkopAndra_(d, andra, nu) {
   d.poster.forEach(function (p) { per['#' + p.id] = p; });
   andra.forEach(function (a) {
     var id = String(a && a.id || ''), p = per['#' + id];
+    if (a && a.gor === 'glom') {
+      var bort = inkopText_(a.t).toLowerCase(), fore = d.vanor.length;
+      d.vanor = d.vanor.filter(function (v) { return v[0].toLowerCase() !== bort; });
+      if (d.vanor.length !== fore) nytt = true;
+      return;
+    }
     if (!/^[\w-]{8,40}$/.test(id)) return;
     if (a.gor === 'ny') {
       var t = inkopText_(a.t);
@@ -13531,7 +13538,8 @@ function inkopAndra_(d, andra, nu) {
       if (p.k && !p.r) inkopVana_(d, p.t, -1, nu);
       p.k = 0; delete p.b;
     } else if (a.gor === 'bort' && p && !p.b) {
-      p.b = nu;
+      if (p.k && !p.r) inkopVana_(d, p.t, -1, nu);
+      p.k = 0; p.b = nu;
     } else return;
     nytt = true;
   });
