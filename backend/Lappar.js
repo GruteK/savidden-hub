@@ -6,7 +6,7 @@
  *
  * { v, lappar: [{ id, fran, text, farg, t: skriven, last: tiden den lästes eller null }] }, nyast först.
  */
-var LAPP_VEM_ = ['niklas', 'jessi'], LAPP_MAX_ = 40, LAPP_ARKIV_ = 150, LAPP_TEXT_ = 240, LAPP_FARGER_ = 4;
+var LAPP_VEM_ = ['niklas', 'jessi'], LAPP_MAX_ = 40, LAPP_ARKIV_ = 150, LAPP_TEXT_ = 240, LAPP_FARGER_ = 8;
 
 /** Action "lappar" från launchern. params: { enhet, gor: 'las' | 'skriv' | 'last' | 'bort', ... }. Svarar alltid med alla lappar. */
 function feedLappar_(params, enhet) {

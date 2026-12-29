@@ -1036,6 +1036,7 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .lpp p { margin: 0; }
 .lpp-topp, .lpp-farger { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .lpp-f0 { --p1: #FFF3A6; --p2: #FFE26B; } .lpp-f1 { --p1: #FFD0DD; --p2: #FFAFC6; } .lpp-f2 { --p1: #CBEBFF; --p2: #9FD5F7; } .lpp-f3 { --p1: #DDF5BE; --p2: #BDE58D; }
+.lpp-f4 { --p1: #E9DAFF; --p2: #CBACF7; } .lpp-f5 { --p1: #FFE0BD; --p2: #FFC088; } .lpp-f6 { --p1: #CFF5EE; --p2: #92DFD2; } .lpp-f7 { --p1: #FFFFFF; --p2: #E6E6DF; }
 .lpp-tavla { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 16px; padding: 4px 4px 10px; }
 .lpp-lapp { display: flex; flex-direction: column; gap: 8px; min-height: 170px; padding: 14px 14px 10px; color: #2A2924; background: linear-gradient(var(--p1), var(--p2)); border-radius: 2px 2px 18px 2px;
   box-shadow: 0 8px 14px -4px rgba(0,0,0,.4); transform: rotate(var(--lut, 0deg)); }
