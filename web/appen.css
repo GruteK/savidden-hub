@@ -8,6 +8,8 @@ html.appvy { scrollbar-width: none; }
 html.appen body { font-size: 15px; overscroll-behavior-y: contain; }
 html.appen body.ap-inne nav.ap-rad { display: flex; }
 html.appen body.ap-inlogg { display: grid; place-items: center; }
+/* Datorns toppmeny behövs inte i appen, inte heller på platta: allt i den finns i raden eller i menyn som dras upp (2026-12-29) */
+html.appen .menyrad { display: none !important; }
 html.appen .svep-handtag, html.appen #layout-knapp, html.appen body:not(.ap-forst) .mobil-logga { display: none !important; }
 html.appen #ap-valj { display: inline-flex; }
 html.appen[data-mode="mobile"] main { padding: 14px 14px calc(var(--ap-rad) + 28px); }
