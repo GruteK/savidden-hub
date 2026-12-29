@@ -156,13 +156,13 @@ function fbKolla_(steg) {
     prov('ägaren raderar svaret', '/fh/prov/ut', agare, 'delete', true);
   } finally { fbAnrop_(f.url + '/fh/prov.json', { method: 'delete', headers: admin }); }
   return 'projekt ' + f.konto.project_id + ', databas i ' + ((/\.([\w-]+)\.firebasedatabase\.app$/.exec(f.url) || [])[1] || 'us-central1') +
-    (fore === 401 ? ', var låst' : ', var ÖPPEN (' + fore + ') men är låst nu') + ', inloggningen på, reglerna satta och provade, båda apparna finns i filen';
+    (fore === 401 ? ', var låst' : ', var ÖPPEN (' + fore + ') men är låst nu') + ', inloggningen på, reglerna satta och provade, båda apparna finns i filen, GK Launcher ' + (fbPush_(null, DELAT_LAUNCHER_) ? 'finns också' : 'SAKNAS');
 }
 
 /** Från jobGithubUpdate: en gång efter att nycklarna eller reglerna ändrats. Går det inte prövas det igen varje halvtimme, och ett nytt fel loggas. */
 function fbKollaVidByte_() {
   if (!prop_('FIREBASE_APP') || !prop_('FIREBASE_NYCKEL')) return;
-  var hash = sha256Hex_(prop_('FIREBASE_APP') + prop_('FIREBASE_NYCKEL') + JSON.stringify(FB_REGLER_) + '2').slice(0, 16), forra = prop_('FIREBASE_KOLL'), cache = CacheService.getScriptCache();
+  var hash = sha256Hex_(prop_('FIREBASE_APP') + prop_('FIREBASE_NYCKEL') + JSON.stringify(FB_REGLER_) + '3').slice(0, 16), forra = prop_('FIREBASE_KOLL'), cache = CacheService.getScriptCache();
   if (forra === hash + ' ok' || cache.get('fb:koll') === hash) return;
   // Bröt Google förra försöket mitt i syns det bara här: steget står kvar
   var stod = cache.get('fb:steg');
