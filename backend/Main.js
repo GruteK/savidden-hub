@@ -130,6 +130,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   hubbDagar: function (params, session) { return apiHubbDagar_(params); },
   // Kortet Dagen på Jessis grejer (Dagen.js, Niklas 2026-12-29): kalendern i dag och i morgon. Bara läsning, bara Niklas och Jessi.
   hubbDagen: function (params, session) { return apiHubbDagen_(session); },
+  // Den interaktiva bujon (Bujon.js, Niklas 2026-12-29): var och en ser och ändrar bara sin egen bok.
+  hubbBujo: function (params, session) { return apiHubbBujo_(params, session); },
   // Automation (Regler.js, Niklas 2026-12-18): bara ägaren. Reglerna styr bara via nedisSet_ (ikryssade enheter).
   reglerLista: function (params, session) { requireOwner_(session); return reglerLista_(); },
   reglerSpara: function (params, session) { requireOwner_(session); return reglerSpara_(params, session); },

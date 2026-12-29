@@ -12347,6 +12347,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   hubbDagar: function (params, session) { return apiHubbDagar_(params); },
   // Kortet Dagen på Jessis grejer (Dagen.js, Niklas 2026-12-29): kalendern i dag och i morgon. Bara läsning, bara Niklas och Jessi.
   hubbDagen: function (params, session) { return apiHubbDagen_(session); },
+  // Den interaktiva bujon (Bujon.js, Niklas 2026-12-29): var och en ser och ändrar bara sin egen bok.
+  hubbBujo: function (params, session) { return apiHubbBujo_(params, session); },
   // Automation (Regler.js, Niklas 2026-12-18): bara ägaren. Reglerna styr bara via nedisSet_ (ikryssade enheter).
   reglerLista: function (params, session) { requireOwner_(session); return reglerLista_(); },
   reglerSpara: function (params, session) { requireOwner_(session); return reglerSpara_(params, session); },
@@ -13694,5 +13696,142 @@ function apiHubbDagen_(session) {
     });
   });
   return { kalender: ut.sort(function (a, b) { return a.b - b.b; }).slice(0, 30), fel: k.fel || null };
+}
+
+// ===== Bujon.js =====
+/**
+ * Den interaktiva bujon på Jessis grejer (web/bujobok.js, Niklas 2026-12-29).
+ * Var och en som loggar in har sin egen bok. Vems den är kommer ur inloggningen, aldrig ur anropet.
+ * Innehållet är privat: det ligger bara i data/bujo i Drive och får aldrig loggas, gå i en push eller stå i ett felmeddelande.
+ *
+ * Boken är delad i små filer: ÅÅÅÅ-MM (månadens sidor och dagar), ar-ÅÅÅÅ (årsöversikten), e-<id> (en egen sida), alltid (val och lista över egna
+ * sidor) och logg-ÅÅÅÅ-MM. Varje fil är { v: nummer, p: { nyckel: värde } }. Webben bestämmer vad som står i värdena, här kontrolleras bara form och
+ * storlek. En ändring byter ett helt värde, så den tål att skickas igen när svaret kom bort.
+ *
+ * Allt är privat från början. En post på en dag kan delas (dl: 1, Niklas 2026-12-29: "ha en egen, men välja om något ska delas"). Då lägger hubben en
+ * kopia i ~delat.json, som Niklas och Jessi ser i sina böcker. Bara den som skrev den kan ändra den, och kopian tas bort när delningen gör det.
+ *
+ * Loggen skrivs av hubben när en ändring bär en loggrad: en rad per sak (nyckeln), så att den som ändras inte loggas två gånger.
+ */
+var BUJON_FIL_ = /^(alltid|\d{4}-(0[1-9]|1[0-2])|ar-\d{4}|e-[0-9a-f]{8})$/, BUJON_LAS_ = /^(alltid|\d{4}-(0[1-9]|1[0-2])|ar-\d{4}|e-[0-9a-f]{8}|logg-\d{4}-(0[1-9]|1[0-2]))$/;
+var BUJON_NYCKEL_ = /^[a-z]:[\w:.,-]{1,90}$/, BUJON_VARDE_ = 1500, BUJON_MAX_ = 400000, BUJON_LOGG_ = 3000;
+
+/** Action "hubbBujo". params: { filer: { namn: numret webben har }, andra: [{ fil, k, v: värde eller null, logg: { typ, text, d } eller null }] }. */
+function apiHubbBujo_(params, session) {
+  var vem = String(session.user || ''), ut = { filer: {} };
+  if (!vem) throw httpError_(401, 'Logga in');
+  var andra = Array.isArray(params.andra) ? params.andra : [], fragar = params.filer && typeof params.filer === 'object' ? params.filer : {};
+  if (andra.length > 60 || Object.keys(fragar).length > 16) throw httpError_(400, 'För mycket på en gång');
+  if (andra.length) ut.sparat = bujonAndra_(vem, andra, lappVem_(session));
+  Object.keys(fragar).forEach(function (fil) {
+    if (!BUJON_LAS_.test(fil)) throw httpError_(400, 'Ogiltig sida');
+    var o = bujonLas_(vem, fil);
+    if (Number(fragar[fil]) !== o.v) ut.filer[fil] = o;
+  });
+  // Kalendern (Kalender.js) finns för en månad framåt, och bara för Niklas och Jessi, som i kortet Dagen
+  var jag = lappVem_(session);
+  if (params.kalender) ut.kalender = jag ? bujonKalender_() : [];
+  if (jag) { ut.jag = jag; ut.delade = bujonDelade_(jag); }
+  return ut;
+}
+
+/** Alla ändringar kontrolleras innan något sparas. */
+function bujonAndra_(vem, andra, jag) {
+  var per = {}, rader = [], v = {};
+  andra.forEach(function (a) {
+    var fil = String(a && a.fil || ''), k = String(a && a.k || ''), varde = a && a.v;
+    if (!BUJON_FIL_.test(fil) || !BUJON_NYCKEL_.test(k)) throw httpError_(400, 'Ogiltig ändring');
+    if (varde != null && JSON.stringify(varde).length > BUJON_VARDE_) throw httpError_(400, 'Texten är för lång');
+    (per[fil] = per[fil] || []).push([k, varde]);
+    if (a.logg !== undefined) rader.push([fil + '|' + k, a.logg]);
+  });
+  var lock = LockService.getUserLock();
+  if (!lock.tryLock(10000)) throw httpError_(503, 'Upptaget, försök igen');
+  try {
+    Object.keys(per).forEach(function (fil) {
+      v[fil] = bujonSpara_(vem, fil, function (p) { per[fil].forEach(function (x) { if (x[1] == null) delete p[x[0]]; else p[x[0]] = x[1]; }); });
+    });
+    if (jag) bujonDela_(jag, andra);
+    if (rader.length) {
+      var nu = Date.now(), logg = 'logg-' + Utilities.formatDate(new Date(nu), 'Europe/Stockholm', 'yyyy-MM');
+      v[logg] = bujonSpara_(vem, logg, function (p) {
+        rader.forEach(function (r) {
+          var l = r[1];
+          if (!l) { delete p[r[0]]; return; }   // ångrat
+          p[r[0]] = { t: nu, typ: String(l.typ || '').slice(0, 12), text: String(l.text || '').slice(0, 160), d: /^\d{4}-\d\d-\d\d$/.test(l.d) ? l.d : undefined };
+        });
+        var alla = Object.keys(p);
+        if (alla.length > BUJON_LOGG_) alla.sort(function (a, b) { return p[a].t - p[b].t; }).slice(0, alla.length - BUJON_LOGG_).forEach(function (k) { delete p[k]; });
+      });
+    }
+  } finally { lock.releaseLock(); }
+  return v;
+}
+
+/** Kopiorna av det som är delat. Filen skrivs bara när något delat ändras. Under lås. */
+function bujonDela_(jag, andra) {
+  var o = bujonLas_('', 'delat'), poster = andra.filter(function (a) { return /^p:/.test(a.k) && (a.v && a.v.dl || (o.p || {})[jag + '|' + a.k]); });
+  if (!poster.length) return;
+  bujonSpara_('', 'delat', function (p) {
+    poster.forEach(function (a) {
+      var v = a.v, k = jag + '|' + a.k;
+      // Flyttas en post till en annan månad tas den bort ur den gamla filen: en post i en annan månad får då inte försvinna
+      if (v && v.dl) p[k] = { d: String(v.d), t: String(v.t || '').slice(0, 200), kl: v.kl, sl: v.sl, k: v.k ? 1 : undefined, av: jag };
+      else if (v || p[k] && p[k].d.slice(0, 7) === a.fil) delete p[k];
+    });
+    var gammal = new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10);
+    Object.keys(p).forEach(function (k) { if (p[k].d < gammal) delete p[k]; });
+  });
+}
+/** Det den andra har delat. */
+function bujonDelade_(jag) {
+  var p = bujonLas_('', 'delat').p || {};
+  return Object.keys(p).filter(function (k) { return p[k].av !== jag; }).map(function (k) { return p[k]; });
+}
+
+function bujonFil_(vem, fil) {
+  var it = dataFolder_('bujo').getFilesByName(vem + '~' + fil + '.json');
+  return it.hasNext() ? it.next() : null;
+}
+function bujonCacha_(vem, fil, text) {
+  var cache = CacheService.getScriptCache(), k = 'bujon:' + vem + ':' + fil;
+  try { if (text.length < 90000) { cache.put(k, text, 21600); return; } } catch (e) { /* för stort: läses från Drive */ }
+  cache.remove(k);
+}
+/** En fil som inte finns är tom. Går den inte att läsa blir det ett fel, aldrig en tom sida. */
+function bujonLas_(vem, fil) {
+  var hit = CacheService.getScriptCache().get('bujon:' + vem + ':' + fil);
+  if (hit) return JSON.parse(hit);
+  var f = bujonFil_(vem, fil), o = f ? driveJson_(f) : { v: 0, p: {} };
+  bujonCacha_(vem, fil, JSON.stringify(o));
+  return o;
+}
+/** Under lås. Svarar med det nya numret. */
+function bujonSpara_(vem, fil, fn) {
+  var o = bujonLas_(vem, fil), f = bujonFil_(vem, fil);
+  fn(o.p = o.p || {});
+  o.v = (Number(o.v) || 0) + 1;
+  var text = JSON.stringify(o);
+  if (text.length > BUJON_MAX_) throw httpError_(400, 'Sidan är full');
+  CacheService.getScriptCache().remove('bujon:' + vem + ':' + fil);   // går skrivningen fel ska nästa läsning gå till Drive
+  if (f) f.setContent(text); else dataFolder_('bujo').createFile(vem + '~' + fil + '.json', text, 'application/json');
+  bujonCacha_(vem, fil, text);
+  return o.v;
+}
+
+/** Händelserna ur den vanliga kalendern: [{ d: dagen, kl, titel }]. En händelse över flera dagar blir en rad per dag. */
+function bujonKalender_() {
+  var k = feedKalender_(), ut = [];
+  ((k && k.kalendrar) || []).forEach(function (kal) {
+    (kal.handelser || []).forEach(function (h) {
+      var tz = h.h ? 'UTC' : KALENDER_TZ_, fran = Utilities.formatDate(new Date(h.b), tz, 'yyyy-MM-dd'), till = Utilities.formatDate(new Date(Math.max(h.b, h.e - 1)), tz, 'yyyy-MM-dd');
+      for (var t = Date.parse(fran + 'T12:00:00Z'), n = 0; n < 32; n++, t += 864e5) {
+        var d = new Date(t).toISOString().slice(0, 10);
+        if (d > till) break;
+        ut.push({ d: d, kl: h.h || n ? '' : Utilities.formatDate(new Date(h.b), tz, 'HH.mm'), titel: h.titel || kal.namn || 'Upptaget' });
+      }
+    });
+  });
+  return ut.slice(0, 400);
 }
 
