@@ -115,7 +115,7 @@
     function kl(h, m) { return h > 23 || m > 59 ? null : tva(+h) + '.' + tva(+m || 0); }
     var a = /^(?:kl\.?\s*)?(\d{1,2})[:.](\d\d)(?:\s*[-–]\s*(\d{1,2})(?:[:.](\d\d))?)?\s+(.+)$/i.exec(t) || /^kl\.?\s*(\d{1,2})()(?:\s*[-–]\s*(\d{1,2})(?:[:.](\d\d))?)?\s+(.+)$/i.exec(t), b = a && [a[5], a[1], a[2], a[3], a[4]];
     if (!a && (a = /^(.+?),?\s+kl\.?\s*(\d{1,2})(?:[:.](\d\d))?(?:\s*[-–]\s*(\d{1,2})(?:[:.](\d\d))?)?$/i.exec(t))) b = [a[1], a[2], a[3], a[4], a[5]];
-    if (b && /^(kg|g|l|dl|st|kr|km|m|mil|h|cm)\b/i.test(b[0]) && !/^kl/i.test(t)) b = null;   // "1.50 kg mjöl" är ingen tid
+    if (b && /^(kg|g|l|dl|st|kr|km|m|mil|h|cm)(?![a-zåäöéü\d])/i.test(b[0]) && !/^kl/i.test(t)) b = null;   // "1.50 kg mjöl" är ingen tid
     var k = b && kl(b[1], b[2]);
     return k ? { t: b[0], kl: k, sl: b[3] ? kl(b[3], b[4]) || undefined : undefined } : { t: t };
   }
@@ -596,19 +596,30 @@
     return l;
   }
   function postlapp(p, ev) {
-    var l = lappen('liten', ev), t = Bujo.tid(p.d), f = el('input', 'bb-lfalt'), dat = el('input', 'bb-ldat'), rad = el('div', 'bb-lrad'), rad2 = el('div', 'bb-lrad');
+    var l = lappen('liten', ev), f = el('input', 'bb-lfalt'), dat = el('input', 'bb-ldat'), kl = el('input', 'bb-ldat'), besked = el('p', 'bb-lom'), nar = el('div', 'bb-lrad'), rad = el('div', 'bb-lrad'), rad2 = el('div', 'bb-lrad');
     function gor(fn) { return function () { stangLapp(); fn(); }; }
     f.type = 'text'; f.maxLength = 200; f.value = postText(p); f.setAttribute('aria-label', 'Texten'); f.style.color = p.f;
-    function spara() { var x = tolka(f.value); if (!x.t || f.value === postText(p)) return; var q = Object.assign({}, p, { t: x.t, kl: x.kl, sl: x.sl }); if (!x.kl) { delete q.kl; delete q.sl; } p = q; sparaPost(q); }
+    function spara() { var x = tolka(f.value); if (!x.t || f.value === postText(p)) return; var q = Object.assign({}, p, { t: x.t, kl: x.kl, sl: x.sl }); if (!x.kl) { delete q.kl; delete q.sl; } if (q.kl !== p.kl) delete q.r; p = q; kl.value = (q.kl || '').replace('.', ':'); sparaPost(q); }
     f.addEventListener('keydown', function (e) { if (e.key === 'Enter') { spara(); stangLapp(); } }); f.addEventListener('blur', spara);
-    dat.type = 'date'; dat.value = p.d; dat.setAttribute('aria-label', 'Flytta till datum'); dat.addEventListener('change', function () { if (dat.value) { stangLapp(); flyttaPost(p, dat.value); } });
-    rad.append(knapp(p.k ? 'Inte klar' : 'Klar', 'bb-lk', gor(function () { bockaPost(p); })), knapp('I morgon', 'bb-lk', gor(function () { flyttaPost(p, Bujo.iso(Math.max(t, idag()) + DYGN)); })), knapp('Nästa vecka', 'bb-lk', gor(function () { flyttaPost(p, Bujo.iso(t + 7 * DYGN)); })));
+    dat.type = 'date'; dat.value = p.d; dat.setAttribute('aria-label', 'Datum'); besked.setAttribute('role', 'status'); besked.hidden = true;
+    // Datum och klockslag för att skjuta på saken (Niklas 2026-12-29). Lappen ligger kvar så att båda går att välja. Medan man skriver årtalet är datumet orimligt.
+    dat.addEventListener('change', function () {
+      var ar = +dat.value.slice(0, 4) - new Date().getFullYear(); if (!dat.value || Math.abs(ar) > 5 || dat.value === p.d) return;
+      spara(); flyttaPost(p, dat.value); p = Object.assign({}, p, { d: dat.value }); delete p.r; besked.hidden = false; besked.textContent = 'Flyttad till ' + dagText(p.d);
+    });
+    // Klockslaget är detsamma som står först i texten. En sluttid följer med.
+    kl.type = 'time'; kl.value = (p.kl || '').replace('.', ':'); kl.setAttribute('aria-label', 'Klockslag'); kl.addEventListener('change', function () {
+      var x = tolka(f.value), m = function (s) { return +s.slice(0, 2) * 60 + +s.slice(3); }, ny = kl.value, slut = x.kl && x.sl && ny ? m(x.sl) - m(x.kl) + m(ny) : 0; if (!x.t) return;
+      f.value = postText({ t: x.t, kl: ny.replace(':', '.'), sl: slut > 0 && slut < 1440 ? tva(Math.floor(slut / 60)) + '.' + tva(slut % 60) : '' }); spara();
+    });
+    nar.append(el('span', null, 'Skjut upp till'), dat, kl);
+    rad.append(knapp(p.k ? 'Inte klar' : 'Klar', 'bb-lk', gor(function () { bockaPost(p); })), knapp('I morgon', 'bb-lk', gor(function () { flyttaPost(p, Bujo.iso(Math.max(Bujo.tid(p.d), idag()) + DYGN)); })), knapp('Nästa vecka', 'bb-lk', gor(function () { flyttaPost(p, Bujo.iso(Bujo.tid(p.d) + 7 * DYGN)); })));
     if (delaMed) {
       var dl = el('label', 'bb-kryss'), c = el('input'); c.type = 'checkbox'; c.checked = !!p.dl; dl.append(c, 'Dela med ' + delaMed);
       c.addEventListener('change', function () { var q = Object.assign({}, p); if (c.checked) q.dl = 1; else delete q.dl; p = q; sparaPost(q); }); l.append(dl);
     }
-    rad2.append(dat, knapp('Ta bort', 'bb-lk fara', gor(function () { tabortPost(p); })));
-    l.prepend(f, rad, rad2);
+    rad2.append(knapp('Ta bort', 'bb-lk fara', gor(function () { tabortPost(p); })));
+    l.prepend(f, nar, besked, rad); l.append(rad2);
   }
   function loslapp(p, k, ev) {
     var l = lappen('liten', ev), rad = el('div', 'bb-lrad'), F = fil(p);
