@@ -149,8 +149,23 @@
   function tarta() { return '<rect x="-4.6" y="-.5" width="9.2" height=".6" rx=".3" fill="#c9b7e8"/><rect x="-3.9" y="-3.4" width="7.8" height="3" rx=".5" fill="#f7b6cf"/><path d="M-3.9 -2.9q.65 1.2 1.3 0t1.3 0t1.3 0t1.3 0t1.3 0t1.3 0V-3.4H-3.9Z" fill="#fff"/><rect x="-2.6" y="-5.6" width="5.2" height="2.3" rx=".4" fill="#a77be0"/><path d="M-2.6 -5.1q.52 .9 1.04 0t1.04 0t1.04 0t1.04 0t1.04 0V-5.6H-2.6Z" fill="#fff"/>' +
     [-1.6, 0, 1.6].map(function (x, i) { return '<rect x="' + (x - .16) + '" y="-7.3" width=".32" height="1.7" fill="' + ['#2fb3a5', '#f2b52a', '#e0457b'][i] + '"/><path d="M' + x + ' -8.6q.55 .7 0 1.2q-.55 -.5 0 -1.2Z" fill="#ffb01f"/>'; }).join(''); }
   function konfetti(fro, w, h, antal) { var r = slump(fro), s = '', f = ['#e0457b', '#f2b52a', '#2fb3a5', '#8a5bd6', '#4c8fe0']; for (var i = 0; i < antal; i++) { var x = n(r(1, w - 1)), y = n(r(1, h)), v = Math.round(r(0, 180)); s += i % 3 ? '<rect x="' + x + '" y="' + y + '" width="1.1" height=".45" rx=".1" fill="' + f[i % 5] + '" transform="rotate(' + v + ' ' + x + ' ' + y + ')"/>' : ring(x, y, .32, f[i % 5]); } return s; }
-  /** Banderoll, 34 mm bred med mitten i 0. */
-  function banderoll(t) { return '<path d="M-17 -1.6L-11 -2.8V3.4L-17 4.6L-15.2 1.4Z" fill="#b22a5e"/><path d="M17 -1.6L11 -2.8V3.4L17 4.6L15.2 1.4Z" fill="#b22a5e"/><path d="M-13 -3Q0 -6 13 -3V3Q0 0 -13 3Z" fill="#e0457b"/><path d="M-12.6 -2.2Q0 -5.2 12.6 -2.2M-12.6 2.2Q0 -.8 12.6 2.2" fill="none" stroke="#fff" stroke-width=".18" opacity=".8"/>' + text(0, .8, t, 6.2, { s: 1, f: '#fff', a: 'middle' }); }
+  /** Banderoll, 34 mm bred med mitten i 0. f = färg, m = den mörka baksidan. */
+  function banderoll(t, f, m) { return '<path d="M-17 -1.6L-11 -2.8V3.4L-17 4.6L-15.2 1.4Z" fill="' + m + '"/><path d="M17 -1.6L11 -2.8V3.4L17 4.6L15.2 1.4Z" fill="' + m + '"/><path d="M-13 -3Q0 -6 13 -3V3Q0 0 -13 3Z" fill="' + f + '"/><path d="M-12.6 -2.2Q0 -5.2 12.6 -2.2M-12.6 2.2Q0 -.8 12.6 2.2" fill="none" stroke="#fff" stroke-width=".18" opacity=".8"/>' + text(0, .8, t, 6.2, { s: 1, f: '#fff', a: 'middle' }); }
+  function femudd(r, f) { var p = []; for (var i = 0; i < 10; i++) { var v = i * Math.PI / 5, q = i % 2 ? r * .45 : r; p.push(n(Math.sin(v) * q) + ' ' + n(-Math.cos(v) * q)); } return '<path d="M' + p.join('L') + 'Z" fill="' + f + '" stroke="' + f + '" stroke-width="' + n(r * .15) + '" stroke-linejoin="round"/>'; }
+  function parhjartan() { return pa(-1.7, -4.4, 1, hjarta(3.2, '#e0457b')) + pa(2, -3.1, 1, hjarta(2.5, '#f58fb0')); }
+  function parringar() { return '<circle cx="-1.8" cy="-3" r="2.6" fill="none" stroke="#d9a520" stroke-width=".8"/><circle cx="1.8" cy="-3" r="2.6" fill="none" stroke="#eec24a" stroke-width=".8"/><path d="M-1.8 -5.5L-3 -7L-2.4 -7.8H-1.2L-.6 -7Z" fill="#a9dcee" stroke="#5fb0cc" stroke-width=".15"/>'; }
+  function stjarnor() { return pa(0, -4.2, 1, femudd(3.6, '#f2b52a')) + pa(-4.2, -2, 1, femudd(1.6, '#8a5bd6')) + pa(4.2, -2, 1, femudd(1.6, '#2fb3a5')); }
+  function minnesljus() { return '<path d="M0 -10.2Q1.5 -8.2 0 -6.9Q-1.5 -8.2 0 -10.2Z" fill="#ffb01f"/><path d="M0 -8.9Q.6 -7.9 0 -7.2Q-.6 -7.9 0 -8.9Z" fill="#fff3c4"/><path d="M0 -7.1V-6.3" stroke="#555" stroke-width=".2"/><rect x="-1.3" y="-6.4" width="2.6" height="5.8" rx=".4" fill="#f6efe0" stroke="#d9ccb0" stroke-width=".15"/><rect x="-2.6" y="-.7" width="5.2" height=".7" rx=".35" fill="#8fa3b5"/>' + [-1, 1].map(function (v) { return '<path d="M' + v * 1.9 + ' -.8Q' + v * 4.6 + ' -.9 ' + v * 5 + ' -3Q' + v * 2.6 + ' -3.1 ' + v * 1.9 + ' -.8Z" fill="#8db596"/>'; }).join(''); }
+  /** Det som strös ut i festrutan när det inte är konfetti. */
+  function stro(fro, w, h, antal, fig) { var r = slump(fro), s = ''; for (var i = 0; i < antal; i++) s += pa(n(r(1.5, w - 1.5)), n(r(1, h)), n(r(.6, 1.2)), fig[i % fig.length]); return s; }
+  /** Motiven: fest = födelsedagar, resten väljs på egna högtidsdagar (Dagar.js). kant, prick, botten och band är färger, sidor = figurerna bredvid på de höga rutorna. */
+  var MOTIV = {
+    fest: { ord: 'Grattis!', kant: '#e0457b', prick: '#f2b52a', botten: '#fff6fa', text: '#c2246a', mork: '#b22a5e', figur: tarta, stro: konfetti, sidor: function () { return [ballong('#8a5bd6', -8) + ballong('#f2b52a', 9), ballong('#2fb3a5', 8) + ballong('#e0457b', -9)]; } },
+    hjarta: { namn: 'Hjärtan', ord: 'Vår dag', kant: '#d8315f', prick: '#f58fb0', botten: '#fff4f6', text: '#c01f4b', mork: '#a51d44', figur: parhjartan, stro: function (f, w, h, a) { return stro(f, w, h, a * .6, [hjarta(.7, '#f58fb0'), hjarta(.6, '#e0457b'), hjarta(.55, '#f9c3d3')]); }, sidor: function () { var h = pa(0, -2.5, 1, hjarta(1.7, '#f58fb0')) + pa(1.4, -5.6, 1, hjarta(1, '#e0457b')); return [h, h]; } },
+    ringar: { namn: 'Ringar', ord: 'Vår dag', kant: '#c9962a', prick: '#e9c96a', botten: '#fffaf0', text: '#96690f', mork: '#8f6512', figur: parringar, stro: function (f, w, h, a) { return stro(f, w, h, a * .6, [ring(0, 0, .35, '#e9c96a'), hjarta(.6, '#f0b8c6'), ring(0, 0, .25, '#c9962a')]); }, sidor: function () { var h = pa(0, -2.8, 1, hjarta(1.6, '#f0b8c6')); return [h, h]; } },
+    stjarnor: { namn: 'Stjärnor', ord: 'Hurra!', kant: '#7a4fc9', prick: '#f2b52a', botten: '#f8f5ff', text: '#6a3fb8', mork: '#5a35a0', figur: stjarnor, stro: function (f, w, h, a) { return stro(f, w, h, a * .6, [femudd(.7, '#f2b52a'), femudd(.55, '#8a5bd6'), ring(0, 0, .3, '#2fb3a5')]); }, sidor: function () { return [ballong('#8a5bd6', -8) + ballong('#f2b52a', 9), ballong('#2fb3a5', 8) + ballong('#8a5bd6', -9)]; } },
+    ljus: { namn: 'Ljus, för en minnesdag', ord: 'I minnet', kant: '#8fa3b5', prick: '#c5d0da', botten: '#f7f9fb', text: '#4d6478', mork: '#5d7385', band: '#7f95a8', figur: minnesljus, stro: function (f, w, h, a) { return stro(f, w, h, a * .3, [ring(0, 0, .25, '#f2d58a'), ring(0, 0, .3, '#c5d0da')]); }, sidor: function () { return ['', '']; } }
+  };
   function tomte(f) { return '<path d="M-2.3 0C-2.5 -2.6 -1.6 -4.2 0 -4.2S2.5 -2.6 2.3 0Z" fill="#7c8088"/><path d="M-1.5 -4C-1.7 -1.8 -.6 -.7 0 -.4C.6 -.7 1.7 -1.8 1.5 -4Z" fill="#fff"/><path d="M-2.1 -4C-1.6 -6.4 -.6 -8.4 1.4 -9.8C1.2 -8.4 1.6 -6 2.1 -4C.8 -4.5 -.8 -4.5 -2.1 -4Z" fill="' + f + '"/>' + ring(0, -3.7, .52, '#f0b79a') + ring(1.4, -9.8, .5, '#fff') + '<ellipse cx="-1" cy="-.1" rx="1" ry=".45" fill="#4a3a30"/><ellipse cx="1" cy="-.1" rx="1" ry=".45" fill="#4a3a30"/>'; }
   function agg(f, g) { return '<ellipse cy="-1.5" rx="1.2" ry="1.6" fill="' + f + '"/><path d="M-1.17 -1.8q.4 -.6 .78 0t.78 0t.78 0" fill="none" stroke="' + g + '" stroke-width=".35"/>' + ring(-.5, -.8, .2, g) + ring(.4, -.8, .2, g); }
   function hjarta(r, f) { return '<path d="M0 ' + n(r) + 'C' + n(-r * 1.9) + ' ' + n(-r * .2) + ' ' + n(-r * .9) + ' ' + n(-r * 1.3) + ' 0 ' + n(-r * .35) + 'C' + n(r * .9) + ' ' + n(-r * 1.3) + ' ' + n(r * 1.9) + ' ' + n(-r * .2) + ' 0 ' + n(r) + 'Z" fill="' + f + '"/>'; }
@@ -375,15 +390,15 @@
   }
   function listsida(man, o) { var a = del(man + 3 * DYGN); return valfri('v', 'ls', a.ar, a.man, manadsnamn(man), o); }
 
-  /** Födelsedagarna (o.fest) en viss dag: [{ namn, ar }]. Den 29 februari firas den 28 när det inte är skottår. */
+  /** Födelsedagarna och högtidsdagarna (o.fest) en viss dag: [{ namn, ar, m: motivet }]. Den 29 februari firas den 28 när det inte är skottår. */
   function fester(d, o) { return (o.fest || []).filter(function (f) { return f.man === d.man && (f.d === d.d || f.man === 2 && f.d === 29 && d.d === 28 && del(d.t + DYGN).man === 3); }); }
-  /** Festen i dagens ruta: konfetti, banderoll, tårta och ballonger. I de låga rutorna på helgen bara banderoll och tårta. */
+  /** Festen i dagens ruta efter motivet på den första: figur, banderoll och strössel. I de låga rutorna på helgen utan figurer på sidorna. */
   function festruta(x, y, w, h, fest) {
-    var lag = h < 60, hojd = lag ? 18.5 : 45, topp = h - hojd;
-    return '<rect x="' + n(x + .7) + '" y="' + n(y + .7) + '" width="' + n(w - 1.4) + '" height="' + n(h - 1.4) + '" rx="1.2" fill="none" stroke="#e0457b" stroke-width=".6"/><rect x="' + n(x + 1.5) + '" y="' + n(y + 1.5) + '" width="' + n(w - 3) + '" height="' + n(h - 3) + '" rx=".8" fill="none" stroke="#f2b52a" stroke-width=".25" stroke-dasharray=".1 1.1" stroke-linecap="round"/>' +
-      '<g transform="translate(' + n(x + 1.6) + ' ' + n(y + topp) + ')"><rect y="-.8" width="' + n(w - 3.2) + '" height="' + n(hojd - 1) + '" fill="#fff6fa"/>' + konfetti(70 + fest.length, w - 3.2, hojd - 3, lag ? 26 : 60) + '</g>' +
-      (lag ? '<g transform="translate(' + n(x + w / 2) + ' ' + n(y + h - 13.2) + ')">' + banderoll('Grattis!') + '</g>' + pa(x + w / 2, y + h - 2.4, .82, tarta()) :
-        pa(x + 7.5, y + h - 13, 1.45, ballong('#8a5bd6', -8) + ballong('#f2b52a', 9)) + pa(x + w - 7.5, y + h - 13, 1.45, ballong('#2fb3a5', 8) + ballong('#e0457b', -9)) + pa(x + w / 2, y + h - 3, 1.65, tarta()) + '<g transform="translate(' + n(x + w / 2) + ' ' + n(y + topp + 6.6) + ') scale(1.08)">' + banderoll('Grattis!') + '</g>');
+    var lag = h < 60, hojd = lag ? 18.5 : 45, topp = h - hojd, m = MOTIV[fest[0].m], band = banderoll(m.ord, m.band || m.kant, m.mork), sidor = m.sidor();
+    return '<rect x="' + n(x + .7) + '" y="' + n(y + .7) + '" width="' + n(w - 1.4) + '" height="' + n(h - 1.4) + '" rx="1.2" fill="none" stroke="' + m.kant + '" stroke-width=".6"/><rect x="' + n(x + 1.5) + '" y="' + n(y + 1.5) + '" width="' + n(w - 3) + '" height="' + n(h - 3) + '" rx=".8" fill="none" stroke="' + m.prick + '" stroke-width=".25" stroke-dasharray=".1 1.1" stroke-linecap="round"/>' +
+      '<g transform="translate(' + n(x + 1.6) + ' ' + n(y + topp) + ')"><rect y="-.8" width="' + n(w - 3.2) + '" height="' + n(hojd - 1) + '" fill="' + m.botten + '"/>' + m.stro(70 + fest.length, w - 3.2, hojd - 3, lag ? 26 : 60) + '</g>' +
+      (lag ? '<g transform="translate(' + n(x + w / 2) + ' ' + n(y + h - 13.2) + ')">' + band + '</g>' + pa(x + w / 2, y + h - 2.4, .82, m.figur()) :
+        pa(x + 7.5, y + h - 13, 1.45, sidor[0]) + pa(x + w - 7.5, y + h - 13, 1.45, sidor[1]) + pa(x + w / 2, y + h - 3, 1.65, m.figur()) + '<g transform="translate(' + n(x + w / 2) + ' ' + n(y + topp + 6.6) + ') scale(1.08)">' + band + '</g>');
   }
   function festnamn(f, ar) { return f.namn + (f.ar && ar > f.ar ? ' ' + (ar - f.ar) + ' år' : ''); }
   function ruta(d, x, y, w, h, o, manar) {
@@ -395,7 +410,7 @@
       var m = manar[d.t], cx = x + w - 2.6, cy = y + 5.6;   // ny = fylld, full = tom ring, som i almanackan
       s += '<circle cx="' + n(cx) + '" cy="' + cy + '" r="1.25" fill="' + (m === 0 ? SVART : '#fff') + '" stroke="' + SVART + '" stroke-width=".2"/>' + (m === 1 || m === 3 ? '<path d="M' + n(cx) + ' ' + n(cy - 1.25) + 'a1.25 1.25 0 0 ' + (m === 1 ? 0 : 1) + ' 0 2.5Z" fill="' + SVART + '"/>' : '');
     }
-    fest.forEach(function (f) { rader.push([festnamn(f, d.ar), '#c2246a', 0]); });   // 0 = handstil
+    fest.forEach(function (f) { rader.push([festnamn(f, d.ar), MOTIV[f.m].text, 0]); });   // 0 = handstil
     d.helg.forEach(function (t) { rader.push([t, d.rod && d.helg.length ? ROD : SVART, 650]); });
     if (o.temadagar) d.tema.forEach(function (t) { rader.push([t, SVART, 450]); });
     for (i = 0; start + i * r < y + h - 1.5 - bild; i++) linje += 'M' + n(x + 1.2) + ' ' + n(start + i * r) + 'H' + n(x + w - 1.2);
@@ -423,7 +438,7 @@
         if (stor) {
           var rx = x + vk + kol * c, ry = y + huv + rad * r;
           s += text(rx + 1.2, ry + 4, g.d, 3.4, { f: g.rod ? ROD : SVART, w: 500 }); d += 'M' + n(rx) + ' ' + n(ry) + 'h' + n(kol) + 'v' + n(rad) + 'h' + n(-kol) + 'Z';
-          fester(g, o || {}).slice(0, 1).forEach(function (f) { s += pa(rx + kol - 4.4, ry + 6.4, .62, tarta()) + text(rx + 1, ry + rad - (g.helg.length ? 6 : 1.8), f.namn, n(Math.min(4.2, 38 / f.namn.length)), { s: 1, f: '#c2246a', c: 'smalr' }); });
+          fester(g, o || {}).slice(0, 1).forEach(function (f) { s += pa(rx + kol - 4.4, ry + 6.4, .62, MOTIV[f.m].figur()) + text(rx + 1, ry + rad - (g.helg.length ? 6 : 1.8), f.namn, n(Math.min(4.2, 38 / f.namn.length)), { s: 1, f: MOTIV[f.m].text, c: 'smalr' }); });
           g.helg.slice(0, 1).forEach(function (q) {   // långa namn på två rader, annars går de ut ur rutan
             var i = q.length > 16 ? q.lastIndexOf(' ') : -1;
             (i > 0 ? [q.slice(0, i), q.slice(i + 1)] : [q]).forEach(function (del_, j, l) { s += text(rx + 1, ry + rad - 1.4 - (l.length - 1 - j) * 2.3, del_, del_.length > 16 ? 1.55 : 1.75, { f: g.rod ? ROD : SVART, c: 'smalr' }); });
@@ -472,7 +487,7 @@
     ], info: 'Det är meningen att två veckor som inte följer på varandra ligger på samma ark. Skriver du ut hela året ligger till exempel en vecka i januari ihop med en i juli. Den vänstra högen är första halvan av tiden och den högra är resten, så du slipper sortera efter klippningen.' };
   }
 
-  window.Bujo = {
+  window.Bujo = { MOTIV: MOTIV, 
     steg: steg,
     TEMAN: TEMAN, ARSTID: ARSTID, MAN: MAN, tid: tid, veckor: veckor, dagen: dagen, vecka: vecka, manen: manen, del: del, temat: temat,
     /** Färgerna och motiven, en gång per sida. Sidorna hänvisar till dem. */
