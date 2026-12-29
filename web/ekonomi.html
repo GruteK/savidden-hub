@@ -10,22 +10,22 @@
   <title>Ekonomi – Savidden Hub</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=208">
-  <link rel="stylesheet" href="stapel.css?v=208">
-  <link rel="stylesheet" href="appen.css?v=208">
-  <script src="appvy.js?v=208"></script>
-  <script src="appen.js?v=208"></script>
-  <script src="tema.js?v=208"></script>
-  <script src="logga.js?v=208" defer></script>
-  <script src="config.js?v=208"></script>
-  <script src="diagram.js?v=208" defer></script>
-  <script src="stapel.js?v=208" defer></script>
-  <script src="kort.js?v=208" defer></script>
-  <script src="layout.js?v=208" defer></script>
-  <script src="svepmeny.js?v=208" defer></script>
-  <script src="avdelningar.js?v=208" defer></script>
-  <script src="ekokort.js?v=208" defer></script>
-  <script src="ekonomi.js?v=208" defer></script>
+  <link rel="stylesheet" href="styles.css?v=209">
+  <link rel="stylesheet" href="stapel.css?v=209">
+  <link rel="stylesheet" href="appen.css?v=209">
+  <script src="appvy.js?v=209"></script>
+  <script src="appen.js?v=209"></script>
+  <script src="tema.js?v=209"></script>
+  <script src="logga.js?v=209" defer></script>
+  <script src="config.js?v=209"></script>
+  <script src="diagram.js?v=209" defer></script>
+  <script src="stapel.js?v=209" defer></script>
+  <script src="kort.js?v=209" defer></script>
+  <script src="layout.js?v=209" defer></script>
+  <script src="svepmeny.js?v=209" defer></script>
+  <script src="avdelningar.js?v=209" defer></script>
+  <script src="ekokort.js?v=209" defer></script>
+  <script src="ekonomi.js?v=209" defer></script>
 </head>
 <body class="eko inne">
   <header class="menyrad" id="side">
@@ -50,7 +50,7 @@
         </div>
         <div class="dolda" id="dolda">
           <span id="sync-status" class="synk"></span>
-          <button type="button" class="ikb" data-view="ey" id="tab-flytt" title="Flytta ekonomin från kalkylarken" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h12M12 6l6 6-6 6M20 4v16"/></svg></button>
+          <button type="button" class="ikb" data-view="ey" id="tab-flytt" title="Flytten från kalkylarken" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h12M12 6l6 6-6 6M20 4v16"/></svg></button>
           <button type="button" class="ikb" id="uppdatera" title="Hämta om från servern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
         </div>
         <button type="button" class="ikb" id="mer" title="Fler val" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
@@ -190,11 +190,10 @@
     </section>
 
     <section data-view="ey" class="view rut" hidden>
-      <article class="kort" data-id="ey-flytt" data-w="4" data-h="a" data-ikon="kugg"><h2>Flytta ekonomin till hubben</h2>
+      <article class="kort" data-id="ey-flytt" data-w="4" data-h="a" data-ikon="kugg"><h2>Flytten från kalkylarken</h2>
         <p class="dov" id="ey-status"></p>
-        <div><button type="button" class="knapp prim" id="ey-migrera">Flytta från kalkylarken nu</button>
-          <button type="button" class="knapp" id="ey-kontroll">Jämför med kalkylarken</button></div>
-        <p class="dov small">Flytten läser de tre kalkylarken och skriver en kopia till hubbens egna filer i Drive. Arken och gamla appen ändras inte. Kör flytten igen om du har importerat nytt i gamla appen; kopian i hubben skrivs då över.</p>
+        <div><button type="button" class="knapp" id="ey-kontroll">Jämför med kalkylarken</button></div>
+        <p class="dov small">Ekonomin är flyttad och importeras nu direkt i hubben. Jämförelsen läser kalkylarken men ändrar ingenting.</p>
         <div id="ey-resultat"></div>
       </article>
     </section>

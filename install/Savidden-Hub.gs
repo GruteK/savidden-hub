@@ -6917,6 +6917,8 @@ var EKO_FORETAG_ = {
 
 function ekoMigrera_(session) {
   if (session.user !== hubOwner_()) throw httpError_(403, 'Bara ägaren kan flytta ekonomin.');
+  // Importerna görs i hubben sedan flytten, en ny flytt skulle skriva över dem
+  if (ekoLas_('konfig')) throw httpError_(409, 'Ekonomin är redan flyttad till hubben.');
   var k = ekoKonfig_(), lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) throw httpError_(429, 'En flytt pågår redan.');
   try {
@@ -11862,7 +11864,6 @@ var OWNER_ACTIONS_ = Object.freeze({
   ekoSparaRegler: function (params) { return ekoSparaRegler_(params); },
   ekoBudgetInst: function () { return ekoBudgetInst_(); },
   ekoSparaBudget: function (params) { return ekoSparaBudget_(params); },
-  ekoMigrera: function (params, session) { return ekoMigrera_(session); },
   ekoKontroll: function (params, session) { return ekoKontroll_(session); },
   // Inställningar: användare och nycklar (bara ägaren, se Admin.js)
   adminOverview: function (params, session) { return apiAdminOverview_(session); },
