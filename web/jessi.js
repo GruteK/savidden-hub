@@ -5,7 +5,7 @@
   'use strict';
   var C = null, dagar = null, dagfel = '', kanHogtid = false, hamtar = false, NYCKEL = 'hub:bujo', BILD = 'hub:bujo:bild', DOLDA = 'hub:bujo:dolda', ritat = false, ram = null, delar = {}, val;
   var KRYSS = [['namn', 'Namnsdagar'], ['temadagar', 'Temadagar, som kanelbullens dag'], ['manen', 'Månens faser'], ['manader', 'Ett uppslag för varje månad'], ['hal', 'Ringar där hålen ska sitta']];
-  var PLATSER = [['ls', 'Listan bredvid veckan'], ['ms', 'Månadens sida'], ['es', 'Månadens extrasida']], galler = 0, visa = 'vecka';   // galler: 0 = alla månader
+  var PLATSER = [['vs', 'Veckans sida'], ['ls', 'Listan bredvid veckan'], ['ms', 'Månadens sida'], ['es', 'Månadens extrasida']], galler = 0, visa = 'vecka';   // galler: 0 = alla månader
   var PAPPER = [['a4', 'A4, dubbelsidigt, klipps i mitten'], ['a5', 'A5, dubbelsidigt'], ['enkel', 'A4, enkelsidigt, klipps i mitten']];
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -16,7 +16,7 @@
     try { s = JSON.parse(localStorage.getItem(NYCKEL)) || {}; } catch (e) { /* trasigt */ }
     var v = { tid: 'manad', man: nasta.getMonth() + 1, ar: nasta.getFullYear(), fran: '', till: '', tema: 'arstid', papper: 'a4', namn: true, temadagar: true, manen: true, hal: true, manader: true, sidor: {}, utan: [] };
     ['tema', 'papper', 'namn', 'temadagar', 'manen', 'hal', 'manader'].forEach(function (k) { if (typeof s[k] === typeof v[k]) v[k] = s[k]; });
-    Object.keys(s.sidor || {}).forEach(function (k) { if (/^([lme]s\d*|t\d+)$/.test(k) && typeof s.sidor[k] === 'string') v.sidor[k] = s.sidor[k]; });
+    Object.keys(s.sidor || {}).forEach(function (k) { if (/^([lmev]s\d*|t\d+)$/.test(k) && typeof s.sidor[k] === 'string') v.sidor[k] = s.sidor[k]; });
     if (Array.isArray(s.utan)) v.utan = s.utan.map(String);   // födelsedagar och högtidsdagar som inte ska med: bara deras id sparas här
     if (!PAPPER.some(function (p) { return p[0] === v.papper; })) v.papper = 'a4';
     v.fran = v.ar + '-' + tva(v.man) + '-01'; v.till = slut(v.ar, v.man);
@@ -57,7 +57,9 @@
   function ritaTid() {
     var ar = [], nu = new Date().getFullYear(); for (var i = nu - 1; i <= nu + 5; i++) ar.push([i, String(i)]);
     delar.lagen.replaceChildren.apply(delar.lagen, [['manad', 'En månad'], ['ar', 'Hela året'], ['eget', 'Eget']].map(function (x) {
-      var b = knapp(x[1], val.tid === x[0] ? 'active aktiv' : '', function () { if (x[0] === 'eget' && val.tid !== 'eget') { var t = tider(); val.fran = t[0]; val.till = t[1]; } val.tid = x[0]; ritaTid(); andrad(); });
+      var b = knapp(x[1], val.tid === x[0] ? 'active aktiv' : '', function () { if (x[0] === 'eget' && val.tid !== 'eget') { var t = tider(); val.fran = t[0]; val.till = t[1]; }
+        var nu = new Date(); if (x[0] === 'ar' && val.ar === nu.getFullYear() && nu.getMonth() > 9) val.ar++;   // sent på året är det nästa år man vill ha
+        val.tid = x[0]; ritaTid(); andrad(); });
       b.setAttribute('aria-pressed', String(val.tid === x[0])); return b;
     }));
     delar.tid.replaceChildren.apply(delar.tid, val.tid === 'eget' ? [datum('fran', 'Från och med'), datum('till', 'Till och med')] :
@@ -67,11 +69,11 @@
   function ritaSidor() {
     var man = valjare([[0, 'Alla månader']].concat(Bujo.MAN.map(function (m, i) { return [i + 1, m + (val.sidor['t' + (i + 1)] || PLATSER.some(function (p) { return val.sidor[p[0] + (i + 1)]; }) ? ' (egen)' : '')]; })), galler, 'Gäller', function (v) { galler = +v; ritaSidor(); });
     delar.sidor.replaceChildren.apply(delar.sidor, [falt('Gäller', man), falt('Tema', temaval(galler))].concat(PLATSER.map(function (p) {
-      var sorter = Bujo.SORTER.filter(function (s) { return p[0] !== 'ls' || !s.manad; }).map(function (s) { return [s.id, s.namn]; }), k = p[0] + (galler || '');
+      var sorter = (p[0] === 'vs' ? Bujo.VECKOR : Bujo.SORTER).filter(function (s) { return p[0] !== 'ls' || !s.manad; }).map(function (s) { return [s.id, s.namn]; }), k = p[0] + (galler || '');
       if (galler) sorter.unshift(['', 'Samma som alla månader']);
       return falt(p[1], valjare(sorter, val.sidor[k] || (galler ? '' : Bujo.FORVAL[p[0]]), p[1], function (v) {
         if (v && !(!galler && v === Bujo.FORVAL[p[0]])) val.sidor[k] = v; else delete val.sidor[k];
-        visa = p[0] === 'ls' ? 'vecka' : 'manad'; ritaVisa(); if (galler) ritaSidor();
+        visa = p[0] === 'ls' || p[0] === 'vs' ? 'vecka' : 'manad'; ritaVisa(); if (galler) ritaSidor();
       }));
     })));
   }
@@ -190,6 +192,8 @@
     var f = fel(), t = tider(); delar.fel.textContent = f; delar.skriv.disabled = !!f;
     if (f) { delar.antal.textContent = ''; return; }
     var v = Bujo.veckor(Bujo.tid(t[0]), Bujo.tid(t[1])).length, S = Bujo.steg(val.papper, Bujo.plan({ fran: Bujo.tid(t[0]), till: Bujo.tid(t[1]), manader: val.manader }).length);
+    // Fel år ser nästan likadant ut på sidorna, så säg till när det mesta av tiden redan har varit
+    var a = Bujo.tid(t[0]), b = Bujo.tid(t[1]); if (Date.now() > (a + b) / 2 + 864e5) delar.fel.textContent = 'Obs, det mesta av tiden du valt har redan varit (' + t[0].slice(0, 4) + '). Kontrollera året.';
     delar.antal.textContent = v + (v === 1 ? ' vecka, ' : ' veckor, ') + S.ark + (val.papper === 'a5' ? ' A5-ark' : ' A4-ark');
     delar.steg.replaceChildren.apply(delar.steg, S.steg.map(function (x) { return el('li', null, x); }));
     delar.hur.textContent = S.info; delar.hur.hidden = !S.info;
