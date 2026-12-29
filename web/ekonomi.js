@@ -181,13 +181,6 @@
     $('ey-kontroll').disabled = !s || !s.flyttad;
   }
   function visaResultat(nodes) { fill('ey-resultat', nodes); relayout(); }
-  $('ey-migrera').addEventListener('click', function () {
-    var b = $('ey-migrera'); b.disabled = true; visaResultat([el('p', 'dov', 'Flyttar… det kan ta en minut.')]);
-    api('ekoMigrera').then(function (r) {
-      b.disabled = false; visaResultat([el('p', 'good', 'Klart.')].concat(r.rapport.map(function (x) { return el('div', 'small', x); })));
-      laddaAllt(true);
-    }).catch(function (e) { b.disabled = false; visaResultat([el('p', 'error', e.message)]); });
-  });
   $('ey-kontroll').addEventListener('click', function () {
     var b = $('ey-kontroll'); b.disabled = true; visaResultat([el('p', 'dov', 'Jämför…')]);
     api('ekoKontroll').then(function (lista) {
