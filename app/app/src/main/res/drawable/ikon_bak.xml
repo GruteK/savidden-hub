@@ -1,1 +1,2 @@
-<shape xmlns:android="http://schemas.android.com/apk/res/android"><gradient android:type="radial" android:centerX="0.5" android:centerY="0.4" android:gradientRadius="70%p" android:startColor="#12301F" android:endColor="#08130D" /></shape>
+<!-- Genereras av tools/logga.py. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="#08130D" /></shape>
