@@ -103,10 +103,11 @@
     if (hogtid) delar.nyHogtid.hidden = !kanHogtid;   // en äldre backend skulle spara dagen som en födelsedag
   }
   function dagform(hogtid) {
-    var f = el('form', 'jg-ny'), namn = el('input'), d = el('input'), ar = el('input'), m = el('select'), motiv = null, arText = hogtid ? 'Vilket år det hände (valfritt)' : 'Födelseår (valfritt)';
+    var f = el('form', 'jg-ny'), namn = el('input'), d = el('input'), ar = el('input'), m = el('select'), motiv = null, arText = hogtid ? 'Vilket år, även framåt (valfritt)' : 'Födelseår (valfritt)';
     namn.maxLength = 30; namn.placeholder = hogtid ? 'Vad ni firar, till exempel Blev ihop' : 'Namn'; namn.required = true; namn.setAttribute('aria-label', hogtid ? 'Vad ni firar' : 'Namn'); namn.autocomplete = 'off';
     d.type = 'number'; d.min = 1; d.max = 31; d.required = true; d.placeholder = 'Dag'; d.setAttribute('aria-label', 'Dag');
-    ar.type = 'number'; ar.min = 1900; ar.max = new Date().getFullYear(); ar.placeholder = arText; ar.setAttribute('aria-label', arText);
+    ar.type = 'number'; ar.min = 1900; ar.max = new Date().getFullYear() + (hogtid ? 20 : 0);   // högtidsdagar får ligga framåt
+    ar.placeholder = arText; ar.setAttribute('aria-label', arText);
     m.setAttribute('aria-label', 'Månad'); Bujo.MAN.forEach(function (x, i) { var o = el('option', null, x); o.value = i + 1; m.appendChild(o); });
     var b = el('button', 'rc-knapp', 'Lägg till'); b.type = 'submit';
     f.append(namn, d, m, ar);

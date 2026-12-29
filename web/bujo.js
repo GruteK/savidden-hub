@@ -392,8 +392,8 @@
   }
   function listsida(man, o) { var a = del(man + 3 * DYGN); return valfri('v', 'ls', a.ar, a.man, manadsnamn(man), o); }
 
-  /** Födelsedagarna och högtidsdagarna (o.fest) en viss dag: [{ namn, ar, m: motivet }]. Den 29 februari firas den 28 när det inte är skottår. */
-  function fester(d, o) { return (o.fest || []).filter(function (f) { return f.man === d.man && (f.d === d.d || f.man === 2 && f.d === 29 && d.d === 28 && del(d.t + DYGN).man === 3); }); }
+  /** Födelsedagarna och högtidsdagarna (o.fest) en viss dag: [{ namn, ar, m: motivet }]. Aldrig före året det händer. Den 29 februari firas den 28 när det inte är skottår. */
+  function fester(d, o) { return (o.fest || []).filter(function (f) { return !(f.ar > d.ar) && f.man === d.man && (f.d === d.d || f.man === 2 && f.d === 29 && d.d === 28 && del(d.t + DYGN).man === 3); }); }
   /** Festen i dagens ruta efter motivet på den första: figur, banderoll och strössel. I de låga rutorna på helgen utan figurer på sidorna. */
   function festruta(x, y, w, h, fest) {
     var lag = h < 60, hojd = lag ? 18.5 : 45, topp = h - hojd, m = MOTIV[fest[0].m], band = banderoll(m.ord, m.band || m.kant, m.mork), sidor = m.sidor();
