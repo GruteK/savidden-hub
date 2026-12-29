@@ -345,28 +345,38 @@
     if (!l) return null;
     var q = del(l.t); q.t = l.t; q.kvar = Math.round((l.t - fr) / DYGN); return q;
   }
+  /** Ledtext med en prickad linje att skriva på. ind = var linjen börjar, bredd = hela fältet. */
+  function falt_(x, y, t, ind, bredd) { return text(x + 5, y, t, 2.6, { w: 600 }) + prickat(rad(x + 5 + ind, y + .4, bredd - ind)); }
+  /** Rutat papper, 5 mm. Bredd och höjd ska gå jämnt upp i fem. */
+  function rutnat(x, y, w, h) { var d = '', i; for (i = 0; i <= w; i += 5) d += 'M' + n(x + i) + ' ' + n(y) + 'v' + h; for (i = 0; i <= h; i += 5) d += rad(x, y + i, w); return linjer(d, .13, '#aaa'); }
+  function stjarna(x, y, r) { var p = []; for (var i = 0; i < 10; i++) { var v = i * Math.PI / 5, q = i % 2 ? r * .45 : r; p.push(n(x + Math.sin(v) * q) + ' ' + n(y - Math.cos(v) * q)); } return 'M' + p.join('L') + 'Z'; }
+  /** Fyra listor med bockrutor och färdiga rubriker. */
+  function fyra(x, namn) {
+    return namn.map(function (t, i) { var a = x + i % 2 * 64, y = INNER + (i >> 1) * 91.5; return rubrik(a + 5, y + 8, t, 40) + bockar(a + 4, y + 17.4, 57, 13); }).join('') + linjer('M' + (x + 64) + ' ' + INNER + 'V' + Y1 + rad(x, INNER + 91.5, LB), .25);
+  }
+  /* g = gruppen i listan där man väljer. manad = passar inte bredvid veckan, vecka = bara bredvid veckan (c.t är veckans måndag). */
   var SORTER = [
-    { id: 'original', namn: 'Listor som i Jessis bujo', rita: function (x, c) {
+    { id: 'original', namn: 'Listor som i Jessis bujo', g: 'Att göra', rita: function (x, c) {
       var x2 = x + 84, s = rubrik(x + 5, 29.6, 'Att göra', 40) + bockar(x + 3, 37, 78, 17) + rader(x2 + 8.5, 27.4, 32.5, 19) + rader(x + 3, 143, 78, 11) + bockar(x2 + 3, 143, 38, 11), i;
       for (i = 0; i < 19; i++) s += ring(x2 + 5, 26.2 + i * R, 1.25, c.farg);
       return s + linjer('M' + x2 + ' ' + INNER + 'V' + Y1, .25) + linjer(rad(x, 136, LB), .4);
     } },
-    { id: 'rutor', namn: 'Bara bockrutor', rita: function (x) { return rubrik(x + 5, 29.6, 'Att göra', 40) + bockar(x + 3, 38, 58, 29) + bockar(x + 67, 38, 58, 29) + linjer('M' + (x + 64) + ' 34V' + Y1, .25); } },
-    { id: 'fyra', namn: 'Fyra listor med egna rubriker', rita: function (x) {
+    { id: 'rutor', namn: 'Bara bockrutor', g: 'Att göra', rita: function (x) { return rubrik(x + 5, 29.6, 'Att göra', 40) + bockar(x + 3, 38, 58, 29) + bockar(x + 67, 38, 58, 29) + linjer('M' + (x + 64) + ' 34V' + Y1, .25); } },
+    { id: 'fyra', namn: 'Fyra listor med egna rubriker', g: 'Att göra', rita: function (x) {
       var s = ''; [0, 1].forEach(function (r) { [0, 1].forEach(function (k) { var a = x + 3 + k * 64, y = INNER + r * 91.5; s += linjer(rad(a, y + 9, 58), .3) + bockar(a, y + 17, 58, 13); }); });
       return s + linjer('M' + (x + 64) + ' ' + INNER + 'V' + Y1 + rad(x, INNER + 91.5, LB), .25);
     } },
-    { id: 'sex', namn: 'Sex små listor med egna rubriker', rita: function (x) {
+    { id: 'sex', namn: 'Sex små listor med egna rubriker', g: 'Att göra', rita: function (x) {
       var s = ''; [0, 1, 2].forEach(function (r) { [0, 1].forEach(function (k) { var a = x + 3 + k * 64, y = INNER + r * 61; s += linjer(rad(a, y + 8, 58), .3) + bockar(a, y + 15.5, 58, 8); }); });
       return s + linjer('M' + (x + 64) + ' ' + INNER + 'V' + Y1 + rad(x, INNER + 61, LB) + rad(x, INNER + 122, LB), .25);
     } },
-    { id: 'kalkom', namn: 'Kalender och Kom ihåg', manad: true, rita: function (x, c) { return manadsrut(c.ar, c.man, x + 2, INNER + 2, LB - 4, 128, true, c.o) + rubrik(x + 4, 161, 'Kom ihåg') + rader(x + 4, 168, LB - 8, 7); } },
-    { id: 'kalrutor', namn: 'Kalender och bockrutor', manad: true, rita: function (x, c) { return manadsrut(c.ar, c.man, x + 2, INNER + 2, LB - 4, 112, true, c.o) + rubrik(x + 4, 142, 'Att göra', 40) + bockar(x + 4, 151, 57, 10) + bockar(x + 67, 151, 57, 10); } },
-    { id: 'kallistor', namn: 'Liten kalender och listor', manad: true, rita: function (x, c) {
+    { id: 'kalkom', namn: 'Kalender och Kom ihåg', g: 'Kalender', manad: true, rita: function (x, c) { return manadsrut(c.ar, c.man, x + 2, INNER + 2, LB - 4, 128, true, c.o) + rubrik(x + 4, 161, 'Kom ihåg') + rader(x + 4, 168, LB - 8, 7); } },
+    { id: 'kalrutor', namn: 'Kalender och bockrutor', g: 'Kalender', manad: true, rita: function (x, c) { return manadsrut(c.ar, c.man, x + 2, INNER + 2, LB - 4, 112, true, c.o) + rubrik(x + 4, 142, 'Att göra', 40) + bockar(x + 4, 151, 57, 10) + bockar(x + 67, 151, 57, 10); } },
+    { id: 'kallistor', namn: 'Liten kalender och listor', g: 'Kalender', manad: true, rita: function (x, c) {
       return manadsrut(c.ar, c.man, x + 66, INNER + 3, 58, 56, false) + rubrik(x + 4, 29.6, 'Viktigt', 40) + bockar(x + 3, 38, 57, 8) + linjer(rad(x, 82, LB), .4) +
         rubrik(x + 4, 90.5, 'Att göra', 40) + bockar(x + 3, 99, 57, 19) + rubrik(x + 68, 90.5, 'Handla', 40) + bockar(x + 67, 99, 57, 19) + linjer('M' + (x + 64) + ' ' + INNER + 'V' + Y1, .25);
     } },
-    { id: 'vanor', namn: 'Vanor att bocka av', rita: function (x, c) {
+    { id: 'vanor', namn: 'Vanor att bocka av', g: 'Må bra', rita: function (x, c) {
       var antal = c.v ? 7 : new Date(Date.UTC(c.ar, c.man, 0)).getUTCDate(), namn = c.v ? 58 : 32, w = (LB - 6 - namn) / antal, r = 7.2, m = 19, y0 = 44, s = rubrik(x + 5, 29.6, 'Vanor', 40), d = '', i, j;
       for (i = 0; i < antal; i++) {
         var q = c.v ? i : dagen(dag(c.ar, c.man, i + 1)).v; s += text(x + 3 + namn + w * (i + .5), y0 - 1.6, c.v ? DAGAR[i].slice(0, 3) : i + 1, c.v ? 2.5 : 1.8, { a: 'middle', w: 600, f: q === 6 ? ROD : SVART });
@@ -375,17 +385,17 @@
       for (j = 0; j < m; j++) i = 0, s += prickat(rad(x + 3, y0 + j * r + 5.2, namn - 3));
       return s + linjer(d, .18) + rubrik(x + 5, 190, 'Hur gick det?') + rader(x + 5, 197, LB - 10, 1);
     } },
-    { id: 'mat', namn: 'Veckans mat och handla', rita: function (x) {
+    { id: 'mat', namn: 'Veckans mat och handla', g: 'Hemma', rita: function (x) {
       var s = '', h = (Y1 - INNER) / 7; DAGAR.forEach(function (t, i) { var y = INNER + i * h; s += text(x + 3, y + 7, t, 7, { s: 1, f: i === 6 ? ROD : SVART }) + rader(x + 3, y + 12.8, 70, 3) + (i ? linjer(rad(x, y, 76), .25) : ''); });
       return s + rubrik(x + 80, 29.6, 'Handla', 40) + bockar(x + 79, 38, 46, 29) + linjer('M' + (x + 76) + ' ' + INNER + 'V' + Y1, .25);
     } },
-    { id: 'sysslor', namn: 'Sysslor dag för dag', rita: function (x) {
+    { id: 'sysslor', namn: 'Sysslor dag för dag', g: 'Hemma', rita: function (x) {
       var s = '', h = (Y1 - INNER) / 4; DAGAR.concat('När det passar').forEach(function (t, i) { var a = x + (i % 2) * 64, y = INNER + Math.floor(i / 2) * h; s += text(a + 3, y + 7, t, 7, { s: 1, f: i === 6 ? ROD : SVART }) + bockar(a + 3, y + 14.5, 58, 5) + (i % 2 || !i ? '' : linjer(rad(x, y, LB), .25)); });
       return s + linjer('M' + (x + 64) + ' ' + INNER + 'V' + Y1, .25);
     } },
-    { id: 'presenter', namn: 'Presenter', rita: function (x) { return rubrik(x + 5, 29.6, 'Presenter', 40) + tabell(x, [['Till', 34], ['Present', 48], ['Köpt', 0], ['Inslagen', 0]], 45, 28); } },
-    { id: 'rakningar', namn: 'Räkningar', rita: function (x) { return rubrik(x + 5, 29.6, 'Räkningar', 40) + tabell(x, [['Vad', 48], ['Belopp', 25], ['Förfaller', 25], ['Betald', 0]], 45, 28); } },
-    { id: 'humor', namn: 'Humör och sömn', rita: function (x, c) {
+    { id: 'presenter', namn: 'Presenter', g: 'Nöje och planer', rita: function (x) { return rubrik(x + 5, 29.6, 'Presenter', 40) + tabell(x, [['Till', 34], ['Present', 48], ['Köpt', 0], ['Inslagen', 0]], 45, 28); } },
+    { id: 'rakningar', namn: 'Räkningar', g: 'Hemma', rita: function (x) { return rubrik(x + 5, 29.6, 'Räkningar', 40) + tabell(x, [['Vad', 48], ['Belopp', 25], ['Förfaller', 25], ['Betald', 0]], 45, 28); } },
+    { id: 'humor', namn: 'Humör och sömn', g: 'Må bra', rita: function (x, c) {
       var antal = c.v ? 7 : new Date(Date.UTC(c.ar, c.man, 0)).getUTCDate(), r = c.v ? 12 : 5.05, b = c.v ? 6.6 : 4.2, y0 = 45, s = rubrik(x + 5, 29.6, 'Humör', 34) + rubrik(x + 69, 29.6, 'Sömn, timmar', 40), d = '', i, j;
       ['Toppen', 'Bra', 'Okej', 'Trött', 'Låg'].forEach(function (t, k) { s += text(x + 21 + k * 9.4, y0 - 4.4, t, 1.9, { a: 'middle', w: 600 }); });
       for (j = 0; j < 7; j++) s += text(x + 73 + j * 7.8, y0 - 4.4, j ? j + 4 + (j === 6 ? '+' : '') : '4', 2.2, { a: 'middle', w: 600 });
@@ -396,7 +406,7 @@
       }
       return s + linjer(d, .2) + (c.v ? rubrik(x + 5, 140, 'Tankar', 40) + rader(x + 4, 150, LB - 8, 9) : '') + linjer('M' + (x + 65) + ' ' + INNER + 'V' + (c.v ? 131 : Y1) + (c.v ? rad(x, 131, LB) : ''), .25);
     } },
-    { id: 'stad', namn: 'Städschema, rum för rum', manad: true, rita: function (x) {
+    { id: 'stad', namn: 'Städschema, rum för rum', g: 'Hemma', manad: true, rita: function (x) {
       var s = rubrik(x + 5, 29.6, 'Städschema', 40), p = '', r = '', k = '';
       [['Varje vecka', 80], ['Varannan', 104.5], ['Månad', 119.5]].forEach(function (t) { s += text(x + t[1], 31.5, t[0], 2.1, { a: 'middle', w: 650 }); });
       ['Kök', 'Badrum', 'Sovrum', 'Vardagsrum', 'Hall och tvätt', ''].forEach(function (t, i) {
@@ -405,14 +415,14 @@
       });
       return s + linjer(k, .25) + prickat(p) + linjer(r, .2) + linjer('M' + (x + 95.5) + ' 35V' + Y1 + 'M' + (x + 113) + ' 35V' + Y1, .13, '#aaa');
     } },
-    { id: 'spar', namn: 'Sparmål', rita: function (x, c) {
+    { id: 'spar', namn: 'Sparmål', g: 'Nöje och planer', rita: function (x, c) {
       var s = rubrik(x + 5, 29.6, 'Sparmål', 40), i, d = '', bx = x + 8, bw = 48;
       s += text(x + 5, 42, 'Vi sparar till', 2.6, { w: 600 }) + text(x + 5, 50, 'Summa', 2.6, { w: 600 }) + text(x + 66, 50, 'Klart senast', 2.6, { w: 600 }) + prickat(rad(x + 25, 42.4, LB - 30) + rad(x + 16, 50.4, 44) + rad(x + 84, 50.4, 39));
       s += '<path d="M' + (bx + 6) + ' 66h' + (bw - 12) + 'v4q6 1.5 6 8V190q0 8 -8 8h-' + (bw - 16) + 'q-8 0 -8 -8V78q0 -6.5 6 -8Z" fill="#fbfdff" stroke="' + SVART + '" stroke-width=".5"/><rect x="' + (bx + 4) + '" y="59.5" width="' + (bw - 8) + '" height="6.5" rx="1.6" fill="' + c.farg + '" stroke="' + SVART + '" stroke-width=".4"/>';
       for (i = 0; i < 10; i++) { var y = 198 - i * 11.6; if (i) d += rad(bx, y, bw); s += text(bx + bw / 2, y - 4.4, (i + 1) * 10 + ' %', 3, { a: 'middle', f: GRA }); }
       return s + linjer(d, .2, '#999') + rubrik(x + 66, 66, 'Insatt', 40) + text(x + 66.5, 73.5, 'Datum', 2.4, { w: 650 }) + text(x + 92, 73.5, 'Belopp', 2.4, { w: 650 }) + rader(x + 66, 81, 22, 21) + rader(x + 92, 81, 31, 21);
     } },
-    { id: 'kaninsida', namn: 'Kaninsidan', rita: function (x, c) {
+    { id: 'kaninsida', namn: 'Kaninsidan', g: 'Hemma', rita: function (x, c) {
       var antal = c.v ? 7 : new Date(Date.UTC(c.ar, c.man, 0)).getUTCDate(), w = (LB - 26) / antal, b = Math.min(w - .4, 5), s = rubrik(x + 5, 29.6, 'Kaninerna', 40) + pa(x + 104, 34, 1.05, kanin('#a58266')) + pa(x + 116, 34, .75, kanin('#8f8a93')), d = '', i;
       for (i = 0; i < antal; i++) { var g = c.v ? i : dagen(dag(c.ar, c.man, i + 1)).v; s += text(x + 22 + (i + .5) * w, 40, c.v ? DAGAR[i].slice(0, 3) : i + 1, c.v ? 2.4 : 1.7, { a: 'middle', w: 600, f: g === 6 ? ROD : SVART }); }
       ['Hö', 'Foder', 'Vatten', 'Grönt', 'Motion'].forEach(function (t, j) { var y = 42 + j * 6.4; s += text(x + 4, y + b / 2 + 1, t, 2.7, { w: 500 }); for (i = 0; i < antal; i++) d += 'M' + n(x + 22 + (i + .5) * w - b / 2) + ' ' + n(y) + 'h' + n(b) + 'v' + n(b) + 'h' + n(-b) + 'Z'; });
@@ -421,7 +431,7 @@
         rubrik(x + 68, 137, 'Veterinär', 40) + text(x + 67.5, 143.6, 'Datum', 2.4, { w: 650 }) + text(x + 90, 143.6, 'Vad', 2.4, { w: 650 }) + rader(x + 67, 151, 20, 9) + rader(x + 90, 151, 34, 9) +
         linjer(rad(x, 76, LB) + rad(x, 128, LB) + 'M' + (x + 64) + ' 76V' + Y1, .25);
     } },
-    { id: 'brollop', namn: 'Bröllop: nedräkning och att göra', rita: function (x, c) {
+    { id: 'brollop', namn: 'Bröllop: nedräkning och att göra', g: 'Nöje och planer', rita: function (x, c) {
       var B = brollop(c), s = rubrik(x + 5, 29.6, 'Bröllopet', 40) + pa(x + 112, 37, 1.5, parringar()), i, y = 53, delar, d = '';
       if (B) {
         s += text(x + 5, 39, DAGAR[B.v] + ' ' + B.d + ' ' + MAN[B.man - 1].toLowerCase() + ' ' + B.ar, 3.6, { w: 650 }) + text(x + 5, 46, B.kvar ? B.kvar + (B.kvar === 1 ? ' dag' : ' dagar') + ' kvar den 1 ' + MAN[c.man - 1].toLowerCase() : 'Idag är det dags!', 3.2);
@@ -440,11 +450,103 @@
       delar.forEach(function (t, j) { var a = x + j % 2 * 64, yy = y + (j >> 1) * rh; if (j % 2 === 0) k += rad(x, yy, LB); s += rubrik(a + 4, yy + 8, t, 40) + bockar(a + 3, yy + 17, 58, Math.floor((rh - 19) / R) + 1); });
       return s + linjer(d, .2) + linjer(k + 'M' + (x + 64) + ' ' + n(y) + 'V' + Y1, .25);
     } },
-    { id: 'brollopgast', namn: 'Bröllop: gästlista och budget', rita: function (x) {
+    { id: 'brollopgast', namn: 'Bröllop: gästlista och budget', g: 'Nöje och planer', rita: function (x) {
       return rubrik(x + 5, 29.6, 'Gästlista', 40) + tabell(x, [['Namn', 50], ['Mat och allergi', 40], ['Bjuden', 0], ['Kommer', 0]], 45, 15) + linjer(rad(x, 130, LB), .25) + rubrik(x + 5, 139, 'Budget', 40) + tabell(x, [['Vad', 50], ['Budget', 24], ['Kostade', 24], ['Betald', 0]], 154, 9);
     } },
-    { id: 'linjer', namn: 'Linjerad', rita: function (x) { return rader(x + 4, INNER + 9, LB - 8, 31); } },
-    { id: 'prickar', namn: 'Prickat papper', rita: function (x) {
+    { id: 'enlista', namn: 'En lång lista', g: 'Att göra', rita: function (x) { return bockar(x + 4, 30, LB - 8, 31); } },
+    { id: 'prio', namn: 'Viktigast, sedan och kan vänta', g: 'Att göra', rita: function (x) {
+      return [['Viktigast', 5], ['Sedan', 8], ['Kan vänta', 11]].reduce(function (a, q, i) { return [a[0] + rubrik(x + 5, a[1] + 8, q[0], 40) + bockar(x + 4, a[1] + 17, LB - 8, q[1]) + (i ? linjer(rad(x, a[1], LB), .25) : ''), a[1] + 14.5 + q[1] * R]; }, ['', INNER])[0];
+    } },
+    { id: 'ringa', namn: 'Ringa, mejla, boka och ärenden', g: 'Att göra', rita: function (x) { return fyra(x, ['Ringa', 'Mejla', 'Boka', 'Ärenden']); } },
+    { id: 'projekt', namn: 'Projektplan', g: 'Att göra', rita: function (x) {
+      return rubrik(x + 5, 29.6, 'Projekt', 40) + falt_(x, 42, 'Vad', 8, LB - 10) + falt_(x, 50, 'Varför', 12, 60) + falt_(x + 62, 50, 'Klart senast', 20, LB - 72) + linjer(rad(x, 56, LB) + 'M' + (x + 72) + ' 56V' + Y1 + 'M' + (x + 72) + ' 124H' + (x + LB), .25) +
+        rubrik(x + 5, 64.5, 'Steg för steg', 40) + bockar(x + 4, 73.5, 65, 23) + rubrik(x + 76, 64.5, 'Skaffa', 40) + bockar(x + 75, 73.5, 50, 9) + rubrik(x + 76, 132.5, 'Skiss', 40) + rutnat(x + 76, 138, 45, 60);
+    } },
+    { id: 'kalhel', namn: 'Kalender över hela sidan', g: 'Kalender', manad: true, rita: function (x, c) { return manadsrut(c.ar, c.man, x + 2, INNER + 2, LB - 4, Y1 - INNER - 4, true, c.o, true); } },
+    { id: 'kaltva', namn: 'Två månader', g: 'Kalender', manad: true, rita: function (x, c) {
+      var q = c.man === 12 ? [c.ar + 1, 1] : [c.ar, c.man + 1];
+      return [[c.ar, c.man], q].map(function (m, i) { var y = INNER + i * 91.5; return rubrik(x + 5, y + 8, MAN[m[1] - 1] + (m[0] !== c.ar ? ' ' + m[0] : ''), 40) + manadsrut(m[0], m[1], x + 2, y + 11.5, LB - 4, 78, true, c.o, true) + (i ? linjer(rad(x, y, LB), .25) : ''); }).join('');
+    } },
+    { id: 'kaldagar', namn: 'En rad för varje dag', g: 'Kalender', manad: true, rita: function (x, c) {
+      var antal = new Date(Date.UTC(c.ar, c.man, 0)).getUTCDate(), h = (Y1 - INNER) / antal, s = '', d = '', fyllt = '';
+      for (var i = 0; i < antal; i++) {
+        var g = dagen(dag(c.ar, c.man, i + 1)), y = INNER + i * h, f = g.rod ? ROD : SVART, fest = fester(g, c.o), t = fest.map(function (q) { return festnamn(q, g.ar); }).concat(g.helg).join(', ');
+        if (g.v > 4) fyllt += rad(x, y + h / 2, LB);
+        s += text(x + 8, y + h - 1.7, g.d, 3.7, { a: 'end', w: 600, f: f }) + text(x + 10, y + h - 1.7, DAGAR[g.v].slice(0, 3), 2.5, { f: f }) + (g.v ? '' : text(x + LB - 1.5, y + h - 2, 'v ' + vecka(g.t), 2, { a: 'end', f: GRA }));
+        if (t) s += text(x + 19, y + h - 1.8, t, n(Math.min(2.4, 74 / t.length)), { f: fest.length ? MOTIV[fest[0].m].text : f, w: 600 });
+        if (i) d += rad(x, y, LB);
+      }
+      return linjer(fyllt, n(h), '#f3f3f3') + s + linjer(d, .13, '#aaa') + linjer('M' + (x + 17) + ' ' + INNER + 'V' + Y1, .25);
+    } },
+    { id: 'kalmal', namn: 'Kalender, mål och påminnelser', g: 'Kalender', manad: true, rita: function (x, c) {
+      return manadsrut(c.ar, c.man, x + 2, INNER + 2, LB - 4, 105, true, c.o, true) + linjer(rad(x, 131, LB) + 'M' + (x + 64) + ' 131V' + Y1, .25) + rubrik(x + 5, 139.5, 'Mål', 40) + bockar(x + 4, 148.5, 57, 4) + rubrik(x + 5, 176, 'Köpa', 40) + bockar(x + 4, 184.5, 57, 4) + rubrik(x + 69, 139.5, 'Kom ihåg', 40) + rader(x + 68, 148.5, 56, 10);
+    } },
+    { id: 'infor', namn: 'Inför nästa vecka', g: 'Kalender', vecka: true, rita: function (x, c) {
+      var s = '', d = '', h = 17.5, i;
+      for (i = 0; i < 7; i++) {
+        var g = dagen(c.t + (7 + i) * DYGN), y = INNER + i * h, f = g.rod ? ROD : SVART, t = fester(g, c.o).map(function (q) { return festnamn(q, g.ar); }).concat(g.helg).join(', ');
+        s += text(x + 3, y + 7, g.d, 5, { f: f }) + text(x + 11, y + 7, DAGAR[i], 6.6, { s: 1, f: f }) + (t ? text(x + 3, y + 12.4, t, n(Math.min(2.4, 58 / t.length)), { w: 600, f: f }) : '') + rader(x + 38, y + 5.6, LB - 42, 2); d += rad(x, y + h, LB);
+      }
+      return s + linjer(d + 'M' + (x + 64) + ' ' + (INNER + 7 * h) + 'V' + Y1, .25) + rubrik(x + 5, 152, 'Förbered', 40) + bockar(x + 4, 161, 57, 8) + rubrik(x + 69, 152, 'Ta med från veckan', 45) + bockar(x + 68, 161, 56, 8);
+    } },
+    { id: 'packlista', namn: 'Packlista', g: 'Hemma', rita: function (x) {
+      var s = falt_(x, 29, 'Resan går till', 24, 60) + falt_(x + 66, 29, 'Datum', 14, LB - 76), h = 57;
+      ['Kläder', 'Necessär', 'Teknik och laddare', 'Papper och pengar', 'Kaninerna', 'Innan vi åker'].forEach(function (t, i) { var a = x + i % 2 * 64, y = 33 + (i >> 1) * h; s += rubrik(a + 5, y + 8, t, 40) + bockar(a + 4, y + 16.6, 57, 7) + (i % 2 ? '' : linjer(rad(x, y, LB), .25)); });
+      return s + linjer('M' + (x + 64) + ' 33V' + Y1, .25);
+    } },
+    { id: 'kopa', namn: 'Att köpa och önskelista', g: 'Hemma', rita: function (x) { return rubrik(x + 5, 29.6, 'Att köpa', 40) + tabell(x, [['Vad', 44], ['Var', 34], ['Pris', 22], ['Köpt', 0]], 45, 15) + linjer(rad(x, 130, LB), .25) + rubrik(x + 5, 139, 'Önskelista', 40) + tabell(x, [['Vad', 44], ['Till vem', 34], ['Pris', 22], ['Köpt', 0]], 154, 9); } },
+    { id: 'recept', namn: 'Recept att prova', g: 'Hemma', rita: function (x) {
+      var s = rubrik(x + 5, 29.6, 'Recept att prova', 40) + tabell(x, [['Rätt', 52], ['Finns i', 32], ['Betyg', 24], ['Provat', 0]], 45, 12), d = '', i, j;
+      for (i = 0; i < 12; i++) for (j = 0; j < 5; j++) d += 'M' + n(x + 89 + j * 4.2) + ' ' + n(43.3 + i * R) + 'a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0';
+      return s + linjer(d, .18) + linjer(rad(x, 113, LB) + 'M' + (x + 48) + ' 113V' + Y1, .25) + rubrik(x + 5, 121.5, 'Ingredienser', 34) + bockar(x + 4, 130.5, 41, 13) + rubrik(x + 53, 121.5, 'Gör så här', 40) + rader(x + 52, 130.5, LB - 56, 13);
+    } },
+    { id: 'odling', namn: 'Trädgård och odling', g: 'Hemma', rita: function (x) { return rubrik(x + 5, 29.6, 'Odling', 40) + tabell(x, [['Vad', 38], ['Sått', 23], ['Utplanterat', 27], ['Skördat', 23]], 45, 12) + linjer(rad(x, 113, LB) + 'M' + (x + 64) + ' 113V' + Y1, .25) + rubrik(x + 5, 121.5, 'Att göra', 40) + bockar(x + 4, 130.5, 57, 13) + rubrik(x + 69, 121.5, 'Rita rabatten', 40) + rutnat(x + 69, 127, 50, 70); } },
+    { id: 'tacksam', namn: 'Tacksam för, en rad om dagen', g: 'Må bra', rita: function (x, c) {
+      var antal = c.v ? 7 : new Date(Date.UTC(c.ar, c.man, 0)).getUTCDate(), h = c.v ? 17.2 : 5.3, s = rubrik(x + 5, 29.6, 'Tacksam för', 40), d = '', i;
+      for (i = 0; i < antal; i++) {
+        var v = c.v ? i : dagen(dag(c.ar, c.man, i + 1)).v, y = 39 + i * h, f = v === 6 ? ROD : SVART;
+        s += c.v ? text(x + 4, y + 3, DAGAR[i], 6.4, { s: 1, f: f }) : text(x + 8, y - .5, i + 1, 2.8, { a: 'end', w: 600, f: f }); d += c.v ? rad(x + 28, y, LB - 32) + rad(x + 28, y + 6, LB - 32) : rad(x + 11, y, LB - 15);
+      }
+      return s + prickat(d) + (c.v ? linjer(rad(x, 158, LB), .25) + rubrik(x + 5, 166.5, 'Veckans bästa stund', 48) + rader(x + 4, 175.5, LB - 8, 5) : '');
+    } },
+    { id: 'vatten', namn: 'Vatten och rörelse', g: 'Må bra', rita: function (x, c) {
+      var antal = c.v ? 7 : new Date(Date.UTC(c.ar, c.man, 0)).getUTCDate(), h = c.v ? 13 : 5.1, k = c.v ? 1 : .62, s = rubrik(x + 5, 29.6, 'Vatten', 40) + rubrik(x + 79, 29.6, 'Rörelse', 34), d = '', p = '', i, j;
+      for (i = 0; i < antal; i++) {
+        var v = c.v ? i : dagen(dag(c.ar, c.man, i + 1)).v, y = (c.v ? 44 : 38.6) + i * h, f = v === 6 ? ROD : SVART;
+        s += text(x + 4, y, c.v ? DAGAR[i].slice(0, 3) : i + 1, c.v ? 3 : 2.5, { w: 600, f: f });
+        for (j = 0; j < 8; j++) d += 'M' + n(x + 17 + j * 7) + ' ' + n(y - 5.4 * k) + 'q' + n(2.6 * k) + ' ' + n(3.4 * k) + ' ' + n(2.6 * k) + ' ' + n(4.4 * k) + 'a' + n(2.6 * k) + ' ' + n(2.4 * k) + ' 0 0 1 ' + n(-5.2 * k) + ' 0q0 ' + n(-k) + ' ' + n(2.6 * k) + ' ' + n(-4.4 * k) + 'Z';
+        p += rad(x + 78, y, LB - 82);
+      }
+      return s + linjer(d, .2, '#4b8fb5') + prickat(p) + linjer('M' + (x + 74) + ' ' + INNER + 'V' + (c.v ? 131 : Y1) + (c.v ? rad(x, 131, LB) : ''), .25) + (c.v ? rubrik(x + 5, 139.5, 'Så kändes veckan', 40) + rader(x + 4, 148.5, LB - 8, 10) : '');
+    } },
+    { id: 'traning', namn: 'Träning', g: 'Må bra', rita: function (x) { return rubrik(x + 5, 29.6, 'Träning', 40) + falt_(x + 60, 29.6, 'Målet', 12, LB - 70) + tabell(x, [['Datum', 22], ['Vad', 44], ['Hur länge', 24], ['Hur det kändes', 32]], 45, 28); } },
+    { id: 'mal', namn: 'Mål och delmål', g: 'Må bra', rita: function (x) {
+      var s = '', d = ''; [0, 1, 2].forEach(function (i) { var y = INNER + i * 47; s += rubrik(x + 5, y + 8, 'Mål ' + (i + 1), 34) + prickat(rad(x + 44, y + 8, LB - 49)) + bockar(x + 4, y + 17.4, 78, 5) + text(x + 88, y + 16, 'Därför vill jag', 2.4, { f: GRA }) + rader(x + 88, y + 23, 36, 4); d += rad(x, y + 47, LB); });
+      return s + linjer(d, .25) + rubrik(x + 5, 170.5, 'När det är klart får jag', 54) + rader(x + 4, 180, LB - 8, 4);
+    } },
+    { id: 'blick', namn: 'Tillbakablick', g: 'Må bra', rita: function (x, c) {
+      var s = '', h = (Y1 - INNER) / 3; ['Det bästa', 'Det här gick bra', 'Det var svårt', 'Det lärde jag mig', 'Vill göra mer av', c.v ? 'Nästa vecka' : 'Nästa månad'].forEach(function (t, i) { var a = x + i % 2 * 64, y = INNER + (i >> 1) * h; s += rubrik(a + 5, y + 8, t, 40) + rader(a + 4, y + 17, 56, 8) + (i % 2 || !i ? '' : linjer(rad(x, y, LB), .25)); });
+      return s + linjer('M' + (x + 64) + ' ' + INNER + 'V' + Y1, .25);
+    } },
+    { id: 'titta', namn: 'Böcker, serier och filmer', g: 'Nöje och planer', rita: function (x) {
+      var s = '', d = '', i, j, r; ['Böcker', 'Serier', 'Filmer'].forEach(function (t, k) {
+        var y = INNER + k * 61; s += rubrik(x + 5, y + 8, t, 40) + text(x + 99, y + 8, 'Betyg', 2.3, { f: GRA }) + bockar(x + 4, y + 17.4, 88, 7) + (k ? linjer(rad(x, y, LB), .25) : '');
+        for (i = 0; i < 7; i++) for (j = 0; j < 5; j++) { r = y + 15.6 + i * R; d += stjarna(x + 101 + j * 5, r, 1.9); }
+      });
+      return s + linjer(d, .16);
+    } },
+    { id: 'hitta', namn: 'Hitta på: utflykter, vänner och hemma', g: 'Nöje och planer', rita: function (x) { return fyra(x, ['Utflykter', 'Träffa vänner', 'Mysa hemma', 'Någon gång i år']); } },
+    { id: 'ideer', namn: 'Idéer, en tankekarta', g: 'Nöje och planer', rita: function (x, c) {
+      var cx = x + LB / 2, cy = 112, d = '', b = ''; [[-38, -62], [38, -62], [-42, 0], [42, 0], [-38, 62], [38, 62]].forEach(function (p) {
+        b += 'M' + cx + ' ' + cy + 'Q' + n(cx + p[0] * .25) + ' ' + n(cy + p[1] * .8) + ' ' + n(cx + p[0] * .8) + ' ' + n(cy + p[1]); d += '<rect x="' + n(cx + p[0] - 20) + '" y="' + n(cy + p[1] - 15) + '" width="40" height="30" rx="9" fill="#fff" stroke="' + SVART + '" stroke-width=".25"/>';
+      });
+      return linjer(b, .3, GRA) + d + '<ellipse cx="' + cx + '" cy="' + cy + '" rx="19" ry="12" fill="#fff" stroke="' + c.farg + '" stroke-width="1.2"/>';
+    } },
+    { id: 'marginal', namn: 'Anteckningar med marginal', g: 'Papper', rita: function (x) { return rubrik(x + 5, 29.6, 'Nyckelord', 30) + rubrik(x + 43, 29.6, 'Anteckningar', 40) + rader(x + 42, 38, LB - 46, 23) + linjer('M' + (x + 38) + ' ' + INNER + 'V168' + rad(x, 168, LB), .25) + rubrik(x + 5, 176.5, 'Kort sagt', 40) + rader(x + 4, 185.5, LB - 8, 4); } },
+    { id: 'rutat', namn: 'Rutat papper', g: 'Papper', rita: function (x) { return rutnat(x + 1.5, INNER + 1.5, 125, 180); } },
+    { id: 'halvrita', namn: 'Rita och skriv', g: 'Papper', rita: function (x) { return '<rect x="' + (x + 4) + '" y="' + (INNER + 4) + '" width="' + (LB - 8) + '" height="96" rx="2.5" fill="none" stroke="' + SVART + '" stroke-width=".25"/>' + rader(x + 4, 130, LB - 8, 13); } },
+    { id: 'linjer', namn: 'Linjerad', g: 'Papper', rita: function (x) { return rader(x + 4, INNER + 9, LB - 8, 31); } },
+    { id: 'prickar', namn: 'Prickat papper', g: 'Papper', rita: function (x) {
       var d = ''; for (var y = INNER + 4; y < Y1 - 1; y += 5) d += 'M' + (x + 4) + ' ' + y + 'h120.1';
       return prickrad(d);
     } }
@@ -452,32 +554,45 @@
   /* Platserna: ls = listan bredvid veckan, ms = månadens sida, es = månadens extrasida. o.sidor = { ls: id, ls12: id, ... } */
   /** Veckosidans upplägg (Niklas 2026-12-29). bock = bockruta på varje rad, tom = inga linjer, form = var dagarna ligger. */
   var VECKOR = [
-    { id: 'sex', namn: 'Sex rutor, som i Jessis bujo' },
-    { id: 'sexbock', namn: 'Sex rutor med bockrutor', bock: true },
-    { id: 'sextom', namn: 'Sex rutor utan linjer', tom: true },
-    { id: 'atta', namn: 'Lika stora dagar och Kom ihåg', form: 'atta' },
-    { id: 'attabock', namn: 'Lika stora dagar med bockrutor', form: 'atta', bock: true },
-    { id: 'rader', namn: 'En dag per rad', form: 'rader' },
-    { id: 'tider', namn: 'Tidslinje med klockslag', form: 'tider' },
-    { id: 'tredelat', namn: 'Morgon, dag och kväll', form: 'rader', falt: ['Morgon', 'Dag', 'Kväll'] },
-    { id: 'tvakol', namn: 'Två kolumner: Jessi och vi båda', form: 'rader', falt: ['Jessi', 'Vi båda'] },
-    { id: 'sexprick', namn: 'Sex rutor med prickat papper', prick: true },
-    { id: 'uppslag', namn: 'Veckan över hela uppslaget', form: 'uppslag' }
+    { id: 'sex', namn: 'Sex rutor, som i Jessis bujo', g: 'Rutor' },
+    { id: 'sexbock', namn: 'Sex rutor med bockrutor', g: 'Rutor', bock: true },
+    { id: 'sextom', namn: 'Sex rutor utan linjer', g: 'Rutor', tom: true },
+    { id: 'atta', namn: 'Lika stora dagar och Kom ihåg', g: 'Rutor', form: 'atta' },
+    { id: 'attabock', namn: 'Lika stora dagar med bockrutor', g: 'Rutor', form: 'atta', bock: true },
+    { id: 'rader', namn: 'En dag per rad', g: 'En dag per rad', form: 'rader' },
+    { id: 'tider', namn: 'Tidslinje med klockslag', g: 'Kolumner och tider', form: 'tider' },
+    { id: 'tredelat', namn: 'Morgon, dag och kväll', g: 'Indelade dagar', form: 'rader', falt: ['Morgon', 'Dag', 'Kväll'] },
+    { id: 'tvakol', namn: 'Två kolumner: Jessi och vi båda', g: 'Indelade dagar', form: 'rader', falt: ['Jessi', 'Vi båda'] },
+    { id: 'sexprick', namn: 'Sex rutor med prickat papper', g: 'Rutor', prick: true },
+    { id: 'uppslag', namn: 'Veckan över hela uppslaget', g: 'Rutor', form: 'uppslag' },
+    { id: 'attatom', namn: 'Lika stora dagar utan linjer', g: 'Rutor', form: 'atta', tom: true },
+    { id: 'attaprick', namn: 'Lika stora dagar med prickat papper', g: 'Rutor', form: 'atta', prick: true },
+    { id: 'helgen', namn: 'Vardagar på rad, större helg', g: 'En dag per rad', form: 'helgen' },
+    { id: 'helgenbock', namn: 'Vardagar på rad, större helg, med bockrutor', g: 'En dag per rad', form: 'helgen', bock: true },
+    { id: 'raderbock', namn: 'En dag per rad med bockrutor', g: 'En dag per rad', form: 'rader', bock: true },
+    { id: 'radertom', namn: 'En dag per rad utan linjer', g: 'En dag per rad', form: 'rader', tom: true },
+    { id: 'viktigast', namn: 'Viktigast, att göra och mat', g: 'Indelade dagar', form: 'rader', falt: ['Viktigast', 'Att göra', 'Mat'] },
+    { id: 'tacksam', namn: 'Plan, middag och tacksam för', g: 'Indelade dagar', form: 'rader', falt: ['Plan', 'Middag', 'Tacksam för'] },
+    { id: 'trekol', namn: 'Tre kolumner: Jessi, Niklas och vi båda', g: 'Indelade dagar', form: 'rader', falt: ['Jessi', 'Niklas', 'Vi båda'] },
+    { id: 'egnakol', namn: 'Tre kolumner med egna rubriker', g: 'Indelade dagar', form: 'rader', falt: ['', '', ''] },
+    { id: 'kolumner', namn: 'Sju kolumner med linjer', g: 'Kolumner och tider', form: 'tider', kol: true },
+    { id: 'kolumnerbock', namn: 'Sju kolumner med bockrutor', g: 'Kolumner och tider', form: 'tider', kol: true, bock: true }
   ];
-  var FORVAL = { vs: 'sex', ls: 'original', ms: 'kalrutor', es: 'rutor' };
+  var FORVAL = { vs: 'sex', ls: 'original', ms: 'kalrutor', es: 'rutor', as: 'rader' };
+  function passar(q, plats) { return plats === 'ls' ? !q.manad : !q.vecka; }
   function sort(plats, man, o) {
     var v = o.sidor || {};
-    function finns(id) { return (plats === 'vs' ? VECKOR : SORTER).filter(function (q) { return q.id === id && !(plats === 'ls' && q.manad); })[0]; }
+    function finns(id) { return (plats === 'vs' ? VECKOR : SORTER).filter(function (q) { return q.id === id && passar(q, plats); })[0]; }
     return finns(v[plats + man]) || finns(v[plats]) || finns(FORVAL[plats]);
   }
-  function valfri(sida, plats, ar, man, rubr, o) {
+  function valfri(sida, plats, ar, man, rubr, o, t0) {
     var id = valtTema(o, man), t = temat(id), farg = id === 'egen' ? '#d9d9d9' : t.farg[1] === '#ffffff' ? '#dddddd' : t.farg[1];
-    return ark(sida, o, list(sida, o, man, rubr, true) + sort(plats, man, o).rita(X[sida], { ar: ar, man: man, v: plats === 'ls', farg: farg, o: o }));
+    return ark(sida, o, list(sida, o, man, rubr, true) + sort(plats, man, o).rita(X[sida], { ar: ar, man: man, v: plats === 'ls', t: t0, farg: farg, o: o }));
   }
   function listsida(man, o, manar) {
     var a = del(man + 3 * DYGN), S = sort('vs', a.man, o);
     if (S.form === 'uppslag') return ark('v', o, list('v', o, a.man, manadsnamn(man)) + halvvecka(X.v, man, 0, 4, o, manar, S));
-    return valfri('v', 'ls', a.ar, a.man, manadsnamn(man), o);
+    return valfri('v', 'ls', a.ar, a.man, manadsnamn(man), o, man);
   }
 
   /** Födelsedagarna och högtidsdagarna (o.fest) en viss dag: [{ namn, ar, m: motivet }]. Aldrig före året det händer. Den 29 februari firas den 28 när det inte är skottår. */
@@ -545,9 +660,9 @@
   /** Delar en text i rader med högst max tecken, bara mellan orden. */
   function bryt(t, max) { var ut = ['']; t.split(' ').forEach(function (o) { var i = ut.length - 1; if (ut[i] && (ut[i] + ' ' + o).length > max) ut.push(o); else ut[i] += (ut[i] ? ' ' : '') + o; }); return ut; }
   /** Sju kolumner med klockslag 06 till 22. Festen ligger längst ner i kolumnen, med banderollen på högkant. */
-  function tidslinje(x, man, o, manar) {
-    var tb = 8, w = (LB - tb) / 7, y1 = INNER + 27.5, rh = 7.6, y2 = y1 + 17 * rh, s = '', d = '', tunn = '', i, k;
-    for (k = 0; k < 17; k++) { s += text(x + tb - 1.2, y1 + k * rh + 2.9, ('0' + (k + 6)).slice(-2), 2.3, { a: 'end', f: GRA }); tunn += rad(x, y1 + k * rh, LB); }
+  function tidslinje(x, man, o, manar, S) {
+    var tb = S.kol ? 0 : 8, w = (LB - tb) / 7, y1 = INNER + 27.5, rh = 7.6, y2 = y1 + 17 * rh, s = '', d = '', tunn = '', r = '', i, k;
+    if (!S.kol) for (k = 0; k < 17; k++) { s += text(x + tb - 1.2, y1 + k * rh + 2.9, ('0' + (k + 6)).slice(-2), 2.3, { a: 'end', f: GRA }); tunn += rad(x, y1 + k * rh, LB); }
     for (i = 0; i < 7; i++) {
       var g = dagen(man + i * DYGN), a = x + tb + i * w, f = g.rod ? ROD : SVART, fest = fester(g, o), yy = INNER + 14.4;
       if (fest.length) {
@@ -563,9 +678,11 @@
       var rader = []; g.helg.forEach(function (t) { bryt(t, 15).forEach(function (q) { rader.push([q, f, 650]); }); });
       if (o.temadagar) g.tema.forEach(function (t) { bryt(t, 15).forEach(function (q) { rader.push([q, SVART, 450]); }); });
       rader.slice(0, 4).forEach(function (q) { s += text(a + 1.8, yy, q[0], n(Math.min(1.8, 26 / q[0].length)), { f: q[1], w: q[2] }); yy += 2.1; });
-      d += 'M' + n(a) + ' ' + INNER + 'V' + Y1;
+      if (S.kol) for (k = 0; y1 + 7 + k * R < (fest.length ? y2 : Y1) - 1; k++) { tunn += rad(a + (S.bock ? 6 : 1.8), y1 + 7 + k * R, w - (S.bock ? 7.6 : 3.6)); if (S.bock) r += bock(a + 1.6, y1 + 7 + k * R); }
+      if (i || tb) d += 'M' + n(a) + ' ' + INNER + 'V' + Y1;
+      if (fest.length || !S.kol) d += rad(a, y2, w);
     }
-    return s + linjer(tunn, .13, '#aaa') + linjer(d + rad(x, y1, LB) + rad(x, y2, LB), .25);
+    return s + linjer(tunn, .13, '#aaa') + linjer(d + rad(x, y1, LB) + (S.kol ? '' : rad(x, y2, tb)), .25) + linjer(r, .2);
   }
   function veckosida(man, o, manar) {
     var q = del(man + 3 * DYGN), S = sort('vs', q.man, o), x = X.h, s = list('h', o, q.man, 'Vecka ' + vecka(man)), kant = '', w, h, i;
@@ -573,8 +690,11 @@
     if (S.form === 'rader') {
       var F = S.falt, t = INNER + (F ? 6.5 : 0);
       h = (Y1 - t) / 7; for (i = 0; i < 7; i++) { en(i, x, t + i * h, LB, h); if (i || F) kant += rad(x, t + i * h, LB); }
-      if (F) F.forEach(function (namn, j) { var fw = (LB - 40) / F.length; s += text(x + 40 + (j + .5) * fw, INNER + 5, namn, 6, { s: 1, a: 'middle' }); kant += 'M' + n(x + 40 + j * fw) + ' ' + INNER + 'V' + Y1; });
-    } else if (S.form === 'tider') { s += tidslinje(x, man, o, manar);
+      if (F) F.forEach(function (namn, j) { var fw = (LB - 40) / F.length; if (namn) s += text(x + 40 + (j + .5) * fw, INNER + 5, namn, 6, { s: 1, a: 'middle' }); kant += 'M' + n(x + 40 + j * fw) + ' ' + INNER + 'V' + Y1; });
+    } else if (S.form === 'tider') { s += tidslinje(x, man, o, manar, S);
+    } else if (S.form === 'helgen') {
+      h = 26.3; for (i = 0; i < 5; i++) { en(i, x, INNER + i * h, LB, h); kant += rad(x, INNER + (i + 1) * h, LB); }
+      en(5, x, INNER + 5 * h, LB / 2, Y1 - INNER - 5 * h); en(6, x + LB / 2, INNER + 5 * h, LB / 2, Y1 - INNER - 5 * h); kant += 'M' + (x + LB / 2) + ' ' + (INNER + 5 * h) + 'V' + Y1;
     } else if (S.form === 'uppslag') { s += halvvecka(x, man, 4, 3, o, manar, S);
     } else if (S.form === 'atta') {
       h = (Y1 - INNER) / 4; w = LB / 2; for (i = 0; i < 7; i++) { en(i, x + i % 2 * w, INNER + (i >> 1) * h, w, h); if (i > 1 && i % 2 === 0) kant += rad(x, INNER + (i >> 1) * h, LB); }
@@ -586,23 +706,23 @@
     }
     return ark('h', o, s + (kant ? linjer(kant, .25) : ''));
   }
-  /** Månad i rutnät. stor = en ruta per dag att skriva i. */
-  function manadsrut(ar, man, x, y, w, h, stor, o) {
-    var t0 = mandag(dag(ar, man, 1)), kol = (w - (stor ? 7 : 4)) / 7, vk = stor ? 7 : 4, huv = stor ? 6 : 9, rad = (h - huv) / 6, s = '', c, r;
+  /** Månad i rutnät. stor = en ruta per dag att skriva i. fyll = månadens veckor delar på hela höjden, annars finns alltid plats för sex. */
+  function manadsrut(ar, man, x, y, w, h, stor, o, fyll) {
+    var t0 = mandag(dag(ar, man, 1)), kol = (w - (stor ? 7 : 4)) / 7, vk = stor ? 7 : 4, huv = stor ? 6 : 9, rad = (h - huv) / (fyll ? Math.round((mandag(dag(ar, man + 1, 1) - DYGN) - t0) / (7 * DYGN)) + 1 : 6), s = '', c, r;
     if (!stor) s += text(x + w / 2, y + 3.6, MAN[man - 1], 6.4, { s: 1, a: 'middle' });
     for (c = 0; c < 7; c++) s += text(x + vk + kol * (c + .5), y + huv - 1.6, stor ? DAGAR[c].slice(0, 3) : DAGAR[c][0], stor ? 2.7 : 1.9, { a: 'middle', w: 650, f: c === 6 ? ROD : SVART });
     var d = '';
     for (r = 0; r < 6; r++) {
       var forsta = t0 + r * 7 * DYGN;
       if (del(forsta).man !== man && del(forsta + 6 * DYGN).man !== man) break;
-      s += text(x + vk / 2, y + huv + rad * r + (stor ? 4 : rad * .68), vecka(forsta), stor ? 2.2 : 1.5, { a: 'middle', f: GRA });
+      if (!o || !o.tom) s += text(x + vk / 2, y + huv + rad * r + (stor ? 4 : rad * .68), vecka(forsta), stor ? 2.2 : 1.5, { a: 'middle', f: GRA });
       for (c = 0; c < 7; c++) {
         var g = dagen(forsta + c * DYGN); if (g.man !== man) continue;
         if (stor) {
           var rx = x + vk + kol * c, ry = y + huv + rad * r;
           s += text(rx + 1.2, ry + 4, g.d, 3.4, { f: g.rod ? ROD : SVART, w: 500 }); d += 'M' + n(rx) + ' ' + n(ry) + 'h' + n(kol) + 'v' + n(rad) + 'h' + n(-kol) + 'Z';
           fester(g, o || {}).slice(0, 1).forEach(function (f) { s += pa(rx + kol - 4.4, ry + 6.4, .62, MOTIV[f.m].figur()) + text(rx + 1, ry + rad - (g.helg.length ? 6 : 1.8), f.namn, n(Math.min(4.2, 38 / f.namn.length)), { s: 1, f: MOTIV[f.m].text, c: 'smalr' }); });
-          g.helg.slice(0, 1).forEach(function (q) {   // långa namn på två rader, annars går de ut ur rutan
+          (o && o.tom ? [] : g.helg).slice(0, 1).forEach(function (q) {   // långa namn på två rader, annars går de ut ur rutan
             var i = q.length > 16 ? q.lastIndexOf(' ') : -1;
             (i > 0 ? [q.slice(0, i), q.slice(i + 1)] : [q]).forEach(function (del_, j, l) { s += text(rx + 1, ry + rad - 1.4 - (l.length - 1 - j) * 2.3, del_, del_.length > 16 ? 1.55 : 1.75, { f: g.rod ? ROD : SVART, c: 'smalr' }); });
           });
@@ -617,13 +737,63 @@
     m.forEach(function (q, j) { s += manadsrut(q[0], q[1], x + 2 + j % kol * w + 1.5, INNER + 3 + Math.floor(j / kol) * h, w - 3, h - 3, false); });
     return ark('h', o, s);
   }
+  /* ---------- Årsöversikten (Niklas 2026-12-29), efter Jessis bujo ----------
+     Bara månad, datum och veckodag är förtryckt, resten är tomt att fylla i för hand: inga temadagar, helgnamn, fester, veckonummer eller månfaser.
+     sidor = antal A5-sidor, rita(ar, i, x, o) ritar sida i under bilden. Vänstersidan kommer först, så två sidor är alltid ett uppslag. */
+  var ARLAG = [
+    { id: 'rader', namn: 'Tre månader per sida, som i Jessis bujo', g: 'En rad för varje dag', sidor: 4, rita: function (ar, i, x, o) { return spalter(ar, i * 3 + 1, 3, x, o, {}); } },
+    { id: 'helg', namn: 'Tre månader per sida, helgerna tonade', g: 'En rad för varje dag', sidor: 4, rita: function (ar, i, x, o) { return spalter(ar, i * 3 + 1, 3, x, o, { helg: true }); } },
+    { id: 'tider', namn: 'Tre månader per sida, med tider, timmar och summa', g: 'En rad för varje dag', sidor: 4, rita: function (ar, i, x, o) { return spalter(ar, i * 3 + 1, 3, x, o, { tider: true }); } },
+    { id: 'tva', namn: 'Två månader per sida, bredare rader', g: 'En rad för varje dag', sidor: 6, rita: function (ar, i, x, o) { return spalter(ar, i * 2 + 1, 2, x, o, {}); } },
+    { id: 'sexman', namn: 'Hela året på ett uppslag', g: 'En rad för varje dag', sidor: 2, rita: function (ar, i, x, o) { return spalter(ar, i * 6 + 1, 6, x, o, {}); } },
+    { id: 'rutor', namn: 'Tre månader per sida, en ruta för varje dag', g: 'Rutor', sidor: 4, rita: function (ar, i, x, o) {
+      return [0, 1, 2].map(function (k) { var y = INNER + k * 61, man = i * 3 + k + 1; return (k ? linjer(rad(x, y, LB), .25) : '') + text(x + LB / 2, y + 7, MAN[man - 1], 8, { s: 1, a: 'middle' }) + manadsrut(ar, man, x - 3, y + 8.6, LB + 1, 50.6, true, { tom: true }, true); }).join('');
+    } },
+    { id: 'linjer', namn: 'Liten kalender och linjer, hela året på ett uppslag', g: 'Rutor', sidor: 2, rita: function (ar, i, x) {
+      return [0, 1, 2, 3, 4, 5].map(function (k) { var y = INNER + k * 30.5; return (k ? linjer(rad(x, y, LB), .25) : '') + manadsrut(ar, i * 6 + k + 1, x, y + 1.2, 43, 29, false, { tom: true }) + rader(x + 48, y + 6.6, LB - 52, 4); }).join('');
+    } },
+    { id: 'farg', namn: 'Färglägg året, en ruta om dagen', g: 'Rutor', sidor: 2, rita: function (ar, i, x) {
+      var s = '', d = '', a = x + 11, w = 9.4, h = 5.5, y0 = 32, m, k;
+      if (i) return rubrik(x + 5, 29.6, 'Färgerna betyder', 44) + [0, 1, 2, 3, 4, 5, 6, 7].map(function (q) { var yy = 40 + q * 9; return '<rect x="' + (x + 5) + '" y="' + n(yy - 5) + '" width="9" height="6" rx="1" fill="none" stroke="' + SVART + '" stroke-width=".25"/>' + prickat(rad(x + 18, yy, LB - 23)); }).join('') + linjer(rad(x, 110, LB), .25) + rubrik(x + 5, 118.5, 'Så blev året', 40) + rader(x + 4, 128, LB - 8, 14);
+      for (m = 1; m <= 12; m++) {
+        s += text(a + (m - .5) * w, y0 - 2.4, MAN[m - 1].slice(0, 3), 2.7, { a: 'middle', w: 600 });
+        for (k = 1; k <= del(dag(ar, m + 1, 1) - DYGN).d; k++) d += 'M' + n(a + (m - 1) * w + .3) + ' ' + n(y0 + (k - 1) * h + .3) + 'h' + n(w - .6) + 'v' + n(h - .6) + 'h' + n(.6 - w) + 'Z';
+      }
+      for (k = 1; k <= 31; k++) s += text(a - 1.5, y0 + (k - .5) * h + 1, k, 2.6, { a: 'end' });
+      return s + linjer(d, .18);
+    } }
+  ];
+  function arlag(o) { var id = (o.sidor || {}).as; return ARLAG.filter(function (q) { return q.id === id; })[0] || ARLAG[0]; }
+  /** Årsöversikten kan ha en egen bild överst (o.sidor.ta), annars följer den månaderna. */
+  function artema(o) { return o.sidor && o.sidor.ta ? Object.assign({}, o, { tema: o.sidor.ta, sidor: { as: o.sidor.as } }) : o; }
+  /** Månader i spalter, en rad per dag. S: helg = lördag och söndag tonade, tider = streck för timmarna och en rad för summan. */
+  function spalter(ar, forsta, antal, x, o, S) {
+    var smal = antal > 3, y0 = 30, h = (Y1 - 1 - y0) / (S.tider ? 32 : 31), gl = smal ? 1 : 1.5, w = (LB - gl * (antal + 1)) / antal, s = '', tunn = '', tjock = '', ton = '';
+    for (var k = 0; k < antal; k++) {
+      var man = forsta + k, a = x + gl + k * (w + gl), id = valtTema(o, man), T = temat(id), egen = id === 'egen', sist = del(dag(ar, man + 1, 1) - DYGN).d;
+      s += '<rect x="' + n(a) + '" y="' + (INNER + 1.5) + '" width="' + n(w) + '" height="6.8" fill="' + (egen ? '#dddddd' : T.farg[0]) + '"/>' + text(a + w / 2, INNER + 6.2, (smal ? MAN[man - 1].slice(0, 3) : MAN[man - 1]).toUpperCase(), 3.4, { a: 'middle', w: 600, l: .3, f: egen ? SVART : T.text });
+      for (var i = 1; i <= 31; i++) {
+        var y = y0 + i * h, v = del(dag(ar, man, i)).v, f = dagen(dag(ar, man, i)).rod ? ROD : SVART;
+        if (i > sist) { tunn += rad(a, y, w); continue; }   // korta månader har kvar raderna, som i originalet
+        if (S.helg && v > 4) ton += '<rect x="' + n(a) + '" y="' + n(y - h) + '" width="' + n(w) + '" height="' + n(h) + '" fill="#efefef"/>';
+        s += text(a + (smal ? 3.6 : 4.4), y - 1.3, i, smal ? 2.9 : 3.5, { a: 'end', f: f }) + text(a + (smal ? 4 : 4.8), y - 1.3, DAGAR[v].slice(0, 2).toUpperCase(), smal ? 1.5 : 1.8, { f: f });
+        if (v === 6) tjock += rad(a, y, w); else tunn += rad(a, y, w);
+      }
+      if (S.tider) { tunn += 'M' + n(a + w - 9.5) + ' ' + y0 + 'V' + n(Y1 - 1); tjock += rad(a, y0 + 31 * h, w); s += text(a + .8, Y1 - 2.4, 'Summa', 2.4, { w: 600 }); }
+    }
+    return ton + s + linjer(tunn, .13, '#999') + linjer(tjock, .25);
+  }
+  function arsida(ar, i, o) { var sida = i % 2 ? 'h' : 'v', L = arlag(o), q = artema(o); return ark(sida, o, list(sida, q, Math.min(12, Math.floor(12 / L.sidor * (i + .5)) + 1), 'Översikt ' + ar) + L.rita(ar, i, X[sida], q)); }
+  /** Bara årsöversikten: årskalendern på framsidan, uppslagen och en sida för anteckningar. */
+  function arsplan(ar, o) { var ut = [['ar']]; for (var i = 0; i < arlag(o).sidor; i++) ut.push(['as', [ar, i]]); return ut.concat([['slut', [ar, 12], true]]); }
   function anteckningar(o, man) { return ark('v', o, list('v', o, man, 'Anteckningar') + rader(X.v + 4, INNER + 9, LB - 8, 31)); }
   function manader(fr, till) { var a = del(fr), b = del(till), ut = [], i; for (i = a.ar * 12 + a.man - 1; i <= b.ar * 12 + b.man - 1; i++) ut.push([Math.floor(i / 12), i % 12 + 1]); return ut; }
   /** Vilka sidor det blir, i den ordning de sitter i pärmen: höger, vänster, höger ... Antalet är alltid jämnt.
      En månad: månadens sida först och extrasidan på sista baksidan, där den hamnar mot nästa månad.
      Flera: årskalendern först, och före den vecka där månaden börjar ett uppslag med extrasidan och månadens sida. */
   function plan(o) {
-    var M = manader(o.fran, o.till), en = M.length === 1, i = 0, ut = [en ? ['ms', M[0]] : ['ar']];
+    var M = manader(o.fran, o.till), en = M.length === 1, i = 0, ut = [en ? ['ms', M[0]] : ['ar']], A = M[0];
+    if (o.arsoversikt && M.length === 12 && A[1] === 1 && del(o.fran).d === 1 && del(o.till).d === 31) ut = arsplan(A[0], o).slice(0, -1);   // ett helt kalenderår: översikten ligger först
     veckor(o.fran, o.till).forEach(function (t) {
       if (!en && o.manader) for (var s = del(t + 6 * DYGN); i < M.length && M[i][0] * 12 + M[i][1] <= s.ar * 12 + s.man; i++) ut.push(['es', M[i]], ['ms', M[i]]);
       ut.push(['ls', t], ['vecka', t]);
@@ -637,17 +807,17 @@
   function tid(s) { var a = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); if (!a) return null; var t = dag(+a[1], +a[2], +a[3]); return del(t).d === +a[3] ? t : null; }
 
   /** Så gör man, steg för steg (Niklas 2026-12-29). Visas i kortet och på sidan som skrivs ut. sidor = antalet A5-sidor. */
-  function steg(papper, sidor) {
+  function steg(papper, sidor, bara) {   // bara = årsöversikten för sig
     var blad = sidor / 2, ark = papper === 'a5' ? blad : papper === 'enkel' ? blad : Math.ceil(blad / 2), alla = ark === 1 ? 'arket' : 'alla ' + ark + ' ark';
-    if (papper === 'a5') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A5, dubbelsidigt, vänd längs långsidan, skala 100\u00a0%.', 'Skriv ut ' + alla + '. Veckorna kommer i rätt ordning och inget behöver klippas.', 'Gör hål och sätt in bladen i pärmen.'], info: '' };
-    if (papper === 'enkel') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A4, liggande, enkelsidigt, skala 100\u00a0%.', 'Skriv ut ' + alla + '. Varje ark är ett uppslag, med listan till vänster och veckan till höger.', 'Klipp varje ark i mitten, vid de små strecken i kanten.', 'Gör hål och sätt in bladen i pärmen.'], info: '' };
+    if (papper === 'a5') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A5, dubbelsidigt, vänd längs långsidan, skala 100\u00a0%.', 'Skriv ut ' + alla + '. ' + (bara ? 'Sidorna' : 'Veckorna') + ' kommer i rätt ordning och inget behöver klippas.', 'Gör hål och sätt in bladen i pärmen.'], info: '' };
+    if (papper === 'enkel') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A4, liggande, enkelsidigt, skala 100\u00a0%.', 'Skriv ut ' + alla + (bara ? '. Första arket är årskalendern och en sida för anteckningar, sedan kommer översikten, ett uppslag per ark.' : '. Varje ark är ett uppslag, med listan till vänster och veckan till höger.'), 'Klipp varje ark i mitten, vid de små strecken i kanten.', 'Gör hål och sätt in bladen i pärmen.'], info: '' };
     return { ark: ark, steg: [
       'Välj i skrivarens ruta: papper A4, liggande, dubbelsidigt, vänd längs kortsidan, skala 100\u00a0%.',
       'Skriv ut ' + alla + ' och låt dem ligga kvar i ordning.',
       'Klipp hela bunten i mitten, vid de små strecken i kanten. Då blir det två högar.',
-      'Lägg den vänstra högen ovanpå den högra. Nu ligger alla veckor i rätt ordning.',
+      'Lägg den vänstra högen ovanpå den högra. Nu ligger alla ' + (bara ? 'sidor' : 'veckor') + ' i rätt ordning.',
       'Gör hål och sätt in bladen i pärmen.'
-    ], info: 'Det är meningen att två veckor som inte följer på varandra ligger på samma ark. Skriver du ut hela året ligger till exempel en vecka i januari ihop med en i juli. Den vänstra högen är första halvan av tiden och den högra är resten, så du slipper sortera efter klippningen.' };
+    ], info: bara ? 'Sätt in bladen med årskalendern framåt, så hamnar översiktens sidor bredvid varandra i pärmen.' : 'Det är meningen att två veckor som inte följer på varandra ligger på samma ark. Skriver du ut hela året ligger till exempel en vecka i januari ihop med en i juli. Den vänstra högen är första halvan av tiden och den högra är resten, så du slipper sortera efter klippningen.' };
   }
 
   window.Bujo = { MOTIV: MOTIV, 
@@ -657,12 +827,12 @@
     motiv: function (id) { return '<svg xmlns="http://www.w3.org/2000/svg" class="motiv" aria-hidden="true">' + TEMAN.filter(function (t) { return !id || t.id === id || id === 'arstid'; }).map(motiv).join('') + '</svg>'; },
     /** En bildlist för sig, till temavalet. */
     prov: function (id) { return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + LB + ' ' + LH + '" aria-hidden="true">' + motiv(temat(id)).replace(/(id="|#)(b[tl])-/g, '$1p$2-').replace(/<symbol[^>]*>/, '<g>').replace('</symbol>', '</g>') + '</svg>'; },
-    SORTER: SORTER, VECKOR: VECKOR, FORVAL: FORVAL, plan: plan,
+    SORTER: SORTER, VECKOR: VECKOR, passar: passar, arsplan: arsplan, arlag: arlag, ARLAG: ARLAG, FORVAL: FORVAL, plan: plan,
     sidor: function (o, p) {
       var manar = o.manen ? manen(mandag(o.fran), o.till + 7 * DYGN) : null;
       return (p || plan(o)).map(function (s) {
         var q = s[1];
-        return s[0] === 'ar' ? oversikt(o.fran, o.till, o) : s[0] === 'slut' ? anteckningar(o, q[1]) : s[0] === 'vecka' ? veckosida(q, o, manar) : s[0] === 'ls' ? listsida(q, o, manar) :
+        return s[0] === 'as' ? arsida(q[0], q[1], o) : s[0] === 'ar' ? oversikt(o.fran, o.till, artema(o)) : s[0] === 'slut' ? anteckningar(s[2] ? artema(o) : o, q[1]) : s[0] === 'vecka' ? veckosida(q, o, manar) : s[0] === 'ls' ? listsida(q, o, manar) :
           valfri(s[0] === 'ms' ? 'h' : 'v', s[0], q[0], q[1], MAN[q[1] - 1] + ' ' + q[0], o);
       });
     }
