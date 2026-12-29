@@ -1827,13 +1827,12 @@ html[data-mode="mobile"] .pp { padding: 16px; }
 .jg-kryss { display: grid; gap: 8px; font-size: 13px; } .jg-kryss label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .jg-ram { display: block; width: 100%; aspect-ratio: 296 / 210; border: 0; border-radius: 6px; background: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.35); pointer-events: none; }
 .jg-teman { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
-.jg-tema { all: unset; box-sizing: border-box; display: grid; gap: 5px; padding: 5px; border: 2px solid transparent; border-radius: 9px; cursor: pointer; font-size: 11.5px; }
-.jg-tema:hover { background: rgb(var(--ink) / .06); } .jg-tema:focus-visible { outline: 2px solid var(--stark); } .jg-tema[aria-pressed="true"] { border-color: var(--stark); font-weight: 650; }
+.jg-tema { display: grid; gap: 5px; padding: 5px 0; font-size: 11.5px; }
+.jg-topp { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 12px; } .jg-temaval { display: flex; align-items: center; gap: 10px; font-size: 12.5px; font-weight: 650; }
 .jg-prov { display: block; aspect-ratio: 128 / 15; overflow: hidden; border-radius: 4px; background: #fff; } .jg-prov svg, .jg-prov img { display: block; width: 100%; height: 100%; }
-.jg-fyra { display: flex; } .jg-fyra i { flex: 1 1 0; overflow: hidden; } .jg-fyra svg { width: auto; height: 100%; }
 @media (max-width: 900px) { .jg { grid-template-columns: minmax(0, 1fr); } } html[data-mode="mobile"] .jg { grid-template-columns: minmax(0, 1fr); } html[data-mode="mobile"] .jg-teman { grid-template-columns: 1fr 1fr; }
 .jg-steg { display: grid; gap: 6px; margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.45; }
-.jg-sidor { display: grid; gap: 10px; } .jg-sidor select { width: 100%; } .jg-visa > .seg { margin-bottom: 12px; }
+.jg-sidor { display: grid; gap: 10px; } .jg-sidor select { width: 100%; }
 .jg-dag { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .jg-bort { all: unset; cursor: pointer; font-size: 11.5px; color: var(--roda); } .jg-bort:focus-visible { outline: 2px solid var(--stark); }
 .jg-lagg { margin-top: 10px; font-size: 13px; } .jg-lagg summary { cursor: pointer; } .jg-ny { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 8px; margin-top: 8px; } .jg-ny > :is(:first-child, :nth-child(n+4)) { grid-column: 1 / -1; justify-content: center; }
 .jg-ny input { font: inherit; box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); }

@@ -302,8 +302,10 @@
     if (o.hal) [-73, -54, -35, 35, 54, 73].forEach(function (y) { hal += '<circle cx="' + (sida === 'v' ? B - 6.5 : 6.5) + '" cy="' + (H / 2 + y) + '" r="2.6"/>'; });
     return '<svg xmlns="http://www.w3.org/2000/svg" class="blad" viewBox="0 0 ' + B + ' ' + H + '">' + (hal ? '<g fill="none" stroke="#bbb" stroke-width=".15">' + hal + '</g>' : '') + inne + '</svg>';
   }
+  /** Månadens tema: eget för månaden (o.sidor.t1 till t12) går före det som gäller alla. */
+  function valtTema(o, man) { var id = (o.sidor || {})['t' + man] || o.tema; return id === 'arstid' ? ARSTID[man - 1] : id; }
   function list(sida, o, man, vanster, hoger) {
-    var id = o.tema === 'arstid' ? ARSTID[man - 1] : o.tema, x = X[sida], egen = o.tema === 'egen' && o.bild, t = temat(id), f = egen ? '#fff' : t.text;
+    var id = valtTema(o, man), x = X[sida], egen = id === 'egen' && o.bild, t = temat(id), f = egen ? '#fff' : t.text;
     var s = egen ? '<image x="' + x + '" y="' + Y0 + '" width="' + LB + '" height="' + LH + '" preserveAspectRatio="xMidYMid slice" href="' + esc(o.bild) + '"/><rect x="' + (x + 34) + '" y="' + (Y0 + 2) + '" width="60" height="11" rx="5.5" fill="#000" opacity=".38"/>'
       : '<use href="#bl-' + t.id + '" x="' + x + '" y="' + Y0 + '" width="' + LB + '" height="' + LH + '"/>';
     return s + text(x + LB / 2, Y0 + 10.4, vanster, hoger && vanster.length > 16 ? 7.2 : 10.5, { s: 1, f: f, a: 'middle', c: 'smal60' }) + linjer('M' + x + ' ' + Y0 + 'h' + LB + 'v' + (Y1 - Y0) + 'h' + -LB + 'Z M' + x + ' ' + INNER + 'h' + LB, .25);
@@ -385,7 +387,7 @@
     return finns(v[plats + man]) || finns(v[plats]) || finns(FORVAL[plats]);
   }
   function valfri(sida, plats, ar, man, rubr, o) {
-    var t = temat(o.tema === 'arstid' ? ARSTID[man - 1] : o.tema), farg = o.tema === 'egen' ? '#d9d9d9' : t.farg[1] === '#ffffff' ? '#dddddd' : t.farg[1];
+    var id = valtTema(o, man), t = temat(id), farg = id === 'egen' ? '#d9d9d9' : t.farg[1] === '#ffffff' ? '#dddddd' : t.farg[1];
     return ark(sida, o, list(sida, o, man, rubr, true) + sort(plats, man, o).rita(X[sida], { ar: ar, man: man, v: plats === 'ls', farg: farg, o: o }));
   }
   function listsida(man, o) { var a = del(man + 3 * DYGN); return valfri('v', 'ls', a.ar, a.man, manadsnamn(man), o); }

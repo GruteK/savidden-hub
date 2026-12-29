@@ -11,8 +11,9 @@
     // Födelsedagar: fest=månad-dag-födelseår-namn, en per person. Högtidsdagar: hogtid=motiv-månad-dag-år-namn. Efter # i adressen, så de lämnar aldrig webbläsaren.
     o.fest = q.getAll('fest').slice(0, 60).map(function (f) { var a = /^(\d{1,2})-(\d{1,2})-(\d{4})?-(.{1,30})$/.exec(f); return a && { man: +a[1], d: +a[2], ar: +a[3] || null, namn: a[4], m: 'fest' }; }).concat(
       q.getAll('hogtid').slice(0, 60).map(function (f) { var a = /^([a-z]+)-(\d{1,2})-(\d{1,2})-(\d{4})?-(.{1,30})$/.exec(f); return a && Bujo.MOTIV.hasOwnProperty(a[1]) && { man: +a[2], d: +a[3], ar: +a[4] || null, namn: a[5], m: a[1] }; })).filter(Boolean);
-    o.sidor = {}; q.forEach(function (v, k) { if (/^[lme]s(1[0-2]|[1-9])?$/.test(k)) o.sidor[k] = v; });
-    if (o.tema === 'egen') { try { o.bild = localStorage.getItem('hub:bujo:bild'); } catch (e) { /* spärrat */ } if (!/^data:image\/jpeg;base64,[\w+/=]+$/.test(o.bild || '')) { o.bild = null; o.tema = 'arstid'; } }
+    o.sidor = {}; q.forEach(function (v, k) { if (/^([lme]s(1[0-2]|[1-9])?|t(1[0-2]|[1-9]))$/.test(k)) o.sidor[k] = v; });
+    var egna = Object.keys(o.sidor).filter(function (k) { return k[0] === 't' && o.sidor[k] === 'egen'; });   // t1 till t12: eget tema för en månad
+    if (o.tema === 'egen' || egna.length) { try { o.bild = localStorage.getItem('hub:bujo:bild'); } catch (e) { /* spärrat */ } if (!/^data:image\/jpeg;base64,[\w+/=]+$/.test(o.bild || '')) { o.bild = null; if (o.tema === 'egen') o.tema = 'arstid'; egna.forEach(function (k) { delete o.sidor[k]; }); } }
     return o;
   }
   /** Arken i utskriftsordning: varje ark är de sidor (nummer i sidor) som ligger från vänster till höger. null = tom halva. */
@@ -27,7 +28,7 @@
     return ut;
   }
   function rita(ark, sidor, o) {
-    arken.innerHTML = Bujo.motiv(o.tema) + ark.map(function (a) {   // bara egna, renade texter: se esc() i bujo.js
+    arken.innerHTML = Bujo.motiv(Object.keys(o.sidor).some(function (k) { return k[0] === 't'; }) ? '' : o.tema) + ark.map(function (a) {   // bara egna, renade texter: se esc() i bujo.js
       return '<section class="ark">' + a.map(function (i) { return '<div class="halva">' + (i === null ? '' : sidor[i]) + '</div>'; }).join('') + '</section>';
     }).join('');
   }
