@@ -904,6 +904,10 @@ html[data-mode="mobile"] .smh-ruta { padding: 10px; }
 .smh-kam-ram.fel .smh-kam-info { color: var(--roda); }
 .smh-kam-video { will-change: transform; }
 .smh-kam-ram.zoomad { cursor: crosshair; }
+.smh-kam-ram.markerar { cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
+.smh-kam-mark { position: absolute; box-sizing: border-box; border: 2px solid rgb(60 200 180 / .9); border-radius: 10px; box-shadow: 0 0 0 1px rgb(0 0 0 / .35); pointer-events: none; }
+.smh-kam-mark[hidden] { display: none; }
+.smh-kam-mark.borta { border-style: dashed; border-color: rgb(255 255 255 / .6); }
 .smh-kam-ram:fullscreen { border-radius: 0; aspect-ratio: auto; }
 .smh-kam-rad { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
 .smh-kam-chip { padding: 6px 11px; border-radius: 999px; border: 1px solid rgb(var(--ink) / .14); background: rgb(var(--ink) / .06); color: var(--stark); font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; transition: background .2s, border-color .2s; }
