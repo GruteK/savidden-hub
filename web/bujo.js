@@ -809,7 +809,13 @@
   /** Så gör man, steg för steg (Niklas 2026-12-29). Visas i kortet och på sidan som skrivs ut. sidor = antalet A5-sidor. */
   function steg(papper, sidor, bara, tom) {   // bara = årsöversikten för sig, tom = första och sista sidan är tomma
     var blad = sidor / 2, ark = papper === 'a5' ? blad : papper === 'enkel' ? blad - (tom ? 1 : 0) : Math.ceil(blad / 2), alla = ark === 1 ? 'arket' : 'alla ' + ark + ' ark';
-    if (papper === 'a5') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A5, dubbelsidigt, vänd längs långsidan, skala 100\u00a0%.', 'Skriv ut ' + alla + '. ' + (bara ? 'Sidorna' : 'Veckorna') + ' kommer i rätt ordning och inget behöver klippas.', 'Gör hål och sätt in bladen i pärmen.'], info: '' };
+    if (papper === 'a5') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A5, stående, dubbelsidigt, vänd längs långsidan, skala 100\u00a0%.', 'Skriv ut ' + alla + '. ' + (bara ? 'Sidorna' : 'Veckorna') + ' kommer i rätt ordning och inget behöver klippas.', 'Gör hål, om pappret inte redan har det, och sätt in bladen i pärmen.'], info: '', halrubrik: 'Papper som redan har hål', halad: [   // Niklas 2026-12-29
+      'Hålen ska sitta till vänster på framsidan när du läser den.',
+      'Kassett där sidan som skrivs ut ligger nedåt, vanligast när facket sitter nertill: lägg hålen till höger, sett uppifrån.',
+      'Bakre fack där sidan som skrivs ut är vänd mot dig: lägg hålen till vänster.',
+      'Bocka ur Ringar där hålen ska sitta, så att de inte skrivs ut.',
+      'Prova ett ark först. Hamnar texten över hålen vänder du bunten så att hålen kommer på andra sidan. En del skrivare skriver baksidan först, och då blir det tvärtom.'
+    ].concat(tom ? ['Första arkets framsida är tom. Titta på baksidan i stället, där ska hålen vara till höger.'] : [], ['Alla skrivare kan inte skriva ut dubbelsidigt på A5 av sig själva. Skriv då ut udda sidor först, lägg tillbaka bunten och skriv ut de jämna.']) };
     if (papper === 'enkel') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A4, liggande, enkelsidigt, skala 100\u00a0%.', 'Skriv ut ' + alla + (bara ? '. Översikten ligger med ett uppslag per ark.' : '. Varje ark är ett uppslag, med listan till vänster och veckan till höger.'), 'Klipp varje ark i mitten, vid de små strecken i kanten.', 'Gör hål och sätt in bladen i pärmen.'], info: '' };
     return { ark: ark, steg: [
       'Välj i skrivarens ruta: papper A4, liggande, dubbelsidigt, vänd längs kortsidan, skala 100\u00a0%.',

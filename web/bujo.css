@@ -6,7 +6,7 @@
 body { background: #d9d9dc; color: #222; font: 14px/1.45 Inter, system-ui, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 [hidden] { display: none !important; }
 header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; padding: 12px 16px; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.2); }
-header ol { padding-left: 20px; } header p { margin-top: 6px; color: #555; font-size: 13px; }
+header ol, header ul { padding-left: 20px; } header h2 { font-size: 14px; margin-bottom: 2px; } header p { margin-top: 6px; color: #555; font-size: 13px; }
 header div { flex: 1 1 280px; max-width: 760px; }
 header button { flex: none; padding: 10px 20px; border: 0; border-radius: 999px; background: #5b3aa0; color: #fff; font: 600 14px Inter, sans-serif; cursor: pointer; }
 .motiv { position: absolute; width: 0; height: 0; overflow: hidden; }

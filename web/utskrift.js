@@ -55,6 +55,7 @@
   var S = Bujo.steg(o.papper, sidor.length, bara, tom), lista = document.getElementById('steg');
   S.steg.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; lista.appendChild(li); });
   document.getElementById('hur').textContent = S.info;
+  if (S.halad) { document.getElementById('halad').hidden = false; document.getElementById('halrubrik').textContent = S.halrubrik; S.halad.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; document.getElementById('hallista').appendChild(li); }); }
   document.title = bara ? 'Årsöversikt ' + Bujo.del(o.fran).ar : 'Bujosidor ' + q.get('fran') + ' till ' + q.get('till');
   document.getElementById('skriv').addEventListener('click', function () { window.print(); });
   document.fonts.load('10px Allison').then(function () { return document.fonts.ready; }).then(function () { document.body.dataset.klar = '1'; });
