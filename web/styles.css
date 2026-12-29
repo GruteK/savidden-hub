@@ -1840,3 +1840,13 @@ html[data-mode="mobile"] .pp { padding: 16px; }
 .jg-avd { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgb(var(--ink) / .1); } .jg-avd > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; } .jg-avd > summary::-webkit-details-marker { display: none; }
 .jg-avd > summary h3 { margin: 0; } .jg-avd > summary::after { content: ''; flex: none; width: 6px; height: 6px; margin: 0 5px 3px auto; border: solid var(--dov); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .jg-avd[open] > summary { margin-bottom: 10px; } .jg-avd[open] > summary::after { transform: rotate(225deg); margin-bottom: -3px; } .jg-avd > summary:focus-visible { outline: 2px solid var(--stark); outline-offset: 3px; border-radius: 4px; }
+.jg-sidnamn { display: flex; align-items: center; gap: 8px; } .jg-nr { box-sizing: border-box; display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; background: #5b3aa0; color: #fff; font: 700 12.5px/1 Inter, sans-serif; } .jg-nr.vald { background: #f2b52a; color: #1c1330; }
+.jg-ramhall { position: relative; } .jg-nr-stor { position: absolute; top: 2.2%; left: 1%; width: clamp(26px, 4.6vw, 44px); height: auto; aspect-ratio: 1; padding: 0; border: 2px solid #fff; font-size: clamp(14px, 2.2vw, 21px); box-shadow: 0 2px 8px rgba(0,0,0,.4); cursor: pointer; } .jg-nr-stor.hoger { left: auto; right: 1%; }
+.jg-nr-stor:focus-visible { outline: 2px solid #f2b52a; outline-offset: 2px; }
+.jg-nere { grid-column: 1 / -1; }
+/* Sidorna följer med när man rullar i menyn, så att man ser vad som ändras */
+@media (min-width: 901px) and (min-height: 700px) { html:not([data-mode="mobile"]) .jg-fast { position: sticky; top: 84px; } }
+.kort.folj[data-hem="jessi"][data-id$="utskrifter"] { overflow: visible; }
+/* Telefonen: sidorna först och kvar överst medan man väljer i menyn */
+@media (max-width: 900px) { .jg-visa { order: -1; position: sticky; top: -80px; z-index: 2; } .jg-topp { gap: 8px; margin-bottom: 8px; } }
+html[data-mode="mobile"] .jg-visa { order: -1; position: sticky; top: -80px; z-index: 2; }
