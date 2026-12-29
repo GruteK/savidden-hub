@@ -10,7 +10,7 @@ android {
         applicationId 'se.grutek.savidden'
         minSdk 30
         targetSdk 35
-        versionCode((findProperty('provKod') ?: '8') as int)   // höj för varje version, annars vägrar Android uppdatera
+        versionCode((findProperty('provKod') ?: '9') as int)   // höj för varje version, annars vägrar Android uppdatera
         versionName "1.$versionCode"
         buildConfigField 'String', 'BAS', "\"${prov ? prov + '/savidden-hub/' : 'https://grutek.github.io/savidden-hub/'}\""
         buildConfigField 'String', 'API', "\"${prov ? prov + '/api' : 'https://script.google.com/macros/s/AKfycbwJoIuH3Q32aQP6DGPucxxz2ViX4Yui18nTqiOOaPOZIso9iizkOOxlfh-BJnA_eUd8AA/exec'}\""

@@ -1,0 +1,6 @@
+<!-- Enfärgad form av S-symbolen, för telefoner med temafärgade ikoner. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="27" android:translateY="27" android:scaleX="0.54" android:scaleY="0.54">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="12" android:pathData="M50 6A44 44 0 0 1 50 94A44 44 0 0 1 50 6A22 22 0 0 0 50 50A22 22 0 0 1 50 94" />
+    </group>
+</vector>
