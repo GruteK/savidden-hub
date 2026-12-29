@@ -309,9 +309,10 @@ Nytt ämne: en rad i `DELAT_AMNEN_`, en egen action som ändrar med `delatAndra_
 ## Lappar till varandra: action `lappar` (2026-12-29)
 
 `{action:"lappar", feedKey, params:{enhet, gor, ...}}`, delen `lappar`. `gor` = `las`, `skriv` (`id` 16 hexsiffror från enheten, `fran`
-niklas|jessi, `text` högst 240 tecken, `farg` 0-7), `last` (`ids`) eller `bort` (`id`). Svarar alltid med
-`{v, lappar:[{id, fran, text, farg, t, last}]}`, nyast först, tider i ms, `last` = null när den är oläst. Samma `id` igen ändrar inget,
-så en lapp kan skickas om. Högst 40 olästa, och de 150 senast lästa sparas som arkiv. Högst 600 anrop i timmen.
+niklas|jessi, `text` högst 240 tecken, `farg` 0-7), `svara` (`id` lappen, `sid` svarets 16 hexsiffror, `fran`,
+`text`), `last` (`ids`, `antal` svar man sett) eller `bort` (`id`). Svarar alltid med
+`{v, lappar:[{id, fran, text, farg, t, last, svar:[{id, fran, text, t}]}]}`, senast skrivet först, tider i ms, `last` = null när den är oläst. Samma `id` igen ändrar inget,
+så en lapp kan skickas om. `svar: 1` = enheten kan visa svar, annars kommer det senaste svaret som lappens text. Högst 40 olästa, och de 150 senast lästa sparas som arkiv. Högst 600 anrop i timmen.
 
 Hubbens Översikt använder i stället `hubbLappar` med inloggningen. Ge aldrig en webbåtgärd samma namn som en feed-åtgärd: en äldre backend svarar
 då 401 "Fel nyckel" och webben loggar ut.

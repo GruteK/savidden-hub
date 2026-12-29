@@ -6,7 +6,7 @@
   'use strict';
   var FARGER = ['Gul', 'Rosa', 'Blå', 'Grön', 'Lila', 'Orange', 'Turkos', 'Vit'], MAX = 240, TAKT = 60000;
   var C, svar = null, fel = '', pagar = false, senast = 0, timer = null, varv = 0;
-  var skriver = false, arkiv = false, farg = null, utkast = '', saker = null, sakerTimer = null;
+  var skriver = false, arkiv = false, farg = null, utkast = '', saker = null, sakerTimer = null, svarar = null, svarsform = null;
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function knapp(text, cls, fn) { var b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; }
@@ -15,6 +15,10 @@
   function namn(v) { return v === 'jessi' ? 'Jessi' : 'Niklas'; }
   function andra(v) { return v === 'jessi' ? 'Niklas' : 'Jessi'; }
   function nyttId() { var a = crypto.getRandomValues(new Uint8Array(8)), s = ''; a.forEach(function (x) { s += ('0' + x.toString(16)).slice(-2); }); return s; }
+  function klamp(f) { return FARGER[f] ? f | 0 : 0; }   // en färg som är nyare än sidan blir gul, aldrig genomskinlig
+  /** Allt som skrivits på lappen, i ordning. Det sista avgör vem den väntar på. */
+  function inlagg(l) { return [{ fran: l.fran, text: l.text, t: l.t }].concat(l.svar || []); }
+  function sist(l) { var a = inlagg(l); return a[a.length - 1]; }
   function nar(t) {
     var d = new Date(t), nu = new Date(), dagar = Math.round((new Date(nu.toDateString()) - new Date(d.toDateString())) / 86400000);
     if (dagar < 2) return (dagar > 0 ? 'i går ' : '') + d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
@@ -62,7 +66,8 @@
     if (!h.firstChild) h.append(el('div', 'lpp-topp'), skrivruta(), el('div', 'lpp-kropp'));
     var alla = svar ? svar.lappar : [], jag = svar && svar.jag;
     var nya = alla.filter(function (l) { return !l.last; }), lasta = alla.filter(function (l) { return l.last; }).sort(function (a, b) { return b.last - a.last; });
-    nya = nya.filter(function (l) { return l.fran !== jag; }).concat(nya.filter(function (l) { return l.fran === jag; }));
+    nya = nya.filter(function (l) { return sist(l).fran !== jag; }).concat(nya.filter(function (l) { return sist(l).fran === jag; }));
+    if (svarar && !nya.some(function (l) { return l.id === svarar; })) { svarar = svarsform = null; }
     if (arkiv && !lasta.length) arkiv = false;
 
     var topp = [];
@@ -82,7 +87,10 @@
     else if (arkiv) ut.push(arkivlista(lasta));
     else if (nya.length) { var t = el('div', 'lpp-tavla'); nya.forEach(function (l) { t.appendChild(lapp(l, jag)); }); ut.push(t); }
     else if (!skriver) ut.push(el('p', 'muted', 'Inga nya lappar.'));
+    // Svarsrutan flyttar med när lapparna ritas om: behåll markören
+    var falt = svarsform && svarsform.text, fokus = falt && document.activeElement === falt ? [falt.selectionStart, falt.selectionEnd] : null;
     h.children[2].replaceChildren.apply(h.children[2], ut);
+    if (fokus) { falt.focus({ preventScroll: true }); falt.setSelectionRange(fokus[0], fokus[1]); }
     HubKort.layout(k.hubVy.vy);
   }
 
@@ -98,25 +106,50 @@
     return b;
   }
   function lapp(l, jag) {
-    var a = el('article', 'lpp-lapp lpp-f' + (l.farg | 0)), till = l.fran !== jag, rad = el('div', 'lpp-knappar');
+    var alla = inlagg(l), s = alla[alla.length - 1], till = s.fran !== jag;
+    var a = el('article', 'lpp-lapp lpp-f' + klamp(l.farg)), rad = el('div', 'lpp-knappar'), kropp = el('div', 'lpp-samtal');
     a.style.setProperty('--lut', lutning(l.id) + 'deg');
-    a.append(el('p', 'lpp-text' + (l.text.length > 110 ? ' lang' : ''), l.text), el('span', 'lpp-fot' + (till ? ' ny' : ''), namn(l.fran) + ' ' + nar(l.t) + (till ? '' : ', inte läst än')));
+    alla.forEach(function (x, i) {
+      var nu = i === alla.length - 1;
+      kropp.append(el('p', 'lpp-text' + (x.text.length > 110 || alla.length > 1 ? ' lang' : ''), x.text),
+        el('span', 'lpp-fot' + (nu && till ? ' ny' : ''), namn(x.fran) + ' ' + nar(x.t) + (nu && !till ? ', inte läst än' : '')));
+    });
+    a.appendChild(kropp);
+    if (svarar === l.id) { a.appendChild(svarsform); svarsform.upp.disabled = pagar || !svarsform.text.value.trim(); return a; }
     rad.appendChild(slang(l, 'lpp-knapp'));
+    var v = knapp(till ? 'Svara' : 'Skriv mer', 'lpp-knapp', function () { oppnaSvar(l); });
+    v.disabled = pagar;
+    rad.append(v);
     if (till) {
-      var s = knapp('Svara', 'lpp-knapp', function () { anrop({ gor: 'last', ids: [l.id] }).then(function (ok) { if (ok) oppna(); }); });
-      var b = knapp('Läst', 'lpp-knapp stark', function () { anrop({ gor: 'last', ids: [l.id] }); });
-      s.disabled = b.disabled = pagar;
-      rad.append(s, b);
+      var b = knapp('Läst', 'lpp-knapp stark', function () { anrop({ gor: 'last', ids: [l.id], antal: alla.length - 1 }); });
+      b.disabled = pagar;
+      rad.append(b);
     }
     a.appendChild(rad);
     return a;
+  }
+  /** Svaret skrivs på samma lapp (Niklas 2026-12-29). */
+  function oppnaSvar(l) {
+    var form = el('form', 'lpp-svar'), t = el('textarea', 'lpp-svarfalt'), rad = el('div', 'lpp-knappar'), sid = nyttId();
+    t.name = 'text'; t.maxLength = MAX; t.rows = 2; t.placeholder = 'Skriv på lappen'; t.setAttribute('aria-label', 'Skriv på lappen');
+    var upp = el('button', 'lpp-knapp stark', 'Skicka'); upp.type = 'submit'; upp.name = 'upp';
+    t.addEventListener('input', function () { upp.disabled = pagar || !t.value.trim(); });
+    rad.append(knapp('Avbryt', 'lpp-knapp', function () { svarar = svarsform = null; fel = ''; rita(); }), upp);
+    form.append(t, rad);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (pagar || !t.value.trim()) return;
+      anrop({ gor: 'svara', id: l.id, sid: sid, text: t.value }).then(function (ok) { if (ok && svarar === l.id) { svarar = svarsform = null; rita(); } });
+    });
+    svarar = l.id; svarsform = form; rita(); t.focus();
   }
   function arkivlista(lasta) {
     var ul = el('ul', 'lpp-arkiv');
     lasta.forEach(function (l) {
       var li = el('li'), d = el('div', 'lpp-arkivtext');
-      d.append(el('span', null, l.text), el('small', null, namn(l.fran) + ' ' + nar(l.t) + ', läst ' + nar(l.last)));
-      li.append(el('i', 'lpp-prick lpp-f' + (l.farg | 0)), d, slang(l, 'rc-knapp lpp-liten'));
+      inlagg(l).forEach(function (x) { d.append(el('span', null, x.text), el('small', null, namn(x.fran) + ' ' + nar(x.t))); });
+      d.lastChild.textContent += ', läst ' + nar(l.last);
+      li.append(el('i', 'lpp-prick lpp-f' + klamp(l.farg)), d, slang(l, 'rc-knapp lpp-liten'));
       ul.appendChild(li);
     });
     return ul;
@@ -163,7 +196,7 @@
   window.HubLappar = {
     /** Utloggad: nästa som loggar in får inte se något av det som låg här. */
     glom: function () {
-      varv++; svar = null; fel = ''; pagar = false; senast = 0; skriver = arkiv = false; utkast = ''; farg = null;
+      varv++; svar = null; fel = ''; pagar = false; senast = 0; skriver = arkiv = false; utkast = ''; farg = null; svarar = svarsform = null;
       var h = document.querySelector('.lpp'); if (h) h.replaceChildren();
     },
     render: function (core) {
