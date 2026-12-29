@@ -126,6 +126,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   inkop: function (params, session) { return feedInkop_(params, ''); },
   // Lapparna mellan Niklas och Jessi (Lappar.js, Niklas 2026-12-29) på Översikten. Heter inte "lappar": det är launcherns namn och kräver feednyckel.
   hubbLappar: function (params, session) { return apiHubbLappar_(params, session); },
+  // Födelsedagarna i utskrifterna på Jessis grejer (Dagar.js, Niklas 2026-12-29). Alla inloggade.
+  hubbDagar: function (params, session) { return apiHubbDagar_(params); },
   // Automation (Regler.js, Niklas 2026-12-18): bara ägaren. Reglerna styr bara via nedisSet_ (ikryssade enheter).
   reglerLista: function (params, session) { requireOwner_(session); return reglerLista_(); },
   reglerSpara: function (params, session) { requireOwner_(session); return reglerSpara_(params, session); },
