@@ -30,6 +30,9 @@ html.appen[data-mode="mobile"] .rut-fot { display: none; }
 nav.ap-rad { will-change: transform; position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; height: var(--ap-rad); padding: 12px 4px 0; touch-action: none; user-select: none; background: var(--meny); border-top: 1px solid var(--meny-kant); }
 /* Menyfärgen är genomskinlig i de rörliga temana: texten bakom fick lysa igenom */
 html[data-tema="jessi"] nav.ap-rad { background: linear-gradient(var(--meny), var(--meny)) #1a1029; } html[data-tema="dyn"] nav.ap-rad { background: linear-gradient(var(--meny), var(--meny)) #15151b; }
+/* På platta är läget tablet eller desktop, men raden och menyn som dras upp är desamma. Menyn är lagom bred mitt på skärmen. */
+html.appen .svep-bak { display: block; } html.appen[data-mode="desktop"] main { padding-bottom: calc(var(--ap-rad) + 28px); }
+html.appen:not([data-mode="mobile"]) .svep-panel { max-width: 640px; margin: 0 auto; border-bottom: 0; }
 /* Strecket som drar upp menyn. Ytan att trycka på är större än strecket och sticker upp en bit ovanför raden. */
 .ap-grepp { all: unset; position: absolute; left: 50%; top: -20px; width: 104px; height: 44px; margin-left: -52px; cursor: grab; }
 .ap-grepp i { position: absolute; left: 50%; top: 27px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: rgb(var(--ink) / .38); }

@@ -575,8 +575,8 @@ html[data-mode="mobile"] .logga-liv.mobil-logga { display: block; width: 84px; h
 .ovs { display: flex; flex-direction: column; gap: 12px; }
 .ovs-kpi { flex: none; }
 .ovs-graf { height: 44px; flex: none; }
-/* Svepmenyn finns bara på mobilen (all: unset och display: flex ovan får inte visa den på datorn) */
-html:not([data-mode="mobile"]) :is(.svep-handtag, .svep-bak, .svep-panel) { display: none !important; }
+/* Svepmenyn finns bara på mobilen och i appen, även på platta (all: unset och display: flex ovan får inte visa den på datorn) */
+html:not([data-mode="mobile"]):not(.appen) :is(.svep-handtag, .svep-bak, .svep-panel) { display: none !important; }
 
 /* ---------- Teman (tema.js, Niklas 2026-12-17): Mörk = :root ovan, Grafit, Ljus, Dynamisk, Jessis tema ---------- */
 html[data-tema="ljus"] {
@@ -1621,7 +1621,7 @@ html:not([data-mode="tablet"], [data-mode="mobile"]) #side .meny .sida.hoger .av
 .karusell:focus-visible { outline: 2px solid rgb(var(--ink) / .5); outline-offset: 4px; }
 .karusell .stapel-rad { position: relative; flex: none; cursor: auto; box-shadow: none; }
 .karusell .stapel-rad[hidden] { display: none; }
-.kar-scen { display: grid; justify-items: center; align-items: stretch; overflow: hidden; border-radius: 14px; touch-action: pan-y; overscroll-behavior-x: contain; user-select: none; -webkit-user-select: none; cursor: grab; }
+.kar-scen { isolation: isolate; display: grid; justify-items: center; align-items: stretch; overflow: hidden; border-radius: 14px; touch-action: pan-y; overscroll-behavior-x: contain; user-select: none; -webkit-user-select: none; cursor: grab; }
 .karusell.ror .kar-scen { cursor: grabbing; }
 .kar-ram { grid-area: 1 / 1; width: min(64%, 860px); display: flex; min-width: 0; }
 .karusell.ror .kar-ram { will-change: transform; }

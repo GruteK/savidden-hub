@@ -1,5 +1,5 @@
 /* Svepmenyn på mobilen (Niklas 2026-12-17: "svepa upp en panel från botten med länkar, typ som launchern").
- * Gäller bara html[data-mode="mobile"]. Toppmenyn göms; längst ner finns ett handtag med sidans namn.
+ * Gäller html[data-mode="mobile"], och Androidappen oavsett läge (plattan, se appen.css). Toppmenyn göms; längst ner finns ett handtag med sidans namn.
  * Svep upp (eller tryck) så kommer en panel med flikarna, avdelningarna och inställningarna. Svep ner,
  * tryck utanför eller Esc stänger. Panelen läser menyns egna knappar och länkar varje gång den öppnas,
  * så det som är dolt (t.ex. bara för ägaren) är dolt även här, och ett tryck gör samma sak som i menyn.
@@ -195,7 +195,7 @@
 
   // Sidans namn i handtaget följer fliken; panelen stängs om läget byts bort från mobil
   new MutationObserver(aktivNamn).observe(side, { subtree: true, attributes: true, attributeFilter: ['class'] });
-  new MutationObserver(function () { if (!mobil()) stang(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-mode'] });
+  new MutationObserver(function () { if (!mobil() && !window.HubAppen) stang(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-mode'] });
   aktivNamn();
 
   window.HubSvepmeny = { oppna: oppna, stang: stang, drag: dragbar };
