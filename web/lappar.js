@@ -199,6 +199,16 @@
       varv++; svar = null; fel = ''; pagar = false; senast = 0; skriver = arkiv = false; utkast = ''; farg = null; svarar = svarsform = null;
       var h = document.querySelector('.lpp'); if (h) h.replaceChildren();
     },
+    /** Till kortet Dagen: de olästa lapparna till den som är inloggad, [{ fran, text }], nyast först. */
+    olasta: function () {
+      return !svar || !svar.jag ? [] : svar.lappar.filter(function (l) { return !l.last && sist(l).fran !== svar.jag; }).map(function (l) { return { fran: namn(sist(l).fran), text: sist(l).text }; });
+    },
+    /** Hämtar när det är dags även om lapparnas eget kort inte syns. klar ropas när svaret kom. */
+    hamta: function (core, klar) {
+      C = core;
+      if (pagar || svar && !svar.jag || Date.now() - senast < (svar ? TAKT : 5000)) return;
+      anrop({ gor: 'las', v: svar ? svar.v : -1 }).then(klar);
+    },
     render: function (core) {
       C = core;
       if (!host()) return;

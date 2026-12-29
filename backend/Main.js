@@ -24,7 +24,7 @@
 
 var OWNER_ACTIONS_ = Object.freeze({
   me: function (params, session) {
-    return { user: session.user, device: session.device, owner: session.user === hubOwner_(), settings: clientSettings_(), layout: layoutLv_(), appLayout: appLayoutLv_() };
+    return { user: session.user, device: session.device, owner: session.user === hubOwner_(), kameror: farSeKameror_(session), settings: clientSettings_(), layout: layoutLv_(), appLayout: appLayoutLv_() };
   },
   logout: function (params, session, req) { return logout_(req.token); },
   now: function () { return apiNow_(); },
@@ -95,8 +95,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   nedisSattTillatna: function (params, session) { requireOwner_(session); return nedisSattTillatna_(params, session); },
   nedisLoginStart: function (params, session) { requireOwner_(session); return nedisLoginStart_(params.userCode); },
   nedisLoginCheck: function (params, session) { requireOwner_(session); return nedisLoginCheck_(); },
-  nedisKameraStream: function (params, session) { requireOwner_(session); return nedisKameraStream_(params, session); },
-  kameraBild: function (params, session) { requireOwner_(session); return apiKameraBild_(params); },
+  nedisKameraStream: function (params, session) { requireKameror_(session); return nedisKameraStream_(params, session); },
+  kameraBild: function (params, session) { requireKameror_(session); return apiKameraBild_(params); },
   // Kameror från andra ställen (Kamerabild.js, Niklas 2026-12-25): bara namn och bildadress. Alla inloggade ser, ägaren ändrar.
   webbkameror: function () { return apiWebbkameror_(); },
   sattWebbkameror: function (params, session) { return apiSattWebbkameror_(params, session); },
@@ -128,6 +128,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   hubbLappar: function (params, session) { return apiHubbLappar_(params, session); },
   // Födelsedagarna i utskrifterna på Jessis grejer (Dagar.js, Niklas 2026-12-29). Alla inloggade.
   hubbDagar: function (params, session) { return apiHubbDagar_(params); },
+  // Kortet Dagen på Jessis grejer (Dagen.js, Niklas 2026-12-29): kalendern i dag och i morgon. Bara läsning, bara Niklas och Jessi.
+  hubbDagen: function (params, session) { return apiHubbDagen_(session); },
   // Automation (Regler.js, Niklas 2026-12-18): bara ägaren. Reglerna styr bara via nedisSet_ (ikryssade enheter).
   reglerLista: function (params, session) { requireOwner_(session); return reglerLista_(); },
   reglerSpara: function (params, session) { requireOwner_(session); return reglerSpara_(params, session); },

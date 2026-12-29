@@ -20,7 +20,7 @@
   try { data = JSON.parse(localStorage.getItem(NYCKEL) || 'null'); } catch (e) { data = null; }
 
   /* Alla inloggade ser enheterna; bara ägaren kan styra, se kameror och ändra inställningar (Niklas 2026-12-18) */
-  var agareNu = false;
+  var agareNu = false, serKameror = false;   // Jessi ser också kamerornas bilder (Niklas 2026-12-29)
   function styrbar(d) { return agareNu && d.controllable; }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function kort(vy, id) { var k = HubKort.visad(vy, id); return k && k.querySelector('.smh'); }
@@ -252,8 +252,8 @@
       f.style.width = (maxW ? Math.max(e > 0 ? 3 : 0, e / maxW * 100) : 0) + '%';
       m.appendChild(f); r.appendChild(m);
     }
-    if (t === 'kamera' && agareNu) forhandsbild(r, d);
-    if (t === 'kamera' && d.online && d.cameraAllowed && agareNu) {
+    if (t === 'kamera' && serKameror) forhandsbild(r, d);
+    if (t === 'kamera' && d.online && d.cameraAllowed && serKameror) {
       var kb = el('button', 'smh-kamera-knapp'); kb.type = 'button';
       kb.appendChild(ikon('spela')); kb.appendChild(el('span', null, 'Visa bild'));
       kb.addEventListener('click', function (ev) { ev.stopPropagation(); visaKamera(d); });
@@ -594,7 +594,7 @@
     if (drag && h.contains(drag.r)) { drag.ritaSen = true; return; }
     var lista = enheter().filter(function (d) { return typ(d) === 'kamera'; });
     var alt = valdVy(h), kar = data && lista.length && window.HubKarusell && (alt === 'karusell' || (!alt && hem === 'kameror'));
-    var info = agareNu ? 'Stillbilden skickas av plattan eller telefonen när kamerakortet syns där. Visa bild ger livebilden.' : 'Bara ägaren kan se bilderna.';
+    var info = agareNu ? 'Stillbilden skickas av plattan eller telefonen när kamerakortet syns där. Visa bild ger livebilden.' : (serKameror ? 'Visa bild ger livebilden.' : 'Bara Niklas och Jessi kan se bilderna.');
     if (kar) {
       if (!karusell) karusell = karuseller[hem] = HubKarusell.skapa('Kameror hemma', function () { /* inget att hämta */ });
       // Karusellen ligger kvar i sidan när värdena uppdateras, så att den inte tappar fokus eller hoppar
@@ -949,13 +949,14 @@
   }
   window.HubSmart = {
     ritaOm: function () { if (HubKort.syns('smart')) rita(); },
-    render: function (core, v, agare) {
+    render: function (core, v, agare, kameror) {
       C = core; vy = v;
       if (!!agare !== agareNu) { agareNu = !!agare; }
+      serKameror = agareNu || !!kameror;
       styrKnapp((v === 'smart' || v === 'kameror') && agare);
       if (v !== 'now' && v !== 'smart' && v !== 'el' && v !== 'kameror') return;
       // Kort från Smarta hem och Kameror på Översikt hålls färska, men lugnare än på sina egna flikar
-      var lanat = v === 'now' && (HubKort.syns('smart') || HubKort.syns('kameror'));
+      var lanat = v === 'now' && (HubKort.syns('smart') || HubKort.syns('kameror') || !!HubKort.visad('now', 'smart'));
       rita();
       var tatt = v === 'smart' || v === 'kameror';
       hamta(tatt ? 60000 : 5 * 60000);

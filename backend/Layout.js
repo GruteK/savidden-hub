@@ -86,7 +86,7 @@ function layoutLage_(s, egen) {
  *  - appNy: bara nya installationer får den. Telefoner som redan har appen rörs inte.
  * data/layout/appen.json: { raknare, nu: { lv, tid, layout } | null, ny: { tid, layout } | null, fore: { nu, ny } | null }. lv ligger också i APP_LAYOUT_LV.
  */
-var APP_FLIKAR_ = ['el', 'smart', 'kameror', 'recept', 'ekonomi', 'launcher'];
+var APP_FLIKAR_ = ['el', 'smart', 'kameror', 'recept', 'jessi', 'ekonomi', 'launcher'];
 
 function appLayoutLv_() { return Number(prop_('APP_LAYOUT_LV')) || 0; }
 

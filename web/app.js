@@ -96,11 +96,12 @@
     if (window.HubHjalp) window.HubHjalp.las();
     if (window.HubLappar) window.HubLappar.glom();
     if (window.HubJessi) window.HubJessi.glom();
+    if (window.HubDagen) window.HubDagen.glom();
     if (window.HubReflektion) window.HubReflektion.glom();
     if (window.HubMobil) { window.HubMobil.glom(); window.HubMobil.stang(); }   // en öppen popup får inte ligga över inloggningen
     clearTimeout(nowTimer); nowTimer = null;
     // Nästa som loggar in är kanske inte ägaren: visa inget av ägarens förrän servern har svarat
-    agareNu = false; visaAgareFlikar(false); laddade = {};
+    agareNu = kameror = false; visaAgareFlikar(false); laddade = {};
     showLogin(true, message);
   }
 
@@ -757,19 +758,22 @@
         if (window.HubAnalys) window.HubAnalys.render(core, 'analys');
       }
       if (window.HubEkoflik) window.HubEkoflik.render(core, state.view);
-      if (state.view === 'now' && window.HubOversikt) window.HubOversikt.render(core);
+      // Sidor där kort från andra flikar kan ligga (data-gaster, som Jessis grejer) räknas som Översikten för modulerna som hör till den
+      var pa = 'gaster' in document.querySelector('main .view[data-view="' + state.view + '"]').dataset ? 'now' : state.view;
+      if (pa === 'now' && window.HubOversikt) window.HubOversikt.render(core);
       if (window.HubAppen) window.HubAppen.render(core, state.view, agareNu);
-      if (window.HubMobil) window.HubMobil.kort(core, state.view, agareNu);
-      if (window.HubReflektion) window.HubReflektion.render(core, state.view, agareNu);
-      if (window.HubSmart) window.HubSmart.render(core, state.view, agareNu);
+      if (window.HubMobil) window.HubMobil.kort(core, HubKort.visad('now', 'enheter') ? 'now' : state.view, agareNu);
+      if (window.HubReflektion) window.HubReflektion.render(core, pa, agareNu);
+      if (window.HubSmart) window.HubSmart.render(core, pa, agareNu, kameror);
       if (window.HubLuft) window.HubLuft.render(core);
       if (window.HubWebbkam) window.HubWebbkam.render(core, agareNu);
-      if (window.HubNyheter) window.HubNyheter.render(core, state.view);
+      if (window.HubNyheter) window.HubNyheter.render(core, pa);
       if (window.HubRegler) window.HubRegler.render(core, agareNu);
       if (window.HubRecept) window.HubRecept.render(core);
       if (window.HubInkop) window.HubInkop.render(core);
       if (window.HubLappar) window.HubLappar.render(core);
       if (window.HubJessi) window.HubJessi.render(core);
+      if (window.HubDagen) window.HubDagen.render(core);
       if (window.HubInsikt) window.HubInsikt.render(core);
       $('history-range').hidden = state.view !== 'elanalys' && !HISTORIKKORT.some(function (id) { return HubKort.visad('elanalys', id); });
       HubKort.vila(false);
@@ -877,6 +881,12 @@
   ]);
   // Förhandsvisningen av Savidden-appen har flyttat från Mobilkontroll till en egen underflik (2026-12-29)
   if (!window.HubAppen) HubKort.flyttaVal('saviddensida', ['savidden'], [{ vy: 'launcher', kvar: true }]);
+  // Bujosidorna har flyttat från Jessis grejer till en egen underflik (2026-12-29), även där kortet är valt till en annan sida
+  HubKort.flyttaVal('bujoflik', ['bujo'], [{ vy: 'jessi' }]);
+  Object.keys(localStorage).filter(function (k) { return /^hub:kort(val|2):/.test(k); }).forEach(function (k) {
+    var s = localStorage.getItem(k);
+    if (s.indexOf('"jessi.utskrifter"') >= 0) localStorage.setItem(k, s.split('"jessi.utskrifter"').join('"bujo.utskrifter"'));
+  });
   HubKort.flikar({
     namn: function (vy) {
       var s = document.querySelector('main .view[data-view="' + vy + '"]'), b = document.querySelector('#tabs button[data-view="' + flikFor(vy) + '"]');
@@ -902,7 +912,7 @@
   });
 
   /* ---------- GK Launcher: Bygg APK (bara ägaren; servern kontrollerar också) ---------- */
-  var launcherTimer = null, launcherBygger = false, launcherSvar = null, launcherLast = 0, agareNu = false;
+  var launcherTimer = null, launcherBygger = false, launcherSvar = null, launcherLast = 0, agareNu = false, kameror = false;   // kameror: får se bilderna från kamerorna hemma
   /* Ägarflikarna visas direkt vid start från förra svaret (hub:agare), så Smarta hem inte dyker upp sist.
      Det är bara utseende: servern kontrollerar ägaren vid varje anrop. */
   function visaAgareFlikar(agare) {
@@ -917,8 +927,8 @@
   if (state.token && localStorage.getItem('hub:agare') === '1') { agareNu = true; visaAgareFlikar(true); }
   function checkOwner() {
     api('me').then(function (me) {
-      var agare = !!(me && me.owner), byte = agare !== agareNu;
-      agareNu = agare;
+      var agare = !!(me && me.owner), byte = agare !== agareNu || !!me.kameror !== kameror;
+      agareNu = agare; kameror = !!me.kameror;
       try { localStorage.setItem('hub:agare', agare ? '1' : '0'); } catch (e) { /* fullt */ }
       visaAgareFlikar(agare);
       if (!agare && window.HubOppnaData) window.HubOppnaData.glom(true);   // avdelningen Experiment är bara ägarens

@@ -11,7 +11,7 @@
   var C;   // core från app.js
   function el(tag, cls, text) { return C.el(tag, cls, text); }
   function $(id) { return document.getElementById(id); }
-  function host(id) { var k = document.querySelector('[data-view="now"] .kort[data-id="' + id + '"] .ovs'); return k; }
+  function host(id) { var k = HubKort.visad('now', id); return k && k.querySelector('.ovs'); }
   function liten(h) { var k = h && h.closest('.kort'); return k && k.dataset.storlek === 'liten'; }
 
   function tid(ms) {
@@ -305,12 +305,13 @@
       try { localStorage.setItem(NYCKEL, JSON.stringify(d)); } catch (e) { /* fullt */ }
     }).catch(function () { /* visar det som finns sparat */ }).then(function () {
       hamtar = false;
-      if (document.querySelector('[data-view="now"]:not([hidden])')) rita();
+      rita();
     });
   }
 
   function render(c) {
     C = c;
+    if (!['ronny', 'familj', 'budget', 'elrakning'].some(host)) return;
     rita();
     if (!data || Date.now() - (data.t || 0) > MAX_ALDER) hamta(c);
   }

@@ -1846,7 +1846,17 @@ html[data-mode="mobile"] .pp { padding: 16px; }
 .jg-nere { grid-column: 1 / -1; }
 /* Sidorna följer med när man rullar i menyn, så att man ser vad som ändras */
 @media (min-width: 901px) and (min-height: 700px) { html:not([data-mode="mobile"]) .jg-fast { position: sticky; top: 84px; } }
-.kort.folj[data-hem="jessi"][data-id$="utskrifter"] { overflow: visible; }
+.kort.folj[data-hem="bujo"][data-id$="utskrifter"] { overflow: visible; }
 /* Telefonen: sidorna först och kvar överst medan man väljer i menyn */
 @media (max-width: 900px) { .jg-visa { order: -1; position: sticky; top: -80px; z-index: 2; } .jg-topp { gap: 8px; margin-bottom: 8px; } }
 html[data-mode="mobile"] .jg-visa { order: -1; position: sticky; top: -80px; z-index: 2; }
+
+/* Kortet Dagen (dagen.js) */
+.dg { display: flex; flex-direction: column; gap: 2px; }
+.dg-topp { display: grid; gap: 3px; padding: 0 0 10px; } .dg-topp b { font-size: 1.35em; font-weight: 650; line-height: 1.2; } .dg-topp small, .dg-txt small { color: var(--dov); line-height: 1.4; }
+.dg-rod b { color: var(--roda); }
+.dg-rad { display: flex; gap: 12px; align-items: flex-start; width: 100%; padding: 9px 0; border: 0; border-top: 1px solid var(--meny-kant); background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; }
+button.dg-rad, a.dg-rad { cursor: pointer; } button.dg-rad:hover b, a.dg-rad:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.dg-ik { flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--dov); } .dg-ik svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.dg-txt { display: grid; gap: 2px; min-width: 0; } .dg-txt b { font-weight: 600; line-height: 1.35; } .dg-txt b, .dg-txt small { overflow-wrap: anywhere; } .dg-txt small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dg-varna .dg-ik { color: var(--exp); } .dg-illa .dg-ik { color: var(--roda); }

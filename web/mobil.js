@@ -1209,7 +1209,7 @@
     ];
   }
   function ritaKort() {
-    var h = document.querySelector('[data-view="now"] .kort[data-id="enheter"] .ovs');
+    var h = (HubKort.visad('now', 'enheter') || document.createElement('i')).querySelector('.ovs');
     if (!h || !C) return;
     var kort = h.closest('.kort'), rader = kortAgare ? kortRader(K.hj || []) : [];
     var text = !kortAgare ? 'Bara ägaren ser enheterna.' : !K.telTid && !kortFel ? 'Hämtar enheterna …' : rader.length ? '' : kortFel || 'Ingen enhet är kopplad än.';   // utan launcherns lista saknas namnen

@@ -56,7 +56,7 @@
      Saknas något gäller det som står här. */
   var VALNYCKEL = 'hub:app:val', FLIKAR = {
     el: ['el', 'El'], smart: ['lampa', 'Hemma'], kameror: ['annat', 'Annat'], recept: ['recept', 'Recept'], jessi: ['jessi', 'Jessi'], ekonomi: ['ekonomi', 'Ekonomi'], launcher: ['admin', 'Admin']
-  }, UNDER = { elanalys: 'el', regler: 'smart', ekoanalys: 'ekonomi', inkop: 'recept', fjarrhjalp: 'launcher', savidden: 'launcher', installningar: 'launcher' };
+  }, UNDER = { elanalys: 'el', regler: 'smart', ekoanalys: 'ekonomi', inkop: 'recept', bujo: 'jessi', fjarrhjalp: 'launcher', savidden: 'launcher', installningar: 'launcher' };
   var VAL = lasVal();
   function lasVal() {
     var v = {}; try { v = JSON.parse(localStorage.getItem(VALNYCKEL)) || {}; } catch (e) { /* trasigt */ }
@@ -456,7 +456,7 @@
 
   /* ---------- Välj kort: gäller bara i appen ---------- */
   function valjKort() {
-    var bg = el('div', 'kp-bg ap-kortval'), lista = el('div', 'ap-kortlista'), fler = pahubben() && (vy === 'now' || vy === 'kameror');
+    var bg = el('div', 'kp-bg ap-kortval'), lista = el('div', 'ap-kortlista'), fler = pahubben() && (vy === 'now' || vy === 'jessi' || vy === 'kameror');
     function stang() { bg.remove(); document.removeEventListener('keydown', esc); }
     function esc(e) { if (e.key === 'Escape') stang(); }
     var flik = window.HubKort.sidans().map(function (s) { return s.vy; }).filter(function (v) { var s = document.querySelector('main .view[data-view="' + v + '"]'); return s && !s.hidden; })[0];

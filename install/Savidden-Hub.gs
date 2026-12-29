@@ -5843,7 +5843,7 @@ var qrcode = function() {
  *
  *  - kameraBildUpp (feednyckel, POST från plattan): { id, jpeg: base64, at? }. Bara kameror i NEDIS_KAMEROR,
  *    bara JPEG (FF D8 FF), högst ~300 kB, högst 120 uppladdningar i timmen. Skriver bara data/kameror/<id>.b64.
- *  - kameraBild (inloggad ägare): { id } -> { id, at, dataUrl } eller { id, at: null } om ingen bild finns.
+ *  - kameraBild (ägaren och Jessi, se farSeKameror_): { id } -> { id, at, dataUrl } eller { id, at: null } om ingen bild finns.
  * Stäng av uppladdningen med Script Property FEED_KAMERABILD=0.
  */
 
@@ -5874,6 +5874,12 @@ function feedKameraBildUpp_(params) {
   file.setDescription(new Date(at).toISOString());
   CacheService.getScriptCache().remove('kamerabild:' + id);
   return { ok: true, at: new Date(at).toISOString(), bytes: bytes.length };
+}
+
+/** Bilderna från kamerorna hemma: ägaren, och Jessi (Niklas 2026-12-29). Bara att se på, valen av kameror är fortfarande ägarens. */
+function farSeKameror_(session) { return !!session && lappVem_(session) !== null; }
+function requireKameror_(session) {
+  if (!farSeKameror_(session)) throw httpError_(403, 'Bara Niklas och Jessi kan se kamerorna');
 }
 
 function apiKameraBild_(params) {
@@ -11401,7 +11407,7 @@ function layoutLage_(s, egen) {
  *  - appNy: bara nya installationer får den. Telefoner som redan har appen rörs inte.
  * data/layout/appen.json: { raknare, nu: { lv, tid, layout } | null, ny: { tid, layout } | null, fore: { nu, ny } | null }. lv ligger också i APP_LAYOUT_LV.
  */
-var APP_FLIKAR_ = ['el', 'smart', 'kameror', 'recept', 'ekonomi', 'launcher'];
+var APP_FLIKAR_ = ['el', 'smart', 'kameror', 'recept', 'jessi', 'ekonomi', 'launcher'];
 
 function appLayoutLv_() { return Number(prop_('APP_LAYOUT_LV')) || 0; }
 
@@ -12235,7 +12241,7 @@ function ekoForetagFlytta_(params) {
 
 var OWNER_ACTIONS_ = Object.freeze({
   me: function (params, session) {
-    return { user: session.user, device: session.device, owner: session.user === hubOwner_(), settings: clientSettings_(), layout: layoutLv_(), appLayout: appLayoutLv_() };
+    return { user: session.user, device: session.device, owner: session.user === hubOwner_(), kameror: farSeKameror_(session), settings: clientSettings_(), layout: layoutLv_(), appLayout: appLayoutLv_() };
   },
   logout: function (params, session, req) { return logout_(req.token); },
   now: function () { return apiNow_(); },
@@ -12306,8 +12312,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   nedisSattTillatna: function (params, session) { requireOwner_(session); return nedisSattTillatna_(params, session); },
   nedisLoginStart: function (params, session) { requireOwner_(session); return nedisLoginStart_(params.userCode); },
   nedisLoginCheck: function (params, session) { requireOwner_(session); return nedisLoginCheck_(); },
-  nedisKameraStream: function (params, session) { requireOwner_(session); return nedisKameraStream_(params, session); },
-  kameraBild: function (params, session) { requireOwner_(session); return apiKameraBild_(params); },
+  nedisKameraStream: function (params, session) { requireKameror_(session); return nedisKameraStream_(params, session); },
+  kameraBild: function (params, session) { requireKameror_(session); return apiKameraBild_(params); },
   // Kameror från andra ställen (Kamerabild.js, Niklas 2026-12-25): bara namn och bildadress. Alla inloggade ser, ägaren ändrar.
   webbkameror: function () { return apiWebbkameror_(); },
   sattWebbkameror: function (params, session) { return apiSattWebbkameror_(params, session); },
@@ -12339,6 +12345,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   hubbLappar: function (params, session) { return apiHubbLappar_(params, session); },
   // Födelsedagarna i utskrifterna på Jessis grejer (Dagar.js, Niklas 2026-12-29). Alla inloggade.
   hubbDagar: function (params, session) { return apiHubbDagar_(params); },
+  // Kortet Dagen på Jessis grejer (Dagen.js, Niklas 2026-12-29): kalendern i dag och i morgon. Bara läsning, bara Niklas och Jessi.
+  hubbDagen: function (params, session) { return apiHubbDagen_(session); },
   // Automation (Regler.js, Niklas 2026-12-18): bara ägaren. Reglerna styr bara via nedisSet_ (ikryssade enheter).
   reglerLista: function (params, session) { requireOwner_(session); return reglerLista_(); },
   reglerSpara: function (params, session) { requireOwner_(session); return reglerSpara_(params, session); },
@@ -13662,4 +13670,29 @@ function apiHubbDagar_(params) {
 }
 /** hogtid: webben visar formuläret för högtidsdagar först när backend kan ta emot dem. */
 function dagarUt_(o) { return { hogtid: true, dagar: (o.dagar || []).slice().sort(function (a, b) { return a.man - b.man || a.d - b.d; }) }; }
+
+// ===== Dagen.js =====
+/**
+ * Kortet Dagen på hubbens sida Jessis grejer (web/dagen.js, Niklas 2026-12-29), efter launcherns widget Dagen.
+ * Det mesta har webben redan egna åtgärder för. Här finns bara kalendern (Kalender.js), som annars bara går till launchern.
+ * Bara de två som skriver lappar till varandra får den. Titlar och platser loggas aldrig.
+ */
+
+/** Action "hubbDagen": { kalender: [{ b, e, h: heldag, titel, plats, namn: kalendern }] } för i dag och i morgon. */
+function apiHubbDagen_(session) {
+  if (!lappVem_(session)) return { kalender: [] };
+  var k = feedKalender_(), ut = [];
+  if (!k) return { kalender: [] };
+  function dag(ms, tz) { return Utilities.formatDate(new Date(ms), tz, 'yyyy-MM-dd'); }
+  var idag = dag(Date.now(), KALENDER_TZ_), imorgon = dag(Date.parse(idag + 'T12:00:00Z') + 864e5, 'UTC');
+  (k.kalendrar || []).forEach(function (kal) {
+    (kal.handelser || []).forEach(function (h) {
+      // Heldagar räknas i UTC-midnatt och slutar vid nästa midnatt
+      var tz = h.h ? 'UTC' : KALENDER_TZ_, fran = dag(h.b, tz), till = dag(Math.max(h.b, h.e - 1), tz);
+      if (till < idag || fran > imorgon) return;
+      ut.push({ b: h.b, e: h.e, h: !!h.h, titel: h.titel, plats: h.plats, namn: kal.namn || '', dagar: [fran <= idag && till >= idag, fran <= imorgon && till >= imorgon] });
+    });
+  });
+  return { kalender: ut.sort(function (a, b) { return a.b - b.b; }).slice(0, 30), fel: k.fel || null };
+}
 

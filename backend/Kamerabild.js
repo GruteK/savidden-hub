@@ -4,7 +4,7 @@
  *
  *  - kameraBildUpp (feednyckel, POST från plattan): { id, jpeg: base64, at? }. Bara kameror i NEDIS_KAMEROR,
  *    bara JPEG (FF D8 FF), högst ~300 kB, högst 120 uppladdningar i timmen. Skriver bara data/kameror/<id>.b64.
- *  - kameraBild (inloggad ägare): { id } -> { id, at, dataUrl } eller { id, at: null } om ingen bild finns.
+ *  - kameraBild (ägaren och Jessi, se farSeKameror_): { id } -> { id, at, dataUrl } eller { id, at: null } om ingen bild finns.
  * Stäng av uppladdningen med Script Property FEED_KAMERABILD=0.
  */
 
@@ -35,6 +35,12 @@ function feedKameraBildUpp_(params) {
   file.setDescription(new Date(at).toISOString());
   CacheService.getScriptCache().remove('kamerabild:' + id);
   return { ok: true, at: new Date(at).toISOString(), bytes: bytes.length };
+}
+
+/** Bilderna från kamerorna hemma: ägaren, och Jessi (Niklas 2026-12-29). Bara att se på, valen av kameror är fortfarande ägarens. */
+function farSeKameror_(session) { return !!session && lappVem_(session) !== null; }
+function requireKameror_(session) {
+  if (!farSeKameror_(session)) throw httpError_(403, 'Bara Niklas och Jessi kan se kamerorna');
 }
 
 function apiKameraBild_(params) {
