@@ -499,7 +499,7 @@ html[data-mode="mobile"] .svep-bak, html[data-mode="mobile"] .svep-panel { displ
   min-width: 190px; max-width: calc(100% - 32px); height: 52px; padding: 8px 26px 0; border-radius: 26px; flex-direction: column; align-items: center; gap: 7px; cursor: grab; touch-action: none;
   background: var(--meny-glas); border: 1px solid var(--meny-kant); box-shadow: 0 14px 34px rgba(0,0,0,.7); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .svep-grepp { display: block; width: 40px; height: 4px; border-radius: 2px; background: rgb(var(--ink) / .35); }
-.svep-namn { font: 600 11.5px/1 Inter, sans-serif; letter-spacing: 1.6px; text-transform: uppercase; color: var(--stark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.svep-namn { font: 600 11.5px/1.4 Inter, sans-serif; letter-spacing: 1.6px; text-transform: uppercase; color: var(--stark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .svep-handtag:focus-visible { outline: 2px solid var(--gron); outline-offset: 3px; }
 html.svep-oppen .svep-handtag { opacity: 0; pointer-events: none; }
 .svep-bak { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.55); opacity: 0; pointer-events: none; transition: opacity .25s; }
@@ -1703,3 +1703,50 @@ html[data-tema="jessi"] :is(.hj-valj.aktiv, .hj-lista .aktiv) .hj-valnamn { colo
 .eko-dlg .table-wrap select { width: auto; }
 .eko-dlg-knappar { flex-wrap: wrap; }
 html[data-mode="mobile"] .ev-stapel { grid-template-columns: minmax(0, 1fr) auto; } html[data-mode="mobile"] .ev-stapel .ev-bana { grid-column: 1 / -1; grid-row: 2; }
+
+/* Ekonomi: företaget (ekoftg.js) och inställningarna (ekoinst.js) */
+.ev-falt { display: flex; flex-direction: column; gap: 5px; color: var(--dov); font-size: 12px; min-width: 0; }
+.ev-del input:not([type=checkbox]), .ev-del .ev-falt select, .ev-del textarea { background: var(--falt); color: var(--text); border: 1px solid var(--meny-kant); border-radius: 10px; padding: 9px 11px; font: inherit; font-size: 13px; min-width: 0; width: 100%; }
+.ev-del textarea { resize: vertical; } .ev-del h3 { margin: 6px 0 0; font-size: 13px; }
+.ftg-tva { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; align-items: start; } .ftg-tva[hidden] { display: none; }
+.ftg-rutor { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+.ftg-ruta { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 8px; text-align: left; color: var(--text); font: inherit; font-size: 12px; border: 1px solid var(--meny-kant); border-radius: 12px; background: var(--falt); cursor: pointer; min-width: 0; }
+.ftg-ruta b { overflow-wrap: anywhere; } .ftg-ruta.vald { border-color: var(--accent); } .ftg-ruta:focus-visible, .ftg-bildval:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ftg-ruta > i { position: absolute; top: 4px; right: 4px; min-width: 24px; padding: 3px 7px; border-radius: 999px; background: var(--stark); color: var(--yta); font-style: normal; font-weight: 700; text-align: center; }
+.ftg-bild { aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: rgb(var(--ink) / .06); color: var(--dov); font-size: 22px; } .ftg-bild img { width: 100%; height: 100%; object-fit: cover; }
+.ftg-bildval { width: 64px; cursor: pointer; border: 1px dashed var(--meny-kant); } .ftg-bildval.over { border-color: var(--accent); }
+.ftg-steg { display: flex; gap: 6px; align-items: center; } .ftg-steg input:not([type=checkbox]) { width: 64px; text-align: center; } .ftg-steg .knapp { min-width: 40px; justify-content: center; }
+.ftg-korg { display: flex; flex-direction: column; gap: 8px; } .ftg-korgrad { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--meny-kant); } .ftg-korgrad > b { flex: 1 1 120px; overflow-wrap: anywhere; }
+.ftg-pris { display: inline-flex; align-items: center; gap: 6px; } .ftg-pris input:not([type=checkbox]) { width: 84px; }
+.ftg-rader { display: flex; flex-direction: column; gap: 8px; } .ftg-rad { display: grid; grid-template-columns: minmax(0, 1fr) 90px 110px auto; gap: 8px; }
+html[data-mode="mobile"] .ftg-rad { grid-template-columns: 1fr 1fr auto; } html[data-mode="mobile"] .ftg-rad input:first-child { grid-column: 1 / -1; }
+.ftg-summa { font-size: 13px; color: var(--dov); } .ftg-summa b { color: var(--text); font-size: 16px; } .ftg-kundruta { white-space: pre-line; } .ftg-betald { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.eq-rad { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--meny-kant); } .eq-rad:first-child { border-top: 0; padding-top: 0; } .eq-rad > div:first-child { flex: 1 1 200px; min-width: 0; } .eq-rad p { margin: 2px 0 0; }
+.eq-rad select { max-width: 190px; }
+
+/* Utskrifter (ekoskriv.js): ett vitt A4-papper över sidan, ensamt kvar när det skrivs ut */
+#papper { position: fixed; inset: 0; z-index: 200; overflow: auto; background: #3a3a3a; padding: 0 12px 40px; } #papper[hidden] { display: none; }
+body.papper-uppe { overflow: hidden; }
+.pp-rad { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 -12px 16px; padding: 12px 16px; background: var(--meny); color: var(--text); border-bottom: 1px solid var(--meny-kant); } .pp-rad .sp { flex: 1; }
+.pp { box-sizing: border-box; max-width: 210mm; margin: 0 auto; padding: 14mm; background: #fff; color: #111; font: 12px/1.45 Inter, sans-serif; overflow-x: auto; }
+.pp header { border-bottom: 2px solid #111; margin-bottom: 14px; padding-bottom: 8px; } .pp h1 { margin: 0; font-size: 22px; color: #111; } .pp header p { margin: 4px 0 0; color: #555; }
+.pp h2 { margin: 18px 0 6px; font-size: 14px; color: #111; break-after: avoid; } .pp h3 { margin: 0 0 4px; font-size: 11px; color: #555; }
+.pp table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 11.5px; } .pp thead { display: table-header-group; } .pp tr { break-inside: avoid; }
+.pp th, .pp td { white-space: normal; padding: 4px 6px; border-bottom: 1px solid #ddd; text-align: left; vertical-align: top; color: #111; background: none; overflow-wrap: break-word; } .pp th { border-bottom-color: #888; font-weight: 600; color: #444; text-transform: none; letter-spacing: 0; font-size: inherit; }
+.pp .num { text-align: right; font-variant-numeric: tabular-nums; } .pp td.num { white-space: nowrap; } .pp .tot td { font-weight: 700; border-top: 1.5px solid #111; }
+.pp-not { white-space: pre-line; margin: 4px 0 8px; color: #555; font-size: 11px; } .pp footer { margin-top: 22px; padding-top: 8px; border-top: 1px solid #ccc; color: #666; font-size: 10.5px; }
+.pp-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; } .pp-kpi div { display: flex; flex-direction: column; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; break-inside: avoid; } .pp-kpi span, .pp-kpi em { font-style: normal; color: #555; font-size: 10.5px; } .pp-kpi b { font-size: 16px; }
+.pp-tva { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 14px; } .pp-ruta { overflow-wrap: anywhere; } .pp table.pp-slut { width: auto; min-width: 45%; margin-left: auto; } .pp-slut .tot td { font-size: 14px; }
+.pp-kal { table-layout: fixed; } .pp-kal th, .pp-kal td { border: 1px solid #bbb; } .pp-kal td { height: 58px; } .pp-kal td div { font-size: 9px; line-height: 1.3; }
+.pp-diagram { width: 100%; height: auto; } .pp.svartvit { filter: grayscale(1); }
+html[data-mode="mobile"] .pp { padding: 16px; }
+@page { size: A4; margin: 12mm; }
+@media print {
+  html, body.papper-uppe { background: #fff !important; overflow: visible !important; height: auto !important; min-height: 0 !important; }
+  body.papper-uppe > :not(#papper) { display: none !important; }
+  .papper-uppe #papper { position: static; overflow: visible; padding: 0; background: #fff; } .pp-rad { display: none; }
+  .pp, html[data-mode="mobile"] .pp { max-width: none; padding: 0; margin: 0; overflow: visible; } .pp * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+.en-val { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 12.5px; } .ftg-egen { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; gap: 8px; }
+.eko .calc #ff-sok { flex: 1 1 200px; width: auto; } html[data-mode="mobile"] .ev-del :is(th, td) { padding-left: 4px; padding-right: 4px; }
+.pp footer { break-before: avoid; }

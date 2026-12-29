@@ -41,8 +41,8 @@
   document.body.append(bak, panel, handtag);
 
   function aktivNamn() {
-    var a = side.querySelector('#tabs .mv.aktiv, #tabs .mv.active');
-    var t = a ? (a.querySelector('span') || a).textContent.trim() : document.title;
+    var a = side.querySelector('#tabs .mv.aktiv, #tabs .mv.active'), b = side.querySelector('[data-svep].active');
+    var t = a ? (a.querySelector('span') || a).textContent.trim() : b ? b.dataset.svep : document.title;
     namn.textContent = t;
   }
 
@@ -93,8 +93,9 @@
       });
       fot.appendChild(ny);
     }
-    [window.HubAppen ? null : ['#mode-toggle', 'Visningsläge'], ['#logout', 'Logga ut']].filter(Boolean).forEach(function (x) {
-      var b = side.querySelector(x[0]);
+    // Knappar bakom ⋯ som också ska finnas här: data-svep är texten
+    Array.prototype.map.call(side.querySelectorAll('[data-svep]'), function (b) { return [b, b.dataset.svep]; }).concat([window.HubAppen ? null : ['#mode-toggle', 'Visningsläge'], ['#logout', 'Logga ut']]).filter(Boolean).forEach(function (x) {
+      var b = typeof x[0] === 'string' ? side.querySelector(x[0]) : x[0];
       if (!synlig(b)) return;
       var k = el('button', 'knapp');
       k.type = 'button';

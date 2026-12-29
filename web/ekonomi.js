@@ -38,7 +38,7 @@
   }
 
   /* ---------- Hjälp (delas med hubbens flik Ekonomi, ekokort.js) ---------- */
-  var K = window.HubEkoRakna, V = window.HubEkoVyer;
+  var K = window.HubEkoRakna, V = window.HubEkoVyer, FTG = window.HubEkoFtg, SKRIV = window.HubEkoSkriv, INST = window.HubEkoInst;
   var E = window.HubEkoKort, nf = E.nf, kr = E.kr, el = E.el, tabell = E.tabell, MAN = E.MAN, manNamn = E.manNamn, datum = E.datum, summa = E.summa;
   function card(label, value, sub, cls) {
     var c = el('div', 'card'); c.appendChild(el('div', 'label', label));
@@ -134,25 +134,6 @@
       }), [1, 2, 3, 4, 5, 6]);
       tabell('ex2-' + p.id, ['Typ', 'Summa', 'Antal'], Object.keys(Y.typer).sort().map(function (k) { return [k, kr(Y.typer[k].s, 2), Y.typer[k].n]; }), [1, 2]);
     });
-  }
-
-  /* ---------- Företaget ---------- */
-  function renderForetag() {
-    var f = state.d.foretag; if (!f) return;
-    function iAr(x) { return String(x.d || '').slice(0, 4) === state.ar; }
-    var salj = (f.sales || []).filter(iAr), kost = (f.costs || []).filter(iAr), fakt = (f.inv || []).filter(iAr);
-    var oms = salj.reduce(function (a, x) { return a + (+x.q || 0) * (+x.pr || 0); }, 0);
-    var vk = salj.reduce(function (a, x) { return a + (+x.q || 0) * (+x.c || 0) + (+x.f || 0) + (+x.fee || 0); }, 0);
-    var k = kost.reduce(function (a, x) { return a + Math.abs(+x.a || 0); }, 0);
-    fill('ef-cards', [card('Försäljning', kr(oms), salj.length + ' rader'), card('Kostnad sålda varor', kr(vk), 'material, frakt och avgifter'),
-      card('Övriga kostnader', kr(k), kost.length + ' rader'), card('Resultat', kr(oms - vk - k), null, oms - vk - k < 0 ? 'bad' : 'good'),
-      card('Obetalda fakturor', String(fakt.filter(function (x) { return /^(skickad)$/i.test(x.st); }).length))]);
-    function srt(a, b) { return String(b.d).localeCompare(String(a.d)); }
-    tabell('ef-salj', ['Datum', 'Produkt', 'Antal', 'Pris', 'Kanal'], salj.sort(srt).map(function (x) { return [x.d, x.p, x.q, kr(+x.pr, 2), x.ch]; }), [2, 3]);
-    tabell('ef-kost', ['Datum', 'Beskrivning', 'Kategori', 'Belopp'], kost.sort(srt).map(function (x) { return [x.d, x.t, x.k, kr(+x.a, 2)]; }), [3]);
-    tabell('ef-fakt', ['Nr', 'Datum', 'Förfaller', 'Kund', 'Belopp inkl moms', 'Status', 'Betald'], fakt.sort(srt).map(function (x) {
-      return [x.no, x.d, x.due, x.cu, kr(+x['in'], 2), x.st, x.pd];
-    }), [4]);
   }
 
   /* ---------- Flytt (bara ägaren) ---------- */
@@ -409,6 +390,19 @@
   ['dragleave', 'drop'].forEach(function (t) { drop.addEventListener(t, function () { drop.classList.remove('over'); }); });
   drop.addEventListener('drop', function (e) { e.preventDefault(); laesFil(e.dataTransfer.files[0]); });
 
+  /** Knappen i transaktionsrutan som flyttar raden till företaget, eller tillbaka till det privata. */
+  var flyttVal = null;
+  function ritaFlyttknapp(x) {
+    var f = FTG.flyttad(x); flyttVal = f;
+    $('tx-foretag').hidden = !(f || (state.d.foretag && x.pid !== 'gem' && (x.r[4] === 'Utgift' || x.r[4] === 'Inkomst')));
+    $('tx-foretag').disabled = false; $('tx-foretag').textContent = f ? 'Flytta tillbaka till privat' : 'Flytta till företaget';
+  }
+  $('tx-foretag').addEventListener('click', function () {
+    if (!flyttVal) { $('tx-dlg').close(); FTG.flyttaEn(tx.x); return; }
+    this.disabled = true;
+    FTG.taBort(flyttVal).then(function () { $('tx-dlg').close(); laddaAllt(true); }).catch(function (e) { $('tx-foretag').disabled = false; $('tx-status').textContent = e.message; $('tx-status').className = 'small error'; });
+  });
+
   /* ---------- Ändra en transaktion (gamla appens dialog) ---------- */
   function foreslaRegel(d) { var s = String(d || '').replace(/^\d{4}-\d{2}-\d{2}\s+/, '').replace(/^kontaktlös\s+/i, ''); return s.split(',')[0].trim().slice(0, 60); }
   var tx = null;
@@ -430,6 +424,7 @@
     $('tx-not').value = K.utanBekr(r[8]);
     ritaInkomstFraga(x);
     $('tx-regel-ck').checked = false; $('tx-regel').hidden = true; $('tx-regel-text').value = foreslaRegel(r[1]); $('tx-regel-info').textContent = '';
+    ritaFlyttknapp(x);
     $('tx-status').textContent = ''; $('tx-status').className = 'small';
     $('tx-aterstall').hidden = !(r[6] || r[7] || r[8] || r[9]);
     [$('tx-spara'), $('tx-avbryt'), $('tx-aterstall')].forEach(function (b) { b.disabled = false; });
@@ -687,14 +682,19 @@
     budgetAndrad();
   });
   function skalaAlla(dir) {
-    var f = 1 + dir * (+$('eb-pct').value) / 100;
+    // Den här månadens gränser sänks inte under det som redan gått åt (som gamla sidan)
+    var f = 1 + dir * (+$('eb-pct').value) / 100, kvar = [], nu = bud.manad === new Date().toLocaleDateString('sv-SE').slice(0, 7);
     $('eb-kat').querySelectorAll('input.eb-lim').forEach(function (i) {
       var v = parseKr(i.value); if (!(v > 0)) return;
       var r = Math.max(10, Math.round(v * f / 10) * 10); if (r === v) r = Math.max(10, v + dir * 10);
+      var golv = dir < 0 && nu ? Math.ceil((+i.dataset.spent || 0) / 10) * 10 : 0;
+      if (golv > 0) { if (v <= golv) { kvar.push(i.dataset.k); return; } r = Math.max(r, golv); }
       i.value = nf(0).format(r);
     });
     budgetAndrad();
+    if (kvar.length) { $('eb-status').textContent = 'Sänktes inte under det som redan gått åt: ' + kvar.join(', ') + '.'; $('eb-status').className = 'small dov'; }
   }
+  $('eb-skriv').addEventListener('click', function () { if (!V.redo()) return; SKRIV.visa(SKRIV.rapporter.utfall(bud.manad)); });
   $('eb-sank').addEventListener('click', function () { skalaAlla(-1); });
   $('eb-hoj').addEventListener('click', function () { skalaAlla(1); });
   // Rensa (Niklas 2026-12-29): tömmer kategoriernas gränser. Frågan står i själva knappen, och inget sparas förrän Spara budget.
@@ -731,9 +731,9 @@
   });
 
   /* ---------- Navigering och filter ---------- */
-  var TITLAR = { eo: 'Ekonomi', ev: 'Varningar', em: 'Månad för månad', ea: 'Analys', eb: 'Budget', eu: 'Kommande kostnader', et: 'Transaktioner', ec: 'Räkningar', eh: 'Matkostnader', ew: 'Elkostnad', ei: 'Importera kontoutdrag', ek: 'Konton', es: 'Sparande och skatt', ef: 'Företaget', ey: 'Flytt' };
+  var TITLAR = { eo: 'Ekonomi', ev: 'Varningar', ed: 'Månaden', em: 'Månad för månad', ea: 'Analys', eb: 'Budget', eu: 'Kommande kostnader', et: 'Transaktioner', ec: 'Räkningar', eh: 'Matkostnader', ew: 'Elkostnad', ei: 'Importera kontoutdrag', ek: 'Konton', es: 'Sparande och skatt', ef: 'Företaget', fl: 'Produkter och lager', ff: 'Fakturor', fm: 'Moms och deklaration', eq: 'Utskrifter', en: 'Inställningar', ey: 'Flytt' };
   // Vyer där hela historiken går att välja, och vyer där valen år och person inte betyder något
-  var ALLA_AR = { em: 1, ec: 1, eh: 1, ew: 1 }, UTAN_AR = { ev: 1, ea: 1, eu: 1, ek: 1, eb: 1, ei: 1, ey: 1 }, UTAN_VEM = { ev: 1, ea: 1, ew: 1, eb: 1, ei: 1, ey: 1, ef: 1 };
+  var ALLA_AR = { em: 1, ec: 1, eh: 1, ew: 1, ef: 1 }, UTAN_AR = { ed: 1, fl: 1, ff: 1, eq: 1, en: 1, ev: 1, ea: 1, eu: 1, ek: 1, eb: 1, ei: 1, ey: 1 }, UTAN_VEM = { fl: 1, ff: 1, fm: 1, eq: 1, en: 1, ev: 1, ea: 1, ew: 1, eb: 1, ei: 1, ey: 1, ef: 1 };
   function sektion(vy) { return document.querySelector('main .view[data-view="' + vy + '"]'); }
   /** Underflikar (data-under) hör till sin flik i menyn, som i hubben. */
   function flikFor(vy) { var s = sektion(vy); return s && s.dataset.under || vy; }
@@ -751,14 +751,14 @@
     state.view = vy;
     ritaUnderflikar();
     $('page-title').textContent = TITLAR[vy];
-    document.querySelectorAll('#tabs button[data-view]').forEach(function (x) { x.classList.toggle('active', x === b); x.classList.toggle('aktiv', x === b); });
+    document.querySelectorAll('#tabs button[data-view], #dolda button[data-view]').forEach(function (x) { x.classList.toggle('active', x === b); x.classList.toggle('aktiv', x === b); });
     document.querySelectorAll('main .view').forEach(function (v) { v.hidden = v.dataset.view !== vy; });
     // Fliken sparas i adressen så att F5 stannar kvar på samma sida (Niklas 2026-12-18)
     try { history.replaceState(null, '', vy === 'eo' ? location.pathname + location.search : '#' + vy); } catch (e) { /* file:// m.m. */ }
     renderAll();
   }
   $('tabs').addEventListener('click', function (e) { var b = e.target.closest('button[data-view]'); if (b) visaFlik(b.dataset.view); });
-  $('tab-flytt').addEventListener('click', function () { visaFlik('ey'); });
+  $('dolda').addEventListener('click', function (e) { var b = e.target.closest('button[data-view]'); if (b) visaFlik(b.dataset.view); });
   $('eo-import-knapp').addEventListener('click', function () { visaFlik('ei'); });
   function renderImportPuff() {
     var k = importKonton().filter(function (x) { return x.senast && x.senast.d; }), aldst = k.reduce(function (a, x) { return !a || x.senast.d < a.senast.d ? x : a; }, null);
@@ -779,14 +779,13 @@
     try {
       ritaFilter();
       var v = state.view;
-      V.rita(v);
+      V.rita(v); FTG.rita(v); SKRIV.rita(v); INST.rita(v);
       if (v === 'eo' && state.d.trans) { V.ritaVarnKort(); E.oversikt(state.d.trans, state.vem, state.ar); E.budget(state.d.budget); renderImportPuff(); }
       else if (v === 'et') { renderTrans(); renderRegler(); }
       else if (v === 'eb') { if (!bud.andrad) renderBudgetPlan(); }
       else if (v === 'ek') { renderKonton(); V.ritaKontoLage(); }
       else if (v === 'ei') { renderImportSenast(); if (!logg.hamtad && state.start && state.start.flyttad) hamtaLogg(false); }
       else if (v === 'es') renderSkatt();
-      else if (v === 'ef') renderForetag();
       else if (v === 'ey') renderFlytt();
       relayout();
       $('ts-nu').textContent = (window.HubKort ? HubKort.textSidaNu(v) : 100) + ' %';
@@ -826,19 +825,20 @@
       // Bara till för jämförelsen med elräkningens prognos, så det gör inget om den inte går att hämta
       api('ekoElrakning').then(function (x) { state.d.elrakning = x; renderAll(); }).catch(function () {});
       return Promise.all([
-        api('ekoInstallningar').then(function (x) { state.d.inst = x; renderAll(); }),
+        api('ekoInstallningar').then(function (x) { state.d.inst = x; FTG.glom(); renderAll(); }),
         api('ekoTransaktioner', p).then(function (x) { state.d.trans = x; renderAll(); }),
         api('ekoKonton', p).then(function (x) { state.d.konton = x; renderAll(); }),
         api('ekoSparande', p).then(function (x) { state.d.sparande = x; renderAll(); }),
         api('ekoSkatt', p).then(function (x) { state.d.skatt = x; renderAll(); }),
-        api('ekoForetag', p).then(function (x) { state.d.foretag = x; renderAll(); }),
+        api('ekoForetag', p).then(function (x) { state.d.foretag = x; FTG.glom(); renderAll(); }),
         api('ekoBudget', p).then(function (x) { state.d.budget = x; renderAll(); })
       ]).then(function () {
         $('sync-status').textContent = 'Hämtad ' + new Date().toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
       });
     }).catch(function (e) { meddela(e.message); $('sync-status').textContent = ''; });
   }
-  V.start({ state: state, api: api, oppnaTx: oppnaTx, visaFlik: visaFlik, renderAll: renderAll, laddaAllt: laddaAllt, meddela: meddela, meddelaKort: meddelaKort, parseKr: parseKr, rubrik: E.rubrik });
+  var delat = { state: state, api: api, oppnaTx: oppnaTx, visaFlik: visaFlik, renderAll: renderAll, laddaAllt: laddaAllt, meddela: meddela, meddelaKort: meddelaKort, parseKr: parseKr, rubrik: E.rubrik, relayout: relayout, oppnaInst: function () { visaFlik('en'); } };
+  [V, SKRIV, FTG, INST].forEach(function (m) { m.start(delat); });
   (function () {
     var start = location.hash.slice(1);
     if (TITLAR[start] && start !== 'eo' && start !== 'ey') visaFlik(start);

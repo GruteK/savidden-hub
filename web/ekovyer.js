@@ -181,7 +181,7 @@
     return cache.r;
   }
   /** Sparar en ändring i inställningarna. Svaret är alla inställningar, så allt som bygger på dem ritas om. */
-  function spara(andring) { return C.api('ekoSparaInst', andring).then(function (x) { state.d.inst = x; C.renderAll(); return x; }, function (e) { C.meddela(e.message); throw e; }); }
+  function spara(andring) { return C.api('ekoSparaInst', andring).then(function (x) { state.d.inst = x; if (window.HubEkoFtg) window.HubEkoFtg.glom(); C.renderAll(); return x; }, function (e) { C.meddela(e.message); throw e; }); }
   function ar() { return state.arAlla ? '' : state.ar; }
   function iPeriod(d) { return state.arAlla || d.slice(0, 4) === state.ar; }
   function vemOk(p) { return state.vem === 'alla' || p === state.vem; }
@@ -241,7 +241,7 @@
     var tot = K.summa(val, function (x) { return x.v; }), stor = val.reduce(function (a, x) { return !a || x.v > a.v ? x : a; }, null), sista = hela[hela.length - 1], fore = sista && A.M[K.plusM(sista, -1)], spann = hela.length ? (+sista.slice(0, 4) - +hela[0].slice(0, 4)) * 12 + +sista.slice(5) - +hela[0].slice(5) + 1 : 1;
     $('em-info').textContent = periodText() + (senast ? ', senast ' + K.dagNamn(senast) : '');
     lagg('em-kpi', [tal('Totalt', kr(tot), val.length + (ut ? ' utgifter' : ' inkomster')), tal('Snitt per månad', kr(K.summa(hela, function (k) { return A.M[k].tot; }) / spann), hela.length ? 'över ' + spann + ' hela månader' : 'inga hela månader än'),
-      tal('Senaste hela månaden', sista ? kr(A.M[sista].tot) : '–', sista ? K.lang(sista) + (fore ? ', ' + (A.M[sista].tot >= fore.tot ? 'upp ' : 'ner ') + K.pct(Math.abs(A.M[sista].tot - fore.tot) / fore.tot) : '') : ''), tal('Största enskilda', stor ? kr(stor.v) : '–', stor ? stor.co + ', ' + stor.d : '')]);
+      tal('Senaste hela månaden', sista ? kr(A.M[sista].tot) : '–', sista ? K.lang(sista) + (fore ? ', ' + (Math.abs(A.M[sista].tot - fore.tot) / fore.tot < 0.005 ? 'oförändrat' : (A.M[sista].tot >= fore.tot ? 'upp ' : 'ner ') + K.pct(Math.abs(A.M[sista].tot - fore.tot) / fore.tot)) : '') : ''), tal('Största enskilda', stor ? kr(stor.v) : '–', stor ? stor.co + ', ' + stor.d : '')]);
     var F = katFarg(val), rub = ut ? 'Utgifter' : 'Inkomster';
     C.rubrik('em-diagram', rub + ' per månad');
     var fk = lagerKat('em-diagram', A, senaste24(A.man), F, senast, rub + ' per månad', function (k) { visaRader(rub + ' ' + K.lang(k), val.filter(function (x) { return K.mk(x.d) === k; })); }); lagg('em-forkl', [fk]);
@@ -258,10 +258,31 @@
     lagg('em-rader', [radTabell(l.slice(0, M.n)), l.length > M.n ? knapp('Visa fler (' + (l.length - M.n) + ' kvar)', function () { M.n += 100; C.renderAll(); }) : null]);
     lagg('em-kolla', ut ? [] : r.ovanliga().filter(function (o) { return vemOk(o.x.p) && iPeriod(o.x.d); }).slice(0, 8).map(function (o) { return varnRad({ k: o.stor ? 'bad' : 'warn', titel: (o.x.co !== '(okänd)' ? o.x.co : o.x.desc) + ' ' + kr(o.x.v), text: K.dagNamn(o.x.d) + ' ' + o.x.d.slice(0, 4) + ', ' + o.x.pn + '. ' + o.text, ga: { tx: o.x, l: 'Granska' } }); }));
   }
+  /* ---------- en månad (gamla sidans Aktuellt) ---------- */
+  function ritaManaden() {
+    var r = R(), utg = r.utg(), ink = r.ink(), senast = r.sist(utg.concat(ink)), nu = K.mk(senast || r.idag), man = {};
+    utg.forEach(function (x) { man[K.mk(x.d)] = 1; }); man[nu] = 1; man = Object.keys(man).sort().reverse().slice(0, 36);
+    var k = man.indexOf(MINA.ed) >= 0 ? MINA.ed : nu, fj = K.plusM(k, -1), sel = $('ed-man'), dag = K.pagar(k, senast) ? +senast.slice(8) : 31;
+    sel.replaceChildren.apply(sel, man.map(function (m) { var o = el('option', null, K.lang(m)); o.value = m; return o; })); sel.value = k;
+    function i(m) { return function (x) { return K.mk(x.d) === m && vemOk(x.p); }; } function s(l) { return K.summa(l, function (x) { return x.v; }); }
+    var U = utg.filter(i(k)), I = ink.filter(i(k)), Sp = r.alla().filter(function (x) { return x.typ === 'Sparande' && !x.bort && i(k)(x); }), F = utg.filter(function (x) { return i(fj)(x) && +x.d.slice(8) <= dag; });
+    var a = s(I), b = s(U), c = s(Sp), diff = b - s(F);
+    $('ed-info').textContent = 'senaste transaktion ' + K.dagNamn(senast);
+    lagg('ed-kpi', [tal('Inkomster', kr(a), I.length ? '' : 'inga inkomster än'), tal('Utgifter', kr(b), F.length ? (Math.abs(diff) < 1 ? 'lika mycket som' : kr(Math.abs(diff)) + (diff > 0 ? ' mer än' : ' mindre än')) + (dag < 31 ? ' vid samma tid i ' : ' i ') + K.manad(fj) : ''),
+      tal('Kvar efter utgifter', kr(a - b), '', a - b < 0 ? 'bad' : 'good'), tal('Sparat', kr(c), a > 0 ? K.pct(c / a, 1) + ' av inkomsten' : '')]);
+    var dagar = []; for (var n = 1; n <= K.dagarI(k); n++) dagar.push(k + '-' + ('0' + n).slice(-2));
+    parvis('ed-diagram', dagar.map(function (d) { function p(x) { return x.d === d; } return { l: String(+d.slice(8)), tip: K.dagNamn(d), a: s(I.filter(p)), b: s(U.filter(p)), klick: function () { ruta(K.dagNamn(d) + ' ' + d.slice(0, 4), [not('Inkomster ' + kr(s(I.filter(p))) + ', utgifter ' + kr(s(U.filter(p))) + '. Klicka på en rad för att ändra den.'), radTabell(I.concat(U).filter(p))], [], true); } }; }), 'Inkomster och utgifter per dag');
+    lagg('ed-forkl', [forklaring([['Inkomster', 'var(--battery)'], ['Utgifter', 'var(--warn)']])]);
+    var G = katFarg(U), titel = ', ' + K.lang(k);
+    lagg('ed-kat', [G.ord.length ? staplar(G.ord.slice(0, 8).map(function (q) { var l = U.filter(function (x) { return x.cat === q; }); return { n: q, under: r.vem.map(function (p) { var v = s(l.filter(function (x) { return x.p === p.id; })); return v ? p.namn + ' ' + kr(v) : ''; }).filter(Boolean).join(', '), v: G.t[q], text: kr(G.t[q]), farg: G.f[q], klick: function () { visaRader(q + titel, l); } }; })) : not('Inga utgifter den här månaden.')]);
+    var kanda = U.filter(function (x) { return x.co && x.co !== 'Övriga inköp' && x.co !== '(okänd)'; }); lagg('ed-stallen', [kanda.length ? topp(kanda, 8, K.lang(k)) : not('Inga igenkända ställen den här månaden.')]);
+    lagg('ed-kop', [radTabell(U.slice().sort(function (x, y) { return y.v - x.v; }).slice(0, 8))]);
+    var t = r.tips(); lagg('ed-tips', [t.length ? tipsLista(t) : not('Inget särskilt just nu.'), not('Tipsen jämför de senaste hela månaderna.')]);
+  }
   /** De största företagen i en lista med rader. */
-  function topp(rader, n) {
+  function topp(rader, n, period) {
     var S = {}; rader.forEach(function (x) { var o = S[x.co] || (S[x.co] = { v: 0, n: 0 }); o.v += x.v; o.n++; });
-    return staplar(Object.keys(S).sort(function (a, b) { return S[b].v - S[a].v; }).slice(0, n).map(function (c) { return { n: c, under: S[c].n + ' st', v: S[c].v, text: kr(S[c].v), klick: function () { visaRader(c + ', ' + periodText(), rader.filter(function (x) { return x.co === c; })); } }; }));
+    return staplar(Object.keys(S).sort(function (a, b) { return S[b].v - S[a].v; }).slice(0, n).map(function (c) { return { n: c, under: S[c].n + ' st', v: S[c].v, text: kr(S[c].v), klick: function () { visaRader(c + ', ' + (period || periodText()), rader.filter(function (x) { return x.co === c; })); } }; }));
   }
 
   /* ---------- analys ---------- */
@@ -449,12 +470,13 @@
   }
 
   /* ---------- styrning ---------- */
-  var VYER = { ev: ritaVarningar, em: ritaMan, ea: ritaAnalys, eu: ritaKommande, ec: ritaRakningar, eh: ritaMat, ew: ritaEl, es: ritaSparande };
+  var VYER = { ev: ritaVarningar, em: ritaMan, ed: ritaManaden, ea: ritaAnalys, eu: ritaKommande, ec: ritaRakningar, eh: ritaMat, ew: ritaEl, es: ritaSparande };
   function ritaOm() { C.renderAll(); }
   function start(c) {
     C = c; state = c.state;
     $('eko-ruta').addEventListener('click', function (e) { if (e.target === this) this.close(); });
     $('em-typ').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { MINA.em.typ = b.dataset.v; MINA.em.kat = ''; MINA.em.n = 50; ritaOm(); } });
+    $('ed-man').addEventListener('change', function () { MINA.ed = this.value; ritaOm(); });
     $('em-kat').addEventListener('change', function () { MINA.em.kat = this.value; ritaOm(); });
     var t; $('em-sok').addEventListener('input', function () { var v = this.value; clearTimeout(t); t = setTimeout(function () { MINA.em.sok = v; MINA.em.n = 50; ritaOm(); }, 200); });
     $('ea-period').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { MINA.ea = b.dataset.v; ritaOm(); } });
