@@ -51,6 +51,8 @@
   document.body.classList.add(o.papper === 'a5' ? 'a5' : 'klipp');
   if (o.papper === 'a5') { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'papper-a5.css?v=' + (/v=(\d+)/.exec(document.scripts[0].src) || [])[1]; document.head.appendChild(l); }
   var bara = q.get('bara') === 'ar', sidor = Bujo.sidor(o, bara ? Bujo.arsplan(Bujo.del(o.fran).ar, o) : null), tom = !sidor[0] && !sidor[sidor.length - 1], ark = ordna(sidor.length, o.papper, tom);
+  // En helt tom första sida hoppas över av en del skrivare, och då byter alla sidor efter den plats med varandra. En liten prick räcker för att den ska komma med.
+  if (o.papper === 'a5' && !bara && !sidor[0]) sidor[0] = Bujo.prick();
   rita(ark, sidor, o);
   var S = Bujo.steg(o.papper, sidor.length, bara, tom), lista = document.getElementById('steg');
   S.steg.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; lista.appendChild(li); });
