@@ -6397,6 +6397,25 @@ function ekoIcaUtgifter_(ica, personal, defCat, src, ext) {
   return rows;
 }
 
+/* Insättningar på de gemensamma kontona: [datum, beskrivning, belopp]. Räknas inte som inkomst (pengarna är redan
+ * räknade hos den som satte in dem), men visas som Insatt när Gemensamt är valt (Niklas 2026-12-29).
+ * Flyttar mellan de två kontona, återköp i butik och utomståendes betalningar som redan är inkomster hoppas över. */
+function ekoInsatt_(ica, rak, extRx) {
+  function dag(d) { return Date.parse(d + 'T12:00:00Z') / 864e5; }
+  function fran(konto, andra, hoppa) {
+    var ut = andra.filter(function (r) { return r[3] < 0; }), tagen = {}, butik = {};
+    konto.forEach(function (r) { if (r[2] === 'Korttransaktion') butik[r[1].toLowerCase()] = 1; });
+    return konto.filter(function (r) {
+      if (r[3] <= 0 || butik[r[1].toLowerCase()] || (hoppa && hoppa.test(r[1]))) return false;
+      for (var i = 0; i < ut.length; i++) {
+        if (!tagen[i] && Math.abs(ut[i][3] + r[3]) < 0.005 && Math.abs(dag(ut[i][0]) - dag(r[0])) <= 3) { tagen[i] = 1; return false; }
+      }
+      return true;
+    });
+  }
+  return fran(ica, rak, extRx).concat(fran(rak, ica, null)).map(function (r) { return [r[0], r[1], r[3]]; });
+}
+
 function ekoGemAndringar_(rows) {
   if (!rows.length) return;
   var rules = [];
@@ -6428,7 +6447,7 @@ function ekoForetagNycklar_() {
  *       egetFöretag(0/1), räknasInte(0/1: intern överföring eller företaget), källa ('ica'|'rak' för gemensamma)]
  */
 function ekoTransaktioner_(params) {
-  return ekoCached_('trans', params, function () {
+  return ekoCached_('trans2', params, function () {
     var konfig = ekoKonfigJson_(), inst = ekoInst_(), c = inst.celler || {};
     var on = ekoTxt_(c.C10).toLowerCase() === 'ja';
     var rx = [c.C11, c.C12].map(function (p) {
@@ -6463,6 +6482,7 @@ function ekoTransaktioner_(params) {
     out.gemensam = ekoIcaUtgifter_(ica, alla, defExp, 'ica', extRx ? { rx: extRx, cat: defInc } : null)
       .concat(ekoIcaUtgifter_(rak, alla, 'Räkningar', 'rak'));
     ekoGemAndringar_(out.gemensam);
+    out.insatt = ekoInsatt_(ica, rak, extRx);
     var mr = ekoMergeRegler_(ext.merge);
     if (mr.length) {
       out.personer.concat([{ id: '_gem', rader: out.gemensam }]).forEach(function (p) {

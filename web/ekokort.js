@@ -47,6 +47,12 @@
     if (g) window.HubDiagram.spark(g, serie, 'staplar');
   }
 
+  /** Byter kortets synliga rubrik (kort.js flyttar den från h2 till .kort-rub). */
+  function rubrik(id, text) {
+    var k = $(id).closest('.kort'), r = k && k.querySelector('.kort-rub, h2');
+    if (r && r.textContent !== text) r.textContent = text;
+  }
+
   /* ---------- Data ---------- */
   // Rad: [datum, beskrivning, företag, kategori, typ, belopp, egenKat, egenBeskr, anteckning, egetFtg, räknasInte, källa]
   /** Alla rader för vald person (vem: 'alla', person-id eller 'gem'). */
@@ -80,11 +86,22 @@
       rader.forEach(function (x) { var r = x.r; if (r[10] || r[4] !== typ) return; var k = r[0].slice(0, 7); M[k] = (M[k] || 0) + tecken * r[5]; });
       return Object.keys(M).sort().map(function (k) { return { v: Math.max(0, M[k]), title: manNamn(k) + ': ' + kr(M[k]) }; });
     }
-    kpiSerie('eo-ink', kr(s.ink), jmf(s.ink, sf.ink), null, serie('Inkomst', 1));
+    // Gemensamt: lönerna kommer in på era egna konton, så där visas det ni satt in (Niklas 2026-12-29).
+    var insatt = vem === 'gem' && trans.insatt, inkSerie = serie('Inkomst', 1);
+    if (insatt) {
+      var I = {};
+      insatt.concat(alla.filter(function (x) { return !x.r[10] && x.r[4] === 'Inkomst'; }).map(function (x) { return [x.r[0], x.r[1], x.r[5]]; }))
+        .forEach(function (r) { var k = r[0].slice(0, 7); I[k] = (I[k] || 0) + r[2]; });
+      var arSumma = function (y) { return Object.keys(I).reduce(function (a, k) { return k.slice(0, 4) === y ? a + I[k] : a; }, 0); };
+      s.ink = arSumma(ar); sf.ink = arSumma(fjol);
+      inkSerie = Object.keys(I).filter(function (k) { return k.slice(0, 4) === ar; }).sort().map(function (k) { return { v: I[k], title: manNamn(k) + ': ' + kr(I[k]) }; });
+    }
+    rubrik('eo-ink', insatt ? 'Insatt' : 'Inkomster');
+    kpiSerie('eo-ink', kr(s.ink), jmf(s.ink, sf.ink), null, inkSerie);
     kpiSerie('eo-utg', kr(s.utg), jmf(s.utg, sf.utg), null, serie('Utgift', -1));
     kpiSerie('eo-spar', kr(s.spar), jmf(s.spar, sf.spar), null, serie('Sparande', -1));
     var netto = s.ink - s.utg - s.spar;
-    kpiSerie('eo-netto', kr(netto), 'inkomster − utgifter − sparande', netto < 0 ? 'bad' : null);
+    kpiSerie('eo-netto', kr(netto), insatt && !s.spar ? 'insatt − utgifter' : 'inkomster − utgifter − sparande', netto < 0 ? 'bad' : null);
     var M = {};
     rader.forEach(function (x) { var r = x.r; if (r[10] || r[4] !== 'Utgift') return; var k = r[0].slice(0, 7); M[k] = (M[k] || 0) - r[5]; });
     var items = [];
