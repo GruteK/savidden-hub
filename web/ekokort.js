@@ -161,11 +161,13 @@
     var btns = lista.map(function (x) { var b = el('button', x[0] === val ? 'aktiv' : null, x[1]); b.type = 'button'; b.dataset.v = x[0]; return b; });
     h.replaceChildren.apply(h, [rub].concat(btns));
   }
-  function arsKnappar(id, trans, vem, ar) {
+  /** alla: { vald } ger knappen Alla år och hela historiken i stället för de fyra senaste åren. */
+  function arsKnappar(id, trans, vem, ar, alla) {
     var finns = {};
     finns[new Date().getFullYear()] = 1;
     radLista(trans, vem).forEach(function (x) { finns[x.r[0].slice(0, 4)] = 1; });
-    filterKnappar(id, ar, Object.keys(finns).sort().slice(-4).map(function (y) { return [y, y]; }));
+    var ys = Object.keys(finns).sort().slice(alla ? -8 : -4).map(function (y) { return [y, y]; });
+    filterKnappar(id, alla && alla.vald ? 'alla' : ar, alla ? [['alla', 'Alla']].concat(ys) : ys);
   }
   function vemKnappar(id, personer, vem) {
     filterKnappar(id, vem, [['alla', 'Alla']].concat((personer || []).map(function (p) { return [p.id, p.namn]; })).concat([['gem', 'Gemensamt']]));
@@ -173,6 +175,6 @@
 
   window.HubEkoKort = {
     nf: nf, kr: kr, el: el, tabell: tabell, MAN: MAN, manNamn: manNamn, datum: datum,
-    rader: radLista, summa: summa, oversikt: oversikt, budget: budget, arsKnappar: arsKnappar, vemKnappar: vemKnappar
+    rader: radLista, summa: summa, oversikt: oversikt, budget: budget, arsKnappar: arsKnappar, vemKnappar: vemKnappar, rubrik: rubrik
   };
 })();

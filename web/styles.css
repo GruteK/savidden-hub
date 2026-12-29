@@ -487,14 +487,6 @@ html:not([data-mode="mobile"]) .kort[data-storlek="bred"] .kort-inne:has(> #toda
 .eko-regel-std { display: grid; gap: 10px; max-width: 720px; }
 .eko-regel-std label { display: flex; flex-direction: column; gap: 5px; color: var(--dov); font-size: 12px; }
 #er-innehall > .calc, #er-innehall > .knapp { margin-top: 10px; }
-/* Sparande: en rad per person, jämna rutor, mindre text */
-.eko #es-cards.cards { display: flex; flex-direction: column; gap: 16px; }
-.eko-sp-grupp h3 { margin: 0 0 6px; }
-.eko .cards.eko-sp { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 0; }
-.eko .cards.eko-sp .card .label { font-size: 9.5px; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.eko .cards.eko-sp .card .value { font-size: 1.3em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.eko .cards.eko-sp .card .value.txt { font-size: 1.05em; padding-top: 3px; }
-.eko .cards.eko-sp .card .sub { font-size: .78em; }
 #today-list { align-content: start; align-self: start; }
 
 /* ---------- Svepmenyn på mobilen (Niklas 2026-12-17) ---------- */
@@ -1682,3 +1674,32 @@ html[data-tema="jessi"] :is(.hj-valj.aktiv, .hj-lista .aktiv) .hj-valnamn { colo
 .hj-lista button:hover, .hj-lista .aktiv { background: rgb(var(--ink) / .06); } .hj-lista button:is(.ring-adb, .ring-styrs) { box-shadow: inset 3px 0 0 var(--ring); }
 .hj-valinfo { font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--dov); } .hj-valinfo.warn { color: var(--warn); }
 :is(.hj-valj, .hj-lista button):focus-visible { outline: 2px solid rgb(var(--ink) / .5); outline-offset: 2px; }
+
+/* Ekonomi: vyerna från gamla ekonomisidan (ekovyer.js) */
+.ev-del { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ev-del > .knapp { align-self: flex-start; }
+.ev-del .klick, .eko-dlg .klick, .chart .klick { cursor: pointer; }
+.ev-del .klick:hover td, .eko-dlg .klick:hover td { background: rgb(var(--ink) / .04); }
+.ev-del .klick:focus-visible, .eko-dlg .klick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.chart .klick:hover .traff, .chart .klick:focus-visible .traff { fill: rgb(var(--ink) / .06); } .chart .klick:focus { outline: none; }
+.ev-staplar { display: flex; flex-direction: column; gap: 3px; }
+.ev-stapel { display: grid; grid-template-columns: minmax(90px, 1.1fr) minmax(50px, 1.3fr) auto; gap: 10px; align-items: center; padding: 4px 6px; margin: 0 -6px; border-radius: 8px; }
+.ev-stapel.klick:hover { background: rgb(var(--ink) / .05); }
+.ev-stapel b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.ev-namn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ev-namn em { font-style: normal; color: var(--dov); font-size: .85em; }
+.ev-bana { height: 7px; border-radius: 4px; background: rgb(var(--ink) / .07); overflow: hidden; } .ev-bana i { display: block; height: 100%; border-radius: 4px; background: var(--grid); }
+.ev-forkl { display: flex; flex-wrap: wrap; gap: 4px 14px; } .ev-forkl span { display: inline-flex; align-items: center; gap: 6px; } .ev-forkl i { width: 9px; height: 9px; border-radius: 3px; }
+.ev-varn { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; border-left: 2px solid var(--gul); padding: 2px 0 2px 12px; }
+.ev-varn.bad { border-color: var(--bad); } .ev-varn.av { border-color: var(--meny-kant); opacity: .7; }
+.ev-varn > div:first-child { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.ev-varn-kn { display: flex; flex-wrap: wrap; gap: 6px; }
+.ev-spark { width: 96px; height: 26px; }
+.ev-bryt { white-space: normal; overflow-wrap: anywhere; min-width: 130px; }
+.ev-val { display: inline-flex; align-items: center; gap: 6px; }
+.ev-ruta { border: 1px solid var(--meny-kant); border-radius: 12px; padding: 12px; margin: 10px 0; } .ev-ruta p { margin: 4px 0 10px; }
+.eko .calc #em-sok { flex: 1 1 200px; width: auto; }
+.eko-dlg.bred { width: min(920px, 94vw); }
+.eko-dlg .ev-falt { display: flex; flex-direction: column; gap: 5px; margin: 10px 0; color: var(--dov); font-size: 12px; }
+.eko-dlg .table-wrap select { width: auto; }
+.eko-dlg-knappar { flex-wrap: wrap; }
+html[data-mode="mobile"] .ev-stapel { grid-template-columns: minmax(0, 1fr) auto; } html[data-mode="mobile"] .ev-stapel .ev-bana { grid-column: 1 / -1; grid-row: 2; }
