@@ -784,7 +784,7 @@
     return ton + s + linjer(tunn, .13, '#999') + linjer(tjock, .25);
   }
   function arsida(ar, i, o) { var sida = i % 2 ? 'h' : 'v', L = arlag(o), q = artema(o); return ark(sida, o, list(sida, q, Math.min(12, Math.floor(12 / L.sidor * (i + .5)) + 1), 'Översikt ' + ar) + L.rita(ar, i, X[sida], q)); }
-  /** Bara årsöversikten: årskalendern på framsidan, uppslagen och en sida för anteckningar. */
+  /** Bara årsöversikten. Första och sista sidan är tomma om man inte valt årskalendern och anteckningssidan, så att varje uppslag ändå möts i pärmen. */
   function arsplan(ar, o) { var ut = [['ar']]; for (var i = 0; i < arlag(o).sidor; i++) ut.push(['as', [ar, i]]); return ut.concat([['slut', [ar, 12], true]]); }
   function anteckningar(o, man) { return ark('v', o, list('v', o, man, 'Anteckningar') + rader(X.v + 4, INNER + 9, LB - 8, 31)); }
   function manader(fr, till) { var a = del(fr), b = del(till), ut = [], i; for (i = a.ar * 12 + a.man - 1; i <= b.ar * 12 + b.man - 1; i++) ut.push([Math.floor(i / 12), i % 12 + 1]); return ut; }
@@ -807,17 +807,17 @@
   function tid(s) { var a = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); if (!a) return null; var t = dag(+a[1], +a[2], +a[3]); return del(t).d === +a[3] ? t : null; }
 
   /** Så gör man, steg för steg (Niklas 2026-12-29). Visas i kortet och på sidan som skrivs ut. sidor = antalet A5-sidor. */
-  function steg(papper, sidor, bara) {   // bara = årsöversikten för sig
-    var blad = sidor / 2, ark = papper === 'a5' ? blad : papper === 'enkel' ? blad : Math.ceil(blad / 2), alla = ark === 1 ? 'arket' : 'alla ' + ark + ' ark';
+  function steg(papper, sidor, bara, tom) {   // bara = årsöversikten för sig, tom = första och sista sidan är tomma
+    var blad = sidor / 2, ark = papper === 'a5' ? blad : papper === 'enkel' ? blad - (tom ? 1 : 0) : Math.ceil(blad / 2), alla = ark === 1 ? 'arket' : 'alla ' + ark + ' ark';
     if (papper === 'a5') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A5, dubbelsidigt, vänd längs långsidan, skala 100\u00a0%.', 'Skriv ut ' + alla + '. ' + (bara ? 'Sidorna' : 'Veckorna') + ' kommer i rätt ordning och inget behöver klippas.', 'Gör hål och sätt in bladen i pärmen.'], info: '' };
-    if (papper === 'enkel') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A4, liggande, enkelsidigt, skala 100\u00a0%.', 'Skriv ut ' + alla + (bara ? '. Första arket är årskalendern och en sida för anteckningar, sedan kommer översikten, ett uppslag per ark.' : '. Varje ark är ett uppslag, med listan till vänster och veckan till höger.'), 'Klipp varje ark i mitten, vid de små strecken i kanten.', 'Gör hål och sätt in bladen i pärmen.'], info: '' };
+    if (papper === 'enkel') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A4, liggande, enkelsidigt, skala 100\u00a0%.', 'Skriv ut ' + alla + (bara ? '. Översikten ligger med ett uppslag per ark.' : '. Varje ark är ett uppslag, med listan till vänster och veckan till höger.'), 'Klipp varje ark i mitten, vid de små strecken i kanten.', 'Gör hål och sätt in bladen i pärmen.'], info: '' };
     return { ark: ark, steg: [
       'Välj i skrivarens ruta: papper A4, liggande, dubbelsidigt, vänd längs kortsidan, skala 100\u00a0%.',
       'Skriv ut ' + alla + ' och låt dem ligga kvar i ordning.',
       'Klipp hela bunten i mitten, vid de små strecken i kanten. Då blir det två högar.',
       'Lägg den vänstra högen ovanpå den högra. Nu ligger alla ' + (bara ? 'sidor' : 'veckor') + ' i rätt ordning.',
       'Gör hål och sätt in bladen i pärmen.'
-    ], info: bara ? 'Sätt in bladen med årskalendern framåt, så hamnar översiktens sidor bredvid varandra i pärmen.' : 'Det är meningen att två veckor som inte följer på varandra ligger på samma ark. Skriver du ut hela året ligger till exempel en vecka i januari ihop med en i juli. Den vänstra högen är första halvan av tiden och den högra är resten, så du slipper sortera efter klippningen.' };
+    ], info: bara ? 'Första bladets framsida och sista bladets baksida ' + (tom ? 'är tomma' : 'är till för årskalendern och anteckningar') + '. Då hamnar översiktens sidor bredvid varandra när pärmen är uppslagen.' : 'Det är meningen att två veckor som inte följer på varandra ligger på samma ark. Skriver du ut hela året ligger till exempel en vecka i januari ihop med en i juli. Den vänstra högen är första halvan av tiden och den högra är resten, så du slipper sortera efter klippningen.' };
   }
 
   window.Bujo = { MOTIV: MOTIV, 
@@ -832,7 +832,7 @@
       var manar = o.manen ? manen(mandag(o.fran), o.till + 7 * DYGN) : null;
       return (p || plan(o)).map(function (s) {
         var q = s[1];
-        return s[0] === 'as' ? arsida(q[0], q[1], o) : s[0] === 'ar' ? oversikt(o.fran, o.till, artema(o)) : s[0] === 'slut' ? anteckningar(s[2] ? artema(o) : o, q[1]) : s[0] === 'vecka' ? veckosida(q, o, manar) : s[0] === 'ls' ? listsida(q, o, manar) :
+        return s[0] === 'ar' && !o.arskal || s[0] === 'slut' && !o.anteck ? '' : s[0] === 'as' ? arsida(q[0], q[1], o) : s[0] === 'ar' ? oversikt(o.fran, o.till, artema(o)) : s[0] === 'slut' ? anteckningar(s[2] ? artema(o) : o, q[1]) : s[0] === 'vecka' ? veckosida(q, o, manar) : s[0] === 'ls' ? listsida(q, o, manar) :
           valfri(s[0] === 'ms' ? 'h' : 'v', s[0], q[0], q[1], MAN[q[1] - 1] + ' ' + q[0], o);
       });
     }

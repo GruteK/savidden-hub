@@ -7,7 +7,7 @@
 
   function val(q) {
     var o = { fran: Bujo.tid(q.get('fran')), till: Bujo.tid(q.get('till')), tema: q.get('tema') || 'arstid', papper: q.get('papper') || 'a4', bild: null };
-    ['namn', 'temadagar', 'manen', 'hal', 'manader', 'arsoversikt'].forEach(function (k) { o[k] = q.get(k) !== '0'; });
+    ['namn', 'temadagar', 'manen', 'hal', 'manader', 'arsoversikt', 'arskal', 'anteck'].forEach(function (k) { o[k] = q.get(k) !== '0'; });
     // Födelsedagar: fest=månad-dag-födelseår-namn, en per person. Högtidsdagar: hogtid=motiv-månad-dag-år-namn. Efter # i adressen, så de lämnar aldrig webbläsaren.
     o.fest = q.getAll('fest').slice(0, 60).map(function (f) { var a = /^(\d{1,2})-(\d{1,2})-(\d{4})?-(.{1,30})$/.exec(f); return a && { man: +a[1], d: +a[2], ar: +a[3] || null, namn: a[4], m: 'fest' }; }).concat(
       q.getAll('hogtid').slice(0, 60).map(function (f) { var a = /^([a-z]+)-(\d{1,2})-(\d{1,2})-(\d{4})?-(.{1,30})$/.exec(f); return a && Bujo.MOTIV.hasOwnProperty(a[1]) && { man: +a[2], d: +a[3], ar: +a[4] || null, namn: a[5], m: a[1] }; })).filter(Boolean);
@@ -17,10 +17,10 @@
     return o;
   }
   /** Arken i utskriftsordning: varje ark är de sidor (nummer i sidor) som ligger från vänster till höger. null = tom halva. */
-  function ordna(antal, papper) {
+  function ordna(antal, papper, utanKant) {   // utanKant: första och sista sidan är tomma, så enkelsidigt behövs inte det arket
     var ut = [], i;
     if (papper === 'a5') { for (i = 0; i < antal; i++) ut.push([i]); return ut; }
-    if (papper === 'enkel') { ut.push([antal - 1, 0]); for (i = 1; i < antal - 1; i += 2) ut.push([i, i + 1]); return ut; }
+    if (papper === 'enkel') { ut.push([antal - 1, 0]); if (utanKant) ut.pop(); for (i = 1; i < antal - 1; i += 2) ut.push([i, i + 1]); return ut; }
     // Blad i och blad i + halva på samma ark: klipp hela bunten på en gång och lägg den vänstra högen på den högra
     var blad = antal / 2, halva = Math.ceil(blad / 2);
     function sida(b, bak) { return b < blad ? b * 2 + bak : null; }
@@ -50,9 +50,9 @@
   }
   document.body.classList.add(o.papper === 'a5' ? 'a5' : 'klipp');
   if (o.papper === 'a5') { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'papper-a5.css?v=' + (/v=(\d+)/.exec(document.scripts[0].src) || [])[1]; document.head.appendChild(l); }
-  var bara = q.get('bara') === 'ar', sidor = Bujo.sidor(o, bara ? Bujo.arsplan(Bujo.del(o.fran).ar, o) : null), ark = ordna(sidor.length, o.papper);
+  var bara = q.get('bara') === 'ar', sidor = Bujo.sidor(o, bara ? Bujo.arsplan(Bujo.del(o.fran).ar, o) : null), tom = !sidor[0] && !sidor[sidor.length - 1], ark = ordna(sidor.length, o.papper, tom);
   rita(ark, sidor, o);
-  var S = Bujo.steg(o.papper, sidor.length, bara), lista = document.getElementById('steg');
+  var S = Bujo.steg(o.papper, sidor.length, bara, tom), lista = document.getElementById('steg');
   S.steg.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; lista.appendChild(li); });
   document.getElementById('hur').textContent = S.info;
   document.title = bara ? 'Årsöversikt ' + Bujo.del(o.fran).ar : 'Bujosidor ' + q.get('fran') + ' till ' + q.get('till');
