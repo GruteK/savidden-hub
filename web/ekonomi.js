@@ -660,14 +660,16 @@
   }
   function uppdateraBudget() {
     var D = bud.D; if (!D) return;
-    var lim = 0, n = 0, spAll = 0;
+    var lim = 0, n = 0, spAll = 0, ifyllt = false;
     $('eb-kat').querySelectorAll('input.eb-lim').forEach(function (inp) {
       var tr = inp.closest('tr'), v = parseKr(inp.value), l = v > 0 ? v : 0, s = +inp.dataset.spent, p = l ? s / l * 100 : 0;
+      if (inp.value.trim()) ifyllt = true;
       if (l) { lim += l; n++; }
       var i = tr.querySelector('.eb-bar i'); i.style.width = Math.min(100, p) + '%'; i.className = p > 100 ? 'over' : p >= 80 ? 'nara' : '';
       tr.querySelector('.eb-pct').textContent = l ? Math.round(p) + ' %' : '–';
       var k = tr.querySelector('.eb-kvar'); k.textContent = l ? kr(l - s) : '–'; k.className = 'num eb-kvar' + (l && l - s < 0 ? ' bad' : '');
     });
+    $('eb-rensa').disabled = !ifyllt;
     Object.keys(D.spent).forEach(function (k) { if (k !== 'Intern överföring') spAll += D.spent[k]; });
     var ex = 0, exn = 0;
     $('eb-extra').querySelectorAll('.eb-ex-v').forEach(function (i) { var v = parseKr(i.value); if (v > 0) { ex += v; exn++; } });
@@ -703,6 +705,20 @@
   }
   $('eb-sank').addEventListener('click', function () { skalaAlla(-1); });
   $('eb-hoj').addEventListener('click', function () { skalaAlla(1); });
+  // Rensa (Niklas 2026-12-29): tömmer kategoriernas gränser. Frågan står i själva knappen, och inget sparas förrän Spara budget.
+  $('eb-rensa').addEventListener('click', function () {
+    var b = this, start = Date.now(), ja = el('button', 'knapp mk-ja'), t = setTimeout(ater, 10000);
+    function ater() { clearTimeout(t); var fokus = document.activeElement === ja; ja.remove(); b.hidden = false; if (fokus) b.focus({ preventScroll: true }); relayout(); }
+    ja.type = 'button'; ja.append(el('strong', null, 'Ja, rensa alla'), el('span', null, 'Sparmål, el och extra blir kvar'));
+    ja.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); ater(); } });
+    ja.addEventListener('click', function () {
+      if (Date.now() - start < 500) return; // dubbelklick
+      $('eb-kat').querySelectorAll('input.eb-lim').forEach(function (i) { i.value = ''; });
+      budgetAndrad(); ater();
+      $('eb-status').textContent = 'Rensat, men inte sparat än.'; $('eb-status').className = 'small dov';
+    });
+    b.before(ja); b.hidden = true; ja.focus({ preventScroll: true }); relayout();
+  });
   $('eb-spara').addEventListener('click', function () {
     var kat = {}, fel = '';
     $('eb-kat').querySelectorAll('input.eb-lim').forEach(function (i) { var t = i.value.trim(); if (!t) return; var v = parseKr(t); if (v === null || v < 0) fel = i.dataset.k; else if (v > 0) kat[i.dataset.k] = Math.round(v); });
