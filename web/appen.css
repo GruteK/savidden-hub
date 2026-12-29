@@ -169,6 +169,7 @@ html.appen[data-tema="ljus"] { --ap-grund: #eef0f3; }
 html.appen[data-tema="dyn"] { --ap-grund: #101015; --meny: #17171d; --yta: #1e1e25; --yta2: #2a2a33; --meny-glas: #17171d; --meny-kant: #2b2b33; --kant: #2a2a31; }
 html.appen[data-tema="jessi"] { --ap-grund: #1f1039; --meny: #2b1a49; --yta: #362458; --yta2: #453069; --meny-glas: #2b1a49; --meny-kant: #4a3766; --kant: #463363; }
 /* Temats färger ligger stilla i ett eget lager bakom sidan, så att de inte ritas om när man rullar */
+html.appen body, html.appen body::before { --dA: inherit; --dB: inherit; --dC: inherit; }
 html.appen:is([data-tema="dyn"], [data-tema="jessi"]) body::before { content: ""; position: fixed; z-index: -1; inset: 0; will-change: transform; pointer-events: none;
   background: radial-gradient(ellipse 80% 55% at 12% 4%, color-mix(in oklab, var(--dA) 42%, transparent), transparent 72%), radial-gradient(ellipse 80% 55% at 95% 96%, color-mix(in oklab, var(--dC) 34%, transparent), transparent 74%); }
 html.appen :is(.kort, .meny, .rull, .kp, .svep-panel, .svep-handtag, .rc-dlg, .smh-kambild-tid, .mk-ov-ruta), html.appen .rc-dlg::backdrop { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }

@@ -12,10 +12,8 @@
 var DELAT_AMNEN_ = Object.freeze({ lappar: 'lappar', inkop: 'inkop' });   // ämne -> delen i MOBIL_DELAR_ som krävs
 var DELAT_LAUNCHER_ = 'se.grutek.launcher', DELAT_MAX_ = 12, DELAT_GLOM_MS_ = 60 * 86400000;
 
-function delatFil_(amne) {
-  var it = dataFolder_('delat').getFilesByName(amne + '.json');
-  return it.hasNext() ? it.next() : null;
-}
+/** Filens id ligger i cachen (partFile_ i Store.js), så att den inte letas upp på namn vid varje ändring. */
+function delatFil_(amne) { return partFile_({ cacheKey: 'delat:' + amne, dir: 'delat', name: amne + '.json' }); }
 
 /** Ämnets sparade objekt, { v: 0 } innan något finns. Går filen inte att läsa blir det ett fel, aldrig en tom lista. */
 function delatLas_(amne) {
@@ -49,8 +47,9 @@ function delatAndra_(amne, enhet, fn, lugn) {
     if (fn(o) === false) return o;
     o.v = (Number(o.v) || 0) + 1;
     var text = JSON.stringify(o), fil = delatFil_(amne);
-    CacheService.getScriptCache().remove('delat:' + amne);   // går skrivningen fel ska nästa läsning gå till Drive
-    if (fil) fil.setContent(text); else dataFolder_('delat').createFile(amne + '.json', text, 'application/json');
+    var cache = CacheService.getScriptCache();
+    cache.remove('delat:' + amne);   // går skrivningen fel ska nästa läsning gå till Drive
+    if (fil) fil.setContent(text); else cache.put('id:delat:' + amne, dataFolder_('delat').createFile(amne + '.json', text, 'application/json').getId(), ID_TTL_);
     delatCacha_(amne, text);
   } finally { lock.releaseLock(); }
   delatVack_(amne, enhet, o.v, lugn);

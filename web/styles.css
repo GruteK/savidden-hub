@@ -27,7 +27,8 @@
 html { background: radial-gradient(ellipse 55% 38% at 18% 6%, rgb(var(--ink) / .038), transparent 72%), radial-gradient(ellipse 48% 32% at 84% 30%, rgb(var(--ink) / .022), transparent 70%), radial-gradient(ellipse 60% 30% at 40% 78%, rgb(var(--ink) / .012), transparent 70%), linear-gradient(170deg, #232323 0%, #1b1b1b 30%, #141414 64%, #0a0a0a 100%) fixed; }
 html, body, button, input, select, textarea, table { font-family: Inter, system-ui, Arial, sans-serif; }
 body { margin: 0; min-height: 100vh; color: var(--text); font: 13px/1.45 Inter, system-ui, Arial, sans-serif; background: transparent; }
-::selection { background: rgb(var(--ink) / .18); }
+/* På body, inte på html: en markeringsfärg på html gör att hela sidan räknas om så fort en variabel där ändras, till exempel temats färger */
+body::selection, body ::selection { background: rgb(var(--ink) / .18); }
 svg { flex: 0 0 auto; }
 .dov, .muted { color: var(--dov); } .small { font-size: .82em; font-weight: 400; } .error { color: var(--roda); }
 .num, .kpi-v, table, .kv dd, .clock, .card .value { font-variant-numeric: tabular-nums; }
@@ -608,10 +609,12 @@ html[data-tema="grafit"] :is(.menyrad, .svep-panel) { --meny: #26272a; --meny-ka
 html[data-tema="grafit"]:is([data-mode="tablet"], [data-mode="mobile"]) .menyrad { background: linear-gradient(transparent, rgba(47,48,50,.85) 40%); }
 
 /* Dynamisk: mörka glaskort över en bakgrund som långsamt glider mellan valda färger.
-   tema.js byter --dA/--dB/--dC var nionde sekund; @property gör att färgerna tonar över i stället för att hoppa. */
-@property --dA { syntax: "<color>"; inherits: true; initial-value: #3CC8B4; }
-@property --dB { syntax: "<color>"; inherits: true; initial-value: #6AA6FF; }
-@property --dC { syntax: "<color>"; inherits: true; initial-value: #B06AFF; }
+   tema.js byter --dA/--dB/--dC var nionde sekund; @property gör att färgerna tonar över i stället för att hoppa.
+   Tio små steg i sekunden, ett steg är en eller två nyanser: varje ny färg målar om hela bakgrunden och glaset ovanför.
+   De får inte ärvas: då räknar webbläsaren om hela sidans utseende i varje bildruta så länge färgerna tonar. Temaknappens prick får dem därför av tema.js. */
+@property --dA { syntax: "<color>"; inherits: false; initial-value: #3CC8B4; }
+@property --dB { syntax: "<color>"; inherits: false; initial-value: #6AA6FF; }
+@property --dC { syntax: "<color>"; inherits: false; initial-value: #B06AFF; }
 html:is([data-tema="dyn"], [data-tema="jessi"]) {
   --meny: rgba(14,14,18,.62); --yta: rgba(26,26,32,.55); --yta2: rgba(40,40,48,.6); --meny-kant: rgb(255 255 255 / .09); --kant: rgb(255 255 255 / .08);
   --meny-glas: rgba(14,14,18,.72);
@@ -620,8 +623,9 @@ html:is([data-tema="dyn"], [data-tema="jessi"]) {
     radial-gradient(ellipse 60% 55% at 88% 22%, color-mix(in oklab, var(--dB) 38%, transparent), transparent 72%),
     radial-gradient(ellipse 75% 60% at 50% 100%, color-mix(in oklab, var(--dC) 34%, transparent), transparent 72%),
     linear-gradient(165deg, color-mix(in oklab, var(--dA) 16%, #0b0b0f), #09090c 55%, color-mix(in oklab, var(--dC) 14%, #09090c)) fixed;
-  transition: --dA 7s ease-in-out, --dB 7s ease-in-out, --dC 7s ease-in-out;
+  transition: --dA 7s steps(70), --dB 7s steps(70), --dC 7s steps(70);
 }
+html:is([data-tema="dyn"], [data-tema="jessi"]) .tema-knapp-prov { transition: --dA 7s steps(70), --dB 7s steps(70), --dC 7s steps(70); }
 /* Jessis tema (Niklas 2026-12-25): Dynamisk i lila. Lila glas och accent; färger som betyder något (sol, batteri, pris) är som vanligt. */
 html[data-tema="jessi"] {
   --meny: rgba(28,16,46,.64); --yta: rgba(46,29,72,.55); --yta2: rgba(64,42,98,.6); --meny-kant: rgb(214 188 255 / .16); --kant: rgb(214 188 255 / .13);
@@ -635,7 +639,7 @@ html[data-tema="jessi"] {
     linear-gradient(165deg, #2a1650, #1c0f36 55%, #24123f) fixed;
 }
 html:is([data-tema="dyn"], [data-tema="jessi"]) :is(.kort, .meny, .rull, .kp, .svep-panel) { -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
-@media (prefers-reduced-motion: reduce) { html:is([data-tema="dyn"], [data-tema="jessi"]) { transition: none; } }
+@media (prefers-reduced-motion: reduce) { html:is([data-tema="dyn"], [data-tema="jessi"]), html:is([data-tema="dyn"], [data-tema="jessi"]) .tema-knapp-prov { transition: none; } }
 
 /* Jessis tema: en skarp färglinje åker ett varv runt ett kort medan ett blänk sveper över, i starkt lila och rosa med dämpat vitt, långsamt och ungefär en gång i minuten (Niklas 2026-12-25).
    tema.js sätter klassen glimmer på ett kort i taget medan ljuset går. */
