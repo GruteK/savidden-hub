@@ -155,6 +155,7 @@
     ar.placeholder = arText; ar.setAttribute('aria-label', arText);
     m.setAttribute('aria-label', 'Månad'); Bujo.MAN.forEach(function (x, i) { var o = el('option', null, x); o.value = i + 1; m.appendChild(o); });
     var b = el('button', 'rc-knapp', 'Lägg till'); b.type = 'submit';
+    d.inputMode = ar.inputMode = 'numeric'; namn.enterKeyHint = d.enterKeyHint = 'next'; namn.autocapitalize = 'words';
     f.append(namn, d, m, ar);
     if (hogtid) {
       motiv = el('select'); motiv.setAttribute('aria-label', 'Motiv');
@@ -162,6 +163,7 @@
       f.append(motiv);
     }
     f.append(b);
+    ['focusin', 'focusout'].forEach(function (h) { f.addEventListener(h, function () { var jg = f.closest('.jg'); if (jg) jg.classList.toggle('skriver', h === 'focusin'); }); });
     f.addEventListener('submit', function (e) {
       e.preventDefault();
       var p = { gor: 'ny', id: nyttId(), namn: namn.value, man: +m.value, d: +d.value, ar: ar.value ? +ar.value : null };
