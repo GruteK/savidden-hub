@@ -413,6 +413,21 @@
       }
       return s + linjer(d, .2) + (c.v ? rubrik(x + 5, 140, 'Tankar', 40) + rader(x + 4, 150, LB - 8, 9) : '') + linjer('M' + (x + 65) + ' ' + INNER + 'V' + (c.v ? 131 : Y1) + (c.v ? rad(x, 131, LB) : ''), .25);
     } },
+    { id: 'migran', namn: 'Migrän, hela året', g: 'Må bra', rita: function (x, c) {   // Niklas 2026-12-29: se hur ofta. Dagen är fältet migran, samma på alla sidor
+      var ar = c.v ? del(c.t + 3 * DYGN).ar : c.ar, w = 9.6, h = 4.55, x0 = x + 10, y0 = 41, d = '', ton = '', yta = '', s = rubrik(x + 5, 29.6, 'Migrän', 40), m, i, t;
+      for (i = 1; i < 32; i++) s += text(x + 7.6, y0 + i * h - 1.3, i, 2.3, { a: 'end', w: 600 });
+      for (m = 0; m < 12; m++) {
+        s += text(x0 + w * (m + .5), y0 - 2, MAN[m].slice(0, 3), 2.7, { a: 'middle', w: 600 });
+        for (i = 1; i <= new Date(Date.UTC(ar || 2028, m + 1, 0)).getUTCDate(); i++) {   // en lös sida har inget år, då finns 29 februari med
+          t = ar ? dag(ar, m + 1, i) : 0; if (ar && del(t).v > 4) ton += 'M' + n(x0 + w * m) + ' ' + n(y0 + h * (i - 1)) + 'h' + w + 'v' + h + 'h-' + w + 'Z';
+          d += 'M' + n(x0 + w * m) + ' ' + n(y0 + h * (i - 1)) + 'h' + w + 'v' + h + 'h-' + w + 'Z';
+          if (ar) yta += '<rect class="loggyta" data-d="' + iso(t) + '" data-falt="migran" data-varde="1" x="' + n(x0 + w * m) + '" y="' + n(y0 + h * (i - 1)) + '" width="' + w + '" height="' + h + '" fill="none"/>';
+        }
+        if (ar) yta += '<rect class="summa" data-falt="migran" data-fran="' + ar + '-' + ('0' + (m + 1)).slice(-2) + '" x="' + n(x0 + w * m) + '" y="' + n(y0 + 31 * h) + '" width="' + w + '" height="7" fill="none"/>';
+      }
+      if (ar) yta += '<rect class="summa" data-falt="migran" data-fran="' + ar + '" x="' + (x + 50) + '" y="24" width="' + (LB - 54) + '" height="8" fill="none"/>';
+      return (ton ? '<path d="' + ton + '" fill="#efefef"/>' : '') + s + linjer(d, .18) + text(x + 8.6, y0 + 31 * h + 4.8, 'Antal', 2.3, { a: 'end', w: 600 }) + rader(x + 4, 197, LB - 8, 2) + yta;
+    } },
     { id: 'stad', namn: 'Städschema, rum för rum', g: 'Hemma', manad: true, rita: function (x) {
       var s = rubrik(x + 5, 29.6, 'Städschema', 40), p = '', r = '', k = '';
       [['Varje vecka', 80], ['Varannan', 104.5], ['Månad', 119.5]].forEach(function (t) { s += text(x + t[1], 31.5, t[0], 2.1, { a: 'middle', w: 650 }); });
@@ -910,7 +925,7 @@
 
   window.Bujo = { mobilsteg: mobilsteg, utanfor: utanfor, prick: function () { return ark('h', {}, '<circle cx="' + (B - 8) + '" cy="' + (H - 8) + '" r=".35" fill="#888"/>'); }, MOTIV: MOTIV, 
     steg: steg,
-    TEMAN: TEMAN, ARSTID: ARSTID, MAN: MAN, tid: tid, veckor: veckor, dagen: dagen, vecka: vecka, manen: manen, del: del, temat: temat,
+    TEMAN: TEMAN, ARSTID: ARSTID, MAN: MAN, DAGAR: DAGAR, tid: tid, veckor: veckor, dagen: dagen, vecka: vecka, manen: manen, del: del, temat: temat,
     /** Färgerna och motiven, en gång per sida. Sidorna hänvisar till dem. */
     motiv: function (id) { return '<svg xmlns="http://www.w3.org/2000/svg" class="motiv" aria-hidden="true">' + TEMAN.filter(function (t) { return !id || t.id === id || id === 'arstid'; }).map(motiv).join('') + '</svg>'; },
     /** En bildlist för sig, till temavalet. */
