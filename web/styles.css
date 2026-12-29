@@ -1029,6 +1029,9 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .ink-bock:hover .ink-ruta, .ink-bock:focus-visible .ink-ruta { border-color: #3CC8B4; background: rgba(60,200,180,.25); }
 .ink-namn { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ink-bort { flex: none; width: 36px; height: 36px; border: 0; border-radius: 10px; background: none; color: var(--dov); font: 400 20px/1 Inter, sans-serif; }
+.rc-chip.ink-chip { display: inline-flex; align-items: center; padding: 0; overflow: hidden; }
+.ink-valj { border: 0; background: none; color: inherit; font: inherit; padding: 8px 2px 8px 12px; }
+.ink-chip .ink-bort { width: 32px; height: 34px; border-radius: 0 999px 999px 0; font-size: 16px; }
 .ink-bort:hover { background: rgb(var(--ink) / .08); color: var(--text); }
 /* Lapparna på Översikten (Niklas 2026-12-29), web/lappar.js. Papperet är lika ljust i alla teman, som i launchern. */
 .lpp, .lpp-kropp, .lpp-skriv { display: flex; flex-direction: column; gap: 12px; }

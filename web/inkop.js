@@ -3,7 +3,7 @@
  * som skickas på en gång. Svarar hubben inte ligger den kvar och skickas igen, så länge sidan är öppen. */
 (function () {
   'use strict';
-  var C, svar = { v: 0, lista: [], klara: [], vanliga: [] }, hamtat = false, ko = [], fel = '', pagar = false, igen = false;
+  var C, svar = { v: 0, lista: [], klara: [], vanliga: [], tidigare: [] }, hamtat = false, ko = [], fel = '', pagar = false, igen = false;
   var timer = null, andrad = 0, senast = 0, lyssnare = [], PER_ANROP = 40;
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -16,7 +16,7 @@
 
   /* ---------- Listan: hubbens senaste svar med de egna ändringarna ovanpå ---------- */
   function visad() {
-    var lista = svar.lista.slice(), klara = svar.klara.slice();
+    var lista = svar.lista.slice(), klara = svar.klara.slice(), glomda = {};
     function i(l, x) { for (var n = 0; n < l.length; n++) if (l[n].id === x) return n; return -1; }
     ko.forEach(function (a) {
       var n = i(lista, a.id), k = i(klara, a.id);
@@ -24,8 +24,11 @@
       else if (a.gor === 'klar' && n >= 0) klara.unshift(lista.splice(n, 1)[0]);
       else if (a.gor === 'angra' && n < 0 && k >= 0) lista.push(klara.splice(k, 1)[0]);
       else if (a.gor === 'bort' && n >= 0) lista.splice(n, 1);
+      else if (a.gor === 'bort' && k >= 0) klara.splice(k, 1);
+      else if (a.gor === 'glom') glomda['#' + lc(a.t)] = 1;
     });
-    return { lista: lista, klara: klara, vanliga: svar.vanliga };
+    function kvar(t) { return !glomda['#' + lc(t)]; }
+    return { lista: lista, klara: klara, vanliga: svar.vanliga.filter(kvar), tidigare: svar.tidigare.filter(kvar) };
   }
   function gor(nya) {
     if (!nya.length) return;
@@ -52,7 +55,7 @@
       ko = ko.slice(skickas.length); fel = '';
       if (d && !d.notModified) {
         if (hamtat && d.v !== svar.v) andrad = Date.now();
-        svar = { v: Number(d.v) || 0, lista: d.lista || [], klara: d.klara || [], vanliga: d.vanliga || [] };
+        svar = { v: Number(d.v) || 0, lista: d.lista || [], klara: d.klara || [], vanliga: d.vanliga || [], tidigare: d.tidigare || d.vanliga || [] };
       }
       hamtat = true;
     }, function (e) { fel = (e && e.message || 'Hubben svarar inte').replace(/\.$/, ''); igen = false; })
@@ -80,7 +83,8 @@
     if (!C) return;
     var v = visad(), h = kort('inkoplista'), k = kort('inkopklara');
     if (h) ritaLista(h, v);
-    if (k) k.replaceChildren(v.klara.length ? lista(v.klara, function (p) { return [el('span', 'ink-namn', p.t), knapp('Lägg tillbaka', 'rc-knapp', function () { gor([{ gor: 'angra', id: p.id }]); })]; })
+    if (k) k.replaceChildren(v.klara.length ? lista(v.klara, function (p) { return [el('span', 'ink-namn', p.t), knapp('Lägg tillbaka', 'rc-knapp', function () { gor([{ gor: 'angra', id: p.id }]); }),
+        kryss('Ta bort, räknas inte som köpt', 'Ta bort ' + p.t, function () { gor([{ gor: 'bort', id: p.id }]); })]; })
       : el('p', 'muted small', hamtat ? 'Inget är avbockat det senaste dygnet.' : 'Hämtar listan …'));
     if ((h || k) && window.HubKort) HubKort.layout('inkop');
   }
@@ -96,8 +100,9 @@
       f.setAttribute('aria-label', 'Lägg till i inköpslistan');
       var b = el('button', 'rc-knapp rc-prim', 'Lägg till'); b.type = 'submit';
       form.append(f, b);
-      form.addEventListener('submit', function (e) { e.preventDefault(); laggTill(dela(f.value)); f.value = ''; f.focus(); });
-      h.append(form, el('div', 'ink-kropp'));
+      form.addEventListener('submit', function (e) { e.preventDefault(); var t = dela(f.value); f.value = ''; laggTill(t); rita(); f.focus(); });
+      f.addEventListener('input', function () { ritaForslag(h, visad()); HubKort.layout('inkop'); });
+      h.append(form, el('div', 'ink-forslag'), el('div', 'ink-kropp'));
     }
     var ut = [];
     if (fel) ut.push(el('p', 'rc-fel', fel + (ko.length ? '. ' + (ko.length === 1 ? 'En ändring' : ko.length + ' ändringar') + ' väntar och skickas igen av sig själv.' : '.')));
@@ -107,18 +112,45 @@
       var b = knapp('', 'ink-bock', function () { gor([{ gor: 'klar', id: p.id }]); });
       b.append(el('span', 'ink-ruta'), el('span', 'ink-namn', p.t));
       b.setAttribute('aria-label', 'Bocka av ' + p.t);
-      var x = knapp('×', 'ink-bort', function () { gor([{ gor: 'bort', id: p.id }]); });
-      x.title = 'Ta bort utan att räkna den som köpt'; x.setAttribute('aria-label', 'Ta bort ' + p.t);
-      return [b, x];
+      return [b, kryss('Ta bort utan att räkna den som köpt', 'Ta bort ' + p.t, function () { gor([{ gor: 'bort', id: p.id }]); })];
     }));
     var i = {}; v.lista.forEach(function (p) { i['#' + lc(p.t)] = 1; });
     var ofta = v.vanliga.filter(function (t) { return !i['#' + lc(t)]; }).slice(0, 14);
-    if (ofta.length) {
-      var chips = el('div', 'rc-chips');
-      ofta.forEach(function (t) { var c = knapp('+ ' + t, 'rc-chip', function () { laggTill([t]); }); c.setAttribute('aria-label', 'Lägg till ' + t); chips.appendChild(c); });
-      ut.push(el('div', 'rc-katrub', 'Köps ofta'), chips);
-    }
+    if (ofta.length) ut.push(el('div', 'rc-katrub', 'Köps ofta'), chips(ofta, function (t) { laggTill([t]); }));
     h.lastChild.replaceChildren.apply(h.lastChild, ut);
+    ritaForslag(h, v);
+  }
+  function kryss(titel, namn, fn) { var x = knapp('×', 'ink-bort', fn); x.title = titel; x.setAttribute('aria-label', namn); return x; }
+  /** Förslag att trycka på. Krysset glömmer varan, t.ex. en felskriven, tills den skrivs igen. */
+  function chips(texter, valj) {
+    var ut = el('div', 'rc-chips');
+    texter.forEach(function (t) {
+      var par = el('span', 'rc-chip ink-chip'), c = knapp('+ ' + t, 'ink-valj', function () { valj(t); });
+      c.setAttribute('aria-label', 'Lägg till ' + t);
+      par.append(c, kryss('Ta bort ur förslagen', 'Glöm ' + t, function () { gor([{ gor: 'glom', t: t }]); }));
+      ut.appendChild(par);
+    });
+    return ut;
+  }
+  /* Medan man skriver: det som skrivits in tidigare och passar det sista ordet efter kommat (Niklas 2026-12-29). Början av ett ord går först. */
+  function ritaForslag(h, v) {
+    var f = h.querySelector('input'), plats = h.querySelector('.ink-forslag'), delar = f.value.split(/[\n;,]/), sok = lc(delar[delar.length - 1].trim()), i = {}, traff = [];
+    if (sok) {
+      v.lista.forEach(function (p) { i['#' + lc(p.t)] = 1; });
+      var sist = [];
+      v.tidigare.forEach(function (t) {
+        var n = lc(t), p = n.indexOf(sok);
+        if (p < 0 || i['#' + n]) return;
+        (p === 0 || n.indexOf(' ' + sok) >= 0 ? traff : sist).push(t);
+      });
+      traff = traff.concat(sist).slice(0, 8);
+    }
+    plats.replaceChildren.apply(plats, traff.length ? [chips(traff, function (t) {
+      f.value = f.value.replace(/[^\n;,]*$/, '').replace(/^\s+/, '');
+      if (f.value) f.value += ' ';
+      laggTill([t]); f.focus();
+    })] : []);
+    plats.hidden = !traff.length;
   }
 
   window.HubInkop = {
