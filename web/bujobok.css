@@ -163,3 +163,4 @@
 .bb[data-byt]:not(.enkel) .bb-plats > .bb-sida { transition: opacity .2s; } .bb[data-byt="v"]:not(.enkel) .bb-plats.h > .bb-sida, .bb[data-byt="h"]:not(.enkel) .bb-plats.v > .bb-sida { opacity: .45; cursor: pointer; }
 .bb[data-byt="v"]:not(.enkel) .bb-plats.v > .bb-sida, .bb[data-byt="h"]:not(.enkel) .bb-plats.h > .bb-sida { outline: 4px solid #5f86dd; outline-offset: -4px; }
 @media (max-width: 560px) { .bb-sidval button { padding: 8px 9px; gap: 8px; } }
+.bb-malrad { fill: none; stroke: #5f86dd; stroke-width: 3; stroke-linecap: round; }
