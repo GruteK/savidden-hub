@@ -55,7 +55,7 @@
   /* Raden, startsidan, loggan och maskinerna följer med layouten som ägaren skickar ut från Mobilkontroll, Savidden-appen (Niklas 2026-12-29).
      Saknas något gäller det som står här. */
   var VALNYCKEL = 'hub:app:val', FLIKAR = {
-    el: ['el', 'El'], smart: ['lampa', 'Hemma'], kameror: ['annat', 'Annat'], recept: ['recept', 'Recept'], jessi: ['jessi', 'Jessis'], ekonomi: ['ekonomi', 'Ekonomi'], launcher: ['admin', 'Admin']
+    el: ['el', 'El'], smart: ['lampa', 'Hemma'], kameror: ['annat', 'Annat'], recept: ['recept', 'Recept'], jessi: ['jessi', 'Mina'], ekonomi: ['ekonomi', 'Ekonomi'], launcher: ['admin', 'Admin']
   }, UNDER = { elanalys: 'el', regler: 'smart', ekoanalys: 'ekonomi', inkop: 'recept', bujobok: 'jessi', bujo: 'jessi', fjarrhjalp: 'launcher', savidden: 'launcher', installningar: 'launcher' };
   var VAL = lasVal();
   function lasVal() {
@@ -99,10 +99,10 @@
       document.body.appendChild(rad);
       window.HubSvepmeny.drag(rad);
     }
-    var eko = !pahubben(), poster = minRad(), nyckel = [vy, agare, eko].concat(poster).join();
+    var eko = !pahubben(), poster = minRad(), nyckel = [vy, agare, jessi, eko].concat(poster).join();
     if (nyckel === ritad) return;
     ritad = nyckel;
-    rad.replaceChildren.apply(rad, [grepp].concat([['now', 'hem', 'Översikt']].concat(poster.map(function (f) { return [f].concat(FLIKAR[f]); })).map(function (p) {
+    rad.replaceChildren.apply(rad, [grepp].concat([['now', 'hem', 'Översikt']].concat(poster.map(function (f) { return f === 'jessi' ? [f, 'jessi', agare ? 'Niklas' : jessi ? 'Jessis' : FLIKAR.jessi[1]] : [f].concat(FLIKAR[f]); })).map(function (p) {
       var b = knapp('ap-flik', [ikon(p[1]), el('span', null, p[2])], function () { tillFlik(p[0]); });
       var nu = eko ? p[0] === 'ekonomi' : (UNDER[vy] || vy) === p[0];
       if (nu) b.setAttribute('aria-current', 'page');

@@ -63,7 +63,7 @@
   }
 
   /* ---------- Inställningarna ---------- */
-  var NAMN = { el: 'El', smart: 'Hemma', kameror: 'Annat', recept: 'Recept', jessi: 'Jessis grejer', ekonomi: 'Ekonomi', launcher: 'Admin' };
+  var NAMN = { el: 'El', smart: 'Hemma', kameror: 'Annat', recept: 'Recept', jessi: 'Egna sidan', ekonomi: 'Ekonomi', launcher: 'Admin' };
   function andra(v, rita) { var w = V.app(); if (w) { w.HubAppen.sattVal(v); if (rita !== false) ritaVal(); } }
   function ritaVal() {
     var host = $('sv-val'), w = V.app();
@@ -83,7 +83,7 @@
       return nod('div', 'sv-post', [kryss(NAMN[f], pa, pa ? v.rad.length === 1 : v.rad.length >= 4, function (ja) {
         if (ja) v.rad.push(f); else v.rad.splice(i, 1);
         andra(v);
-      }, f === 'launcher' ? 'bara hos dig, de andra får Ekonomi' : f === 'kameror' && v.rad.indexOf('jessi') < 0 ? 'Jessi får Jessis på den platsen' : ''), upp, ner]);
+      }, f === 'launcher' ? 'bara hos dig, de andra får Ekonomi' : f === 'kameror' && v.rad.indexOf('jessi') < 0 ? 'Jessi får Jessis på den platsen' : f === 'jessi' ? 'heter Niklas hos dig och Jessis hos Jessi' : ''), upp, ner]);
     }));
     var start = nod('div', 'seg sv-start', [['now', 'Översikt']].concat(Object.keys(NAMN).map(function (f) { return [f, NAMN[f]]; })).map(function (x) {
       var b = nod('button', x[0] === v.start ? 'active' : '', x[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(x[0] === v.start)); b.setAttribute('aria-label', 'Börja på ' + x[1]);
