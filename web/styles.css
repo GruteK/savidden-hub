@@ -455,15 +455,20 @@ html:not([data-mode="mobile"]) .kort[data-storlek="bred"] .kort-inne:has(> #toda
 .eko-import { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px; border: 1px dashed var(--meny-kant); border-radius: 12px; }
 .eko-import.over { border-color: var(--text); background: rgb(var(--ink) / .04); }
 .eko-import label.knapp { cursor: pointer; }
-.eko-senast { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 18px; margin: 12px 0; }
-.eko-senast-rad { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--meny-kant); padding: 4px 0; }
+.eko-grupper { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; margin: 14px 0; align-items: start; }
+.eko-grupp { min-width: 0; border: 1px solid var(--meny-kant); border-radius: 12px; padding: 12px 14px 4px; background: rgb(var(--ink) / .025); }
+.eko-grupp-huv { margin-bottom: 6px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.eko .eko-grupp .eko-grupp-huv h3 { margin: 0; font-size: 1.25em; font-weight: 600; color: var(--stark); }
+.eko-grupp > p { margin: -4px 0 8px; }
+#ei-ut:empty { display: none; }
+.eko-antal { font-weight: 600; white-space: nowrap; }
+.eko-senast-rad { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--meny-kant); padding: 9px 0; }
 .eko-senast-rad b { font-weight: 600; }
+.eko-senast-rad > div { min-width: 0; overflow-wrap: anywhere; } .eko-senast-rad > div:nth-child(2) { flex: 1; }
+.eko-lage { text-align: right; flex: 0 0 auto; max-width: 45%; }
+.eko-bock { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid currentColor; display: grid; place-items: center; } .eko-bock.dov { color: var(--dov); }
+.eko-bock svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 #ei-logg-sist, #ei-logg-mejl { margin: 0 0 4px; }
-.eko-logg { margin: 8px 0 12px; }
-.eko-logg-rad { display: flex; justify-content: space-between; gap: 14px; border-bottom: 1px solid var(--meny-kant); padding: 7px 0; }
-.eko-logg-rad b { font-weight: 600; }
-.eko-logg-rad > div { min-width: 0; overflow-wrap: anywhere; }
-.eko-logg-ut { text-align: right; max-width: 55%; }
 #ei-ut .cards { margin: 10px 0; }
 #et-tabell tr.klick { cursor: pointer; }
 #et-tabell tr.klick:hover td, #et-tabell tr.klick:focus td { background: rgb(var(--ink) / .05); }
