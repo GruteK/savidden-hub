@@ -19,7 +19,7 @@
   var PARMAR = [['vin', 'Vinröd'], ['cognac', 'Cognac'], ['svart', 'Svart'], ['lila', 'Lila'], ['gron', 'Mossgrön'], ['rosa', 'Puderrosa']];
   var HUMOR = ['', 'Låg', 'Trött', 'Okej', 'Bra', 'Toppen'], PLATS = { ls: 'Listan', vecka: 'Veckan', es: 'Extrasidan', ms: 'Månaden', as: 'Årsöversikten', fs: 'Försättssidan', e: 'Den egna sidan' };
   var IK = {
-    fram: '<path d="M9 5l7 7-7 7"/>', bak: '<path d="M15 5l-7 7 7 7"/>', idag: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M12 13.5v3"/>', penna: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
+    sok: '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/>', fram: '<path d="M9 5l7 7-7 7"/>', bak: '<path d="M15 5l-7 7 7 7"/>', idag: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M12 13.5v3"/>', penna: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
     klister: '<path d="M5 4h14v9l-6 7H5zM13 20v-7h6"/>', sida: '<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5"/>', ny: '<path d="M6 3h9l4 4v14H6zM15 3v4h4M12.500 11v6M9.500 14h6"/>', parm: '<path d="M7 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 3v18M3 7h4M3 12h4M3 17h4"/>',
     plus: '<path d="M12 5v14M5 12h14"/>', stor: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', stang: '<path d="M6 6l12 12M18 6L6 18"/>'
   };
@@ -527,6 +527,69 @@
   }
   function gaDag(d) { var t = Bujo.mandag(Bujo.tid(d)), a = Bujo.del(t + 3 * DYGN).ar, s = (matt.enkel ? 'vecka.' : 'ls.') + Bujo.iso(t); if (a !== ar) bytAr(a, s); else ga(hitta(s)); }
 
+  /* ---------- Sökrutan i menyn: skriv ett datum, en vecka, en månad eller en dags namn (Niklas 2026-12-29) ---------- */
+  function langt(t) { var x = Bujo.del(t); return Bujo.DAGAR[x.v] + ' ' + x.d + ' ' + Bujo.MAN[x.man - 1].toLowerCase() + ' ' + x.ar; }
+  /** Förslagen, bäst först: [{ d: dagen, namn, om, hel: hela veckan eller månaden }]. Utan årtal gäller nästa gång dagen kommer, sedan den förra. */
+  function sokDatum(text) {
+    var q = text.toLowerCase().trim().replace(/\s+/g, ' '), nu = idag(), n = Bujo.del(nu), ut = [], m;
+    function lagg(t, om, namn, hel_) { var a = Bujo.del(t).ar, d = Bujo.iso(t); if (a < 2020 || a > 2060 || ut.length > 5 || ut.some(function (u) { return u.d === d && !u.hel === !hel_; })) return; ut.push({ d: d, namn: namn || langt(t), om: om || 'Vecka ' + Bujo.vecka(t), hel: hel_ }); }
+    function arNr(a) { return a.length < 4 ? 2000 + +a : +a; }
+    function giltig(a, man_, d) { return Bujo.tid(a + '-' + tva(man_) + '-' + tva(d)); }
+    function dagen_(d, man_, a) {
+      if (a) { var t = giltig(arNr(a), man_, d); if (t) lagg(t); return; }
+      var T = [], b; for (b = n.ar - 1; b <= n.ar + 4; b++) { t = giltig(b, man_, d); if (t) T.push(t); }
+      var fram = T.filter(function (t) { return t >= nu; }), bak = T.filter(function (t) { return t < nu; }).reverse(); fram.slice(0, 2).concat(bak.slice(0, 1)).forEach(function (t) { lagg(t); });
+    }
+    function manNr(o) { for (var j = 0; j < 12; j++) if (o.length > 2 && Bujo.MAN[j].toLowerCase().indexOf(o) === 0) return j + 1; return 0; }
+    if (!q) return ut;
+    var enkla = { 'i dag': 0, idag: 0, 'i morgon': 1, imorgon: 1, 'i övermorgon': 2, övermorgon: 2, 'i går': -1, igår: -1 }; if (enkla[q] != null) lagg(nu + enkla[q] * DYGN);
+    q = q.replace(/^(mån|tis|ons|tors|fre|lör|sön)(dag(en)?)? (den )?(?=\d)/, '').replace(/^den (?=\d)/, '');
+    if ((m = /^(\d{4})-?(\d\d)-?(\d\d)$/.exec(q))) dagen_(+m[3], +m[2], m[1]);
+    else if ((m = /^(\d{1,2})(?:[\/.]| )(\d{1,2})(?:[-\/. ]+(\d{4}|\d\d))?$/.exec(q))) dagen_(+m[1], +m[2], m[3]);
+    else if ((m = /^(\d{1,2})(?::?[ae])?\.? ?([a-zåäö]+)\.?(?: (\d{4}|\d\d))?$/.exec(q)) && manNr(m[2])) dagen_(+m[1], manNr(m[2]), m[3]);
+    else if ((m = /^(?:v|v\.|vecka) ?(\d{1,2})(?: (\d{4}|\d\d))?$/.exec(q))) {
+      (m[2] ? [arNr(m[2])] : [n.ar, n.ar + 1, n.ar - 1]).map(function (a) { return [a, Bujo.mandag(Bujo.dag(a, 1, 4)) + (m[1] - 1) * 7 * DYGN]; }).filter(function (x) { return Bujo.vecka(x[1]) === +m[1] && Bujo.del(x[1] + 3 * DYGN).ar === x[0]; })
+        .sort(function (a, b) { return (a[1] + 6 * DYGN < nu) - (b[1] + 6 * DYGN < nu) || Math.abs(a[1] - nu) - Math.abs(b[1] - nu); }).slice(0, 2).forEach(function (x) { lagg(x[1], langt(x[1]), 'Vecka ' + m[1] + ' ' + x[0], 'vecka'); });
+    } else if ((m = /^([a-zåäö]+)(?: (\d{4}))?$/.exec(q)) && manNr(m[1])) {
+      var k = manNr(m[1]); (m[2] ? [+m[2]] : k < n.man ? [n.ar + 1, n.ar] : [n.ar, n.ar + 1]).forEach(function (a) { lagg(Bujo.dag(a, k, 1), 'Hela månaden', Bujo.MAN[k - 1] + ' ' + a, 'manad'); });
+    } else if ((m = /^(\d{4})$/.exec(q))) lagg(Bujo.dag(+q, 1, 1), 'Från januari', 'År ' + q, 'manad');
+    else if ((m = /^(\d{1,2})$/.exec(q)) && +q > 0) { for (var j = 0, hit = 0; j < 5 && hit < 3; j++) { var a = n.ar + Math.floor((n.man - 1 + j) / 12), t = giltig(a, (n.man - 1 + j) % 12 + 1, +q); if (t && t >= nu) { lagg(t); hit++; } } }
+    if (/^[a-zåäöé]/.test(q)) {
+      if (q.length > 2) Bujo.DAGAR.forEach(function (d, v) { if (d.toLowerCase().indexOf(q) === 0) { var t = nu + ((v - n.v + 7) % 7 || 7) * DYGN; lagg(t); lagg(t + 7 * DYGN); } });
+      // Helger, temadagar, namnsdagar, födelsedagar och högtidsdagar det närmaste året. Det som börjar på ordet kommer först
+      if (q.length > 2) { var B_ = [], S = []; for (j = 0; j < 366; j++) dagord(Bujo.iso(nu + j * DYGN)).forEach(function (o) { var x = o.toLowerCase().indexOf(q); if (!x) B_.push([nu + j * DYGN, o]); else if (x > 0) S.push([nu + j * DYGN, o]); }); B_.concat(S).forEach(function (x) { lagg(x[0], langt(x[0]), x[1]); }); }
+    }
+    return ut;
+  }
+  /** Slår upp förslaget och ringar in dagen en stund när bladen har landat. */
+  function gaTraff(u) {
+    klarSkriven(); stangLapp(); if (delar.ring) { delar.ring.remove(); delar.ring = null; }
+    var x = Bujo.del(Bujo.tid(u.d)); if (u.hel === 'manad') { var s = 'es.' + u.d.slice(0, 7); if (x.ar !== ar) bytAr(x.ar, s); else ga(Math.max(0, hitta(s))); } else gaDag(u.d);
+    if (!oppen) parmen(true); var mitt = delar.sokt = {}, slut = performance.now() + 5000; if (u.hel) return;
+    (function leta() {
+      if (delar.sokt !== mitt || performance.now() > slut) return; var Y = oppen && !oppnar && !bladdrar ? [].map.call(delar.bord.querySelectorAll('.bb-plats .dagyta[data-d="' + u.d + '"]'), function (e) { return e.getBoundingClientRect(); }).sort(function (a, b) { return b.width * b.height - a.width * a.height; }) : []; if (!Y.length) { setTimeout(leta, 80); return; }
+      var a = Y[0], b = delar.bord.getBoundingClientRect(), r = delar.ring = el('div', 'bb-hittad'); r.style.cssText = 'left:' + (a.left - b.left - 3) + 'px;top:' + (a.top - b.top - 3) + 'px;width:' + (a.width + 6) + 'px;height:' + (a.height + 6) + 'px'; r.dataset.d = u.d; delar.bord.append(r); setTimeout(function () { r.remove(); }, 2600);
+    })();
+  }
+  function sokrutan() {
+    var h = el('div', 'bb-sok'), f = el('input'), l = el('div', 'bb-sokl'), T = [], vald = 0; h.innerHTML = ikon('sok'); f.type = 'text'; f.placeholder = 'Sök datum'; f.autocomplete = 'off'; f.spellcheck = false; f.enterKeyHint = 'go'; l.id = 'bb-sokl'; l.hidden = true; l.setAttribute('role', 'listbox');
+    [['role', 'combobox'], ['aria-label', 'Sök datum, vecka eller dag i bujon'], ['aria-controls', l.id], ['aria-expanded', 'false'], ['aria-autocomplete', 'list']].forEach(function (q) { f.setAttribute(q[0], q[1]); });
+    function stang() { l.hidden = true; f.setAttribute('aria-expanded', 'false'); f.removeAttribute('aria-activedescendant'); }
+    function valj(n) { if (!T[n]) return; var u = T[n]; f.value = ''; T = []; stang(); f.blur(); gaTraff(u); }
+    function rita() {
+      l.replaceChildren(); T.forEach(function (u, n) { var b = knapp('', 'bb-sokr' + (n === vald ? ' vald' : ''), function () { valj(n); }); b.id = 'bb-sok' + n; b.tabIndex = -1; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(n === vald)); b.append(el('b', null, u.namn), el('span', null, u.om)); l.append(b); });
+      if (!T.length) l.append(el('p', null, f.value.trim() ? 'Hittar inget. Prova till exempel 14 feb, 24/12, v 12 eller midsommar.' : 'Till exempel 14 feb, 24/12 2027, v 12, mars eller midsommar.'));
+      l.hidden = false; f.setAttribute('aria-expanded', 'true'); if (T.length) f.setAttribute('aria-activedescendant', 'bb-sok' + vald); else f.removeAttribute('aria-activedescendant');
+    }
+    f.addEventListener('input', function () { T = sokDatum(f.value); vald = 0; rita(); }); f.addEventListener('focus', function () { T = sokDatum(f.value); vald = 0; rita(); }); f.addEventListener('blur', stang);
+    l.addEventListener('pointerdown', function (e) { e.preventDefault(); });   // rutan behåller markören tills valet är gjort
+    f.addEventListener('keydown', function (e) {
+      e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); valj(vald); } else if (e.key === 'Escape') { e.preventDefault(); f.value = ''; f.blur(); rot.focus({ preventScroll: true }); }
+      else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && T.length) { e.preventDefault(); vald = (vald + (e.key === 'ArrowDown' ? 1 : -1) + T.length) % T.length; rita(); }
+    });
+    h.append(f, l); return h;
+  }
+
   /* ---------- Pärmen öppnas och stängs ---------- */
   function parmen(upp) {
     if (oppnar || oppen === upp) return;
@@ -995,7 +1058,7 @@
     delar.penna = el('div', 'bb-penna lyft'); delar.penna.innerHTML = PENNA; var plus = ikonknapp('plus', 'Lägg till en händelse, födelsedag eller högtidsdag', function () { if (oppen && !bladdrar) nylapp(''); }); plus.classList.add('bb-plus'); bok.append(lock, delar.penna, plus); bord.append(bok); mark = null;
     // Verktygen
     var v = delar.verktyg = el('div', 'bb-verktyg'), mitt = el('div', 'bb-mitt'), hoger = el('div', 'bb-lrad');
-    mitt.append(ikonknapp('bak', 'Förra uppslaget', function () { nasta(-1); }), delar.namn = el('span', 'bb-namn'), ikonknapp('fram', 'Nästa uppslag', function () { nasta(1); }), ikonknapp('idag', 'Slå upp i dag', function () { if (!oppen) parmen(true); else gaDag(Bujo.iso(idag())); }, 'I dag'));
+    mitt.append(ikonknapp('bak', 'Förra uppslaget', function () { nasta(-1); }), delar.namn = el('span', 'bb-namn'), ikonknapp('fram', 'Nästa uppslag', function () { nasta(1); }), ikonknapp('idag', 'Slå upp i dag', function () { if (!oppen) parmen(true); else gaDag(Bujo.iso(idag())); }, 'I dag'), sokrutan());
     [['byt', 'sida', 'Byt sida'], ['ny', 'ny', 'Ny sida'], ['penna', 'penna', 'Penna'], ['klister', 'klister', 'Klistermärken'], ['parm', 'parm', 'Pärm']].forEach(function (q) { var b = ikonknapp(q[1], q[2], function () { oppnaLada(q[0]); }, q[2]); b.dataset.lada = q[0]; b.setAttribute('aria-expanded', 'false'); hoger.append(b); });
     var stor = delar.stor = ikonknapp('stor', 'Helskärm', function () { helskarm(!hel); }, 'Helskärm'); stor.classList.add('bb-storkn');
     delar.stang = ikonknapp('stang', 'Öppna eller stäng bujon', function () { parmen(!oppen); }, 'Stäng'); hoger.append(stor, delar.stang); delar.status = el('span', 'bb-status'); delar.status.setAttribute('role', 'status');

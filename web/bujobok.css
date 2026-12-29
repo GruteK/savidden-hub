@@ -123,5 +123,15 @@
 .bb.hel .bb-grepp { display: grid; place-items: center; width: 30px; min-height: 40px; padding: 0; border: 0; background: none; color: var(--dov); cursor: grab; touch-action: none; } .bb-grepp:active { cursor: grabbing; } .bb-grepp svg { width: 12px; height: 20px; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
 .bb.hel .bb-lada:not([hidden]) { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); box-sizing: border-box; max-height: min(56vh, var(--plats)); overflow: auto; margin: 0; padding: 14px; border: 1px solid var(--meny-kant); border-radius: 15px; background: linear-gradient(var(--meny), var(--meny)), var(--bg); box-shadow: 0 10px 34px rgb(0 0 0 / .5); }
 .bb.hel .bb-meny.uppe .bb-lada { bottom: auto; top: calc(100% + 8px); }
-@media (max-width: 1240px) { .bb.hel .bb-verktyg .bb-kn { font-size: 0; gap: 0; padding: 6px 10px; } }
+@media (max-width: 1400px) { .bb.hel .bb-verktyg .bb-kn { font-size: 0; gap: 0; padding: 6px 10px; } }
 @media (max-width: 719px) { .bb.hel .bb-verktyg, .bb.hel .bb-verktyg > .bb-lrad { flex-wrap: wrap; } }
+
+/* Sökrutan för datum i menyn, förslagen öppnas uppåt så att de inte hamnar utanför skärmen */
+.bb-sok { position: relative; display: flex; align-items: center; } .bb-sok > svg { position: absolute; left: 10px; width: 16px; height: 16px; fill: none; stroke: var(--dov); stroke-width: 1.8; stroke-linecap: round; pointer-events: none; }
+.bb-sok input { width: 142px; min-height: 36px; box-sizing: border-box; padding: 6px 10px 6px 32px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--yta); color: var(--text); font: 600 12px Inter, sans-serif; } .bb-sok input::placeholder { color: var(--dov); opacity: 1; } .bb-sok input:focus-visible { outline: 2px solid var(--stark); outline-offset: 1px; }
+.bb-sokl { position: absolute; z-index: 40; left: 0; bottom: calc(100% + 10px); width: 280px; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 6px; border: 1px solid var(--meny-kant); border-radius: 13px; background: linear-gradient(var(--meny), var(--meny)), var(--bg); box-shadow: 0 10px 34px rgb(0 0 0 / .5); } .bb-sokl[hidden] { display: none; } .bb-sokl p { margin: 8px; font-size: 12px; color: var(--dov); }
+.bb-sokr { display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 7px 10px; border: 0; border-radius: 9px; background: none; color: var(--text); text-align: left; font: 500 12px Inter, sans-serif; } .bb-sokr b { font-size: 13px; font-weight: 650; color: var(--stark); } .bb-sokr span { color: var(--dov); } .bb-sokr.vald, .bb-sokr:hover { background: var(--yta); }
+.bb.hel .bb-meny.uppe .bb-sokl { bottom: auto; top: calc(100% + 14px); }
+.bb-hittad { position: absolute; z-index: 6; box-sizing: border-box; border: 3px solid #d63a7a; border-radius: 9px; pointer-events: none; animation: bb-hittad 2.6s ease-out both; } @keyframes bb-hittad { 0% { opacity: 0; transform: scale(1.12); } 14% { opacity: 1; transform: none; } 70% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bb-hittad { animation: none; } }
+@media (pointer: coarse) { .bb-sok input { min-height: 44px; font-size: 16px; } }
