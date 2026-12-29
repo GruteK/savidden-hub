@@ -578,7 +578,7 @@
     { id: 'kolumner', namn: 'Sju kolumner med linjer', g: 'Kolumner och tider', form: 'tider', kol: true },
     { id: 'kolumnerbock', namn: 'Sju kolumner med bockrutor', g: 'Kolumner och tider', form: 'tider', kol: true, bock: true }
   ];
-  var FORVAL = { vs: 'sex', ls: 'original', ms: 'kalrutor', es: 'rutor', as: 'rader' };
+  var FORVAL = { vs: 'sex', ls: 'original', ms: 'kalrutor', es: 'rutor', as: 'rader', fs: 'krans' };
   function passar(q, plats) { return plats === 'ls' ? !q.manad : !q.vecka; }
   function sort(plats, man, o) {
     var v = o.sidor || {};
@@ -731,12 +731,6 @@
     }
     return s + (stor ? linjer(d, .18) : '');
   }
-  function oversikt(fr, till, o) {
-    var a = del(fr), b = del(till), m = manader(fr, till).slice(0, 12), x = X.h, s = list('h', o, a.man, a.ar === b.ar ? String(a.ar) : a.ar + ' och ' + b.ar);
-    var kol = m.length > 4 ? 3 : 2, w = (LB - 4) / kol, h = (Y1 - INNER - 4) / Math.max(m.length > 9 ? 4 : 3, Math.ceil(m.length / kol));
-    m.forEach(function (q, j) { s += manadsrut(q[0], q[1], x + 2 + j % kol * w + 1.5, INNER + 3 + Math.floor(j / kol) * h, w - 3, h - 3, false); });
-    return ark('h', o, s);
-  }
   /* ---------- Årsöversikten (Niklas 2026-12-29), efter Jessis bujo ----------
      Bara månad, datum och veckodag är förtryckt, resten är tomt att fylla i för hand: inga temadagar, helgnamn, fester, veckonummer eller månfaser.
      sidor = antal A5-sidor, rita(ar, i, x, o) ritar sida i under bilden. Vänstersidan kommer först, så två sidor är alltid ett uppslag. */
@@ -784,15 +778,42 @@
     return ton + s + linjer(tunn, .13, '#999') + linjer(tjock, .25);
   }
   function arsida(ar, i, o) { var sida = i % 2 ? 'h' : 'v', L = arlag(o), q = artema(o); return ark(sida, o, list(sida, q, Math.min(12, Math.floor(12 / L.sidor * (i + .5)) + 1), 'Översikt ' + ar) + L.rita(ar, i, X[sida], q)); }
-  /** Bara årsöversikten. Första och sista sidan är tomma om man inte valt årskalendern och anteckningssidan, så att varje uppslag ändå möts i pärmen. */
-  function arsplan(ar, o) { var ut = [['ar']]; for (var i = 0; i < arlag(o).sidor; i++) ut.push(['as', [ar, i]]); return ut.concat([['slut', [ar, 12], true]]); }
+  /* ---------- Försättssidan till årsöversikten (Niklas 2026-12-29) ---------- */
+  var FORSATT = [
+    { id: 'krans', namn: 'Krans av tolv månader', rita: function (x, ar) {
+      var UT = [19.5, 4, 8, 5, 11, 20, 12, 2, 12, 106.5, 13, 8], mx = x + LB / 2, my = (Y0 + Y1) / 2, r = 11.5;   // UT = var i bildlisten månadens motiv sitter
+      return linjer('M' + (x + 1.5) + ' ' + (Y0 + 1.5) + 'h' + (LB - 3) + 'v' + (Y1 - Y0 - 3) + 'h' + (3 - LB) + 'Z', .13) + ARSTID.map(function (id, i) {
+        var a = (i * 30 - 90) * Math.PI / 180, cx = n(mx + 49 * Math.cos(a)), cy = n(my + 49 * Math.sin(a));
+        return '<clipPath id="fk' + i + '"><circle cx="' + cx + '" cy="' + cy + '" r="' + r + '"/></clipPath><g clip-path="url(#fk' + i + ')">' + utsnitt(id, cx - r, cy - r, 2 * r, 2 * r, UT[i], 15) + '</g><circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + SVART + '" stroke-width=".25"/>';
+      }).join('') + text(mx, my + 1, 'Årsöversikt', 24, { s: 1, a: 'middle' }) + text(mx + 1, my + 14, ar, 8, { a: 'middle', w: 300, l: 2.5 });
+    } },
+    { id: 'tolv', namn: 'Årets tolv bilder', rita: function (x, ar) {
+      return ARSTID.map(function (id, i) { var r = Math.floor(i / 2); return utsnitt(id, x + i % 2 * 64, r < 3 ? Y0 + r * LH : Y1 - (6 - r) * LH, 64, LH, i % 2 * 64, 64); }).join('') + linjer(rad(x, Y0 + 3 * LH, LB) + rad(x, Y1 - 3 * LH, LB), .25) + titel(x, ar);
+    } },
+    { id: 'bild', namn: 'Bilden uppe och nere', rita: function (x, ar, o) {
+      var id = valtTema(o, 1), b = function (y) { return id === 'egen' && o.bild ? '<image x="' + x + '" y="' + y + '" width="' + LB + '" height="' + LH + '" preserveAspectRatio="xMidYMid slice" href="' + esc(o.bild) + '"/>' : utsnitt(temat(id).id, x, y, LB, LH, 0, LB); };
+      return b(Y0) + b(Y1 - LH) + linjer(rad(x, Y0 + LH, LB) + rad(x, Y1 - LH, LB), .25) + titel(x, ar);
+    } }
+  ];
+  /** En bit av en bildlist: vx = var den börjar, vw = hur bred biten är. */
+  function utsnitt(id, x, y, w, h, vx, vw) { return '<svg x="' + n(x) + '" y="' + n(y) + '" width="' + w + '" height="' + h + '" viewBox="' + vx + ' 0 ' + vw + ' ' + LH + '" preserveAspectRatio="xMidYMid slice"><use href="#bl-' + id + '" width="' + LB + '" height="' + LH + '"/></svg>'; }
+  function titel(x, ar) {
+    var m = x + LB / 2;
+    return text(m, 103, 'Årsöversikt', 40, { s: 1, a: 'middle' }) + linjer('M' + (m - 34) + ' 113H' + (m - 3) + 'M' + (m + 3) + ' 113H' + (m + 34), .3) + '<path d="M' + m + ' 114.6c-3-2-2-4 0-2.4c2-1.6 3 .4 0 2.4z" fill="#c8375f"/>' + text(m + 2, 128, ar, 12, { a: 'middle', w: 300, l: 4 });
+  }
+  function forsattssida(ar, o) {
+    var q = artema(o), L = FORSATT.filter(function (l) { return l.id === (o.sidor || {}).fs; })[0] || FORSATT[0], x = X.h;
+    return ark('h', o, L.rita(x, ar, q) + linjer('M' + x + ' ' + Y0 + 'h' + LB + 'v' + (Y1 - Y0) + 'h' + -LB + 'Z', .25));
+  }
+  /** Bara årsöversikten. Första och sista sidan är till för försättssidan och anteckningar, eller tomma, så att varje uppslag ändå möts i pärmen. */
+  function arsplan(ar, o) { var ut = [['fs', [ar]]]; for (var i = 0; i < arlag(o).sidor; i++) ut.push(['as', [ar, i]]); return ut.concat([['slut', [ar, 12], true]]); }
   function anteckningar(o, man) { return ark('v', o, list('v', o, man, 'Anteckningar') + rader(X.v + 4, INNER + 9, LB - 8, 31)); }
   function manader(fr, till) { var a = del(fr), b = del(till), ut = [], i; for (i = a.ar * 12 + a.man - 1; i <= b.ar * 12 + b.man - 1; i++) ut.push([Math.floor(i / 12), i % 12 + 1]); return ut; }
   /** Vilka sidor det blir, i den ordning de sitter i pärmen: höger, vänster, höger ... Antalet är alltid jämnt.
      En månad: månadens sida först och extrasidan på sista baksidan, där den hamnar mot nästa månad.
      Flera: årskalendern först, och före den vecka där månaden börjar ett uppslag med extrasidan och månadens sida. */
   function plan(o) {
-    var M = manader(o.fran, o.till), en = M.length === 1, i = 0, ut = [en ? ['ms', M[0]] : ['ar']], A = M[0];
+    var M = manader(o.fran, o.till), en = M.length === 1, i = 0, ut = [en ? ['ms', M[0]] : ['tom']], A = M[0];
     if (o.arsoversikt && M.length === 12 && A[1] === 1 && del(o.fran).d === 1 && del(o.till).d === 31) ut = arsplan(A[0], o).slice(0, -1);   // ett helt kalenderår: översikten ligger först
     veckor(o.fran, o.till).forEach(function (t) {
       if (!en && o.manader) for (var s = del(t + 6 * DYGN); i < M.length && M[i][0] * 12 + M[i][1] <= s.ar * 12 + s.man; i++) ut.push(['es', M[i]], ['ms', M[i]]);
@@ -809,15 +830,11 @@
   /** Så gör man, steg för steg (Niklas 2026-12-29). Visas i kortet och på sidan som skrivs ut. sidor = antalet A5-sidor. */
   function steg(papper, sidor, bara, tom) {   // bara = årsöversikten för sig, tom = första och sista sidan är tomma
     var blad = sidor / 2, ark = papper === 'a5' ? blad : papper === 'enkel' ? blad - (tom ? 1 : 0) : Math.ceil(blad / 2), alla = ark === 1 ? 'arket' : 'alla ' + ark + ' ark';
-    if (papper === 'a5') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A5, stående, dubbelsidigt, vänd längs långsidan, skala 100\u00a0%.', 'Skriv ut ' + alla + '. ' + (bara ? 'Sidorna' : 'Veckorna') + ' kommer i rätt ordning och inget behöver klippas.', 'Gör hål, om pappret inte redan har det, och sätt in bladen i pärmen.'], info: '', halrubrik: 'Papper som redan har hål', halad: (bara ? [   // provat av Niklas på deras skrivare 2026-12-29: årsöversikten för sig ska ligga tvärtom mot allt annat
-      'Årsöversikten läggs tvärtom mot de andra sidorna: lägg hålen till vänster i skrivaren.'
-    ] : [
+    if (papper === 'a5') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A5, stående, dubbelsidigt, vänd längs långsidan, skala 100\u00a0%.', 'Skriv ut ' + alla + '. ' + (bara ? 'Sidorna' : 'Veckorna') + ' kommer i rätt ordning och inget behöver klippas.', 'Gör hål, om pappret inte redan har det, och sätt in bladen i pärmen.'], info: '', halrubrik: 'Papper som redan har hål', halad: [   // höger: provat av Niklas på deras skrivare 2026-12-29
       'Lägg hålen till höger i skrivaren.',
-      'Skriver du ut årsöversikten för sig ska det vara tvärtom: lägg hålen till vänster.'
-    ]).concat([
       'Bocka ur Ringar där hålen ska sitta, så att de inte skrivs ut.',
       'Prova ett ark först om du byter skrivare. Hamnar texten över hålen vänder du bunten så att hålen kommer på andra sidan.'
-    ], tom && !bara ? ['Första sidan är tom så när som på en liten prick. Pricken är till för att skrivaren inte ska hoppa över sidan, för då hamnar resten på fel sida av pappret.'] : [], ['Alla skrivare kan inte skriva ut dubbelsidigt på A5 av sig själva. Skriv då ut udda sidor först, lägg tillbaka bunten och skriv ut de jämna.']) };
+    ].concat(tom ? ['Första sidan är tom så när som på en liten prick. Pricken är till för att skrivaren inte ska hoppa över sidan, för då hamnar resten på fel sida av pappret.'] : [], ['Alla skrivare kan inte skriva ut dubbelsidigt på A5 av sig själva. Skriv då ut udda sidor först, lägg tillbaka bunten och skriv ut de jämna.']) };
     if (papper === 'enkel') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A4, liggande, enkelsidigt, skala 100\u00a0%.', 'Skriv ut ' + alla + (bara ? '. Översikten ligger med ett uppslag per ark.' : '. Varje ark är ett uppslag, med listan till vänster och veckan till höger.'), 'Klipp varje ark i mitten, vid de små strecken i kanten.', 'Gör hål och sätt in bladen i pärmen.'], info: '' };
     return { ark: ark, steg: [
       'Välj i skrivarens ruta: papper A4, liggande, dubbelsidigt, vänd längs kortsidan, skala 100\u00a0%.',
@@ -825,7 +842,7 @@
       'Klipp hela bunten i mitten, vid de små strecken i kanten. Då blir det två högar.',
       'Lägg den vänstra högen ovanpå den högra. Nu ligger alla ' + (bara ? 'sidor' : 'veckor') + ' i rätt ordning.',
       'Gör hål och sätt in bladen i pärmen.'
-    ], info: bara ? 'Första bladets framsida och sista bladets baksida ' + (tom ? 'är tomma' : 'är till för årskalendern och anteckningar') + '. Då hamnar översiktens sidor bredvid varandra när pärmen är uppslagen.' : 'Det är meningen att två veckor som inte följer på varandra ligger på samma ark. Skriver du ut hela året ligger till exempel en vecka i januari ihop med en i juli. Den vänstra högen är första halvan av tiden och den högra är resten, så du slipper sortera efter klippningen.' };
+    ], info: bara ? (tom ? 'Första bladets framsida och sista bladets baksida är tomma.' : 'Första bladet börjar med försättssidan. Utan anteckningssida är sista bladets baksida tom.') + ' Då hamnar översiktens sidor bredvid varandra när pärmen är uppslagen.' : 'Det är meningen att två veckor som inte följer på varandra ligger på samma ark. Skriver du ut hela året ligger till exempel en vecka i januari ihop med en i juli. Den vänstra högen är första halvan av tiden och den högra är resten, så du slipper sortera efter klippningen.' };
   }
 
   window.Bujo = { prick: function () { return ark('h', {}, '<circle cx="' + (B - 8) + '" cy="' + (H - 8) + '" r=".35" fill="#888"/>'); }, MOTIV: MOTIV, 
@@ -835,12 +852,12 @@
     motiv: function (id) { return '<svg xmlns="http://www.w3.org/2000/svg" class="motiv" aria-hidden="true">' + TEMAN.filter(function (t) { return !id || t.id === id || id === 'arstid'; }).map(motiv).join('') + '</svg>'; },
     /** En bildlist för sig, till temavalet. */
     prov: function (id) { return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + LB + ' ' + LH + '" aria-hidden="true">' + motiv(temat(id)).replace(/(id="|#)(b[tl])-/g, '$1p$2-').replace(/<symbol[^>]*>/, '<g>').replace('</symbol>', '</g>') + '</svg>'; },
-    SORTER: SORTER, VECKOR: VECKOR, passar: passar, arsplan: arsplan, arlag: arlag, ARLAG: ARLAG, FORVAL: FORVAL, plan: plan,
+    SORTER: SORTER, VECKOR: VECKOR, passar: passar, arsplan: arsplan, arlag: arlag, ARLAG: ARLAG, FORSATT: FORSATT, FORVAL: FORVAL, plan: plan,
     sidor: function (o, p) {
       var manar = o.manen ? manen(mandag(o.fran), o.till + 7 * DYGN) : null;
       return (p || plan(o)).map(function (s) {
         var q = s[1];
-        return s[0] === 'ar' && !o.arskal || s[0] === 'slut' && !o.anteck ? '' : s[0] === 'as' ? arsida(q[0], q[1], o) : s[0] === 'ar' ? oversikt(o.fran, o.till, artema(o)) : s[0] === 'slut' ? anteckningar(s[2] ? artema(o) : o, q[1]) : s[0] === 'vecka' ? veckosida(q, o, manar) : s[0] === 'ls' ? listsida(q, o, manar) :
+        return s[0] === 'tom' || s[0] === 'fs' && !o.forsatt || s[0] === 'slut' && !o.anteck ? '' : s[0] === 'fs' ? forsattssida(q[0], o) : s[0] === 'as' ? arsida(q[0], q[1], o) : s[0] === 'slut' ? anteckningar(s[2] ? artema(o) : o, q[1]) : s[0] === 'vecka' ? veckosida(q, o, manar) : s[0] === 'ls' ? listsida(q, o, manar) :
           valfri(s[0] === 'ms' ? 'h' : 'v', s[0], q[0], q[1], MAN[q[1] - 1] + ' ' + q[0], o);
       });
     }
