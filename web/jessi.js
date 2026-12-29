@@ -96,13 +96,10 @@
     spara();
     var f = fel(), t = tider(); delar.fel.textContent = f; delar.skriv.disabled = !!f;
     if (f) { delar.antal.textContent = ''; return; }
-    var v = Bujo.veckor(Bujo.tid(t[0]), Bujo.tid(t[1])).length, blad = v + 1, ark = val.papper === 'a5' ? blad : val.papper === 'enkel' ? v + 1 : Math.ceil(blad / 2);
-    delar.antal.textContent = v + (v === 1 ? ' vecka, ' : ' veckor, ') + ark + (val.papper === 'a5' ? ' A5-ark' : ' A4-ark');
-    delar.hur.textContent = {
-      a4: 'I skrivarens ruta: dubbelsidigt, vänd längs kortsidan, skala 100 %. Klipp bunten i mitten och lägg den vänstra högen på den högra.',
-      enkel: 'I skrivarens ruta: enkelsidigt, skala 100 %. Klipp varje ark i mitten.',
-      a5: 'I skrivarens ruta: papper A5, dubbelsidigt, vänd längs långsidan, skala 100 %.'
-    }[val.papper] + (iAppen() ? ' Sidorna öppnas i webbläsaren, för appen kan inte skriva ut.' + (val.tema === 'egen' ? ' Egen bild följer inte med dit.' : '') : '');
+    var v = Bujo.veckor(Bujo.tid(t[0]), Bujo.tid(t[1])).length, S = Bujo.steg(val.papper, v * 2 + 2);
+    delar.antal.textContent = v + (v === 1 ? ' vecka, ' : ' veckor, ') + S.ark + (val.papper === 'a5' ? ' A5-ark' : ' A4-ark');
+    delar.steg.replaceChildren.apply(delar.steg, S.steg.map(function (x) { return el('li', null, x); }));
+    delar.hur.textContent = S.info; delar.hur.hidden = !S.info;
     var w = ram.contentWindow;
     if (w && w.Utskrift) w.Utskrift.forhand(fraga());
   }
@@ -119,12 +116,13 @@
     delar.lagen = el('div', 'seg'); delar.tid = el('div', 'jg-tid'); delar.teman = el('div', 'jg-teman'); delar.fel = el('p', 'error jg-fel'); delar.fel.setAttribute('role', 'alert');
     delar.valjBild = knapp('', 'rc-knapp', function () { fil.click(); });
     delar.taBort = knapp('Ta bort egen bild', 'rc-knapp', function () { localStorage.removeItem(BILD); if (val.tema === 'egen') val.tema = 'arstid'; ritaTeman(); andrad(); });
-    delar.skriv = knapp('Skriv ut', 'rc-knapp rc-prim', skriv); delar.antal = el('span', 'muted small'); delar.hur = el('p', 'muted small');
+    delar.skriv = knapp('Skriv ut', 'rc-knapp rc-prim', skriv); delar.antal = el('span', 'muted small'); delar.hur = el('p', 'muted small'); delar.steg = el('ol', 'jg-steg');
+    var app = el('p', 'muted small', 'Appen kan inte skriva ut själv, så sidorna öppnas i webbläsaren. En egen bild följer inte med dit.'); app.hidden = !iAppen();
     var kryss = el('div', 'jg-kryss');
     KRYSS.forEach(function (k) { var l = el('label'), c = el('input'); c.type = 'checkbox'; c.checked = val[k[0]]; c.addEventListener('change', function () { val[k[0]] = c.checked; andrad(); }); l.append(c, k[1]); kryss.appendChild(l); });
     var bilder = el('div', 'jg-rad'); bilder.append(delar.valjBild, delar.taBort, fil);
     var ut = el('div', 'jg-rad'); ut.append(delar.skriv, delar.antal);
-    vanster.append(el('h3', null, 'Tid'), delar.lagen, delar.tid, el('h3', null, 'Med på sidorna'), kryss, el('h3', null, 'Papper'), valjare(PAPPER, val.papper, 'Papper', function (v) { val.papper = v; }), delar.fel, ut, delar.hur);
+    vanster.append(el('h3', null, 'Tid'), delar.lagen, delar.tid, el('h3', null, 'Med på sidorna'), kryss, el('h3', null, 'Papper'), valjare(PAPPER, val.papper, 'Papper', function (v) { val.papper = v; }), delar.fel, ut, app, el('h3', null, 'Så gör du'), delar.steg, delar.hur);
     ram = el('iframe', 'jg-ram'); ram.title = 'Så ser ett uppslag ut'; ram.tabIndex = -1; ram.src = 'utskrift.html#forhand=1&' + fraga();
     ram.addEventListener('load', function () { andrad(); });
     hoger.append(ram, el('h3', null, 'Bildlist'), delar.teman, bilder);

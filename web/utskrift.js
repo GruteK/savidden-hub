@@ -47,11 +47,9 @@
   if (o.papper === 'a5') { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'papper-a5.css?v=' + (/v=(\d+)/.exec(document.scripts[0].src) || [])[1]; document.head.appendChild(l); }
   var sidor = Bujo.sidor(o), ark = ordna(sidor.length, o.papper);
   rita(ark, sidor, o);
-  document.getElementById('hur').textContent = {
-    a4: ark.length / 2 + ' A4-ark. Välj dubbelsidigt, vänd längs kortsidan, och skala 100 %. Klipp bunten i mitten och lägg den vänstra högen ovanpå den högra.',
-    enkel: ark.length + ' A4-ark. Välj enkelsidigt och skala 100 %. Klipp varje ark i mitten.',
-    a5: sidor.length / 2 + ' A5-blad. Välj pappret A5, dubbelsidigt, vänd längs långsidan, och skala 100 %.'
-  }[o.papper] || '';
+  var S = Bujo.steg(o.papper, sidor.length), lista = document.getElementById('steg');
+  S.steg.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; lista.appendChild(li); });
+  document.getElementById('hur').textContent = S.info;
   document.title = 'Bujosidor ' + q.get('fran') + ' till ' + q.get('till');
   document.getElementById('skriv').addEventListener('click', function () { window.print(); });
   document.fonts.load('10px Allison').then(function () { return document.fonts.ready; }).then(function () { document.body.dataset.klar = '1'; });

@@ -285,7 +285,7 @@
     var id = o.tema === 'arstid' ? ARSTID[man - 1] : o.tema, x = X[sida], egen = o.tema === 'egen' && o.bild, t = temat(id), f = egen ? '#fff' : t.text;
     var s = egen ? '<image x="' + x + '" y="' + Y0 + '" width="' + LB + '" height="' + LH + '" preserveAspectRatio="xMidYMid slice" href="' + esc(o.bild) + '"/><rect x="' + (x + 34) + '" y="' + (Y0 + 2) + '" width="60" height="11" rx="5.5" fill="#000" opacity=".38"/>'
       : '<use href="#bl-' + t.id + '" x="' + x + '" y="' + Y0 + '" width="' + LB + '" height="' + LH + '"/>';
-    return s + text(x + LB / 2, Y0 + 10.4, vanster, hoger && vanster.length > 16 ? 8.6 : 10.5, { s: 1, f: f, a: 'middle', c: 'smal60' }) + linjer('M' + x + ' ' + Y0 + 'h' + LB + 'v' + (Y1 - Y0) + 'h' + -LB + 'Z M' + x + ' ' + INNER + 'h' + LB, .25);
+    return s + text(x + LB / 2, Y0 + 10.4, vanster, hoger && vanster.length > 16 ? 7.2 : 10.5, { s: 1, f: f, a: 'middle', c: 'smal60' }) + linjer('M' + x + ' ' + Y0 + 'h' + LB + 'v' + (Y1 - Y0) + 'h' + -LB + 'Z M' + x + ' ' + INNER + 'h' + LB, .25);
   }
   function manadsnamn(man) { var a = del(man), b = del(man + 6 * DYGN), A = MAN[a.man - 1], B_ = MAN[b.man - 1].toLowerCase(); return a.man === b.man ? A + ' ' + a.ar : a.ar === b.ar ? A + ' – ' + B_ + ' ' + a.ar : A.slice(0, 3) + ' ' + a.ar + ' – ' + B_.slice(0, 3) + ' ' + b.ar; }
   /** Listens tema följer månaden där veckan har flest dagar. */
@@ -365,7 +365,22 @@
   function veckor(fr, till) { var ut = [], t = mandag(fr); for (; t <= till; t += 7 * DYGN) ut.push(t); return ut; }
   function tid(s) { var a = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); if (!a) return null; var t = dag(+a[1], +a[2], +a[3]); return del(t).d === +a[3] ? t : null; }
 
+  /** Så gör man, steg för steg (Niklas 2026-12-29). Visas i kortet och på sidan som skrivs ut. sidor = antalet A5-sidor. */
+  function steg(papper, sidor) {
+    var blad = sidor / 2, ark = papper === 'a5' ? blad : papper === 'enkel' ? blad : Math.ceil(blad / 2), alla = ark === 1 ? 'arket' : 'alla ' + ark + ' ark';
+    if (papper === 'a5') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A5, dubbelsidigt, vänd längs långsidan, skala 100\u00a0%.', 'Skriv ut ' + alla + '. Veckorna kommer i rätt ordning och inget behöver klippas.', 'Gör hål och sätt in bladen i pärmen.'], info: '' };
+    if (papper === 'enkel') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A4, liggande, enkelsidigt, skala 100\u00a0%.', 'Skriv ut ' + alla + '. Varje ark är ett uppslag, med listan till vänster och veckan till höger.', 'Klipp varje ark i mitten, vid de små strecken i kanten.', 'Gör hål och sätt in bladen i pärmen.'], info: '' };
+    return { ark: ark, steg: [
+      'Välj i skrivarens ruta: papper A4, liggande, dubbelsidigt, vänd längs kortsidan, skala 100\u00a0%.',
+      'Skriv ut ' + alla + ' och låt dem ligga kvar i ordning.',
+      'Klipp hela bunten i mitten, vid de små strecken i kanten. Då blir det två högar.',
+      'Lägg den vänstra högen ovanpå den högra. Nu ligger alla veckor i rätt ordning.',
+      'Gör hål och sätt in bladen i pärmen.'
+    ], info: 'Det är meningen att två veckor som inte följer på varandra ligger på samma ark. Skriver du ut hela året ligger till exempel vecka 2 och vecka 29 ihop. Den vänstra högen är första halvan av tiden och den högra är resten, så du slipper sortera efter klippningen.' };
+  }
+
   window.Bujo = {
+    steg: steg,
     TEMAN: TEMAN, ARSTID: ARSTID, MAN: MAN, tid: tid, veckor: veckor, dagen: dagen, vecka: vecka, manen: manen, del: del, temat: temat,
     /** Färgerna och motiven, en gång per sida. Sidorna hänvisar till dem. */
     motiv: function (id) { return '<svg xmlns="http://www.w3.org/2000/svg" class="motiv" aria-hidden="true">' + TEMAN.filter(function (t) { return !id || t.id === id || id === 'arstid'; }).map(motiv).join('') + '</svg>'; },
