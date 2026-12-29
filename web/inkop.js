@@ -157,6 +157,8 @@
     laggTill: laggTill, taBort: taBort,
     finns: function (text) { var k = lc(stada(text)); return visad().lista.some(function (p) { return lc(p.t) === k; }); },
     lage: function () { return { hamtat: hamtat, fel: fel, vantar: ko.length }; },
+    /** Det som står på listan just nu, till kortet Dagen. */
+    lista: function () { return visad().lista.map(function (p) { return p.t; }); },
     andrad: function (fn) { lyssnare.push(fn); },
     /** Hämtar listan, till knapparna i ett recept. */
     hamta: function (core) { C = core; if (Date.now() - senast > 5000) skicka(); folj(); },

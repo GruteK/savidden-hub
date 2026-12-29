@@ -1,6 +1,6 @@
-/* Sidan Jessis grejer (Niklas 2026-12-29), kortet Utskrifter: färdiga bujosidor i A5 att skriva ut för valfri tid.
+/* Sidan Jessis grejer (Niklas 2026-12-29), fliken Bujjo utskrifter, kortet Utskrifter: färdiga bujosidor i A5 att skriva ut för valfri tid.
  * Sidorna ritas av bujo.js i utskrift.html, här som förhandsvisning i en ram. Valen sparas i webbläsaren, inget skickas till hubben.
- * Fler saker till Jessi läggs som nya kort i samma vy i index.html. */
+ * Fler saker till Jessi läggs som nya flikar eller kort i index.html. */
 (function () {
   'use strict';
   var C = null, dagar = null, dagfel = '', kanHogtid = false, hamtar = false, NYCKEL = 'hub:bujo', BILD = 'hub:bujo:bild', DOLDA = 'hub:bujo:dolda', ritat = false, ram = null, delar = {}, val;
@@ -275,7 +275,7 @@
     glom: function () { dagar = null; kanHogtid = false; dagfel = ''; ritat = false; ram = null; delar = {}; var h = document.querySelector('.jg'); if (h) h.replaceChildren(); },
     render: function (core) {
     C = core;
-    var k = window.HubKort && HubKort.visad('jessi', 'utskrifter'), host = k && k.querySelector('.jg');
+    var k = window.HubKort && HubKort.visad('bujo', 'utskrifter'), host = k && k.querySelector('.jg');
     if (host && !ritat) { val = las(); bygg(host); }
   } };
 })();

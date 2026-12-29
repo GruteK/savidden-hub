@@ -12,7 +12,7 @@
   try { data = JSON.parse(localStorage.getItem(NYCKEL) || 'null'); } catch (e) { data = null; }
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function kort() { return document.querySelector('[data-view="now"] .kort[data-id="nyheter"] .nyh'); }
+  function kort() { var k = HubKort.visad('now', 'nyheter'); return k && k.querySelector('.nyh'); }
   function vald(h) { var k = h && h.closest('.kort'); return (k && k.dataset.vald || '').toLowerCase(); }
   function tid(t) {
     if (!t) return '';
@@ -24,7 +24,7 @@
     return d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' });
   }
 
-  function hamta(maxAlder) {
+  function hamta(maxAlder, klar) {
     if (hamtar || !C) return;
     var a = data ? Date.now() - data.hamtad : Infinity;
     if (a < maxAlder || Date.now() - senast < 60000) return;
@@ -33,7 +33,7 @@
       data = Object.assign({}, d, { hamtad: Date.now() }); fel = null;
       try { localStorage.setItem(NYCKEL, JSON.stringify(data)); } catch (e) { /* fullt */ }
     }, function (e) { fel = e && e.message || 'Nyheterna svarar inte'; })
-      .then(function () { hamtar = false; rita(); });
+      .then(function () { hamtar = false; rita(); if (klar) klar(); });
   }
 
   function artikel(n) {
@@ -166,9 +166,12 @@
   }
 
   window.HubNyheter = {
+    /** Till kortet Dagen: det som är hämtat, och hämtning när det är dags. */
+    las: function () { return data; },
+    hamta: function (core, klar) { C = core; hamta(10 * 60000, klar); },
     render: function (core, v) {
       C = core; vy = v;
-      if (v !== 'now') { clearInterval(timer); timer = null; stoppaTrumma(); return; }
+      if (v !== 'now' || !kort()) { clearInterval(timer); timer = null; stoppaTrumma(); return; }
       var h = kort();
       // Rita inte om trumman vid varje omritning av Översikten, bara när layouten byts eller den saknas.
       var lay = vald(h);

@@ -6,7 +6,7 @@
   var MAX_ALDER = 5 * 60000;
   var C, data = null, hamtar = false, senast = 0, fel = '', omgang = 0;
 
-  function host() { return document.querySelector('[data-view="now"] .kort[data-id="reflektion"] .refl'); }
+  function host() { var k = HubKort.visad('now', 'reflektion'); return k && k.querySelector('.refl'); }
   function el(tag, cls, text) { return C.el(tag, cls, text); }
   function klass(ton) { return ton === 'varning' ? 'ins-varning' : ton === 'bra' ? 'ins-bra' : ''; }
   function tid(ms) {
@@ -72,7 +72,7 @@
       if (min === omgang) fel = /Okänd åtgärd/.test(e.message) ? 'Hubben uppdaterar sig själv just nu. Kortet fylls om en kvart.' : 'Läget gick inte att hämta: ' + e.message;
     }).then(function () {
       hamtar = false;
-      if (min !== omgang || !document.querySelector('[data-view="now"]:not([hidden])')) return;
+      if (min !== omgang || !host()) return;
       rita(true);
       if (window.HubKort) window.HubKort.layout('now');
     });
@@ -80,7 +80,7 @@
 
   window.HubReflektion = {
     render: function (core, vy, agare) {
-      if (vy !== 'now') return;
+      if (vy !== 'now' || !host()) { return; }
       C = core;
       rita(agare);
       if (agare && (!data || Date.now() - data.t > MAX_ALDER)) hamta();

@@ -108,7 +108,14 @@
     var g;
     try { g = JSON.parse(localStorage.getItem('hub:kortval:' + vy)) || {}; } catch (e) { g = {}; }
     if (!g._staplar && vyer[vy] && vyer[vy].std.length) g._staplar = JSON.parse(JSON.stringify(vyer[vy].std));
+    if (!g._gaster && vyer[vy] && vyer[vy].rot.dataset.gaster) g._gaster = Object.keys(forstaGaster(vyer[vy].rot));
     return g;
+  }
+  /** Kort från andra flikar som ligger på sidan från början, tills man valt själv: data-gaster="flik.kort flik.kort:bredd" -> { gid: kolumner av 6 eller 0 }. */
+  function forstaGaster(rot) {
+    var ut = {};
+    (rot.dataset.gaster || '').split(' ').filter(Boolean).forEach(function (x) { var p = x.split(':'); ut[p[0]] = Number(p[1]) || 0; });
+    return ut;
   }
   /** Staplarna enligt data-stapel i sidan. tagna: kort som redan ligger i en egen stapel. */
   function standardStaplar(rot, tagna) {
@@ -287,7 +294,8 @@
   function lana(v, gid) {
     var p = gid.split('.'), hem = vyer[p[0]], k = hem.kort[p[1]];
     lossa(plats(k), k);
-    v.def[gid] = hem.def[p[1]]; v.kort[gid] = k; v.ordning.push(gid);
+    var bredd = forstaGaster(v.rot)[gid], d = hem.def[p[1]];   // egen bredd på den här sidan, tills man drar i kortet
+    v.def[gid] = bredd ? { w: Math.min(4, bredd), w6: bredd, h: d.h } : d; v.kort[gid] = k; v.ordning.push(gid);
     k.dataset.id = gid; k.hubVy = v;
     iOrdning(v, gid);
   }
