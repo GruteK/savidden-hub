@@ -1862,3 +1862,13 @@ button.dg-rad, a.dg-rad { cursor: pointer; } button.dg-rad:hover b, a.dg-rad:hov
 .dg-varna .dg-ik { color: var(--exp); } .dg-illa .dg-ik { color: var(--roda); }
 .jg-halvar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; flex-basis: 100%; } .jg-halvar[hidden] { display: none; }
 .jg-halad { display: grid; gap: 6px; margin-top: 12px; } .jg-halad[hidden] { display: none; } .jg-halad h4 { margin: 0; font-size: 13px; }
+.jg { --jt: 13px; --jf: 13px; --jh: 0px; --jk: auto; --jl: 0px; }   /* text, text i fält, minsta höjd på fält, kryssrutor, minsta höjd på rader */
+@media (max-width: 900px), (pointer: coarse) { .jg { --jt: 16px; --jf: 16px; --jh: 48px; --jk: 24px; --jl: 48px; } }
+html[data-mode="mobile"] .jg { --jt: 16px; --jf: 16px; --jh: 48px; --jk: 24px; --jl: 48px; }
+.jg-val :is(select, input:not([type=checkbox])) { font-size: var(--jf); min-height: var(--jh); }   /* under 16 px zoomar mobilen in sidan när man trycker i fältet */
+.jg-val input[type=checkbox] { flex: none; width: var(--jk); height: var(--jk); }
+.jg-dag, .jg-dag label, .jg-kryss label, .jg-lagg summary { min-height: var(--jl); } .jg-dag label { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; cursor: pointer; }
+.jg-dag, .jg-kryss, .jg-lagg { font-size: var(--jt); } .jg-lagg summary { align-content: center; } .jg-ny .rc-knapp { min-height: var(--jh); font-size: var(--jt); }
+.jg-bort { flex: none; display: inline-flex; align-items: center; min-height: var(--jl); }
+@media (max-width: 900px), (pointer: coarse) { .jg-bort { padding: 0 4px 0 12px; font-size: 15px; } .jg-kryss { gap: 0; } .jg-kryss label, .jg-dag label { gap: 12px; } .jg-ny { grid-template-columns: 92px minmax(0, 1fr); gap: 12px; } .jg-avd > summary { min-height: 44px; } .jg-avd > summary h3 { font-size: 15px; } }
+.jg.skriver .jg-visa { position: static; }   /* tangentbordet tar halva skärmen, då ska förhandsvisningen inte ligga kvar över fälten */
