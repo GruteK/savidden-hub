@@ -12,6 +12,16 @@ var MATLISTA_BAS_ = 'https://menugo.se';
 var MATLISTA_FRAGA_ = { Kommunkod: '0381', 'LänkNamn': 'Liljegardens_kok' };
 var MATLISTA_DAGAR_ = 7;
 
+/** Vilket kök menyn gäller ligger i Script Property MATLISTA_KOK, inte i repot (Niklas 2026-12-29). */
+function matlistaKok_() { return JSON.parse(prop_('MATLISTA_KOK') || 'null') || MATLISTA_FRAGA_; }
+
+/** Engångsflytt: sparar köket i MATLISTA_KOK, så att det sedan kan tas bort ur koden. Körs från jobGithubUpdate. */
+function matlistaFlyttaKok_() {
+  if (prop_('MATLISTA_KOK')) return;
+  PropertiesService.getScriptProperties().setProperty('MATLISTA_KOK', JSON.stringify(MATLISTA_FRAGA_));
+  logJob_('matlista', 'OK', 'Köket sparat i MATLISTA_KOK: ' + (JSON.stringify(matlistaKok_()) === JSON.stringify(MATLISTA_FRAGA_) && !!prop_('MATLISTA_KOK')));
+}
+
 function matlistaHamta_(url) {
   var res = UrlFetchApp.fetch(url, {
     muteHttpExceptions: true, followRedirects: true,
@@ -41,7 +51,7 @@ function matlistaRatt_(r) {
 
 /** Dagarna från idag med rätter: { "yyyy-MM-dd": [{ mal, namn }] }. Kastar fel om den här veckan inte går att läsa. */
 function matlistaDagar_(idag) {
-  var kok = matlistaHamta_(MATLISTA_BAS_ + '/FetchTheMenu/' + encodeURIComponent(JSON.stringify(MATLISTA_FRAGA_))).CacheObjekt;
+  var kok = matlistaHamta_(MATLISTA_BAS_ + '/FetchTheMenu/' + encodeURIComponent(JSON.stringify(matlistaKok_()))).CacheObjekt;
   if (!kok || !kok._id) throw new Error('Menysidan hittar inte köket');
   var veckor = {}, ut = {};
   for (var i = 0; i < MATLISTA_DAGAR_; i++) {
