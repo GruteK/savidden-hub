@@ -12345,7 +12345,7 @@ var OWNER_ACTIONS_ = Object.freeze({
   // Lapparna mellan Niklas och Jessi (Lappar.js, Niklas 2026-12-29) på Översikten. Heter inte "lappar": det är launcherns namn och kräver feednyckel.
   hubbLappar: function (params, session) { return apiHubbLappar_(params, session); },
   // Födelsedagarna i utskrifterna på Jessis grejer (Dagar.js, Niklas 2026-12-29). Alla inloggade.
-  hubbDagar: function (params, session) { return apiHubbDagar_(params); },
+  hubbDagar: function (params, session) { return apiHubbDagar_(params, session); },
   // Kortet Dagen på Jessis grejer (Dagen.js, Niklas 2026-12-29): kalendern i dag och i morgon. Bara läsning, bara Niklas och Jessi.
   hubbDagen: function (params, session) { return apiHubbDagen_(session); },
   // Den interaktiva bujon (Bujon.js, Niklas 2026-12-29): var och en ser och ändrar bara sin egen bok.
@@ -13643,14 +13643,18 @@ function feedInkop_(params, enhet) {
  * Födelsedagar och egna högtidsdagar till utskrifterna på sidan Jessis grejer (Niklas 2026-12-29, web/jessi.js).
  * Repot är öppet: namn och datum får bara ligga i data/delat/dagar.json i Drive (Delat.js), aldrig i koden, i loggen eller i ett felmeddelande.
  *
- * { v, dagar: [{ id, namn, man, d, ar: födelseår eller första året, eller null, motiv: bara högtidsdagar }] }
+ * { v, dagar: [{ id, namn, man, d, ar: födelseår eller första året, eller null, motiv: bara högtidsdagar, av: den som lade in den, egen: true = delas inte }] }
+ * En egen dag lämnar aldrig hubben till någon annan än av (Niklas 2026-12-29). Dagar utan av är från tiden före delningen: de är delade, och den som
+ * slutar dela en sådan tar över den. En egen dag som är någon annans behandlas som om den inte finns.
  */
 var DAGAR_MAX_ = 60, DAGAR_MOTIV_ = ['hjarta', 'ringar', 'stjarnor', 'ljus'];   // samma som MOTIV i web/bujo.js
 
-/** Action "hubbDagar", alla inloggade. params: { gor: 'las' | 'ny' | 'bort', id, namn, man, d, ar, motiv }. Svarar alltid med alla dagar. */
-function apiHubbDagar_(params) {
-  var gor = String(params.gor || 'las'), fn;
-  if (gor === 'las') return dagarUt_(delatLas_('dagar'));
+/** Action "hubbDagar", alla inloggade. params: { gor: 'las' | 'ny' | 'dela' | 'bort', id, namn, man, d, ar, motiv, dela }. Svarar alltid med de dagar den inloggade får se. */
+function apiHubbDagar_(params, session) {
+  var gor = String(params.gor || 'las'), vem = String(session.user || ''), fn;
+  if (!vem) throw httpError_(401, 'Logga in');
+  function syns(x) { return dagSyns_(x, vem); }
+  if (gor === 'las') return dagarUt_(delatLas_('dagar'), vem);
   var id = String(params.id || '');
   if (!/^[0-9a-f]{16}$/.test(id)) throw httpError_(400, 'Ogiltig dag');
   if (gor === 'ny') {
@@ -13664,21 +13668,38 @@ function apiHubbDagar_(params) {
       throw httpError_(400, 'Året stämmer inte');
     fn = function (l) {
       if (l.some(function (x) { return x.id === id; })) return false;   // samma skickad en gång till
-      if (l.length >= DAGAR_MAX_) throw httpError_(400, 'Det finns för många dagar. Ta bort någon först');
-      var ny = { id: id, namn: namn, man: man, d: d, ar: ar };
+      if (l.filter(syns).length >= DAGAR_MAX_) throw httpError_(400, 'Det finns för många dagar. Ta bort någon först');
+      var ny = { id: id, namn: namn, man: man, d: d, ar: ar, av: vem };
+      if (params.dela === false) ny.egen = true;   // saknas valet kommer det från en äldre sida, där alla dagar delades
       if (motiv) ny.motiv = motiv;
       l.push(ny);
     };
+  } else if (gor === 'dela') {
+    if (typeof params.dela !== 'boolean') throw httpError_(400, 'Okänt val');
+    fn = function (l) {
+      var x = l.filter(function (q) { return q.id === id && syns(q); })[0];
+      if (!x) throw httpError_(404, 'Dagen finns inte längre');
+      if (x.av && x.av !== vem) throw httpError_(403, 'Bara den som lade in dagen kan ändra delningen');
+      if (!x.egen === params.dela) return false;
+      if (params.dela) delete x.egen; else { x.egen = true; x.av = vem; }
+    };
   } else if (gor === 'bort') {
     fn = function (l) {
-      for (var i = l.length - 1; i >= 0; i--) if (l[i].id === id) { l.splice(i, 1); return true; }
+      for (var i = l.length - 1; i >= 0; i--) if (l[i].id === id && syns(l[i])) { l.splice(i, 1); return true; }
       return false;
     };
   } else throw httpError_(400, 'Okänd åtgärd');
-  return dagarUt_(delatAndra_('dagar', '', function (o) { return fn(o.dagar = o.dagar || []); }, true));
+  return dagarUt_(delatAndra_('dagar', '', function (o) { return fn(o.dagar = o.dagar || []); }, true), vem);
 }
-/** hogtid: webben visar formuläret för högtidsdagar först när backend kan ta emot dem. */
-function dagarUt_(o) { return { hogtid: true, dagar: (o.dagar || []).slice().sort(function (a, b) { return a.man - b.man || a.d - b.d; }) }; }
+function dagSyns_(x, vem) { return !x.egen || x.av === vem; }
+/** hogtid och dela: webben visar formulären först när backend kan ta emot det. min = får ändra delningen. Användarnamnet i av skickas aldrig ut. */
+function dagarUt_(o, vem) {
+  return { hogtid: true, dela: true, dagar: (o.dagar || []).filter(function (x) { return dagSyns_(x, vem); }).sort(function (a, b) { return a.man - b.man || a.d - b.d; }).map(function (x) {
+    var y = { id: x.id, namn: x.namn, man: x.man, d: x.d, ar: x.ar, delad: !x.egen, min: !x.av || x.av === vem };
+    if (x.motiv) y.motiv = x.motiv;
+    return y;
+  }) };
+}
 
 // ===== Dagen.js =====
 /**

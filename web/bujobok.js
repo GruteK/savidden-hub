@@ -913,6 +913,8 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) { if (ko.length) { clearTimeout(sparTimer); skicka(); } } else if (C && rot && kortet()) hamta(null, true); });
 
   window.HubBujobok = {
+    /** Födelsedagarna eller högtidsdagarna har ändrats i Bujjo utskrifter. */
+    nyaDagar: function () { if (C && rot) hamtaDagar(); },
     /** Dagens poster till kortet Dagen (dagen.js): [text], bara det som inte är klart. */
     dagen: function (d) { return dagensPoster(d).concat(delade.filter(function (h) { return h.d === d; })).filter(function (p) { return !p.k; }).map(postText); },
     hamtaDag: function (core, d) { C = core; var f = d.slice(0, 7); if (!data[f] && !hamtas[f]) { hamtas[f] = 1; var mitt = varv, q = {}; q[f] = -1; C.api('hubbBujo', { filer: q }).then(function (r) { if (mitt !== varv) return; if (!data[f]) data[f] = (r.filer || {})[f] || { v: 0, p: {} }; if (r.delade) { delade = r.delade; delaMed = r.jag === 'jessi' ? 'Niklas' : 'Jessi'; } delete hamtas[f]; sag(); }, function () { if (mitt === varv) setTimeout(function () { delete hamtas[f]; }, 300000); }); } },
