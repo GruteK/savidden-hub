@@ -19,7 +19,7 @@
   bredd();
   if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', bredd);
 
-  var C = null, vy = 'now', agare = localStorage.getItem('hub:agare') === '1', SM = null;
+  var C = null, vy = 'now', agare = localStorage.getItem('hub:agare') === '1', jessi = localStorage.getItem('hub:jessi') === '1', SM = null;
   var IK = {
     hem: '<path d="M3 11 12 4l9 7M5 10v10h14V10"/>', el: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
     lampa: '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/>',
@@ -55,7 +55,7 @@
   /* Raden, startsidan, loggan och maskinerna följer med layouten som ägaren skickar ut från Mobilkontroll, Savidden-appen (Niklas 2026-12-29).
      Saknas något gäller det som står här. */
   var VALNYCKEL = 'hub:app:val', FLIKAR = {
-    el: ['el', 'El'], smart: ['lampa', 'Hemma'], kameror: ['annat', 'Annat'], recept: ['recept', 'Recept'], jessi: ['jessi', 'Jessi'], ekonomi: ['ekonomi', 'Ekonomi'], launcher: ['admin', 'Admin']
+    el: ['el', 'El'], smart: ['lampa', 'Hemma'], kameror: ['annat', 'Annat'], recept: ['recept', 'Recept'], jessi: ['jessi', 'Jessis'], ekonomi: ['ekonomi', 'Ekonomi'], launcher: ['admin', 'Admin']
   }, UNDER = { elanalys: 'el', regler: 'smart', ekoanalys: 'ekonomi', inkop: 'recept', bujo: 'jessi', fjarrhjalp: 'launcher', savidden: 'launcher', installningar: 'launcher' };
   var VAL = lasVal();
   function lasVal() {
@@ -68,6 +68,12 @@
   }
   /** Admin är bara ägarens: de andra får Ekonomi på den platsen. */
   function forMig(f) { return f === 'launcher' && !agare ? 'ekonomi' : f; }
+  /** Knapparna i raden. Jessi har sin egen sida direkt i raden, på platsen för Annat som finns kvar i menyn (Niklas 2026-12-29).
+     Gäller vilken rad som än skickas ut, om inte Jessis redan är med i den. */
+  function minRad() {
+    var byt = jessi && VAL.rad.indexOf('jessi') < 0;
+    return VAL.rad.map(function (f) { return byt && f === 'kameror' ? 'jessi' : forMig(f); }).filter(function (f, i, l) { return l.indexOf(f) === i; });
+  }
   function sattVal(v) {
     if (v) localStorage.setItem(VALNYCKEL, JSON.stringify(v)); else localStorage.removeItem(VALNYCKEL);
     VAL = lasVal();
@@ -93,7 +99,7 @@
       document.body.appendChild(rad);
       window.HubSvepmeny.drag(rad);
     }
-    var eko = !pahubben(), poster = VAL.rad.map(forMig).filter(function (f, i, l) { return l.indexOf(f) === i; }), nyckel = [vy, agare, eko].concat(poster).join();
+    var eko = !pahubben(), poster = minRad(), nyckel = [vy, agare, eko].concat(poster).join();
     if (nyckel === ritad) return;
     ritad = nyckel;
     rad.replaceChildren.apply(rad, [grepp].concat([['now', 'hem', 'Översikt']].concat(poster.map(function (f) { return [f].concat(FLIKAR[f]); })).map(function (p) {
@@ -511,7 +517,7 @@
     /* Till layout.js och sidan Savidden-appen */
     val: function () { return JSON.parse(JSON.stringify(VAL)); }, sattVal: sattVal, flikar: FLIKAR,
     arAgare: function () { return agare; },
-    agare: function (ja) { if (agare !== !!ja) { agare = !!ja; if (document.body) ritaRad(); } },
+    agare: function (ja, arJessi) { if (agare !== !!ja || jessi !== !!arJessi) { agare = !!ja; jessi = !!arJessi; if (document.body) ritaRad(); } },
     smart: function (api) { SM = api; if (C) { ritaSmart(); if (vy === 'now') ritaNu(); } },
     render: function (core, v, ag) {
       C = core; vy = v; agare = !!ag;
