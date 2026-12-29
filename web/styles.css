@@ -1849,7 +1849,7 @@ html[data-mode="mobile"] .pp { padding: 16px; }
 .kort.folj[data-hem="bujo"][data-id$="utskrifter"] { overflow: visible; }
 /* Telefonen: sidorna först och kvar överst medan man väljer i menyn */
 @media (max-width: 900px) { .jg-visa { order: -1; position: sticky; top: -80px; z-index: 2; } .jg-topp { gap: 8px; margin-bottom: 8px; } }
-html[data-mode="mobile"] .jg-visa { order: -1; position: sticky; top: -80px; z-index: 2; }
+
 
 /* Kortet Dagen (dagen.js) */
 .dg { display: flex; flex-direction: column; gap: 2px; }
@@ -1871,4 +1871,31 @@ html[data-mode="mobile"] .jg { --jt: 16px; --jf: 16px; --jh: 48px; --jk: 24px; -
 .jg-dag, .jg-kryss, .jg-lagg { font-size: var(--jt); } .jg-lagg summary { align-content: center; } .jg-ny .rc-knapp { min-height: var(--jh); font-size: var(--jt); }
 .jg-bort { flex: none; display: inline-flex; align-items: center; min-height: var(--jl); }
 @media (max-width: 900px), (pointer: coarse) { .jg-bort { padding: 0 4px 0 12px; font-size: 15px; } .jg-kryss { gap: 0; } .jg-kryss label, .jg-dag label { gap: 12px; } .jg-ny { grid-template-columns: 92px minmax(0, 1fr); gap: 12px; } .jg-avd > summary { min-height: 44px; } .jg-avd > summary h3 { font-size: 15px; } }
-.jg.skriver .jg-visa { position: static; }   /* tangentbordet tar halva skärmen, då ska förhandsvisningen inte ligga kvar över fälten */
+/* Bujjo utskrifter i mobilen och Savidden-appen (Niklas 2026-12-29): tid, sidorna, val som går att fälla ut, papper, och Skriv ut som alltid ligger kvar längst ner */
+.jg-stor { display: none; }
+html[data-mode="mobile"] .jg { display: flex; flex-direction: column; gap: 0; } html[data-mode="mobile"] .jg-val { display: contents; }
+html[data-mode="mobile"] .jg > *, html[data-mode="mobile"] .jg-val > * { order: 3; min-width: 0; }
+html[data-mode="mobile"] .jg-val > .jg-nar { order: 1; } html[data-mode="mobile"] .jg > .jg-visa { order: 2; position: static; margin-top: 18px; }
+html[data-mode="mobile"] .jg-val > :is(.jg-papper, .jg-fel, .jg-app) { order: 5; } html[data-mode="mobile"] .jg-val > [data-avd="gor"] { order: 6; } html[data-mode="mobile"] .jg-val > .rc-knapp { order: 7; align-self: flex-start; }
+html[data-mode="mobile"] .jg.valjer > .jg-visa { position: sticky; top: var(--jg-topp, 8px); z-index: 3; }
+html[data-mode="mobile"] .jg :is(h3, .jg-temaval) { font-size: 15px; } html[data-mode="mobile"] .jg-datum, html[data-mode="mobile"] .jg-sidnamn { font-size: 14px; } html[data-mode="mobile"] .jg .small, html[data-mode="mobile"] .jg-steg, html[data-mode="mobile"] .jg-tema { font-size: 14px; }
+html[data-mode="mobile"] .jg-nar > h3 { margin-top: 0; }
+html[data-mode="mobile"] .jg .seg { display: flex; border-radius: 16px; } html[data-mode="mobile"] .jg .seg button { flex: 1 1 0; min-width: 0; min-height: 44px; justify-content: center; padding: 4px 6px; font-size: 13px; line-height: 1.2; letter-spacing: .2px; text-transform: none; text-align: center; white-space: normal; border-radius: 13px; }
+html[data-mode="mobile"] .jg .seg button.active { background: rgb(var(--ink) / .12); }
+html[data-mode="mobile"] .jg-tid > * { flex: 1 1 88px; min-width: 0; } html[data-mode="mobile"] .jg-tid select, html[data-mode="mobile"] .jg-tid input, html[data-mode="mobile"] .jg-papper select { width: 100%; box-sizing: border-box; }
+html[data-mode="mobile"] .jg-topp { flex-direction: column; align-items: stretch; } html[data-mode="mobile"] .jg-temaval select { flex: 1; min-width: 0; width: 100%; font-size: 16px; min-height: 48px; }
+html[data-mode="mobile"] :is(.jg-arsknapp, .jg-ut > .muted) { display: none; } html[data-mode="mobile"] .jg-halvar .seg { flex: 1; }
+html[data-mode="mobile"] .jg .rc-knapp { min-height: 48px; font-size: 15px; } html[data-mode="mobile"] .jg-stor { display: flex; justify-content: center; width: 100%; margin-top: 10px; }
+html[data-mode="mobile"] .jg-rull.stor { overflow-x: auto; scroll-snap-type: x mandatory; border-radius: 6px; } html[data-mode="mobile"] .jg-rull.stor .jg-ramhall { width: 200%; scroll-snap-align: start; }
+html[data-mode="mobile"] .jg-rull.stor .jg-ramhall::after { content: ''; position: absolute; left: 50%; top: 0; width: 50%; height: 100%; scroll-snap-align: start; pointer-events: none; }
+html[data-mode="mobile"] .jg-nr-stor { width: 36px; font-size: 17px; } html[data-mode="mobile"] .jg-sidnamn .jg-nr { width: 26px; height: 26px; font-size: 14px; }
+html[data-mode="mobile"] .jg-avd > summary { min-height: 52px; } html[data-mode="mobile"] .jg-avd { margin-top: 0; padding: 2px 0; } html[data-mode="mobile"] .jg-avd[open] { padding-bottom: 14px; } html[data-mode="mobile"] .jg-avd[open] > summary { margin-bottom: 4px; } html[data-mode="mobile"] .jg-visa { margin-bottom: 14px; }
+html[data-mode="mobile"] .jg-val > .jg-ut { order: 9; position: sticky; z-index: 4; bottom: 84px; margin: 16px 0 0; } html.appen[data-mode="mobile"] .jg-val > .jg-ut { bottom: calc(var(--ap-rad) + 10px); }
+html[data-mode="mobile"] .jg .jg-ut > .rc-knapp { flex: 1; display: grid; gap: 2px; justify-items: center; min-height: 58px; padding: 8px 14px; border: 0; border-radius: 18px; background: #5b3aa0; color: #fff; font-size: 17px; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+html[data-mode="mobile"] .jg-ut > .rc-knapp::after { content: attr(data-antal); font-size: 13px; font-weight: 500; opacity: .85; } html[data-mode="mobile"] .jg-ut > .rc-knapp:disabled { background: #55505f; }
+html[data-mode="mobile"] .jg.valjer .jg-stor { visibility: hidden; }
+@media (max-width: 340px) {   /* större text i appen: samma skärm, men sidan är smalare */
+  html[data-mode="mobile"] .jg .seg { flex-wrap: wrap; } html[data-mode="mobile"] .jg .seg button { flex: 1 1 auto; font-size: 12.5px; }
+  html[data-mode="mobile"] .jg-temaval { display: grid; gap: 6px; } html[data-mode="mobile"] .jg :is(select, input:not([type=checkbox])) { padding: 8px; font-size: 15px; }
+  html[data-mode="mobile"] .jg .jg-ut > .rc-knapp { min-height: 50px; padding: 6px 10px; font-size: 15px; } html[data-mode="mobile"] .jg-nr-stor { width: 28px; font-size: 14px; }
+}
