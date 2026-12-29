@@ -63,7 +63,7 @@
   }
 
   /* ---------- Inställningarna ---------- */
-  var NAMN = { el: 'El', smart: 'Hemma', kameror: 'Annat', recept: 'Recept', ekonomi: 'Ekonomi', launcher: 'Admin' };
+  var NAMN = { el: 'El', smart: 'Hemma', kameror: 'Annat', recept: 'Recept', jessi: 'Jessis grejer', ekonomi: 'Ekonomi', launcher: 'Admin' };
   function andra(v, rita) { var w = V.app(); if (w) { w.HubAppen.sattVal(v); if (rita !== false) ritaVal(); } }
   function ritaVal() {
     var host = $('sv-val'), w = V.app();

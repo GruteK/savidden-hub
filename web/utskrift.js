@@ -1,0 +1,56 @@
+/* Sidan som skrivs ut, och förhandsvisningen i kortet Utskrifter (jessi.js). Valen står efter # i adressen, en egen bild i webbläsarens lager.
+ * Dubbelsidigt: bladets framsida är veckan, baksidan listan till veckan efter, så att lista och vecka möts när pärmen är uppslagen
+ * (Niklas 2026-12-29). På A4 ligger två blad bredvid varandra. Arket vänds längs kortsidan, därför byter bladen plats på baksidan. */
+(function () {
+  'use strict';
+  var q = new URLSearchParams(location.hash.slice(1)), arken = document.getElementById('arken');
+
+  function val(q) {
+    var o = { fran: Bujo.tid(q.get('fran')), till: Bujo.tid(q.get('till')), tema: q.get('tema') || 'arstid', papper: q.get('papper') || 'a4', bild: null };
+    ['namn', 'temadagar', 'manen', 'hal'].forEach(function (k) { o[k] = q.get(k) !== '0'; });
+    if (o.tema === 'egen') { try { o.bild = localStorage.getItem('hub:bujo:bild'); } catch (e) { /* spärrat */ } if (!/^data:image\/jpeg;base64,[\w+/=]+$/.test(o.bild || '')) { o.bild = null; o.tema = 'arstid'; } }
+    return o;
+  }
+  /** Arken i utskriftsordning: varje ark är de sidor (nummer i sidor) som ligger från vänster till höger. null = tom halva. */
+  function ordna(antal, papper) {
+    var ut = [], i;
+    if (papper === 'a5') { for (i = 0; i < antal; i++) ut.push([i]); return ut; }
+    if (papper === 'enkel') { ut.push([antal - 1, 0]); for (i = 1; i < antal - 1; i += 2) ut.push([i, i + 1]); return ut; }
+    // Blad i och blad i + halva på samma ark: klipp hela bunten på en gång och lägg den vänstra högen på den högra
+    var blad = antal / 2, halva = Math.ceil(blad / 2);
+    function sida(b, bak) { return b < blad ? b * 2 + bak : null; }
+    for (i = 0; i < halva; i++) ut.push([sida(i, 0), sida(i + halva, 0)], [sida(i + halva, 1), sida(i, 1)]);
+    return ut;
+  }
+  function rita(ark, sidor, o) {
+    arken.innerHTML = Bujo.motiv(o.tema) + ark.map(function (a) {   // bara egna, renade texter: se esc() i bujo.js
+      return '<section class="ark">' + a.map(function (i) { return '<div class="halva">' + (i === null ? '' : sidor[i]) + '</div>'; }).join('') + '</section>';
+    }).join('');
+  }
+
+  window.Utskrift = { ordna: ordna, forhand: function (q) {
+    var o = val(new URLSearchParams(q)); if (!o.fran || !o.till) return;
+    // Första hela veckan i intervallet, så att uppslaget visar den månad man valt
+    var v = Bujo.veckor(o.fran, o.till), t = v[1] || v[0], s = Bujo.sidor(Object.assign({}, o, { fran: t, till: t }));
+    rita([[1, 2]], s, o);
+  } };
+
+  if (q.get('forhand')) { document.documentElement.classList.add('forhand'); document.body.classList.add('forhand'); window.Utskrift.forhand(q); return; }
+  var o = val(q);
+  document.getElementById('rad').hidden = false;
+  if (!o.fran || !o.till || o.till < o.fran || o.till - o.fran > 800 * 864e5) {
+    document.getElementById('skriv').hidden = true;
+    document.getElementById('hur').textContent = 'Datumen går inte att använda. Gå tillbaka till hubben och välj igen.';
+    return;
+  }
+  document.body.classList.add(o.papper === 'a5' ? 'a5' : 'klipp');
+  if (o.papper === 'a5') { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'papper-a5.css?v=' + (/v=(\d+)/.exec(document.scripts[0].src) || [])[1]; document.head.appendChild(l); }
+  var sidor = Bujo.sidor(o), ark = ordna(sidor.length, o.papper);
+  rita(ark, sidor, o);
+  var S = Bujo.steg(o.papper, sidor.length), lista = document.getElementById('steg');
+  S.steg.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; lista.appendChild(li); });
+  document.getElementById('hur').textContent = S.info;
+  document.title = 'Bujosidor ' + q.get('fran') + ' till ' + q.get('till');
+  document.getElementById('skriv').addEventListener('click', function () { window.print(); });
+  document.fonts.load('10px Allison').then(function () { return document.fonts.ready; }).then(function () { document.body.dataset.klar = '1'; });
+})();

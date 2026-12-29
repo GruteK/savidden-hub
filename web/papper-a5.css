@@ -1,0 +1,2 @@
+/* Laddas av utskrift.js bara när sidorna ska ut på A5-papper */
+@page { size: 148mm 210mm; margin: 0; }
