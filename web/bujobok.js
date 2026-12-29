@@ -15,7 +15,7 @@
   var delaMed = '';   // namnet på den man kan dela med, tomt för andra än Niklas och Jessi
   var ar = 0, sidor = [], i = 0, oppen = false, oppnar = false, bladdrar = null, hel = false, lada = '', bytSida = 'h', loggman = '', nyss = {}, elev = {}, skriver = null;
   var FARGER = [['blyerts', '#3c4048'], ['blå', '#1f4fa8'], ['lila', '#7b3fb5'], ['rosa', '#cf3a78'], ['grön', '#2c7d52'], ['röd', '#c4302b']];
-  var MARK = [['gul', '#ffe34d'], ['rosa', '#ffabcd'], ['grön', '#aeea94'], ['blå', '#9cd8ff'], ['orange', '#ffc27a']], mark = null;   // mark = vad ett klick gör när pennan markerar: { mk: färg }, { ft: 1 } eller { sudda: 1 }
+  var MARK = [['gul', '#ffe34d'], ['rosa', '#ffabcd'], ['grön', '#aeea94'], ['blå', '#9cd8ff'], ['orange', '#ffc27a']], mark = null;   // mark = vad ett klick gör när pennan markerar: { mk: färg, ft: 1 }, en av dem eller båda, eller { sudda: 1 }
   var PARMAR = [['vin', 'Vinröd'], ['cognac', 'Cognac'], ['svart', 'Svart'], ['lila', 'Lila'], ['gron', 'Mossgrön'], ['rosa', 'Puderrosa']];
   var HUMOR = ['', 'Låg', 'Trött', 'Okej', 'Bra', 'Toppen'], PLATS = { ls: 'Listan', vecka: 'Veckan', es: 'Extrasidan', ms: 'Månaden', as: 'Årsöversikten', fs: 'Försättssidan', e: 'Den egna sidan' };
   var IK = {
@@ -142,8 +142,12 @@
   function stilar() { var p = p_('alltid'), ut = {}; for (var k in p) if (k.indexOf('m:') === 0 && p[k].t) ut[p[k].t] = { mk: p[k].mk, ft: p[k].ft }; return ut; }
   function sattStil(text, q) { var t = norm(text), h = 2166136261, i; for (i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619) >>> 0; satt('alltid', 'm:' + ('0000000' + h.toString(16)).slice(-8), q.mk || q.ft ? rensa({ t: t, mk: q.mk, ft: q.ft }) : null); }
   function rensa(q) { if (!q.mk) delete q.mk; if (!q.ft) delete q.ft; return q; }
-  /** Samma en gång till tar bort, som med pennan i boken. */
-  function nyStil(nu, m) { nu = nu || {}; return m.sudda ? {} : { mk: m.mk ? (nu.mk === m.mk ? undefined : m.mk) : nu.mk, ft: m.ft ? (nu.ft ? undefined : 1) : nu.ft }; }
+  /** Färg och fet sätts tillsammans när båda är valda (Niklas 2026-12-29). Ser texten redan ut så tas de bort igen. */
+  function nyStil(nu, m) {
+    nu = nu || {}; if (m.sudda) return {};
+    var redan = (!m.mk || nu.mk === m.mk) && (!m.ft || !!nu.ft);
+    return { mk: m.mk ? (redan ? undefined : m.mk) : nu.mk, ft: m.ft ? (redan ? undefined : 1) : nu.ft };
+  }
   function stilaPost(p, q) { p = rensa(Object.assign({}, p, { mk: q.mk, ft: q.ft })); satt(p.d.slice(0, 7), p.id, utan(p)); return p; }
   /** Orden som är tryckta på en dag. */
   function dagord(d) {
@@ -685,7 +689,9 @@
     function rita() { var q = nu() || {}; r.replaceChildren.apply(r, [el('span', null, 'Markera')].concat(MARK.map(function (f) { var b = knapp('', 'bb-mark' + (q.mk === f[1] ? ' vald' : ''), function () { nyss['mk' + f[1]] = performance.now(); fn(nyStil(nu(), { mk: f[1] })); rita(); }); b.style.setProperty('--f', f[1]); b.setAttribute('aria-label', 'Markera med ' + f[0]); b.title = f[0]; b.setAttribute('aria-pressed', q.mk === f[1]); return b; }), (function () { var b = knapp('Fet', 'bb-lk bb-fet' + (q.ft ? ' vald' : ''), function () { fn(nyStil(nu(), { ft: 1 })); rita(); }); b.setAttribute('aria-pressed', !!q.ft); return b; })())); }
     rita(); return r;
   }
-  function sattMark(m) { mark = m; delar.bord.classList.toggle('markerar', !!m); var b = delar.verktyg.querySelector('[data-lada="penna"]'); b.classList.toggle('pa', !!m); b.lastChild.textContent = !m ? 'Penna' : m.mk ? 'Markerar' : m.ft ? 'Fet text' : 'Suddar'; if (m) b.style.setProperty('--f', m.mk || 'transparent'); if (lada === 'penna') { if (m && hel) lada = ''; ritaLada(); } if (m) framme(); }
+  function sattMark(m) { mark = m; delar.bord.classList.toggle('markerar', !!m); var b = delar.verktyg.querySelector('[data-lada="penna"]'); b.classList.toggle('pa', !!m); b.lastChild.textContent = !m ? 'Penna' : m.mk && m.ft ? 'Markerar fett' : m.mk ? 'Markerar' : m.ft ? 'Fet text' : 'Suddar'; if (m) b.style.setProperty('--f', m.mk || 'transparent'); if (lada === 'penna') ritaLada(); }
+  /** Färgen och Fet text väljs var för sig och gäller båda tills man väljer bort dem. */
+  function valjMark(q) { var m = { mk: mark && mark.mk, ft: mark && mark.ft }; if (q.mk) m.mk = m.mk === q.mk ? undefined : q.mk; if (q.ft) m.ft = m.ft ? undefined : 1; sattMark(m.mk || m.ft ? rensa(m) : null); }
   /** Pluset i bokens hörn (Niklas 2026-12-29): en händelse på valfri dag, en födelsedag eller en högtidsdag. De två sista är samma dagar som i Bujjo utskrifter. */
   function nylapp(typ) {
     var l = lappen('dag'), topp = el('div', 'bb-ltopp'), val_ = el('div', 'bb-lrad'), f = el('form', 'bb-lform'), v = sidor[matt.enkel ? i : i + 1], t = idag(), hogtid = typ === 'hogtid', namn = el('input', 'bb-lfalt'), besked = el('p', 'bb-lom'), klar = el('button', 'bb-lk'), dl = el('label', 'bb-kryss'), dc = el('input');
@@ -819,9 +825,9 @@
     if (lada === 'penna') {
       var r = el('div', 'bb-lrad'); FARGER.forEach(function (f) { var b = knapp('', 'bb-farg' + (v.penna === f[1] ? ' vald' : ''), function () { sattVal(function (q) { q.penna = f[1]; }); sattMark(null); ritaLada(); }); b.style.setProperty('--f', f[1]); b.setAttribute('aria-label', 'Skriv med ' + f[0]); b.title = f[0]; b.setAttribute('aria-pressed', v.penna === f[1]); r.append(b); });
       var m = el('div', 'bb-lrad'); function lage(b, q, pa) { b.setAttribute('aria-pressed', !!pa); if (pa) b.classList.add('vald'); m.append(b); }
-      MARK.forEach(function (f) { var pa = mark && mark.mk === f[1], b = knapp('', 'bb-mark', function () { sattMark(pa ? null : { mk: f[1] }); }); b.style.setProperty('--f', f[1]); b.setAttribute('aria-label', 'Markera med ' + f[0]); b.title = f[0]; lage(b, f, pa); });
-      lage(knapp('Fet text', 'rc-knapp bb-fet', function () { sattMark(mark && mark.ft ? null : { ft: 1 }); }), 0, mark && mark.ft); lage(knapp('Sudda markering', 'rc-knapp', function () { sattMark(mark && mark.sudda ? null : { sudda: 1 }); }), 0, mark && mark.sudda);
-      ut.push(el('h4', 'bb-lrub', 'Skriv med'), r, el('h4', 'bb-lrub', 'Markera'), m, el('p', 'muted small', mark ? 'Klicka på det du vill ändra, även namnsdagar, helgdagar och rubriker. Samma en gång till tar bort. Välj en penna för att skriva igen.' : 'Välj en överstrykningspenna eller Fet text och klicka sedan på det du vill framhäva. Ett markerat namn är markerat på alla sidor och varje år.'));
+      MARK.forEach(function (f) { var pa = mark && mark.mk === f[1], b = knapp('', 'bb-mark', function () { valjMark({ mk: f[1] }); }); b.style.setProperty('--f', f[1]); b.setAttribute('aria-label', 'Markera med ' + f[0]); b.title = f[0]; lage(b, f, pa); });
+      lage(knapp('Fet text', 'rc-knapp bb-fet', function () { valjMark({ ft: 1 }); }), 0, mark && mark.ft); lage(knapp('Sudda markering', 'rc-knapp', function () { sattMark(mark && mark.sudda ? null : { sudda: 1 }); }), 0, mark && mark.sudda);
+      ut.push(el('h4', 'bb-lrub', 'Skriv med'), r, el('h4', 'bb-lrub', 'Markera'), m, el('p', 'muted small', mark ? 'Klicka på det du vill ändra, även namnsdagar, helgdagar och rubriker. Färg och Fet text går att ha på samtidigt. Samma en gång till tar bort. Välj en penna för att skriva igen.' : 'Välj en överstrykningspenna, Fet text eller båda och klicka sedan på det du vill framhäva. Ett markerat namn är markerat på alla sidor och varje år.'));
     } else if (lada === 'klister') {
       var k = el('div', 'bb-klister'); Object.keys(Bujo.FIGURER).forEach(function (m) { var b = knapp('', 'bb-marke', function () { klistra(m); }); b.innerHTML = '<svg viewBox="-8 -12 16 14" aria-hidden="true">' + Bujo.FIGURER[m]() + '</svg>'; b.setAttribute('aria-label', 'Klistra in ' + m.replace(/\d/, '')); k.append(b); });
       ut.push(k, el('p', 'muted small', 'Klicka på ett märke så hamnar det på sidan. Dra det dit du vill, klicka på det för att ändra eller ta bort.'));
@@ -1007,6 +1013,7 @@
     var ned = null;
     function sidan(ev) { var e = ev.target.closest && ev.target.closest('.bb-plats > .bb-sida'); return e && e.sid ? e : null; }
     bord.addEventListener('pointerdown', function (ev) {
+      if (hel && mark && lada === 'penna') { lada = ''; ritaLada(); }   // färg och fet är valda, nu ska boken synas
       if (!oppen || oppnar || bladdrar || ev.button || ev.target.closest('.bb-lapp, .bb-flik, .bb-falt')) return;
       var e = sidan(ev); if (!e) return; var g = ev.target.closest('.bb-los'); if (g && !mark) { draLos(e, ev, g); return; }
       var q = punkt(e, ev), yttre = matt.enkel ? q.x > 132 || q.x < 12 : sida(e.sid) === 'v' ? q.x < 6 : q.x > 142, horn = yttre || q.y > 196 && (sida(e.sid) === 'v' && !matt.enkel ? q.x < 14 : q.x > 134);
