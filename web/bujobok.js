@@ -991,7 +991,7 @@
     return ut;
   }
   function ritaLada() {
-    var h = delar.lada, v = val(), ut = []; if (!h) return;
+    var h = delar.lada, v = val(), ut = []; if (!h) return; delete rot.dataset.byt;
     delar.verktyg.querySelectorAll('[data-lada]').forEach(function (b) { b.setAttribute('aria-expanded', b.dataset.lada === lada); });
     if (lada === 'penna') {
       var r = el('div', 'bb-lrad'); FARGER.forEach(function (f) { var b = knapp('', 'bb-farg' + (v.penna === f[1] ? ' vald' : ''), function () { sattVal(function (q) { q.penna = f[1]; }); sattMark(null); ritaLada(); valt(); }); b.style.setProperty('--f', black(f[1])); b.setAttribute('aria-label', 'Skriv med ' + f[0]); b.title = f[0]; b.setAttribute('aria-pressed', v.penna === f[1]); r.append(b); });
@@ -1041,12 +1041,23 @@
   }
   function grupperat(l) { var g = []; l.forEach(function (s) { if (g.indexOf(s.g) < 0) g.push(s.g); }); return l.slice().sort(function (a, b) { return g.indexOf(a.g) - g.indexOf(b.g); }); }
   function bytbar(p) { return p && PLATS[p[0]]; }
+  function bytlista(p) { return p[0] === 'vecka' ? Bujo.VECKOR : p[0] === 'as' ? Bujo.ARLAG : p[0] === 'fs' ? Bujo.FORSATT : Bujo.SORTER.filter(function (q) { return Bujo.passar(q, p[0] === 'e' ? 'es' : p[0]); }); }
   function bytLada(v) {
     var par = matt.enkel ? [['h', sidor[i]]] : [['v', sidor[i]], ['h', sidor[i + 1]]], val_ = par.filter(function (q) { return bytbar(q[1]); }), nu = val_.filter(function (q) { return q[0] === bytSida; })[0] || val_[0], ut = [];
     if (!nu) return [el('p', 'muted small', 'De här sidorna går inte att byta. Bläddra till en vecka, en månad, årsöversikten eller en egen sida.')];
     var p = nu[1], o = installt(p), so = sorten(p, o), m = manadFor(p), pl = plats(p), egenNyckel = 'o:' + sid(p), rad = el('div', 'bb-lrad'), alla = delar.alla !== false;
-    if (val_.length > 1) { var s = el('div', 'seg'); val_.forEach(function (q) { s.append(knapp(PLATS[q[1][0]], q === nu ? 'active' : '', function () { bytSida = q[0]; ritaLada(); })); }); rad.append(s); }
-    var sorter = p[0] === 'vecka' ? Bujo.VECKOR : p[0] === 'as' ? Bujo.ARLAG : p[0] === 'fs' ? Bujo.FORSATT : Bujo.SORTER.filter(function (q) { return Bujo.passar(q, p[0] === 'e' ? 'es' : p[0]); }), flera = { ls: 'alla veckor', vecka: 'alla veckor', es: 'alla månader', ms: 'alla månader' }[p[0]];
+    // Vilken sida det gäller ska inte gå att missa (Niklas 2026-12-29): två stora knappar, den valda har en ram i boken och ett tryck på den andra väljer den.
+    rot.dataset.byt = nu[0];
+    if (!matt.enkel) {
+      var s = el('div', 'bb-sidval'); s.setAttribute('role', 'group'); s.setAttribute('aria-label', 'Sidan att byta');
+      par.forEach(function (q) {
+        var kan = bytbar(q[1]), l = kan && bytlista(q[1]).filter(function (x) { return x.id === sorten(q[1], installt(q[1])); })[0], b = knapp('', q === nu ? 'vald' : '', function () { bytSida = q[0]; ritaLada(); }), t = el('span');
+        var bild = el('span', 'bb-uppsl ' + q[0]); bild.append(el('i'), el('i')); t.append(el('strong', null, q[0] === 'v' ? 'Vänster sida' : 'Höger sida'), el('span', null, kan ? PLATS[q[1][0]] + (l && l.namn !== PLATS[q[1][0]] ? ', ' + l.namn : '') : 'Går inte att byta'));
+        b.append(bild, t); b.disabled = !kan; b.setAttribute('aria-pressed', q === nu); s.append(b);
+      });
+      ut.push(el('h4', 'bb-lrub', 'Vilken sida vill du byta?'), s);
+    }
+    var sorter = bytlista(p), flera = { ls: 'alla veckor', vecka: 'alla veckor', es: 'alla månader', ms: 'alla månader' }[p[0]];
     if (flera) rad.append(valjare('Gäller', [['alla', flera.charAt(0).toUpperCase() + flera.slice(1)], ['en', p[0] === 'ls' || p[0] === 'vecka' ? 'Bara den här veckan' : 'Bara den här månaden']], alla ? 'alla' : 'en', function (x) { delar.alla = x === 'alla'; }));
     if (p[0] === 'e') {
       var e = egna().filter(function (q) { return q.id === p[1]; })[0], t = el('input', 'bb-titel'); t.type = 'text'; t.maxLength = 30; t.value = e.titel; t.setAttribute('aria-label', 'Sidans namn');
@@ -1215,7 +1226,10 @@
     }
     bord.addEventListener('pointerup', upp); bord.addEventListener('pointercancel', upp);
     // Skrivfältet öppnas i click, annars visar telefonen inget tangentbord
-    bord.addEventListener('click', function (ev) { if (!elev.klicka) return; elev = {}; var e = sidan(ev); if (e && !bladdrar && !ev.target.closest('.bb-falt')) { klarSkriven(); klick(uppe(sid(e.sid)) || e, ev); } });
+    bord.addEventListener('click', function (ev) {
+      var a = lada === 'byt' && rot.dataset.byt && ev.target.closest('.bb-plats'), sida = a && (a.classList.contains('v') ? 'v' : 'h');
+      if (sida && sida !== rot.dataset.byt && elev.klicka && bytbar(sidor[sida === 'v' ? i : i + 1])) { elev = {}; bytSida = sida; ritaLada(); return; }
+      if (!elev.klicka) return; elev = {}; var e = sidan(ev); if (e && !bladdrar && !ev.target.closest('.bb-falt')) { klarSkriven(); klick(uppe(sid(e.sid)) || e, ev); } });
     bord.addEventListener('pointerleave', function () { hovra(null); });
   }
   function hovra(e, ev) {

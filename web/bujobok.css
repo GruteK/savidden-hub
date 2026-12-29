@@ -153,3 +153,13 @@
 .bb.mork .bb-lapp { background: #322e3a; color: #ece7dc; color-scheme: dark; } .bb.mork .bb-lapp.dag { background: #2a2731; } .bb.mork .bb-ltopp b.rod { color: #ff8b98; } .bb.mork .bb-lapp :is(.bb-kn, .bb-lom) { color: #b3adbd; } .bb.mork .bb-lapp :is(.bb-kryss, .bb-lval) { color: #ece7dc; }
 .bb.mork .bb-lfalt { color: #9dbcf2; border-bottom-color: #7d7788; } .bb.mork .bb-lfalt::placeholder { color: #938c9f; } .bb.mork .bb-lapp :is(.bb-lk, .bb-ldat) { background: #3d3947; border-color: #575163; color: #ece7dc; color-scheme: dark; } .bb.mork .bb-lapp .bb-lk.fara { color: #ff9d94; } .bb.mork .bb-lval { border-color: #575163; } .bb.mork .bb-lapp :is(.bb-lk, .bb-lval).vald { background: #5d5470; border-color: #a99bc6; }
 .bb.mork .bb-ord > button { color: #d6d0df; background: #3d3947; } .bb.mork .bb-ord > button.fet { color: #fff; } .bb.mork .bb-lbock svg { stroke: #b3adbd; } .bb.mork .bb-lbock path { stroke: #7fd0a2; } .bb.mork .bb-lapp .bb-mark.vald { box-shadow: 0 0 0 2px #322e3a, 0 0 0 4px #ece7dc; }
+
+/* ---------- Byt sida: vänster eller höger ---------- */
+.bb-sidval { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 620px; }
+.bb-sidval button { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 9px 14px; border: 2px solid var(--meny-kant); border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.bb-sidval button.vald { border-color: var(--stark); background: color-mix(in srgb, var(--stark) 16%, transparent); } .bb-sidval button:disabled { opacity: .45; cursor: default; }
+.bb-sidval button > span:last-child { display: grid; gap: 2px; min-width: 0; font-size: 12.5px; } .bb-sidval strong { font-size: 15px; }
+.bb-uppsl { flex: none; display: grid; grid-template-columns: 17px 17px; gap: 2px; } .bb-uppsl i { height: 24px; border: 1.5px solid currentColor; border-radius: 3px; opacity: .5; } .bb-uppsl.v i:first-child, .bb-uppsl.h i:last-child { background: var(--stark); border-color: var(--stark); opacity: 1; }
+.bb[data-byt]:not(.enkel) .bb-plats > .bb-sida { transition: opacity .2s; } .bb[data-byt="v"]:not(.enkel) .bb-plats.h > .bb-sida, .bb[data-byt="h"]:not(.enkel) .bb-plats.v > .bb-sida { opacity: .45; cursor: pointer; }
+.bb[data-byt="v"]:not(.enkel) .bb-plats.v > .bb-sida, .bb[data-byt="h"]:not(.enkel) .bb-plats.h > .bb-sida { outline: 4px solid #5f86dd; outline-offset: -4px; }
+@media (max-width: 560px) { .bb-sidval button { padding: 8px 9px; gap: 8px; } }
