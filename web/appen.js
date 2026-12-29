@@ -25,6 +25,7 @@
     lampa: '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/>',
     admin: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     ekonomi: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/>', annat: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>',
+    jessi: '<path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6zM9 3v18M4 7h3M4 12h3M4 17h3"/>',
     recept: '<path d="M6 13.9A4 4 0 0 1 7.5 6a5 5 0 0 1 9 0A4 4 0 0 1 18 13.9V20H6z"/><path d="M6 17h12"/>', uttag: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>', kamera: '<path d="M15 10l5-3v10l-5-3z"/><rect x="2" y="6" width="13" height="12" rx="2"/>',
     platta: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M11 16h2"/>', pil: '<path d="m9 6 6 6-6 6"/>', varning: '<path d="M12 4 2.5 20h19zM12 10v4.5M12 17v.5"/>',
     sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -54,7 +55,7 @@
   /* Raden, startsidan, loggan och maskinerna följer med layouten som ägaren skickar ut från Mobilkontroll, Savidden-appen (Niklas 2026-12-29).
      Saknas något gäller det som står här. */
   var VALNYCKEL = 'hub:app:val', FLIKAR = {
-    el: ['el', 'El'], smart: ['lampa', 'Hemma'], kameror: ['annat', 'Annat'], recept: ['recept', 'Recept'], ekonomi: ['ekonomi', 'Ekonomi'], launcher: ['admin', 'Admin']
+    el: ['el', 'El'], smart: ['lampa', 'Hemma'], kameror: ['annat', 'Annat'], recept: ['recept', 'Recept'], jessi: ['jessi', 'Jessi'], ekonomi: ['ekonomi', 'Ekonomi'], launcher: ['admin', 'Admin']
   }, UNDER = { elanalys: 'el', regler: 'smart', ekoanalys: 'ekonomi', inkop: 'recept', fjarrhjalp: 'launcher', savidden: 'launcher', installningar: 'launcher' };
   var VAL = lasVal();
   function lasVal() {

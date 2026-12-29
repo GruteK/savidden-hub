@@ -768,6 +768,7 @@
       if (window.HubRecept) window.HubRecept.render(core);
       if (window.HubInkop) window.HubInkop.render(core);
       if (window.HubLappar) window.HubLappar.render(core);
+      if (window.HubJessi) window.HubJessi.render();
       if (window.HubInsikt) window.HubInsikt.render(core);
       $('history-range').hidden = state.view !== 'elanalys' && !HISTORIKKORT.some(function (id) { return HubKort.visad('elanalys', id); });
       HubKort.vila(false);

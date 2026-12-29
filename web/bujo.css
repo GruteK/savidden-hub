@@ -1,0 +1,27 @@
+/* Bujosidorna (utskrift.html). Alltid vitt papper, oavsett hubbens tema. */
+@font-face { font-family: Inter; font-weight: 100 900; src: url(fonts/inter-latin-wght-normal.woff2) format("woff2"); }
+@font-face { font-family: Allison; src: url(fonts/allison-latin.woff2) format("woff2"); }
+@page { size: 297mm 210mm; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #d9d9dc; color: #222; font: 14px/1.45 Inter, system-ui, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+[hidden] { display: none !important; }
+header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 16px; padding: 12px 16px; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.2); }
+header button { flex: none; padding: 10px 20px; border: 0; border-radius: 999px; background: #5b3aa0; color: #fff; font: 600 14px Inter, sans-serif; cursor: pointer; }
+.motiv { position: absolute; width: 0; height: 0; overflow: hidden; }
+.ark { position: relative; display: flex; width: 297mm; height: 210mm; margin: 16px auto; background: #fff; overflow: hidden; break-after: page; break-inside: avoid; }
+.ark:last-child { break-after: auto; }
+.a5 .ark { width: 148mm; }
+.ark .halva { flex: 0 0 148.5mm; width: 148.5mm; height: 210mm; }
+.a5 .ark .halva { flex-basis: 148mm; width: 148mm; }
+.blad { display: block; width: 148mm; height: 210mm; }
+.halva + .halva .blad { margin-left: .5mm; }
+/* Var arket ska klippas: två korta streck vid kanterna, inget streck genom sidorna */
+.klipp .ark::before, .klipp .ark::after { content: ""; position: absolute; left: 148.4mm; width: .2mm; height: 4.5mm; background: #999; }
+.klipp .ark::before { top: 0; } .klipp .ark::after { bottom: 0; }
+/* Förhandsvisningen i kortet: ett uppslag som fyller ramen */
+.forhand body, body.forhand { background: transparent; overflow: hidden; }
+.forhand .ark { width: 100vw; height: auto; margin: 0; }
+.forhand .halva, .forhand .ark .halva { flex: 1 1 0; width: auto; height: auto; }
+.forhand .blad { width: 100%; height: auto; margin: 0 !important; }
+.forhand .halva + .halva { box-shadow: inset 6px 0 8px -7px rgba(0,0,0,.45); }
+@media print { body { background: #fff; } header { display: none !important; } .ark { margin: 0; } }
