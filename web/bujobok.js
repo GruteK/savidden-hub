@@ -110,14 +110,14 @@
   }
   function hamta(aven, om) {
     if (!C || pagar) return;   // efter en sparning hämtas det ändå
-    var fragar = {}, mitt = varv, nu = Date.now();
+    var fragar = {}, mitt = varv, nu = Date.now(), gick = false;
     behov().concat(aven || []).forEach(function (f) { if (Object.keys(fragar).length < 16 && !hamtas[f] && (om || !data[f] || data[f].v < 0)) fragar[f] = data[f] ? data[f].v : -1; });
     var medKal = nu - kalTid > 600000;
     if (!Object.keys(fragar).length && !medKal) return;
     Object.keys(fragar).forEach(function (f) { hamtas[f] = 1; }); if (medKal) kalTid = nu;
     var q = { filer: fragar }; if (medKal) q.kalender = 1;
     C.api('hubbBujo', q).then(function (d) {
-      if (mitt !== varv) return;
+      if (mitt !== varv) return; gick = true;
       Object.keys(fragar).forEach(function (f) { if (!data[f]) data[f] = { v: 0, p: {} }; });
       Object.keys(d.filer || {}).forEach(function (f) {
         data[f] = { v: d.filer[f].v, p: d.filer[f].p || {} };
@@ -128,7 +128,7 @@
       if (!ko.length) fel = '';
       if (d.filer && d.filer.alltid || Object.keys(d.filer || {}).some(function (f) { return /^logg/.test(f); })) nyaSidor();
       ritaOm(); ritaStatus(); sag();
-    }, function (e) { if (mitt === varv) { if (medKal) kalTid = 0; felet(e); } }).then(function () { if (mitt === varv) Object.keys(fragar).forEach(function (f) { delete hamtas[f]; }); });
+    }, function (e) { if (mitt === varv) { if (medKal) kalTid = 0; felet(e); } }).then(function () { if (mitt === varv) { Object.keys(fragar).forEach(function (f) { delete hamtas[f]; }); if (gick) hamta(); } });   // högst 16 filer i taget, resten hämtas direkt efteråt
   }
   function sag() { lyssnare.forEach(function (f) { f(); }); }
 
@@ -190,11 +190,19 @@
   function dagord(d) {
     var g = Bujo.dagen(Bujo.tid(d)); return (g.namn ? g.namn.split(', ') : []).concat(g.helg, g.tema, fest.filter(function (x) { return x.man === g.man && x.d === g.d; }).map(function (x) { return x.namn; }));
   }
+  function dagar_(n) { return n + (n === 1 ? ' dag' : ' dagar'); }
+  /** Dagarna med fältet i en månad ('2027-01') eller ett år ('2027'), äldst först. */
+  function dagarMed(falt, fran) {
+    var ut = [], M = fran.length > 4 ? [fran] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (m) { return fran + '-' + tva(m); });
+    M.forEach(function (m) { var p = p_(m); for (var k in p) { var a = /^l:(\d{4}-\d\d-\d\d):(\w+)$/.exec(k); if (a && a[2] === falt && p[k]) ut.push(a[1]); } }); return ut.sort();
+  }
+  /** Finns sidan Migrän i boken går det att markera dagen från dagens lapp också. */
+  function harMigran() { return egna().some(function (e) { return e.sort === 'migran'; }) || JSON.stringify(val().sidor).indexOf('"migran"') > 0 || Object.keys(p_('alltid')).some(function (k) { return k.indexOf('o:') === 0 && p_('alltid')[k] === 'migran'; }); }
   function dagvarde(d, falt) { return p_(d.slice(0, 7))['l:' + d + ':' + falt] || 0; }
   function sattDagvarde(d, falt, v) {
     if (dagvarde(d, falt) === v) v = falt === 'vatten' ? v - 1 : 0;   // samma en gång till suddar
     nyss[d + falt] = performance.now();
-    satt(d.slice(0, 7), 'l:' + d + ':' + falt, v || null, v ? { typ: falt, text: falt === 'humor' ? HUMOR[v] : falt === 'somn' ? (v === 10 ? '10 timmar eller mer' : v + ' timmar') : v + ' glas', d: d } : null);
+    satt(d.slice(0, 7), 'l:' + d + ':' + falt, v || null, v ? { typ: falt, text: falt === 'migran' ? 'Migrän' : falt === 'humor' ? HUMOR[v] : falt === 'somn' ? (v === 10 ? '10 timmar eller mer' : v + ' timmar') : v + ' glas', d: d } : null);
   }
 
   /* ---------- Bokens sidor i ordning. Jämna är vänstersidor, udda högersidor ---------- */
@@ -220,7 +228,7 @@
     var ut = [fil(p)], n;
     if (p[0] === 'vecka' || p[0] === 'ls') [0, 6, 13].forEach(function (d) { ut.push(man(p[1] + d * DYGN)); });
     if (p[0] === 'es') ut.push(p[1][1] === 12 ? p[1][0] + 1 + '-01' : p[1][0] + '-' + tva(p[1][1] + 1));
-    if (p[0] === 'as') for (n = 1; n <= 12; n++) ut.push(ar + '-' + tva(n));
+    if (p[0] === 'as' || /^(e|es|ms|ls)$/.test(p[0]) && sorten(p, installt(p)) === 'migran') for (n = 1; n <= 12; n++) ut.push((p[0] === 'as' ? ar : manadFor(p).ar) + '-' + tva(n));
     if (p[0] === 'logg') ut = ['logg-' + loggman, loggman];
     return ut;
   }
@@ -264,9 +272,9 @@
   function loggsida(n, s, x, o, m) {
     var alla = loggrader(), T = Bujo.text, y0 = Bujo.INNER + 15, lm = loggman.split('-'), namn = Bujo.MAN[lm[1] - 1] + ' ' + lm[0], ut = Bujo.list(s, o, +lm[1], 'Loggen'), forr = '';
     if (!n) {
-      var l = p_(loggman), sum = { humor: [], somn: [], vatten: [] }; Object.keys(l).forEach(function (k) { var a = /^l:.*:(\w+)$/.exec(k); if (a && sum[a[1]]) sum[a[1]].push(l[k]); });
+      var l = p_(loggman), sum = { humor: [], somn: [], vatten: [], migran: [] }; Object.keys(l).forEach(function (k) { var a = /^l:.*:(\w+)$/.exec(k); if (a && sum[a[1]]) sum[a[1]].push(l[k]); });
       var sn = function (f) { return (sum[f].reduce(function (a, b) { return a + b; }, 0) / sum[f].length).toFixed(1).replace('.0', '').replace('.', ','); }, kl = alla.filter(function (r) { return r.typ === 'klar'; }).length;
-      var bitar = [kl + ' avbockade'].concat(sum.humor.length ? ['humör ' + sn('humor') + ' av 5'] : [], sum.somn.length ? ['sömn ' + sn('somn') + ' h'] : [], sum.vatten.length ? ['vatten ' + sn('vatten') + ' glas'] : []);
+      var bitar = [kl + ' avbockade'].concat(sum.humor.length ? ['humör ' + sn('humor') + ' av 5'] : [], sum.somn.length ? ['sömn ' + sn('somn') + ' h'] : [], sum.vatten.length ? ['vatten ' + sn('vatten') + ' glas'] : [], sum.migran.length ? ['migrän ' + dagar_(sum.migran.length)] : []);
       ut += T(x + 5, y0 - 7, '‹', 7, {}) + T(x + 12, y0 - 7, namn, 7.5, { s: 1 }) + T(x + 52, y0 - 7, '›', 7, {}) + T(x + 123, y0 - 7, bitar.join(' · '), 2.2, { a: 'end' }) +
         '<rect class="ga" data-ga="logg-1" x="' + (x + 2) + '" y="' + (y0 - 13) + '" width="9" height="9" fill="none"/><rect class="ga" data-ga="logg+1" x="' + (x + 49) + '" y="' + (y0 - 13) + '" width="9" height="9" fill="none"/>';
     }
@@ -409,7 +417,7 @@
       k.id = 'b:' + nyckel(k);
       if (k.logg && k.logg.falt !== 'vana') {
         var v = dagvarde(k.logg.d, k.logg.falt), pa = k.logg.falt === 'vatten' ? v >= k.logg.varde : v === k.logg.varde;
-        if (pa) fyll(g, k, k.logg.falt === 'vatten' ? '#4b9fd0' : k.logg.falt === 'somn' ? '#6b63b5' : ['', '#7d8bb0', '#8fb0c9', '#e6b84c', '#8cc084', '#e88aa5'][v], k.logg.d + k.logg.falt); return;
+        if (pa) fyll(g, k, k.logg.falt === 'vatten' ? '#4b9fd0' : k.logg.falt === 'migran' ? '#b8436b' : k.logg.falt === 'somn' ? '#6b63b5' : ['', '#7d8bb0', '#8fb0c9', '#e6b84c', '#8cc084', '#e88aa5'][v], k.logg.d + k.logg.falt); return;
       }
       if (F[k.id]) fyll(g, k, F[k.id].f, k.id);
     });
@@ -424,6 +432,10 @@
       if (a.m) { if (!Bujo.FIGURER[a.m]) return; inre.innerHTML = Bujo.FIGURER[a.m](); inre.prepend(sv('rect', { x: -5, y: -10, width: 10, height: 11, fill: 'transparent' })); if (nyss[k] && performance.now() - nyss[k] < 600) inre.classList.add('klistras'); }
       else { a.t.split('\n').forEach(function (t, n) { skrivet(inre, 0, n * 5, t, 5, a.f, 0, '', a); }); inre.prepend(sv('rect', { x: -1, y: -4.5, width: Math.max(6, bredd(a.t, 5) + 2), height: 6, fill: 'transparent' })); }
       e.append(inre); g.append(e);
+    });
+    [].forEach.call(svg.querySelectorAll('.summa'), function (r) {   // antalet dagar i månaden och i året
+      var fran = r.dataset.fran, D = dagarMed(r.dataset.falt, fran), x = +r.getAttribute('x'), y = +r.getAttribute('y'), w = +r.getAttribute('width'), arv = fran.length < 5; if (!D.length && !arv) return;
+      var t = arv ? (D.length ? dagar_(D.length) + ' ' + fran + ', senast ' + dagText(D[D.length - 1]) : 'Tryck på en dag för att markera den') : D.length, e = skrivet(g, arv ? x + w : x + w / 2, y + 5.4, t, 5.4, arv && !D.length ? '#777777' : '#b8436b'); e.setAttribute('text-anchor', arv ? 'end' : 'middle');
     });
     flyttaIn(p, karta, F);
     svg.append(g); karta.traffar = traffar; karta.sort = s.split('.')[0] + '.' + sortId;
@@ -783,13 +795,13 @@
     if (!N) return null; var q = punkt(N.e, ev); return { e: N.e, a: N.a, x: q.x - Bujo.X[sida(N.e.sid)], y: q.y };
   }
   /** Lyfter a (ett märke eller en text) och låter det följa pekaren. klart(träff, x, y) när det släpps, träff är null om det inte flyttats. */
-  function lyft(halls, ev, a, inre, dx, dy, klart) {
+  function lyft(halls, ev, a, inre, dx, dy, klart, over) {
     var B0 = delar.bord, sx = ev.clientX, sy = ev.clientY, id = ev.pointerId, svg = null, g = null, sist = null; drar = { id: id };
     function ror(m) {
       if (m.pointerId !== id) return; if (!svg && Math.hypot(m.clientX - sx, m.clientY - sy) < (ev.pointerType === 'mouse' ? 4 : 8)) return; m.preventDefault();
       if (!svg) { svg = sv('svg', { 'class': 'bb-lyft' }); g = sv('g', {}); g.append(inre.cloneNode(true)); svg.append(g); B0.append(svg); halls.classList.add('lyfts'); stangLapp(); }
       var t = under(m); if (!t) return; var b = B0.getBoundingClientRect(), k = t.a.width / B, x = r1(klam(t.x + dx, 0, 128)), y = r1(klam(t.y + dy, 8, 204)); sist = { e: t.e, x: x, y: y };
-      g.setAttribute('transform', 'translate(' + r1(t.a.left - b.left + (x + Bujo.X[sida(t.e.sid)]) * k) + ' ' + r1(t.a.top - b.top + y * k) + ') scale(' + (k * (a.z || 1) * 1.08).toFixed(3) + ') rotate(' + (a.r || 0) + ')');
+      g.setAttribute('transform', 'translate(' + r1(t.a.left - b.left + (x + Bujo.X[sida(t.e.sid)]) * k) + ' ' + r1(t.a.top - b.top + y * k) + ') scale(' + (k * (a.z || 1) * 1.08).toFixed(3) + ') rotate(' + (a.r || 0) + ')'); if (over) over(sist, svg, function (px, py) { return r1(t.a.left - b.left + px * k) + ' ' + r1(t.a.top - b.top + py * k); });
     }
     function slut(m) {
       if (m.pointerId !== id) return; removeEventListener('pointermove', ror, true); removeEventListener('pointerup', slut, true); removeEventListener('pointercancel', slut, true);
@@ -805,6 +817,53 @@
       var nu = p_(fil(p))[k], ny = Object.assign({}, nu, { x: t.x, y: t.y }); if (!nu) return;
       if (sid(t.e.sid) === sid(p)) satt(fil(p), k, ny); else { satt(fil(t.e.sid), 's:' + sid(t.e.sid) + ':' + id8(), ny); satt(fil(p), k, null); }
     });
+  }
+  /* ---------- Raderna går att dra i annan ordning (Niklas 2026-12-29) ----------
+     En rad på en lista byter linje, en post byter plats på dagen eller hamnar på en annan dag. Ordningen är densamma i widgeten: listans rader följer
+     linjerna uppifrån, dagens poster följer s. Med musen drar man direkt, med fingret håller man kvar en stund först. */
+  function radVid(e, q) {
+    var K = e.karta, F = p_(fil(e.sid)); if (!K || K.las || !K.svg) return null;
+    var t = K.traffar.filter(function (r) { return !r.post.las && q.x >= r.x + (r.bock ? 5 : 0) && q.x <= r.x + r.w && q.y >= r.y && q.y <= r.y + r.h; })[0], l;
+    if (t) return { post: t.post, text: postText(t.post), x: t.x + (t.bock ? 5.5 : 0), y: t.y + (t.h > 9 ? 0 : t.h - 1), s: 4.8, f: t.post.f };
+    l = K.linjer.filter(function (r) { return F[r.id] && q.x >= r.x - .5 && q.x <= r.x + r.w && q.y > r.y - r.hog && q.y <= r.y + .7; })[0];
+    return l && { linje: l, text: F[l.id].t, x: l.x, y: l.y, s: l.s, f: F[l.id].f };
+  }
+  /** Linjen man släpper på: { l, dag } eller null. */
+  function malrad(t, r) {
+    if (!t) return null; var K = t.e.karta, x = t.x + Bujo.X[sida(t.e.sid)] + 3, ut = [];
+    if (r.linje) K.linjer.forEach(function (l) { ut.push({ l: l }); }); else K.dagar.forEach(function (d) { d.linjer.forEach(function (l) { ut.push({ l: l, dag: d }); }); });
+    ut = ut.filter(function (q) { q.bort = Math.abs(q.l.y - t.y) + Math.max(q.l.x - x, 0, x - q.l.x - q.l.w); return q.bort < 9 && !q.l.tryckt; }).sort(function (a, b) { return a.bort - b.bort; });
+    return ut[0] || null;
+  }
+  function draRad(e, ev, r, klick_) {
+    var p = e.sid, q = punkt(e, ev), g = sv('g', {}); klarSkriven(); skrivet(g, 0, 0, passa(r.text, 90, r.s, .8).t, r.s, black(r.f));
+    lyft(el('i'), ev, { z: 1 }, g, r.x - q.x, r.y - q.y, function (t) {
+      if (!t) { if (klick_) klick(uppe(sid(p)) || e, ev); return; } var m = malrad(t, r); if (!m) return;
+      drar = {}; try { if (r.linje) flyttaRad(uppe(sid(p)) || e, r.linje, t.e, m.l); else flyttaDagrad(r.post, m.dag, m.l, t.e.karta.sort); } finally { drar = null; ritaOm(); }
+    }, function (t, svg, plats) {
+      var m = malrad(t, r), s = svg.querySelector('.bb-malrad'); if (!s) { s = sv('path', { 'class': 'bb-malrad' }); svg.prepend(s); }
+      s.setAttribute('d', m ? 'M' + plats(m.l.x, m.l.y) + 'L' + plats(m.l.x + m.l.w, m.l.y) : '');
+    });
+  }
+  function flyttaRad(e, fr, e2, till) {
+    var f = fil(e.sid), f2 = fil(e2.sid), F = p_(f), sa = sid(e.sid) === sid(e2.sid); if (sa && fr.id === till.id) return;
+    function las(q, l) { return [q[l.id], l.bock && q[l.bock.id]]; }
+    function lagg(fi, l, c) { satt(fi, l.id, c[0] ? Object.assign({}, c[0], { b: l.bock ? l.bock.id : undefined }) : null); if (l.bock) satt(fi, l.bock.id, c[1] || null); }
+    var a = las(F, fr), b = las(p_(f2), till);
+    if (sa && b[0] && Math.abs(fr.x - till.x) < 1) {   // in mellan de andra: raderna däremellan flyttar ett steg
+      var ner = till.y > fr.y, S = e.karta.linjer.filter(function (l) { return Math.abs(l.x - fr.x) < 1 && F[l.id] && l.y >= Math.min(fr.y, till.y) - .1 && l.y <= Math.max(fr.y, till.y) + .1; }).sort(function (q, r) { return ner ? q.y - r.y : r.y - q.y; }), C = S.map(function (l) { return las(F, l); });
+      S.forEach(function (l, n) { lagg(f, l, C[(n + 1) % C.length]); }); return;
+    }
+    lagg(f2, till, a); lagg(f, fr, b);
+  }
+  function flyttaDagrad(p, y, l, sort) {
+    while (l && l.post === 1 && !l.tryckt) l = y.linjer[l.n - 1]; if (!l || l.post === p) return;   // fortsättningen på en lång rad hör till raden ovanför
+    if (y.d !== p.d) { var q = Object.assign({}, p, { d: y.d }); delete q.r; if (!l.post) q.r = [sort, l.n]; if (y.d.slice(0, 7) !== p.d.slice(0, 7)) satt(p.d.slice(0, 7), p.id, null, null); sparaPost(q); return; }
+    var R = y.linjer.filter(function (x) { return x.post && x.post !== 1 && !x.post.las && !x.post.kl; }), P = R.map(function (x) { return x.post; }), N = R.map(function (x) { return x.n; }), fr = P.map(function (x) { return x.id; }).indexOf(p.id), till = R.indexOf(l);
+    if (p.kl || fr < 0 || l.post && till < 0) return;   // det som har en tid ligger alltid i tidsordning
+    if (l.post) { P.splice(till, 0, P.splice(fr, 1)[0]); } else { N[fr] = l.n; var O = P.map(function (x, n) { return [N[n], x]; }).sort(function (a, b) { return a[0] - b[0]; }); N = O.map(function (o) { return o[0]; }); P = O.map(function (o) { return o[1]; }); }
+    var s = P.map(function (x) { return x.s || 0; }).sort(function (a, b) { return a - b; });
+    P.forEach(function (x, n) { if (n && s[n] <= s[n - 1]) s[n] = s[n - 1] + 1; satt(y.d.slice(0, 7), x.id, utan(Object.assign({}, x, { s: s[n], r: [sort, N[n]] }))); });
   }
   /** Märket under pekaren. Med fingret räcker det att träffa bredvid, men ett tryck där gäller ändå det som ligger under. */
   function losVid(ev) {
@@ -956,6 +1015,7 @@
       if (d <= Bujo.iso(idag())) {
         var igar = Bujo.iso(Bujo.tid(d) - DYGN), kvar = d === Bujo.iso(idag()) ? dagensPoster(igar).filter(function (p) { return !p.k && !p.kl; }) : [];
         if (kvar.length) ut.push(knapp(kvar.length === 1 ? 'Flytta hit det som blev kvar i går' : 'Flytta hit ' + kvar.length + ' saker som blev kvar i går', 'bb-lk', function () { kvar.forEach(function (p) { flyttaPost(p, d); }); }));
+        if (harMigran() || dagvarde(d, 'migran')) { var mr = el('div', 'bb-lmat'), ma = dagvarde(d, 'migran'), mb = knapp(ma ? 'Ja' : 'Markera', 'bb-lval humor' + (ma ? ' vald' : ''), function () { sattDagvarde(d, 'migran', 1); }); mb.setAttribute('aria-pressed', !!ma); mr.append(el('span', null, 'Migrän'), mb); ut.push(mr); }
         [['humor', 'Humör', [1, 2, 3, 4, 5]], ['somn', 'Sömn', [4, 5, 6, 7, 8, 9, 10]], ['vatten', 'Vatten', [1, 2, 3, 4, 5, 6, 7, 8]]].forEach(function (q) {
           var r = el('div', 'bb-lmat'), nu = dagvarde(d, q[0]); r.append(el('span', null, q[1]));
           q[2].forEach(function (n) { var b = knapp(q[0] === 'humor' ? HUMOR[n] : q[0] === 'vatten' ? '' : n + (n === 10 ? '+' : ''), 'bb-lval ' + q[0] + ((q[0] === 'vatten' ? nu >= n : nu === n) ? ' vald' : ''), function () { sattDagvarde(d, q[0], n); }); b.setAttribute('aria-pressed', q[0] === 'vatten' ? nu >= n : nu === n); if (q[0] === 'vatten') { b.innerHTML = '<svg viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1Q11 8 11 10.500A5 4.800 0 0 1 1 10.500Q1 8 6 1Z"/></svg>'; b.setAttribute('aria-label', n + ' glas'); } r.append(b); });
@@ -1197,18 +1257,23 @@
   }
   /** Klick, drag i hörnen och svep. */
   function lyssna(bord) {
-    var ned = null;
+    var ned = null, hall = 0;
+    // Efter att man hållit kvar fingret på en rad ska sidan inte rulla
+    bord.addEventListener('touchmove', function (ev) { if (drar && ev.cancelable) ev.preventDefault(); }, { passive: false }); bord.addEventListener('contextmenu', function (ev) { if (drar || hall && ned) ev.preventDefault(); });
     function sidan(ev) { var e = ev.target.closest && ev.target.closest('.bb-plats > .bb-sida'); return e && e.sid ? e : null; }
     bord.addEventListener('pointerdown', function (ev) {
       if (hel && lada === 'penna') { lada = ''; ritaLada(); }   // valet är gjort, nu ska boken synas
       if (!oppen || oppnar || bladdrar || ev.button || ev.target.closest('.bb-lapp, .bb-flik, .bb-falt')) return;
       var e = sidan(ev); if (!e) return; if (drar) return; var los = losVid(ev); if (los && (!mark || los.g.dataset.m && !los.nara)) { draLos(e, ev, los.g, los.nara); return; }
       var q = punkt(e, ev), yttre = matt.enkel ? q.x > 132 || q.x < 12 : sida(e.sid) === 'v' ? q.x < 6 : q.x > 142, horn = yttre || q.y > 196 && (sida(e.sid) === 'v' && !matt.enkel ? q.x < 14 : q.x > 134);
+      var ra = !mark && !horn && lada !== 'byt' && radVid(e, q);
+      if (ra && ev.pointerType === 'mouse') { ev.preventDefault(); draRad(e, ev, ra, true); return; }
+      if (ra) hall = setTimeout(function () { if (!ned || ned.id !== ev.pointerId || ned.blad) return; ned = null; if (navigator.vibrate) navigator.vibrate(12); draRad(e, ev, ra); }, 380);
       ned = { e: e, x: ev.clientX, y: ev.clientY, id: ev.pointerId, horn: horn, fram: matt.enkel ? q.x > 60 : sida(e.sid) === 'h', touch: ev.pointerType !== 'mouse' };
     });
     bord.addEventListener('pointermove', function (ev) {
       if (!ned) { if (ev.pointerType === 'mouse') hovra(sidan(ev), ev); return; }
-      if (ev.pointerId !== ned.id) return;
+      if (ev.pointerId !== ned.id) return; if (hall && Math.hypot(ev.clientX - ned.x, ev.clientY - ned.y) > 9) { clearTimeout(hall); hall = 0; }
       var dx = ev.clientX - ned.x, dy = ev.clientY - ned.y;
       if (!ned.blad) {
         if (Math.abs(dx) < 9 || Math.abs(dy) > Math.abs(dx) || !(ned.horn || ned.touch) || skriver) return;
@@ -1218,6 +1283,7 @@
       ned.fart = ned.fart * .6 + (ev.clientX - ned.last) * .4; ned.last = ev.clientX; ned.blad.dra(klam((ned.fram ? -dx : dx) / (matt.w * (matt.enkel ? 1 : 1.7)), 0, 1));
     });
     function upp(ev) {
+      clearTimeout(hall); hall = 0;
       if (!ned || ev.pointerId !== ned.id) return; var n = ned; ned = null;
       if (n.blad) { var f = n.fram ? -n.fart : n.fart; n.blad.kor(ev.type !== 'pointercancel' && (n.blad.p > .4 || f > 4) && f > -4 ? 1 : 0); return; }
       if (ev.type === 'pointercancel' || Math.hypot(ev.clientX - n.x, ev.clientY - n.y) > 9) return;
