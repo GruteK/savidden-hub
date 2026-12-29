@@ -1,7 +1,7 @@
 /**
- * Ronnys matlista (Niklas 2026-12-25): lunch och middag på Liljegården, för GK Launchers widget "Ronnys mat"
+ * Ronnys matlista (Niklas 2026-12-25): lunch och middag, för GK Launchers widget "Ronnys mat"
  * (feed include "matlista"). Hämtas från samma öppna menysida som Ronnys hub använder (Ronnyhubs Meny.gs):
- *   1) /FetchTheMenu/{"Kommunkod":"0381","LänkNamn":"Liljegardens_kok"}  → köket (id, mall)
+ *   1) /FetchTheMenu/{"Kommunkod":…,"LänkNamn":…}  → köket (id, mall)
  *   2) /FetchTheMenuObject?ParentID=…&Vecka=…&År=…                       → veckans dagar (Datum + Maträtt)
  * Ronnyhub läses eller ändras aldrig. Idag och sex dagar framåt sparas i Script Property MATLISTA och hämtas om
  * var tredje timme. Svarar inte menysidan används den sparade listan, och nästa försök görs tidigast efter 30 minuter.
@@ -9,18 +9,10 @@
  */
 
 var MATLISTA_BAS_ = 'https://menugo.se';
-var MATLISTA_FRAGA_ = { Kommunkod: '0381', 'LänkNamn': 'Liljegardens_kok' };
 var MATLISTA_DAGAR_ = 7;
 
-/** Vilket kök menyn gäller ligger i Script Property MATLISTA_KOK, inte i repot (Niklas 2026-12-29). */
-function matlistaKok_() { return JSON.parse(prop_('MATLISTA_KOK') || 'null') || MATLISTA_FRAGA_; }
-
-/** Engångsflytt: sparar köket i MATLISTA_KOK, så att det sedan kan tas bort ur koden. Körs från jobGithubUpdate. */
-function matlistaFlyttaKok_() {
-  if (prop_('MATLISTA_KOK')) return;
-  PropertiesService.getScriptProperties().setProperty('MATLISTA_KOK', JSON.stringify(MATLISTA_FRAGA_));
-  logJob_('matlista', 'OK', 'Köket sparat i MATLISTA_KOK: ' + (JSON.stringify(matlistaKok_()) === JSON.stringify(MATLISTA_FRAGA_) && !!prop_('MATLISTA_KOK')));
-}
+/** Vilket kök menyn gäller ligger i Script Property MATLISTA_KOK, { Kommunkod, LänkNamn } från menysidan, aldrig i repot (Niklas 2026-12-29). */
+function matlistaKok_() { return JSON.parse(prop_('MATLISTA_KOK', true)); }
 
 function matlistaHamta_(url) {
   var res = UrlFetchApp.fetch(url, {
