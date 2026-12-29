@@ -289,18 +289,59 @@
   var imp = null;
   // Banken kan bokföra på nästa vardag, alltså ett datum framåt i tiden: räknas som idag
   function dagarSedan(d) { return Math.max(0, Math.floor((Date.now() - new Date(d + 'T12:00:00').getTime()) / 864e5)); }
+  /* Status per konto, i en ruta per person och en för det gemensamma (Niklas 2026-12-29).
+   * Klart = rader från senaste veckan, eller en lyckad import senaste veckan även om banken inte hade något nytt. */
+  var IMPORT_DAGAR = 7, BOCK = { good: 'M5 12.5l4.5 4.5L19 7.5', bad: 'M12 6.5v7M12 17.2v.3', dov: 'M7 12h10' };
+  function bock(cls, text) {
+    var h = el('span', 'eko-bock ' + cls), ns = 'http://www.w3.org/2000/svg', g = document.createElementNS(ns, 'svg'), v = document.createElementNS(ns, 'path');
+    g.setAttribute('viewBox', '0 0 24 24'); v.setAttribute('d', BOCK[cls]); g.appendChild(v); h.appendChild(g);
+    h.setAttribute('role', 'img'); h.setAttribute('aria-label', text); return h;
+  }
+  function importAgare() { return ((state.start && state.start.personer) || []).concat([{ id: 'gem', namn: 'Gemensamt' }]); }
+  function sedanText(n) { return n === 0 ? 'idag' : n === 1 ? 'igår' : n + ' dagar sedan'; }
+  function importStatus(k) {
+    var d = k.senast && k.senast.d, n = d ? dagarSedan(d) : null;
+    var l = ((logg.x && logg.x.logg) || []).filter(function (r) { return r.konto === k.namn && r.agare === k.agare && !r.fel; })[0];
+    var ln = l ? Math.max(0, Math.floor((Date.now() - Date.parse(l.tid)) / 864e5)) : null;
+    if (n === null) return { cls: 'dov', lage: 'Ingen import än', text: 'Lägg in första filen' };
+    if (n <= IMPORT_DAGAR) return { cls: 'good', lage: 'Klart', text: 'Rader till och med ' + d + ', ' + sedanText(n) };
+    if (ln !== null && ln <= IMPORT_DAGAR) return { cls: 'good', lage: 'Klart', text: 'Importerat ' + loggTid(l.tid) + ', sista raden är från ' + d };
+    return { cls: 'bad', lage: 'Importera från ' + d, text: 'Sista raden är ' + sedanText(n) };
+  }
+  function importGrupp(namn, huvud, under, rader) {
+    var g = el('section', 'eko-grupp'), h = el('div', 'eko-grupp-huv');
+    h.appendChild(el('h3', null, namn)); if (huvud) h.appendChild(huvud);
+    g.appendChild(h); if (under) g.appendChild(el('p', 'dov', under));
+    rader.forEach(function (r) { g.appendChild(r); }); return g;
+  }
   function renderImportSenast() {
-    var nodes = importKonton().map(function (k) {
-      var d = k.senast && k.senast.d, n = d ? dagarSedan(d) : null, rad = el('div', 'eko-senast-rad');
-      rad.appendChild(el('span', null, kontoEtikett(k)));
-      rad.appendChild(el('b', n === null ? 'dov' : n > 7 ? 'bad' : 'good', d ? 'importera från ' + d + (n === 0 ? ' (idag)' : ' (' + n + ' d sedan)') : 'ingen import än'));
-      return rad;
-    });
-    fill('ei-senast', nodes);
+    var x = logg.x;
+    fill('ei-senast', importAgare().map(function (p) {
+      var konton = importKonton().filter(function (k) { return k.agare === p.id; }), klara = 0;
+      if (!konton.length) return null;
+      var rader = konton.map(function (k) {
+        var s = importStatus(k), rad = el('div', 'eko-senast-rad'), v = el('div'); if (s.cls === 'good') klara++;
+        v.append(el('b', null, k.namn), el('div', 'dov', s.text));
+        rad.append(bock(s.cls, s.cls === 'good' ? 'Klart' : 'Inte klart'), v, el('b', 'eko-lage ' + s.cls, s.lage)); return rad;
+      });
+      var mejl = x && x.mejl && x.logg.some(function (r) { return r.kalla === 'mejl' && r.vem === p.id; });
+      return importGrupp(p.namn, el('span', 'eko-antal ' + (klara === konton.length ? 'good' : 'bad'), klara === konton.length ? 'Allt klart' : klara + ' av ' + konton.length + ' klara'),
+        mejl ? 'Hämtas från mejlen varje kväll från kl. ' + x.klockan : 'Importeras för hand', rader);
+    }).filter(Boolean));
   }
   /* Importloggen: mejlade och egna importer, med det som hoppades över och filer som inte gick att läsa. */
   var logg = { hamtad: false, alla: false, x: null };
   function loggTid(t) { return new Date(t).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+  function loggRad(r) {
+    var rad = el('div', 'eko-senast-rad'), v = el('div'), h = el('div', 'eko-lage');
+    v.append(el('b', null, r.konto || r.fil || 'Okänd fil'), el('div', 'dov', loggTid(r.tid) + ', ' + (r.kalla === 'mejl' ? 'från mejlen' : 'för hand') + (r.vem ? ' av ' + personNamn(r.vem) : '')));
+    if (r.fel) v.appendChild(el('div', 'bad', r.fel));
+    if (r.konto) {
+      h.appendChild(el('b', r.nya ? 'good' : 'dov', r.nya ? r.nya + (r.nya === 1 ? ' ny rad' : ' nya rader') : 'Inget nytt'));
+      if (r.fanns) h.appendChild(el('div', 'dov', r.fanns + ' fanns redan'));
+    }
+    rad.append(bock(r.fel ? 'bad' : 'good', r.fel ? 'Fel' : 'Klart'), v, h); return rad;
+  }
   function renderLogg() {
     var x = logg.x; if (!x) return;
     $('ei-logg-mejl').textContent = x.mejl ? 'Mejlen läses varje kväll från kl. ' + x.klockan + (x.mejlSenast ? ', senast ' + loggTid(x.mejlSenast) : '') + '.' : '';
@@ -309,18 +350,14 @@
     sist.forEach(function (r) { konton[r.konto + r.agare] = 1; });
     var n = sist.reduce(function (a, r) { return a + r.nya; }, 0), k = Object.keys(konton).length;
     $('ei-logg-sist').textContent = n ? 'Senaste importen: ' + loggTid(nya[0].tid) + ', ' + n + (n === 1 ? ' ny rad' : ' nya rader') + ' i ' + k + (k === 1 ? ' konto.' : ' konton.') : 'Inget importerat än.';
-    fill('ei-logg', x.logg.slice(0, logg.alla ? 200 : 12).map(function (r) {
-      var rad = el('div', 'eko-logg-rad'), v = el('div'), h = el('div', 'eko-logg-ut');
-      v.append(el('b', null, r.konto ? r.konto + ' · ' + (r.agare === 'gem' ? 'Gemensamt' : personNamn(r.agare)) : r.fil || 'Okänd fil'),
-        el('div', 'dov', loggTid(r.tid) + ', ' + (r.kalla === 'mejl' ? 'från mejlen' : 'för hand') + (r.vem ? ' av ' + personNamn(r.vem) : '')));
-      if (r.konto) {
-        h.appendChild(el('b', r.nya ? 'good' : 'dov', r.nya ? r.nya + (r.nya === 1 ? ' ny rad' : ' nya rader') : 'Inget nytt'));
-        if (r.fanns) h.appendChild(el('div', 'dov', r.fanns + ' fanns redan'));
-      }
-      if (r.fel) h.appendChild(el('div', 'bad', r.fel));
-      rad.append(v, h); return rad;
+    var max = logg.alla ? 200 : 5, fler = false;
+    fill('ei-logg', importAgare().map(function (p) {
+      var egna = x.logg.filter(function (r) { return (r.konto ? r.agare : r.vem) === p.id; });
+      if (egna.length > max) fler = true;
+      return importGrupp(p.namn, null, egna.length ? '' : 'Inga importer i loggen än.', egna.slice(0, max).map(loggRad));
     }));
-    $('ei-logg-fler').hidden = logg.alla || x.logg.length <= 12;
+    $('ei-logg-fler').hidden = !fler;
+    renderImportSenast();
     relayout();
   }
   function hamtaLogg(kor) {

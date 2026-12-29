@@ -10,27 +10,27 @@
   <title>Ekonomi – Savidden Hub</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=211">
-  <link rel="stylesheet" href="stapel.css?v=211">
-  <link rel="stylesheet" href="appen.css?v=211">
-  <script src="appvy.js?v=211"></script>
-  <script src="appen.js?v=211"></script>
-  <script src="tema.js?v=211"></script>
-  <script src="logga.js?v=211" defer></script>
-  <script src="config.js?v=211"></script>
-  <script src="diagram.js?v=211" defer></script>
-  <script src="stapel.js?v=211" defer></script>
-  <script src="kort.js?v=211" defer></script>
-  <script src="layout.js?v=211" defer></script>
-  <script src="svepmeny.js?v=211" defer></script>
-  <script src="avdelningar.js?v=211" defer></script>
-  <script src="ekokort.js?v=211" defer></script>
-  <script src="ekoberakna.js?v=211" defer></script>
-  <script src="ekovyer.js?v=211" defer></script>
-  <script src="ekoskriv.js?v=211" defer></script>
-  <script src="ekoftg.js?v=211" defer></script>
-  <script src="ekoinst.js?v=211" defer></script>
-  <script src="ekonomi.js?v=211" defer></script>
+  <link rel="stylesheet" href="styles.css?v=212">
+  <link rel="stylesheet" href="stapel.css?v=212">
+  <link rel="stylesheet" href="appen.css?v=212">
+  <script src="appvy.js?v=212"></script>
+  <script src="appen.js?v=212"></script>
+  <script src="tema.js?v=212"></script>
+  <script src="logga.js?v=212" defer></script>
+  <script src="config.js?v=212"></script>
+  <script src="diagram.js?v=212" defer></script>
+  <script src="stapel.js?v=212" defer></script>
+  <script src="kort.js?v=212" defer></script>
+  <script src="layout.js?v=212" defer></script>
+  <script src="svepmeny.js?v=212" defer></script>
+  <script src="avdelningar.js?v=212" defer></script>
+  <script src="ekokort.js?v=212" defer></script>
+  <script src="ekoberakna.js?v=212" defer></script>
+  <script src="ekovyer.js?v=212" defer></script>
+  <script src="ekoskriv.js?v=212" defer></script>
+  <script src="ekoftg.js?v=212" defer></script>
+  <script src="ekoinst.js?v=212" defer></script>
+  <script src="ekonomi.js?v=212" defer></script>
 </head>
 <body class="eko inne">
   <header class="menyrad" id="side">
@@ -209,17 +209,17 @@
           <label class="knapp prim" for="ei-fil">Välj fil…</label><input type="file" id="ei-fil" accept=".csv,.txt,.tsv,.xlsx,.xls" hidden>
           <span class="dov small">eller släpp filen här. Rader som redan finns hoppas över, så exporten kan börja samma dag som senaste importen.</span>
         </div>
-        <div class="eko-senast small" id="ei-senast"></div>
         <div id="ei-ut"></div>
+        <div class="eko-grupper small" id="ei-senast"></div>
       </article>
       <article class="kort" data-id="ei-logg" data-w="4" data-h="a" data-ikon="lista"><h2>Importlogg <small>från mejlen och för hand</small></h2>
         <div><p id="ei-logg-sist"></p><p class="dov small" id="ei-logg-mejl"></p></div>
-        <div class="eko-logg small" id="ei-logg"></div>
+        <div class="eko-grupper small" id="ei-logg"></div>
         <div class="calc"><button type="button" class="knapp" id="ei-logg-nu" hidden>Hämta från mejlen nu</button><button type="button" class="knapp" id="ei-logg-fler" hidden>Visa fler</button></div>
       </article>
       <article class="kort" data-id="ei-hjalp" data-w="4" data-h="a" data-ikon="lista"><h2>Så gör du</h2>
         <ol class="small eko-hjalp">
-          <li>Exportera kontoutdraget från banken som CSV eller Excel. Börja gärna exporten samma dag som "importera från" ovan visar.</li>
+          <li>Exportera kontoutdraget från banken som CSV eller Excel. Konton med utropstecken behöver en ny fil. Börja exporten det datum som står på raden.</li>
           <li>Välj filen eller släpp den i rutan. Hubben känner igen Swedbank, ICA Banken, Avanza och vanliga bankexporter och föreslår konto.</li>
           <li>Kontrollera kontot och raderna och tryck Lägg till. Rader som redan finns hoppas över.</li>
           <li>Reglerna och era egna ändringar gäller direkt. Rätta en rad under Transaktioner om något blev fel.</li>
