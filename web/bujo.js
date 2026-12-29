@@ -809,13 +809,15 @@
   /** Så gör man, steg för steg (Niklas 2026-12-29). Visas i kortet och på sidan som skrivs ut. sidor = antalet A5-sidor. */
   function steg(papper, sidor, bara, tom) {   // bara = årsöversikten för sig, tom = första och sista sidan är tomma
     var blad = sidor / 2, ark = papper === 'a5' ? blad : papper === 'enkel' ? blad - (tom ? 1 : 0) : Math.ceil(blad / 2), alla = ark === 1 ? 'arket' : 'alla ' + ark + ' ark';
-    if (papper === 'a5') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A5, stående, dubbelsidigt, vänd längs långsidan, skala 100\u00a0%.', 'Skriv ut ' + alla + '. ' + (bara ? 'Sidorna' : 'Veckorna') + ' kommer i rätt ordning och inget behöver klippas.', 'Gör hål, om pappret inte redan har det, och sätt in bladen i pärmen.'], info: '', halrubrik: 'Papper som redan har hål', halad: [   // Niklas 2026-12-29
-      'Hålen ska sitta till vänster på framsidan när du läser den.',
-      'Kassett där sidan som skrivs ut ligger nedåt, vanligast när facket sitter nertill: lägg hålen till höger, sett uppifrån.',
-      'Bakre fack där sidan som skrivs ut är vänd mot dig: lägg hålen till vänster.',
+    if (papper === 'a5') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A5, stående, dubbelsidigt, vänd längs långsidan, skala 100\u00a0%.', 'Skriv ut ' + alla + '. ' + (bara ? 'Sidorna' : 'Veckorna') + ' kommer i rätt ordning och inget behöver klippas.', 'Gör hål, om pappret inte redan har det, och sätt in bladen i pärmen.'], info: '', halrubrik: 'Papper som redan har hål', halad: (bara ? [   // provat av Niklas på deras skrivare 2026-12-29: årsöversikten för sig ska ligga tvärtom mot allt annat
+      'Årsöversikten läggs tvärtom mot de andra sidorna: lägg hålen till vänster i skrivaren.'
+    ] : [
+      'Lägg hålen till höger i skrivaren.',
+      'Skriver du ut årsöversikten för sig ska det vara tvärtom: lägg hålen till vänster.'
+    ]).concat([
       'Bocka ur Ringar där hålen ska sitta, så att de inte skrivs ut.',
-      'Prova ett ark först. Hamnar texten över hålen vänder du bunten så att hålen kommer på andra sidan. En del skrivare skriver baksidan först, och då blir det tvärtom.'
-    ].concat(tom ? ['Första arkets framsida är tom. Titta på baksidan i stället, där ska hålen vara till höger.'] : [], ['Alla skrivare kan inte skriva ut dubbelsidigt på A5 av sig själva. Skriv då ut udda sidor först, lägg tillbaka bunten och skriv ut de jämna.']) };
+      'Prova ett ark först om du byter skrivare. Hamnar texten över hålen vänder du bunten så att hålen kommer på andra sidan.'
+    ], tom && !bara ? ['Första sidan är tom så när som på en liten prick. Pricken är till för att skrivaren inte ska hoppa över sidan, för då hamnar resten på fel sida av pappret.'] : [], ['Alla skrivare kan inte skriva ut dubbelsidigt på A5 av sig själva. Skriv då ut udda sidor först, lägg tillbaka bunten och skriv ut de jämna.']) };
     if (papper === 'enkel') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A4, liggande, enkelsidigt, skala 100\u00a0%.', 'Skriv ut ' + alla + (bara ? '. Översikten ligger med ett uppslag per ark.' : '. Varje ark är ett uppslag, med listan till vänster och veckan till höger.'), 'Klipp varje ark i mitten, vid de små strecken i kanten.', 'Gör hål och sätt in bladen i pärmen.'], info: '' };
     return { ark: ark, steg: [
       'Välj i skrivarens ruta: papper A4, liggande, dubbelsidigt, vänd längs kortsidan, skala 100\u00a0%.',
@@ -826,7 +828,7 @@
     ], info: bara ? 'Första bladets framsida och sista bladets baksida ' + (tom ? 'är tomma' : 'är till för årskalendern och anteckningar') + '. Då hamnar översiktens sidor bredvid varandra när pärmen är uppslagen.' : 'Det är meningen att två veckor som inte följer på varandra ligger på samma ark. Skriver du ut hela året ligger till exempel en vecka i januari ihop med en i juli. Den vänstra högen är första halvan av tiden och den högra är resten, så du slipper sortera efter klippningen.' };
   }
 
-  window.Bujo = { MOTIV: MOTIV, 
+  window.Bujo = { prick: function () { return ark('h', {}, '<circle cx="' + (B - 8) + '" cy="' + (H - 8) + '" r=".35" fill="#888"/>'); }, MOTIV: MOTIV, 
     steg: steg,
     TEMAN: TEMAN, ARSTID: ARSTID, MAN: MAN, tid: tid, veckor: veckor, dagen: dagen, vecka: vecka, manen: manen, del: del, temat: temat,
     /** Färgerna och motiven, en gång per sida. Sidorna hänvisar till dem. */
