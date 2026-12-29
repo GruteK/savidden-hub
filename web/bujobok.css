@@ -1,5 +1,5 @@
 /* Bujon att bläddra i (bujobok.js, Niklas 2026-12-29). --w, --h = sidans storlek, --mm = en millimeter på pappret, --sp = var ryggen sitter.
-   Pappret är alltid ljust, oavsett hubbens tema. Verktygen runt omkring följer temat. */
+   Pappret är ljust eller mörkt (.mork, valet under Pärm), oavsett hubbens tema. Verktygen runt omkring följer temat. */
 @font-face { font-family: Allison; font-display: swap; src: url(fonts/allison-latin.woff2) format("woff2"); }
 .bb { --papper: #fcfaf4; --sp: var(--w); --ut: 38px; position: relative; outline: none; padding-bottom: 4px; }
 .bb.enkel { --sp: 0px; --ut: 28px; }
@@ -142,3 +142,14 @@
 .bb-ri { pointer-events: none; } .bb-ri.ritas { animation-duration: .42s; }
 .bb-farg.ring { background: radial-gradient(circle, transparent 54%, var(--f) 57%); background-color: transparent; }
 .bb-prick { width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box; background: var(--f); box-shadow: 0 0 0 1.5px rgb(255 255 255 / .75); } .bb-prick.mk { width: 17px; border-radius: 3px; box-shadow: none; } .bb-prick.ri { width: 14px; height: 14px; background: #fdfcf6; border: 3px solid var(--f); box-shadow: 0 0 0 1px #fdfcf6; } .bb-prick[hidden] { display: none; }
+
+/* ---------- Mörka sidor (Niklas 2026-12-29). Det som är ritat på sidorna färgas om i morkna(), här är pappret och lapparna ---------- */
+.bb.mork { --papper: #232128; } .bb.mork .bb-marke { background: #fcfaf4; }
+.bb.mork .bb-sida.v { background: linear-gradient(270deg, rgb(0 0 0 / .5), rgb(0 0 0 / .14) 4%, transparent 11%), var(--papper); } .bb.mork .bb-sida.h, .bb.mork.enkel .bb-plats .bb-sida.v, .bb.mork.enkel .bb-yta:not(.bak) .bb-sida.v { background: linear-gradient(90deg, rgb(0 0 0 / .5), rgb(0 0 0 / .14) 4%, transparent 11%), var(--papper); }
+.bb.mork .bb-bunt { background: repeating-linear-gradient(90deg, #35323c 0 1px, #1a181e 1px 2px); } .bb.mork .bb-sida.radad::before { background: repeating-linear-gradient(transparent 0 calc(var(--mm) * 5.7 - 1px), #3b3843 calc(var(--mm) * 5.7 - 1px) calc(var(--mm) * 5.7)); }
+.bb.mork .bb-hal { background: radial-gradient(circle at 50% 30%, #08070a, #17151b); box-shadow: inset 0 1px 2px #000, 0 1px 0 rgb(255 255 255 / .16); }
+.bb.mork .bb-plats.h > .bb-sida::after { background: linear-gradient(135deg, #3a3742 40%, #2b2832 50%, #141217 51%); } .bb.mork .bb-plats.v > .bb-sida::after { background: linear-gradient(225deg, #3a3742 40%, #2b2832 50%, #141217 51%); }
+.bb.mork .bb-falt { background: #312e39; color-scheme: dark; } .bb.mork .bb-hov { opacity: .16; }
+.bb.mork .bb-lapp { background: #322e3a; color: #ece7dc; color-scheme: dark; } .bb.mork .bb-lapp.dag { background: #2a2731; } .bb.mork .bb-ltopp b.rod { color: #ff8b98; } .bb.mork .bb-lapp :is(.bb-kn, .bb-lom) { color: #b3adbd; } .bb.mork .bb-lapp :is(.bb-kryss, .bb-lval) { color: #ece7dc; }
+.bb.mork .bb-lfalt { color: #9dbcf2; border-bottom-color: #7d7788; } .bb.mork .bb-lfalt::placeholder { color: #938c9f; } .bb.mork .bb-lapp :is(.bb-lk, .bb-ldat) { background: #3d3947; border-color: #575163; color: #ece7dc; color-scheme: dark; } .bb.mork .bb-lapp .bb-lk.fara { color: #ff9d94; } .bb.mork .bb-lval { border-color: #575163; } .bb.mork .bb-lapp :is(.bb-lk, .bb-lval).vald { background: #5d5470; border-color: #a99bc6; }
+.bb.mork .bb-ord > button { color: #d6d0df; background: #3d3947; } .bb.mork .bb-ord > button.fet { color: #fff; } .bb.mork .bb-lbock svg { stroke: #b3adbd; } .bb.mork .bb-lbock path { stroke: #7fd0a2; } .bb.mork .bb-lapp .bb-mark.vald { box-shadow: 0 0 0 2px #322e3a, 0 0 0 4px #ece7dc; }
