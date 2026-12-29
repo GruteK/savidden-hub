@@ -1899,3 +1899,10 @@ html[data-mode="mobile"] .jg.valjer .jg-stor { visibility: hidden; }
   html[data-mode="mobile"] .jg-temaval { display: grid; gap: 6px; } html[data-mode="mobile"] .jg :is(select, input:not([type=checkbox])) { padding: 8px; font-size: 15px; }
   html[data-mode="mobile"] .jg .jg-ut > .rc-knapp { min-height: 50px; padding: 6px 10px; font-size: 15px; } html[data-mode="mobile"] .jg-nr-stor { width: 28px; font-size: 14px; }
 }
+/* Grupperna i Utskrifter: en egen yta per grupp, så att raderna syns även ihopfällda (Niklas 2026-12-29) */
+.jg-avd, html[data-mode="mobile"] .jg-avd { margin-top: 10px; padding: 0; border: 1px solid rgb(var(--ink) / .2); border-radius: 12px; background: rgb(var(--ink) / .035); overflow: clip; }
+.jg-avd > summary { min-height: 42px; padding: 0 12px; background: rgb(var(--ink) / .09); } .jg-avd > summary:hover { background: rgb(var(--ink) / .14); }
+.jg-avd[open], html[data-mode="mobile"] .jg-avd[open] { padding-bottom: 12px; } .jg-avd[open] > summary, html[data-mode="mobile"] .jg-avd[open] > summary { margin-bottom: 12px; } .jg-avd > :not(summary) { margin-inline: 12px; }
+.jg-avd > summary h3 { font-size: 13.5px; font-weight: 700; color: var(--stark); } .jg-avd > summary::after { width: 8px; height: 8px; margin-right: 4px; border-color: var(--stark); border-width: 0 2px 2px 0; } .jg-avd > summary:focus-visible { outline-offset: -2px; border-radius: 12px; }
+.jg-avd > .jg-steg { padding-left: 20px; } .jg-avd + :is(.jg-papper, .rc-knapp) { margin-top: 16px; }
+@media (pointer: coarse) { .jg-avd > summary { min-height: 52px; } } html[data-mode="mobile"] .jg-avd > summary { min-height: 52px; } html[data-mode="mobile"] .jg-avd > summary h3 { font-size: 16px; }
