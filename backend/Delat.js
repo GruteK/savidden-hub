@@ -30,7 +30,9 @@ function delatLas_(amne) {
 
 function delatCacha_(amne, text) {
   var cache = CacheService.getScriptCache();
-  if (text.length < 90000) cache.put('delat:' + amne, text, 21600); else cache.remove('delat:' + amne);
+  // Taket är 100 kB och å, ä och ö tar två. Ryms det inte läses filen från Drive i stället.
+  try { if (text.length < 90000) { cache.put('delat:' + amne, text, 21600); return; } } catch (e) { /* för stort */ }
+  cache.remove('delat:' + amne);
 }
 
 /**

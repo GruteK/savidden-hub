@@ -1038,12 +1038,16 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .lpp [hidden] { display: none; }
 .lpp p { margin: 0; }
 .lpp-topp, .lpp-farger { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lpp-tavla { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 16px; padding: 4px 4px 10px; }
+.lpp-lapp, .lpp-falt, .lpp-prick, .lpp-farg { --p1: #FFF3A6; --p2: #FFE26B; }
 .lpp-f0 { --p1: #FFF3A6; --p2: #FFE26B; } .lpp-f1 { --p1: #FFD0DD; --p2: #FFAFC6; } .lpp-f2 { --p1: #CBEBFF; --p2: #9FD5F7; } .lpp-f3 { --p1: #DDF5BE; --p2: #BDE58D; }
 .lpp-f4 { --p1: #E9DAFF; --p2: #CBACF7; } .lpp-f5 { --p1: #FFE0BD; --p2: #FFC088; } .lpp-f6 { --p1: #CFF5EE; --p2: #92DFD2; } .lpp-f7 { --p1: #FFFFFF; --p2: #E6E6DF; }
-.lpp-tavla { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 16px; padding: 4px 4px 10px; }
 .lpp-lapp { display: flex; flex-direction: column; gap: 8px; min-height: 170px; padding: 14px 14px 10px; color: #2A2924; background: linear-gradient(var(--p1), var(--p2)); border-radius: 2px 2px 18px 2px;
   box-shadow: 0 8px 14px -4px rgba(0,0,0,.4); transform: rotate(var(--lut, 0deg)); }
-.lpp-text { flex: 1; font: 500 27px/1.05 Caveat, cursive; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lpp-samtal { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.lpp-samtal .lpp-fot:not(:last-child) { padding-bottom: 8px; margin-bottom: 6px; border-bottom: 1px solid rgba(42,41,36,.18); }
+.lpp-text:nth-last-child(2) { flex: 1; }
+.lpp-text { font: 500 27px/1.05 Caveat, cursive; white-space: pre-wrap; overflow-wrap: anywhere; }
 .lpp-text.lang { font-size: 22px; }
 .lpp-fot { font: 500 12.5px Inter, sans-serif; color: rgba(42,41,36,.78); }
 .lpp-fot.ny::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #D8472B; }
@@ -1054,13 +1058,16 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .lpp-knapp.stark { background: #2A2924; border-color: #2A2924; color: #fff; }
 .lpp-knapp:disabled { opacity: .55; }
 .lpp-falt { display: block; width: 100%; box-sizing: border-box; min-height: 130px; padding: 14px; border: 0; border-radius: 2px 2px 18px 2px; background: linear-gradient(var(--p1), var(--p2)); color: #2A2924; font: 500 27px/1.05 Caveat, cursive; resize: vertical; }
-.lpp-falt::placeholder { color: rgba(42,41,36,.55); }
+.lpp-svar { display: flex; flex-direction: column; gap: 8px; }
+.lpp-svarfalt { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid rgba(42,41,36,.35); border-radius: 8px; background: rgba(255,255,255,.4); color: #2A2924; font: 500 22px/1.1 Caveat, cursive; resize: vertical; }
+.lpp-svarfalt::placeholder, .lpp-falt::placeholder { color: rgba(42,41,36,.55); }
 .lpp-farg { width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 3px solid transparent; background: var(--p2) padding-box; }
 .lpp-farg[aria-pressed="true"] { border-color: var(--stark); }
 .lpp-luft { flex: 1; }
 .lpp-arkiv { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow: auto; }
 .lpp-arkiv li { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--meny-kant); }
 .lpp-prick { flex: none; width: 20px; height: 20px; border-radius: 2px 2px 6px 2px; background: var(--p2); }
+.lpp-arkivtext span { display: block; }
 .lpp-arkivtext { flex: 1; min-width: 0; font: 400 15px/1.35 Inter, sans-serif; overflow-wrap: anywhere; }
 .lpp-arkivtext small { display: block; color: var(--dov); font-size: 12.5px; }
 .lpp-liten { padding: 6px 10px; font-size: 12px; }
