@@ -19,6 +19,11 @@ var MOBIL_DELAR_ = Object.freeze(['el', 'sol', 'ekonomi', 'hemmet', 'kameror', '
   'ronny', 'jobb', 'inkop', 'lappar', 'enheter', 'installningar', 'kopior']);   // samma som Delar.kt och DELAR i launcherns Code.gs
 /** Ingår aldrig i "allt" (null): måste kryssas i för just den enheten (Niklas 2026-12-27, enheternas status är bara till ägaren). */
 var MOBIL_VALJS_ = Object.freeze(['enheter']);
+/**
+ * Delar som kommit till efter att enheter fått ett eget urval, i ordning. Ny del = lägg den sist här. Nytt sedan urvalet sparades
+ * slås på av sig självt på ägarens egna enheter, de med Enheternas status (mobilNyaDelar_). FEED_ENHETER har antalet som enheten känner till i n.
+ */
+var MOBIL_NYA_ = Object.freeze(['inkop', 'lappar']);
 var PAR_BYGGE_ = 268;   // första bygget som förstår ett urval
 var PAR_TECKEN_ = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';   // samma alfabet som Parkoppling.kt
 var PAR_MAX_ = 12;
@@ -139,14 +144,43 @@ function mobilSattDelar_(device, delar) {
   device = String(device || '');
   delar = mobilDelar_(delar);
   if (feedEnheter_()[device]) {
-    feedEnheterAndra_(function (alla) { if (alla[device]) alla[device].d = delar; });
+    feedEnheterAndra_(function (alla) { if (alla[device]) { alla[device].d = delar; alla[device].n = MOBIL_NYA_.length; } });
     return mobilHook_('mobilDelar', { device: device, delar: delar });
   }
   if (!delar) return mobilHook_('mobilDelar', { device: device, delar: null });
   // Första urvalet för en äldre enhet: FEED_KEY byts mot en egen nyckel, som enheten hämtar vid nästa synk.
   var nyckel = nyLasnyckel_(), svar = mobilHook_('mobilDelar', { device: device, delar: delar, hubKey: nyckel });
-  feedEnheterAndra_(function (alla) { alla[device] = { h: sha256Hex_(nyckel), d: delar }; });
+  feedEnheterAndra_(function (alla) { alla[device] = { h: sha256Hex_(nyckel), d: delar, n: MOBIL_NYA_.length }; });
   return svar;
+}
+
+/**
+ * Slår på nya delar på ägarens egna enheter med eget urval (Niklas 2026-12-29: Inköpslista och Lappar gick inte att välja). Andra enheter
+ * med urval rörs aldrig, och det som valts bort efter att delen kom stannar bortvalt. En ny del som är ikryssad men som en för gammal
+ * backend i launchern släppt skickas igen. Går det inte prövas det igen, högst var tionde minut. Svarar med Mobilkontrolls lista.
+ */
+function mobilNyaDelar_(mobil) {
+  var alla = feedEnheter_(), cache = CacheService.getScriptCache(), antal = MOBIL_NYA_.length;
+  (mobil.phones || []).slice().forEach(function (p) {
+    var e = alla[p.id];
+    if (!e || !Array.isArray(e.d) || !Array.isArray(p.delar) || p.franko) return;
+    var egen = e.d.indexOf('enheter') >= 0, nya = egen ? MOBIL_NYA_.slice(e.n || 0) : [];
+    var ska = mobilDelar_(e.d.concat(nya));
+    var saknas = MOBIL_NYA_.filter(function (d) { return ska.indexOf(d) >= 0 && p.delar.indexOf(d) < 0; });
+    if (!saknas.length && !(egen && (e.n || 0) < antal) || cache.get('mobil:nya:' + p.id)) return;
+    cache.put('mobil:nya:' + p.id, '1', 600);
+    try {
+      if (saknas.length) {
+        var svar = mobilHook_('mobilDelar', { device: p.id, delar: ska }).mobil;
+        var fick = (svar.phones.filter(function (x) { return x.id === p.id; })[0] || {}).delar || [];
+        mobil = svar;
+        if (saknas.some(function (d) { return fick.indexOf(d) < 0; })) return;   // launcherns backend är inte publicerad än
+      }
+      feedEnheterAndra_(function (l) { if (l[p.id] && String(l[p.id].d) === String(e.d)) { l[p.id].d = ska; l[p.id].n = antal; } });
+      if (saknas.length) logJob_('mobil', 'OK', 'Nya delar på ' + p.name + ': ' + saknas.join(', '));
+    } catch (err) { logJob_('mobil', 'FEL', 'Nya delar: ' + err.message); }
+  });
+  return mobil;
 }
 
 function mobilKopplaFran_(device) {
@@ -237,7 +271,8 @@ function apiMobil_(session, params) {
   // Begäran om trådlös felsökning gäller i en timme. Launchern sover ofta, så Fjärrhjälp på samma enhet får väcka den när ADB ska på.
   // När ADB ska av stänger Fjärrhjälp den själv (från 1.17): att väcka launchern kräver ADB, så då slogs den på igen.
   if (gor === 'felsok' && /^[0-9a-f]{16}$/.test(params.hjalp || '')) CacheService.getScriptCache().put('hj:v:' + params.hjalp, params.pa === true ? 'pa' : 'av', 3600);
-  if (gor === 'las' && svar.mobil) feedStada_(svar.mobil.phones || []);
+  if (gor === 'las' && svar.mobil) { feedStada_(svar.mobil.phones || []); svar.mobil = mobilNyaDelar_(svar.mobil); }
+  if (gor === 'backendPublicera') CacheService.getScriptCache().removeAll(Object.keys(feedEnheter_()).map(function (id) { return 'mobil:nya:' + id; }));
   if (svar.mobil) { hjalpByggen_(svar.mobil); enheterSpara_(svar.mobil); }   // byten av kanal och nya byggen gäller direkt
   if (gor !== 'las' && gor !== 'visning' && gor !== 'kopiaVisa' && gor !== 'backend') logJob_('mobil', 'OK', gor + ' (' + session.user + ')');
   return { configured: true, direkt: direkt, mobil: svar.mobil ? saviddenMarkera_(svar.mobil) : null, visning: svar.preview || null, kopia: svar.view || null, backend: svar.backend || null, nya: parVy_(), ronnyhub: ronnyKopplade_(), modeller: modellVy_() };
@@ -336,7 +371,7 @@ function mobilSvaraNy_(session, gor, params) {
     // Enheten läggs upp med sina egna nycklar och sitt urval innan anmälan räknas som godkänd. En för gammal backend svarar med fel här.
     var delar = mobilDelar_(params.delar) || [], nyckel = nyLasnyckel_();
     var svar = mobilHook_('mobilNy', { device: rad.id, modell: rad.modell, name: String(params.name || '').trim().slice(0, 60), delar: delar, hubKey: nyckel });
-    feedEnheterAndra_(function (alla) { alla[rad.id] = { h: sha256Hex_(nyckel), d: delar }; });
+    feedEnheterAndra_(function (alla) { alla[rad.id] = { h: sha256Hex_(nyckel), d: delar, n: MOBIL_NYA_.length }; });
     parAndra_(function (l) { l.forEach(function (x) { if (x.hash === rad.hash) x.status = 'godkand'; }); });
   }
   logJob_('mobil', 'OK', (gor === 'godkann' ? 'Ny enhet godkänd: ' : 'Ny enhet nekad: ') + (ronny ? 'Ronnys Hub på ' : '') + rad.modell + ' ' + parKod_(rad.hash) + ' (' + session.user + ')');

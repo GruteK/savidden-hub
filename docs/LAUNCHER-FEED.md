@@ -343,4 +343,5 @@ mer än en timme sedan. Ronnys backend (Koppla.gs i Ronnyhub) skickar `{action:"
 
 En enhet som kopplats så har en egen `feedKey`. Den fungerar som FEED_KEY men bara för delarna ägaren valt (`FEED_DEL_` i
 Feed.js, `MOBIL_DELAR_` i Mobil.js). I `summary` saknas bortvalda block helt, även ur `cards`, `alerts` och `errors`.
+En ny del läggs även sist i `MOBIL_NYA_` (Mobil.js). Då slås den på av sig själv på ägarens enheter med eget urval nästa gång Mobilkontroll öppnas.
 Övriga actions svarar 403 när delen inte är vald. `v: 1` krävs. En indragen nyckel ger 401.
