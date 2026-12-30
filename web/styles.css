@@ -612,6 +612,18 @@ html[data-tema="grafit"] {
 html[data-tema="grafit"] :is(.menyrad, .svep-panel) { --meny: #26272a; --meny-kant: #44464a; --yta: #37383a; }
 html[data-tema="grafit"]:is([data-mode="tablet"], [data-mode="mobile"]) .menyrad { background: linear-gradient(transparent, rgba(47,48,50,.85) 40%); }
 
+/* Skiffer (Niklas 2026-12-30: "något som går i grå/blått", "inte för ljust"): samma tema som i GK Launcher, Grafit i mörkt gråblått med isblå accent. */
+html[data-tema="skiffer"] {
+  --bg: #18212a; --yta: #2a3743; --yta2: #344351; --kant: #33424f; --meny: #202b36; --meny-kant: #33424f;
+  --text: #e8edf2; --dov: #adbac6; --ljus: #8b9aa8; --meny-text: #9babb9; --meny-hover: #dfe8ef; --rubrik: #d3dde6;
+  --gron: #a0c6dc; --accent: #a0c6dc; --normal: #6f8aa5; --roda: #eba39c; --bad: #eba39c;
+  --meny-glas: rgba(20,29,38,.94); --falt: rgba(0,0,0,.2);
+  --skugga: 0 6px 18px rgba(0,0,0,.35);
+  background: linear-gradient(165deg, #1f2b37, #18212a 45%, #121a22) fixed;
+}
+html[data-tema="skiffer"] :is(.menyrad, .svep-panel) { --meny: #141d26; --meny-kant: #2e3d4b; --yta: #202b36; }
+html[data-tema="skiffer"]:is([data-mode="tablet"], [data-mode="mobile"]) .menyrad { background: linear-gradient(transparent, rgba(20,29,38,.85) 40%); }
+
 /* Dynamisk: mörka glaskort över en bakgrund som långsamt glider mellan valda färger.
    tema.js byter --dA/--dB/--dC var nionde sekund; @property gör att färgerna tonar över i stället för att hoppa.
    Tio små steg i sekunden, ett steg är en eller två nyanser: varje ny färg målar om hela bakgrunden och glaset ovanför.
@@ -647,7 +659,7 @@ html:is([data-tema="dyn"], [data-tema="jessi"]) :is(.kort, .meny, .rull, .kp, .s
 
 /* Jessis tema: en skarp färglinje åker ett varv runt ett kort medan ett blänk sveper över, i starkt lila och rosa med dämpat vitt, långsamt och ungefär en gång i minuten (Niklas 2026-12-25).
    tema.js sätter klassen glimmer på ett kort i taget medan ljuset går. */
-html:is([data-tema="jessi"], [data-tema="grafit"]) .kort.glimmer::before, html[data-tema="jessi"] .kort.glimmer::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; opacity: 0; }
+html:is([data-tema="jessi"], [data-tema="grafit"], [data-tema="skiffer"]) .kort.glimmer::before, html[data-tema="jessi"] .kort.glimmer::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; opacity: 0; }
 html[data-tema="jessi"] .kort.glimmer::before { padding: 2px;
   background: conic-gradient(from var(--vinkel), transparent 0 62%, #8b52ff 74%, #ff85db 90%, #ffa8e6 99.6%, transparent);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
@@ -655,8 +667,9 @@ html[data-tema="jessi"] .kort.glimmer::before { padding: 2px;
 html[data-tema="jessi"] .kort.glimmer::after { background: linear-gradient(107deg, transparent 32%, rgb(139 82 255 / .14) 41%, rgb(255 133 219 / .26) 47%, rgb(255 168 230 / .30) 50%, rgb(255 133 219 / .26) 53%, rgb(201 166 255 / .14) 60%, transparent 68%);
   animation: glimmer-blank 3.4s cubic-bezier(.45,.05,.45,.95) .6s both; }
 /* Grafit (Niklas 2026-12-28): samma linje men stilren och diskret. Hårfin, silvergrå, mjuk i båda ändar och utan blänk. */
-html[data-tema="grafit"] .kort.glimmer::before { padding: 1px;
-  background: conic-gradient(from var(--vinkel), transparent 0 70%, rgb(200 204 211 / .22) 82%, rgb(222 225 230 / .75) 94%, transparent);
+html[data-tema="skiffer"] { --glim1: rgb(115 153 181 / .28); --glim2: rgb(189 224 247 / .75); }
+html:is([data-tema="grafit"], [data-tema="skiffer"]) .kort.glimmer::before { padding: 1px;
+  background: conic-gradient(from var(--vinkel), transparent 0 70%, var(--glim1, rgb(200 204 211 / .22)) 82%, var(--glim2, rgb(222 225 230 / .75)) 94%, transparent);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   animation: glimmer-linje 6s cubic-bezier(.45,.05,.45,.95) both; }
 @keyframes glimmer-linje { 0% { --vinkel: -40deg; opacity: 0; } 12% { opacity: 1; } 84% { opacity: 1; } 100% { --vinkel: 340deg; opacity: 0; } }
@@ -673,6 +686,7 @@ html[data-tema="grafit"] .kort.glimmer::before { padding: 1px;
 .tema-prov { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgb(var(--ink) / .18); }
 .tema-mork .tema-prov { background: linear-gradient(135deg, #2a2a2a, #0f0f0f); }
 .tema-grafit .tema-prov { background: linear-gradient(135deg, #5a5c60, #2f3032); }
+.tema-skiffer .tema-prov { background: linear-gradient(135deg, #4d6a83, #18212a); }
 .tema-ljus .tema-prov { background: linear-gradient(135deg, #ffffff, #e3e6ea); }
 .tema-dyn .tema-prov { background: conic-gradient(#3CC8B4, #6AA6FF, #B06AFF, #F5B83D, #3CC8B4); }
 .tema-jessi .tema-prov { background: conic-gradient(#8B5CF6, #C77DFF, #E08AC8, #6D5AE6, #8B5CF6); }
@@ -696,6 +710,7 @@ html[data-tema="jessi"] :is(.rull, .kp, .hj-lista) { background: rgba(28,16,46,.
 html[data-tema="ljus"] :is(.svep-handtag, .svep-panel, .kp, .rull) { box-shadow: 0 10px 30px rgba(31,41,55,.16); }
 .tema-knapp-prov { width: 12px; height: 12px; background: linear-gradient(135deg, #2a2a2a, #0f0f0f); }
 html[data-tema="grafit"] .tema-knapp-prov { background: linear-gradient(135deg, #7a7c81, #4b4c50); }
+html[data-tema="skiffer"] .tema-knapp-prov { background: linear-gradient(135deg, #7d9db5, #35495b); }
 html[data-tema="ljus"] .tema-knapp-prov { background: linear-gradient(135deg, #ffffff, #d5d9de); }
 html:is([data-tema="dyn"], [data-tema="jessi"]) .tema-knapp-prov { background: conic-gradient(var(--dA), var(--dB), var(--dC), var(--dA)); }
 /* Tema-knappen visar bara färgprovet; namnet finns för skärmläsare */

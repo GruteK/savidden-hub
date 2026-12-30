@@ -1,13 +1,14 @@
 /* Teman för alla avdelningar (Niklas 2026-12-17): Mörk (som förut), Ljus och Dynamisk, där bakgrunden
- * pendlar mjukt mellan färger man väljer själv. Jessis tema (2026-12-25) är Dynamisk i fasta lila toner. Grafit (2026-12-25) är en ljusare mörk, efter Bonway Fordonshanterings Grafit. Väljs i toppmenyn bakom prickarna (och i svepmenyn på mobilen).
+ * pendlar mjukt mellan färger man väljer själv. Jessis tema (2026-12-25) är Dynamisk i fasta lila toner. Grafit (2026-12-25) är en ljusare mörk, efter Bonway Fordonshanterings Grafit. Skiffer (2026-12-30) är Grafit i mörkt gråblått, som i launchern. Väljs i toppmenyn bakom prickarna (och i svepmenyn på mobilen).
  * Laddas i <head> utan defer så att rätt tema sitter innan sidan ritas (ingen blinkning).
- * Sparas i localStorage: hub:tema = mork|grafit|ljus|dyn|jessi, hub:tema:farger = ["#rrggbb", ...]. */
+ * Sparas i localStorage: hub:tema = mork|grafit|skiffer|ljus|dyn|jessi, hub:tema:farger = ["#rrggbb", ...]. */
 (function () {
   'use strict';
   var NYCKEL = 'hub:tema', FNYCKEL = 'hub:tema:farger';
   var TEMAN = [
     { id: 'mork', namn: 'Mörk' },
     { id: 'grafit', namn: 'Grafit' },
+    { id: 'skiffer', namn: 'Skiffer' },
     { id: 'ljus', namn: 'Ljus' },
     { id: 'dyn', namn: 'Dynamisk' },
     { id: 'jessi', namn: 'Jessis tema' }
@@ -54,7 +55,7 @@
   });
 
   function rorlig(t) { return t === 'dyn' || t === 'jessi'; }
-  function glimrar(t) { return t === 'jessi' || t === 'grafit'; }
+  function glimrar(t) { return t === 'jessi' || t === 'grafit' || t === 'skiffer'; }
 
   /* ---------- Dynamisk och Jessis tema: byt färgpar med jämna mellanrum, CSS gör övergången (@property --dA/--dB/--dC) ---------- */
   var tick = null, steg = 0;
@@ -72,7 +73,7 @@
     tick = setInterval(function () { if (document.hidden) return; steg++; satsFarger(); }, BYTE_MS);
   }
   /* Jessis tema: färglinje och blänk på ett kort i taget (Niklas 2026-12-25), slumpat bland dem som syns, helst ett som inte
-   * har lyst på länge. Grafit har samma linje, tunn och silvergrå utan blänk (2026-12-28). Klassen sitter bara på det kortet och bara medan ljuset går, så att inget ritas om i pausen. */
+   * har lyst på länge. Grafit har samma linje, tunn och silvergrå utan blänk (2026-12-28), och Skiffer har den i isblått. Klassen sitter bara på det kortet och bara medan ljuset går, så att inget ritas om i pausen. */
   var glimT = null, glimTick = null, GLIM_FORST = 9000, GLIM_VAR = 63000; // ungefär en gång i minuten
   var GLIM_MS = 6200; // lite längre än den längsta rörelsen i styles.css
   var glimKort = null, glimSenast = new WeakMap(), glimVarv = 0;
@@ -115,7 +116,7 @@
   function anvand(t) {
     rot.setAttribute('data-tema', t);
     var m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', t === 'ljus' ? '#f2f3f5' : t === 'jessi' ? '#1a1029' : t === 'grafit' ? '#2f3032' : '#0f0f0f');
+    if (m) m.setAttribute('content', t === 'ljus' ? '#f2f3f5' : t === 'jessi' ? '#1a1029' : t === 'grafit' ? '#2f3032' : t === 'skiffer' ? '#18212a' : '#0f0f0f');
     if (rorlig(t)) startaDyn(); else stoppaDyn();
     if (glimrar(t)) startaGlim(); else stoppaGlim();
     markera(t);

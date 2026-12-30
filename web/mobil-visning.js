@@ -16,8 +16,8 @@ function phoneName(id) { var p = phone(id); return p ? p.name : ''; }
 function phoneDockFor(id) { var p = phone(id); return p && p.prefs.phoneDock ? { phone: id, dock: p.prefs.phoneDock } : null; }
 function themeDefaults(id) {
   var g = { drawerCols: 4, drawerRows: 6, homeCols: 4, homeRows: 5 };
-  return id === 'grafit'
-    ? { themeId: 'grafit', accent: null, transparency: 0, blurDp: 0, fadeTop: false, fadeTopStrength: 40, fadeBottom: false, fadeBottomStrength: 70, textScale: 1, iconScale: 1, grid: g }
+  return id === 'grafit' || id === 'skiffer'
+    ? { themeId: id, accent: null, transparency: 0, blurDp: 0, fadeTop: false, fadeTopStrength: 40, fadeBottom: false, fadeBottomStrength: 70, textScale: 1, iconScale: 1, grid: g }
     : { themeId: id === 'jessi' ? 'jessi' : 'glas', accent: null, transparency: 70, blurDp: 20, fadeTop: true, fadeTopStrength: 40, fadeBottom: true, fadeBottomStrength: 70, textScale: 1, iconScale: 1, grid: g };
 }
 /* Kopian är redan med i det som skickades hit: inget hämtas och inget sparas. */

@@ -26,6 +26,7 @@ html:is([data-tema="dyn"], [data-tema="jessi"]) .stapel-rad { -webkit-backdrop-f
 .stapel-namn:hover { color: var(--stark); }
 .stapel-namn.aktiv { color: var(--stapel-vald, var(--gul, #d6b47a)); } /* det valda är beige, de andra grå (Niklas 2026-12-27) */
 html[data-tema="jessi"] .stapel-rad { --stapel-namn: #c9a6ff; --stapel-vald: var(--stark); } /* Jessis färger ändras inte utan att fråga */
+html[data-tema="skiffer"] .stapel-rad { --meny: #141d26; --stapel-vald: var(--accent); }
 html[data-tema="grafit"] .stapel-rad { --meny: #26272a; } /* mörkare än korten, som i Bonway */
 .stapel-pil { flex: none; width: 38px; color: var(--dov); transition: color .15s; }
 .stapel-pil svg { width: 15px; height: 15px; }
