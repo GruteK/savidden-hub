@@ -118,13 +118,13 @@
 
   /* ---------- API ---------- */
   function post(body) {
-    return fetch(CFG.apiUrl, {
+    return HubLaddar.folj(fetch(CFG.apiUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(body),
       redirect: 'follow',
       credentials: 'omit'
-    }).then(function (r) { return r.json(); });
+    }).then(function (r) { return r.json(); }), body.action);
   }
 
   function api(action, params) {
@@ -851,6 +851,7 @@
     if (laddade.fjarrhjalp) window.HubHjalp.stang();
     if (laddade.savidden) window.HubSavidden.stang();
     laddade = {};
+    HubLaddar.ny();
     renderAll();
   }
   $('side').addEventListener('click', function (e) {

@@ -27,10 +27,10 @@
 
   /* ---------- API ---------- */
   function api(action, params) {
-    return fetch(CFG.apiUrl, {
+    return HubLaddar.folj(fetch(CFG.apiUrl, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: action, params: params || {}, token: token }), redirect: 'follow', credentials: 'omit'
-    }).then(function (r) { return r.json(); }).then(function (res) {
+    }).then(function (r) { return r.json(); }), action).then(function (res) {
       if (res.ok) return res.data;
       // "Fel nyckel" kommer från launcherns väg: hubbens kod är äldre än sidan. Det säger inget om inloggningen, så ingen loggas ut (2026-12-29).
       if (res.status === 401 && res.error === 'Fel nyckel') throw new Error('Hubben håller på att uppdateras. Försök igen om några minuter.');
@@ -787,7 +787,7 @@
   $('underflikar').addEventListener('click', function (e) { var b = e.target.closest('button[data-vy]'); if (b) visaFlik(b.dataset.vy); });
   function visaFlik(vy) {
     var b = document.querySelector('button[data-view="' + flikFor(vy) + '"]'); if (!b || !sektion(vy)) return;
-    state.view = vy;
+    state.view = vy; HubLaddar.ny();
     ritaUnderflikar();
     $('page-title').textContent = TITLAR[vy];
     document.querySelectorAll('#side button[data-view]').forEach(function (x) { x.classList.toggle('active', x === b); x.classList.toggle('aktiv', x === b); });
@@ -841,7 +841,7 @@
   HubLayout.start(api);
   HubTema.start(api);
   $('layout-knapp').addEventListener('click', function () { HubLayout.oppna(state.view); });
-  $('uppdatera').addEventListener('click', function () { laddaAllt(true); });
+  $('uppdatera').addEventListener('click', function () { HubLaddar.ny(); laddaAllt(true); });
   var d = new Date().toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' });
   $('page-date').textContent = d.charAt(0).toUpperCase() + d.slice(1);
 
