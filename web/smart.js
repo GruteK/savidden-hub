@@ -363,32 +363,76 @@
     });
     return hlsLaddar;
   }
-  function visaKamera(d) {
+  /* Rutan runt livebilden: rubrik, kryss, Escape och tryck utanför. stangt() körs en gång när den stängs. */
+  function kameraRuta(namn, stangt) {
     var bg = el('div', 'kp-bg'), ruta = el('div', 'kp smh-kam');
-    ruta.setAttribute('role', 'dialog'); ruta.setAttribute('aria-label', d.name);
-    var huv = el('div', 'kp-huv'); huv.appendChild(el('b', null, d.name));
+    ruta.setAttribute('role', 'dialog'); ruta.setAttribute('aria-label', namn);
+    var huv = el('div', 'kp-huv'); huv.appendChild(el('b', null, namn));
     var x = el('button', 'kp-stang', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Stäng'); huv.appendChild(x);
     ruta.appendChild(huv);
-    var ram = el('div', 'smh-kam-ram');
+    function stang() {
+      if (!bg.isConnected) return;
+      if (document.fullscreenElement) try { document.exitFullscreen(); } catch (x5) { /* inte helskärm */ }
+      document.removeEventListener('keydown', esc);
+      stangt(); bg.remove();
+    }
+    function esc(e) { if (e.key === 'Escape') stang(); }
+    x.addEventListener('click', stang);
+    bg.addEventListener('click', function (e) { if (e.target === bg) stang(); });
+    document.addEventListener('keydown', esc);
+    bg.appendChild(ruta);
+    document.body.appendChild(bg);
+    return ruta;
+  }
+  function visaKamera(d) {
+    var strom, ruta = kameraRuta(d.name, function () { strom.stang(); });
+    var ram = el('div', 'smh-kam-ram'), rad = el('div', 'smh-kam-rad');
+    ruta.append(ram, rad, el('p', 'muted small', 'Tryck på Markera och dra en ruta runt det som ska följas, så hålls det kvar även när det sitter still. Zoomen sparas per kamera.'));
+    strom = kameraStrom(d, ram, rad);
+  }
+
+  /* Kanintracker (Niklas 2026-12-30: "en ny kameravy som kombinerar båda"): hagarna ligger bredvid varandra, Gurkcam till
+     vänster och Cookiecam till höger. Båda bilderna är igång, så att den andra kameran redan kan sin tomma hage när kaninen
+     kommer dit. Den stora bilden är den där kaninen är, den lilla går att trycka på. Var för sig byter kamerorna aldrig. */
+  function kaninKameror() {
+    var l = enheter().filter(function (d) { return typ(d) === 'kamera' && d.cameraAllowed; });
+    function hitta(m) { return l.filter(function (d) { return m.test(d.name); })[0]; }
+    var v = hitta(/gurk/i), h = hitta(/cookie/i);
+    return v && h && serKameror && window.HubKamFolj ? [v, h] : null;
+  }
+  function visaKanin() {
+    var par = kaninKameror(); if (!par) return;
+    var delar, spar, ruta = kameraRuta('Kanintracker', function () { spar.stang(); delar.forEach(function (x) { x.strom.stang(); }); });
+    var scen = el('div', 'smh-kanin'), text = el('p', 'muted small', 'Markera kaninen en gång, så följs den även när den byter hage. Tryck på den lilla bilden för att byta själv.');
+    ruta.appendChild(scen);
+    delar = par.map(function (d) {
+      var ram = el('div', 'smh-kam-ram'), rad = el('div', 'smh-kam-rad');
+      ram.appendChild(el('span', 'smh-kanin-namn', d.name));
+      scen.appendChild(ram); ruta.appendChild(rad);
+      return { ram: ram, rad: rad, strom: kameraStrom(d, ram, rad, true) };
+    });
+    ruta.appendChild(text);
+    spar = HubKamFolj.par(delar.map(function (x) { return x.strom.folj; }), function (i) {
+      delar.forEach(function (x, n) { x.ram.classList.toggle('liten', n !== i); x.rad.hidden = n !== i; });
+    });
+    // Trycket på den lilla bilden byter, och får inte räknas som ett tryck i bilden
+    delar.forEach(function (x, n) { x.ram.addEventListener('click', function (e) { if (x.ram.classList.contains('liten') && !x.ram.classList.contains('stannad')) { e.stopImmediatePropagation(); spar.valj(n); } }, true); });
+  }
+
+  function kameraStrom(d, ram, kamRad, par) {
     var video = el('video', 'smh-kam-video');
     // Inga inbyggda kontroller: de skulle zoomas med bilden. Ljud/helskärm finns i raden under (kamfolj.js).
     video.muted = true; video.autoplay = true; video.playsInline = true; video.controls = false;
     video.setAttribute('playsinline', '');
     var info = el('div', 'smh-kam-info', 'Ansluter till kameran…');
-    ram.append(video, info);
-    ruta.appendChild(ram);
-    var kamRad = el('div', 'smh-kam-rad');
-    ruta.appendChild(kamRad);
-    ruta.appendChild(el('p', 'muted small', 'Tryck på Markera och dra en ruta runt det som ska följas, så hålls det kvar även när det sitter still. Zoomen sparas per kamera.'));
-    bg.appendChild(ruta);
-    document.body.appendChild(bg);
+    ram.prepend(video, info);
     /* Smart Life låter videoadressen gå ut efter några minuter, och då fryser bilden utan att det alltid blir ett fel.
        Därför hämtas en ny adress så fort bilden stannar (Niklas 2026-12-30: "varför slutar dom uppdatera"). Sista bilden
        ligger kvar under tiden. Livebilden går i fyra timmar, på mobildata i 15 minuter, sedan får man trycka. */
     var VANTA = [0, 3, 8, 15, 30, 60, 60, 60], MAX_MIN = 240, MAX_MOBIL = 15;
     var hls = null, stangd = false, stoppad = false, forsok = 0, spelade = 0, ansluter = false, stannad = false, vantar = false, timer = 0, omgang = 0;
     var sistTid = -1, sistRort = Date.now(), startad = Date.now();
-    var slutaFolja = window.HubKamFolj ? HubKamFolj.koppla({ id: d.id, video: video, ram: ram, rad: kamRad }) : null;
+    var folj = window.HubKamFolj ? HubKamFolj.koppla({ id: d.id, video: video, ram: ram, rad: kamRad, par: par }) : null;
     function felVisa(text, orsak) {
       if (stangd || (stoppad && info.textContent && ram.classList.contains('fel'))) return;
       info.textContent = text; info.hidden = false; ram.classList.add('fel');
@@ -418,7 +462,7 @@
       if (stangd) return;
       behallBild(); omgang++; clearTimeout(timer); ansluter = false; vantar = false; stannad = true;
       slapp(); video.removeAttribute('src'); video.load();
-      ram.classList.remove('fel', 'ater'); info.textContent = text + ' Klicka för att fortsätta.'; info.hidden = false;
+      ram.classList.remove('fel', 'ater'); ram.classList.add('stannad'); info.textContent = text + ' Klicka för att fortsätta.'; info.hidden = false;
     }
     /* Bilden bröts: anslut igen, med längre väntan för varje försök. orsak skrivs bara i konsolen. */
     function igen(orsak) {
@@ -442,19 +486,12 @@
     }, 2000);
     function stang() {
       stangd = true; omgang++; clearTimeout(timer); clearInterval(vakt);
-      if (slutaFolja) { slutaFolja(); slutaFolja = null; }
-      if (document.fullscreenElement) try { document.exitFullscreen(); } catch (x5) { /* inte helskärm */ }
+      if (folj) folj.stang();
       slapp();
       video.pause(); video.removeAttribute('src'); video.load();
       document.removeEventListener('securitypolicyviolation', cspFel);
       document.removeEventListener('visibilitychange', synlig);
-      document.removeEventListener('keydown', esc);
-      bg.remove();
     }
-    function esc(e) { if (e.key === 'Escape') stang(); }
-    x.addEventListener('click', stang);
-    bg.addEventListener('click', function (e) { if (e.target === bg) stang(); });
-    document.addEventListener('keydown', esc);
     video.addEventListener('playing', function () {
       if (stannad || ansluter && !hls && !video.src) return;
       ansluter = false; spelade = Date.now(); sistRort = spelade; info.hidden = true; ram.classList.remove('fel', 'ater');
@@ -466,7 +503,7 @@
       if (spelade) igen('mediafel'); else felVisa('Kameran kan inte spelas upp i webbläsaren', 'mediafel ' + (video.error && video.error.code));
     });
     ram.addEventListener('click', function () {
-      if (stannad) { stannad = false; forsok = 0; startad = Date.now(); info.textContent = 'Ansluter till kameran…'; ansluter = true; anslut(); return; }
+      if (stannad) { stannad = false; ram.classList.remove('stannad'); forsok = 0; startad = Date.now(); info.textContent = 'Ansluter till kameran…'; ansluter = true; anslut(); return; }
       if (video.paused && video.readyState >= 2) { var pp = video.play(); if (pp && pp.catch) pp.catch(function () { /* nekad */ }); }
     });
     function anslut() {
@@ -502,6 +539,7 @@
       });
     }
     anslut();
+    return { stang: stang, folj: folj };
   }
 
   /* ---------- Flytta rutorna i egen ordning (Niklas 2026-12-18) ----------
@@ -581,7 +619,7 @@
     d.r.style.transform = '';
     d.g.classList.remove('sorterar');
     // Spara: rutorna i den nya ordningen först, sedan övriga kända enheter i sin gamla ordning
-    var ids = Array.prototype.map.call(d.g.querySelectorAll('.smh-ruta'), function (x) { return x.dataset.id; });
+    var ids = Array.prototype.map.call(d.g.querySelectorAll('.smh-ruta'), function (x) { return x.dataset.id; }).filter(Boolean);
     ordlista = ids.concat(ordlista.filter(function (id) { return ids.indexOf(id) === -1; })).slice(0, 300);
     try { localStorage.setItem(ORDN_NYCKEL, JSON.stringify(ordlista)); } catch (x) { /* fullt minne */ }
     if (d.ritaSen) rita();
@@ -648,29 +686,44 @@
   /* ---------- Kortet Kameror: egna kameror i Smart Life (Niklas 2026-12-25: eget kort, inte bland enheterna).
      Finns på fliken Kameror och på Smarta hem. Kameror från andra ställen, t.ex. Bagghusbron, ligger i kortet webbkam (webbkam.js). ---------- */
   var karuseller = {};   // en per kort, båda kan visas på Översikt
+  function kaninRuta() {
+    var par = kaninKameror(); if (!par) return null;
+    var r = el('div', 'smh-ruta typ-kamera smh-kaninruta'), topp = el('div', 'smh-ruta-topp');
+    var f = el('div', 'smh-kambild klickbar'); f.title = 'Visa båda kamerorna';
+    par.forEach(function (d) { var b = hamtaBild(d), img; if (b && b.url) { img = el('img'); img.src = b.url; img.alt = 'Senaste bilden från ' + d.name; f.appendChild(img); } else f.appendChild(el('span')); });
+    f.addEventListener('click', function (e) { e.stopPropagation(); visaKanin(); });
+    var n = el('div', 'smh-ruta-namn'); n.append(el('span', 'smh-namn', 'Kanintracker'), el('span', 'smh-under', 'Följer kaninen mellan hagarna'));
+    topp.append(ikon('kamera'), n);
+    var k = el('button', 'smh-kamera-knapp'); k.type = 'button'; k.append(ikon('spela'), el('span', null, 'Visa båda'));
+    k.addEventListener('click', function (e) { e.stopPropagation(); visaKanin(); });
+    r.classList.add('med-bild'); r.append(f, topp, k);
+    return r;
+  }
   function ritaKameror(h) {
     if (!h) return;
     var hem = h.closest('.kort').dataset.hem, karusell = karuseller[hem];
     if (drag && h.contains(drag.r)) { drag.ritaSen = true; return; }
     var lista = enheter().filter(function (d) { return typ(d) === 'kamera'; });
     var alt = valdVy(h), kar = data && lista.length && window.HubKarusell && (alt === 'karusell' || (!alt && hem === 'kameror'));
+    var kanin = lista.length ? kaninRuta() : null;
     var info = agareNu ? 'Stillbilden skickas av plattan eller telefonen när kamerakortet syns där. Visa bild ger livebilden.' : (serKameror ? 'Visa bild ger livebilden.' : 'Bara Niklas och Jessi kan se bilderna.');
     if (kar) {
       if (!karusell) karusell = karuseller[hem] = HubKarusell.skapa('Kameror hemma', function () { /* inget att hämta */ });
       // Karusellen ligger kvar i sidan när värdena uppdateras, så att den inte tappar fokus eller hoppar
       if (karusell.el.parentNode !== h) h.replaceChildren(karusell.el);
       else while (karusell.el.nextSibling) karusell.el.nextSibling.remove();
-      karusell.uppdatera(lista.map(function (d) { return { id: d.id, namn: d.name, el: ruta(d, 1) }; }));
+      karusell.uppdatera(lista.map(function (d) { return { id: d.id, namn: d.name, el: ruta(d, 1) }; }).concat(kanin ? [{ id: 'kanintracker', namn: 'Kanintracker', el: kanin }] : []));
       h.appendChild(el('p', 'muted small', info)); feltext(h);
       return;
     }
     h.replaceChildren();
     if (!data) { h.appendChild(el('p', 'muted', fel || 'Hämtar kamerorna…')); return; }
     if (!lista.length) { h.appendChild(el('p', 'muted', 'Inga kameror att visa. Välj vilka som syns under Inställningar.')); feltext(h); return; }
-    if (alt === 'lista') { h.appendChild(enhetsLista(lista, true)); feltext(h); return; }
+    if (alt === 'lista') { h.appendChild(enhetsLista(lista, true)); if (kanin) h.appendChild(kanin.querySelector('button')); feltext(h); return; }
     var g = el('div', 'smh-rutor' + (hem === 'kameror' ? ' breda' : ''));
     lista.forEach(function (d) { g.appendChild(ruta(d, 1)); });
     sorterbar(g, h);
+    if (kanin) g.appendChild(kanin);
     h.appendChild(g);
     h.appendChild(el('p', 'muted small', info));
     feltext(h);
@@ -991,7 +1044,7 @@
   /* Till Androidappens egen del på Smarta hem (appen.js) */
   var APP = {
     enheter: function () { return data ? enheter() : null; }, fel: function () { return fel; }, typ: typ, pa: pa, ljus: ljus, procent: procent, watt: wNu, styrbar: styrbar,
-    vantar: function (d) { return !!vantar[d.id]; }, bekraftas: function (d) { return !!bekrafta[d.id]; }, klick: klick, dimma: dimma, visaKamera: visaKamera,
+    vantar: function (d) { return !!vantar[d.id]; }, bekraftas: function (d) { return !!bekrafta[d.id]; }, klick: klick, dimma: dimma, visaKamera: visaKamera, kaninKameror: kaninKameror, visaKanin: visaKanin,
     bild: function (d) { var b = hamtaBild(d); return b && { url: b.url, nar: b.at ? sedanText(typeof b.at === 'number' ? b.at : Date.parse(b.at)) : '' }; }
   };
 
