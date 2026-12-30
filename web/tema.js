@@ -176,7 +176,7 @@
     });
     document.querySelectorAll('.tema-ljus-val').forEach(function (e) { e.hidden = LJUSTEMAN.indexOf(t) < 0; });
     document.querySelectorAll('.tema-kort-val').forEach(function (e) {
-      e.hidden = KORTTEMAN.indexOf(t) < 0 || !!rot.dataset.ljusKort;
+      e.hidden = KORTTEMAN.indexOf(t) < 0;
       e.setAttribute('aria-checked', String(kortPa())); e.lastChild.textContent = kortPa() ? 'På' : 'Av';
     });
     document.querySelectorAll('.tema-farger').forEach(function (e) { e.hidden = t !== 'dyn'; });
@@ -297,11 +297,13 @@
     rad.appendChild(aterst);
     fb.appendChild(rad);
     box.appendChild(fb);
-    var nk = el('button', radKlass + ' tema-folj tema-kort-val');
-    nk.type = 'button'; nk.setAttribute('role', 'switch'); nk.title = 'Stäng av för att ha kvar de gamla korten i det här temat. Gäller bara den här enheten.';
-    nk.append(el('span', '', 'Nya kort'), el('span', 'tema-folj-lage'));
-    nk.addEventListener('click', function (e) { e.stopPropagation(); spara(KORT, kortPa() ? '0' : '1'); satsKort(tema()); markera(tema()); });
-    box.appendChild(nk);
+    if (!rot.dataset.ljusKort) {   // inte i GK Admin, som har egna kort
+      var nk = el('button', radKlass + ' tema-folj tema-kort-val');
+      nk.type = 'button'; nk.setAttribute('role', 'switch'); nk.title = 'Stäng av för att ha kvar de gamla korten i det här temat. Gäller bara den här enheten.';
+      nk.append(el('span', '', 'Nya kort'), el('span', 'tema-folj-lage'));
+      nk.addEventListener('click', function (e) { e.stopPropagation(); spara(KORT, kortPa() ? '0' : '1'); satsKort(tema()); markera(tema()); });
+      box.appendChild(nk);
+    }
     if (iAppen) {
       var lj = el('button', radKlass + ' tema-folj tema-ljus-val'), satt = function () { lj.setAttribute('aria-checked', String(ljusPa())); lj.lastChild.textContent = ljusPa() ? 'På' : 'Av'; };
       lj.type = 'button'; lj.setAttribute('role', 'switch');
