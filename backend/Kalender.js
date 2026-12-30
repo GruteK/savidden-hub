@@ -4,7 +4,10 @@
  * sätts under Inställningar → Nycklar) och lämnar händelserna till launchern (feed include "kalender").
  * iCal och inte CalendarApp: en ny OAuth-behörighet skulle stoppa hubbens alla jobb tills ägaren godkänt den.
  * Bara läsning. Adressen är hemlig: den loggas aldrig och skickas aldrig vidare. Beskrivning, deltagare och länkar tas inte med.
- * Tom KALENDER_ICS stänger av.
+ *
+ * Andra vägen (Niklas 2026-12-30): kalendern är delad till Niklas, och hans telefon synkar alla pass. Hans launcher skickar den
+ * kalendern hit (action "kalenderDela"), och de andra enheterna får den precis som den lästa ur iCal-adressen. Finns samma kalender
+ * på båda vägarna gäller iCal. Händelserna ligger bara i data/delat/kalender.json i Drive och loggas aldrig.
  */
 
 var KALENDER_DAGAR_ = 32;
@@ -170,8 +173,78 @@ function kalHandelser_(kal, fran, till) {
   return ut.sort(function (a, b) { return a.b - b.b; }).slice(0, KALENDER_MAX_);
 }
 
-/** Launcherns flöde (include "kalender"): { kalendrar: [{ namn, handelser }], fel }, eller null när ingen adress är satt. */
-function feedKalender_() {
+/**
+ * Launcherns flöde (include "kalender"): { kalendrar: [{ namn, handelser }], fel }, eller null när varken adress eller delad kalender finns.
+ * fel gäller bara när ingen kalender är färsk. hela = allt som telefonen delat, även äldre och längre fram (för Bujjo), annars samma dagar som iCal.
+ */
+function feedKalender_(hela) {
+  var ics = kalenderIcs_(), delad = kalenderDelad_(hela);
+  if (!delad) return ics;
+  if (!ics || ics.fel && !delad.fel) return delad;
+  if (ics.fel) return ics.kalendrar.length ? ics : delad;
+  var namn = function (k) { return k.namn.trim().toLowerCase(); }, har = ics.kalendrar.map(namn);
+  return { kalendrar: ics.kalendrar.concat(delad.fel ? [] : delad.kalendrar.filter(function (k) { return har.indexOf(namn(k)) < 0; })), fel: null };
+}
+
+/* ---------- Kalendern som en telefon delar ---------- */
+
+var KALENDER_GAMMAL_MS_ = 2 * 864e5;   // telefonen hör av sig minst var tolfte timme
+
+/**
+ * Action "kalenderDela" från launchern. params: { enhet, gor: 'spara', namn, egenBujjo, handelser: [{ b, e, h, titel, plats }] }
+ * ersätter allt som delats förut, { gor: 'bort' } tar bort det. egenBujjo false = passen syns inte i Niklas egen Bujjo, bara i Jessis. KALENDER_DELAD säger om något är delat, så att Drive inte läses i onödan.
+ */
+function feedKalenderDela_(params, enhet) {
+  params = params && typeof params === 'object' ? params : {};
+  var id = delatEnhetId_(params, enhet), props = PropertiesService.getScriptProperties();
+  if (params.gor === 'bort') {
+    if (prop_('KALENDER_DELAD')) delatAndra_('kalender', id, function (o) { delete o.kalender; });
+    props.deleteProperty('KALENDER_DELAD');
+    return { antal: 0 };
+  }
+  var namn = kalRen_(params.namn, 60);
+  if (params.gor !== 'spara' || !namn || !Array.isArray(params.handelser)) throw httpError_(400, 'Ogiltig kalender');
+  var lista = params.handelser.slice(0, KALENDER_MAX_).map(function (h) {
+    h = h && typeof h === 'object' ? h : {};
+    var b = Number(h.b), e = Number(h.e);
+    if (!(b > 0 && e >= b && e < 1e14)) throw httpError_(400, 'Ogiltig händelse');
+    return { b: b, e: e, h: h.h === true, titel: kalRen_(h.titel, 120), plats: kalRen_(h.plats, 120) };
+  });
+  delatAndra_('kalender', id, function (o) { o.kalender = { namn: namn, t: Date.now(), dold: params.egenBujjo === false || undefined, handelser: lista }; });
+  if (!prop_('KALENDER_DELAD')) props.setProperty('KALENDER_DELAD', '1');
+  return { antal: lista.length };
+}
+
+function kalRen_(v, max) { return String(v == null ? '' : v).replace(/[\u0000-\u001f\s]+/g, ' ').trim().slice(0, max); }
+
+/** Den delade kalendern i samma form som iCal-kalendern, eller null när ingen delas. */
+function kalenderDelad_(hela) {
+  if (!prop_('KALENDER_DELAD')) return null;
+  var k, nu = Date.now();
+  try { k = delatLas_('kalender').kalender; } catch (e) { console.error('kalender: den delade kunde inte läsas'); return { kalendrar: [], fel: 'Kalendern svarar inte' }; }
+  if (!k) return null;
+  return {
+    kalendrar: [{ namn: k.namn, dold: k.dold, handelser: hela ? k.handelser : k.handelser.filter(function (h) { return h.e >= nu - 2 * 864e5 && h.b <= nu + KALENDER_DAGAR_ * 864e5; }) }],
+    fel: nu - k.t > KALENDER_GAMMAL_MS_ ? 'Telefonen som delar kalendern har inte hört av sig på två dygn' : null
+  };
+}
+
+/** Vems arbetstider kalendern är ("Jessi jobb" → "Jessi"), eller null när den inte är en jobbkalender. */
+function kalJobb_(kal) {
+  var m = /^(\S+?)s?\s+jobb$/i.exec(String(kal.namn || '').trim());
+  return m ? m[1] : null;
+}
+/** Passets text för den som läser (jag = 'niklas' | 'jessi'): "Jobbar" i den egna boken, "Jessi jobbar" hos den andra. Andra kalendrar får sin titel. */
+function kalTitel_(kal, h, jag) {
+  var vem = kalJobb_(kal), titel = h.titel || '';
+  if (!vem) return titel || kal.namn || 'Upptaget';
+  var egen = vem.toLowerCase() === jag;
+  if (!titel || /^(arbetstid|arbete|arbetspass|arbetar|jobb|jobbar|pass)$/i.test(titel)) return egen ? 'Jobbar' : vem + ' jobbar';
+  return egen ? titel : vem + ': ' + titel;
+}
+
+/** Kalendern ur den hemliga iCal-adressen, eller null när ingen adress är satt. */
+function kalenderIcs_() {
   var url = prop_('KALENDER_ICS');
   if (!url) return null;
   var cache = CacheService.getScriptCache(), sparad = null;

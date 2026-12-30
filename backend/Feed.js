@@ -166,7 +166,7 @@ function feedBuildV1_(opts, delar) {
   if (opts.matlista) {
     try { out.matlista = feedMatlista_(); } catch (e) { out.matlista = null; out.errors = Object.assign(out.errors || {}, { matlista: { code: 'unavailable', message: 'Matlistan svarar inte' } }); }
   }
-  // Kalendern som telefonen inte får via sin egen synk (Kalender.js), cache 10 min. Tom KALENDER_ICS stänger av.
+  // Kalendern som telefonen inte får via sin egen synk (Kalender.js): ur KALENDER_ICS, cache 10 min, eller från en telefon som delar den.
   if (opts.kalender) {
     try { out.kalender = feedKalender_(); } catch (e) { out.kalender = null; out.errors = Object.assign(out.errors || {}, { kalender: { code: 'unavailable', message: 'Kalendern svarar inte' } }); }
   }
