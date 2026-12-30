@@ -164,6 +164,7 @@ html.appen :is(.ap-flik, .ap-grepp, .ap-varning summary, .ap-bricka, .ap-hjalp, 
 
 /* ---------- Lätt att rita (Niklas 2026-12-27: appen var laggig, ta bort oskärpan) ----------
    Ingen oskärpa, inga stora skuggor, täckande ytor och inga rörelser som går hela tiden. Larm får fortfarande blinka. */
+html.appen::before { content: none; }
 html.appen { --platta: transparent; --skugga: 0 1px 3px rgba(0,0,0,.22); transition: none; background: var(--ap-grund) !important; --ap-grund: #171717; }
 html.appen[data-tema="skiffer"] { --ap-grund: #18212a; --platta: var(--meny); --meny-glas: #141d26; --falt: #151d25; }
 html.appen[data-tema="grafit"] { --ap-grund: #2f3032; --platta: var(--meny); --meny-glas: #26272a; --falt: #2a2b2d; }
