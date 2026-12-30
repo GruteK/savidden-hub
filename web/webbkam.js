@@ -105,7 +105,7 @@
         var r = el('button', 'wk-ruta'); r.type = 'button'; r.title = 'Visa stort'; r.kamera = k;
         var f = bildram(k, full || kar), t = el('span', 'wk-text'), u = el('span', 'smh-under');
         t.append(el('span', 'smh-namn', k.namn), u);
-        r.append(f, t);
+        f.dataset.vaxer = 'webb:' + nyckel(k); r.append(f, t);
         r.visa = function () { f.visa(); u.textContent = under(k); };
         r.visa();
         r.addEventListener('click', function () { visaStor(k); });
@@ -129,25 +129,30 @@
   }
 
   /* ---------- Rutor ovanpå sidan ---------- */
-  function ruta(titel, cls, vidStang) {
-    var bg = el('div', 'kp-bg'), r = el('div', 'kp ' + cls), huv = el('div', 'kp-huv'), x = el('button', 'kp-stang', '×');
+  function ruta(titel, cls, vidStang, krymp) {
+    var stangd = false, bg = el('div', 'kp-bg'), r = el('div', 'kp ' + cls), huv = el('div', 'kp-huv'), x = el('button', 'kp-stang', '×');
     r.setAttribute('role', 'dialog'); r.setAttribute('aria-label', titel);
     x.type = 'button'; x.setAttribute('aria-label', 'Stäng');
     huv.append(el('b', null, titel), x); r.appendChild(huv); bg.appendChild(r);
-    function stang() { bg.remove(); document.removeEventListener('keydown', esc); if (vidStang) vidStang(); }
+    function stang() {
+      if (stangd) return;
+      stangd = true; document.removeEventListener('keydown', esc); if (vidStang) vidStang();
+      if (krymp && window.HubVax) krymp(bg, r, function () { bg.remove(); }); else bg.remove();
+    }
     function esc(e) { if (e.key === 'Escape') stang(); }
     x.addEventListener('click', stang);
     bg.addEventListener('click', function (e) { if (e.target === bg) stang(); });
     document.addEventListener('keydown', esc);
     document.body.appendChild(bg);
-    return { r: r, stang: stang, x: x };
+    return { bg: bg, r: r, stang: stang, x: x };
   }
   function visaStor(k) {
-    var d = ruta(k.namn, 'smh-kam', function () { lyssnare = null; }), f = bildram(k, true, true), u = el('p', 'muted small');
+    var namn = 'webb:' + nyckel(k), f = bildram(k, true, true), d = ruta(k.namn, 'smh-kam', function () { lyssnare = null; }, function (bg, r, klart) { HubVax.stang(bg, r, f, namn, klart); }), u = el('p', 'muted small');
     d.r.append(f, u);
     lyssnare = { url: k.url, visa: function () { f.visa(); u.textContent = under(k); } };
     lyssnare.visa();
     hamtaBild(k.url);
+    if (window.HubVax) HubVax.oppna(d.bg, d.r, f, namn);
     d.x.focus();
   }
   function redigera() {

@@ -312,12 +312,14 @@
       el('div', 'ap-enheter', lampor.map(enhetsrad)),
       agare ? null : el('p', 'dov small', 'Bara Niklas kan tända och släcka härifrån.')
     ] : null);
+    function kaninKnapp() { var k = knapp('ap-kamera', [ikon('kamera'), el('span', null, [el('b', null, 'Bunny tracker'), el('small', null, 'Båda hagarna')])], SM.visaKanin); k.dataset.vaxer = 'kam:kanin'; return k; }
     fyll('ap-kameror', '', kameror.length && agare ? el('div', 'ap-kameror', kameror.map(function (d) {
       var b = SM.bild(d), k = knapp('ap-kamera', [b && b.url ? null : ikon('kamera'), el('span', null, [el('b', null, d.name), el('small', null, !d.online ? 'Svarar inte' : b && b.url ? b.nar : 'Tryck för livebild')])], function () { SM.visaKamera(d); });
       if (b && b.url) { var i = el('img'); i.src = b.url; i.alt = ''; k.prepend(i); }
       k.disabled = !d.online || !d.cameraAllowed;
+      k.dataset.vaxer = 'kam:' + d.id;
       return k;
-    }).concat(SM.kaninKameror() ? knapp('ap-kamera', [ikon('kamera'), el('span', null, [el('b', null, 'Bunny tracker'), el('small', null, 'Båda hagarna')])], SM.visaKanin) : [])) : null);
+    }).concat(SM.kaninKameror() ? kaninKnapp() : [])) : null);
     fyll('ap-uttag', '', uttag.length ? el('div', 'ap-enheter', uttag.map(enhetsrad)) : null);
     if (!idag.length) fyll('ap-forbruk', '', null);
     else {
