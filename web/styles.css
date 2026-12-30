@@ -676,6 +676,36 @@ html:is([data-tema="grafit"], [data-tema="skiffer"]) .kort.glimmer::before { pad
 @keyframes glimmer-blank { 0% { transform: translateX(-70%); opacity: 1; } 100% { transform: translateX(70%); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .kort.glimmer::before, .kort.glimmer::after { content: none !important; } }
 
+/* Popuperna i Skiffer och Jessis tema (Niklas 2026-12-30): samma lysande ram som runt en widget som ändras i GK Launcher, isblå med vita hörn
+   respektive lila och rosa. Gäller varje ruta med klassen rc-dlg, eko-dlg eller kp, så en ny popup får den av sig själv.
+   Ramen är kantens egen bakgrund: inget extra element, och den klipps inte av rutor som rullar. Ytan innanför (--pop) måste därför vara tät.
+   body i selektorn: temana har egna regler längre ner för samma rutor.
+   Två ljus går runt när rutan öppnas och slocknar sedan, så att inget ritas om medan man läser. */
+@property --pop-varv { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@property --pop-ljus { syntax: "<number>"; inherits: false; initial-value: 0; }
+html[data-tema="skiffer"] body :is(.rc-dlg, .eko-dlg, .kp) { --pop: #2a3743; --pop-ram: #a0c6dc; --pop-ram2: #a0c6dc; --pop-horn: #fff; }
+html[data-tema="skiffer"] body .kp { --pop: #202b36; }
+html[data-tema="jessi"] body :is(.rc-dlg, .eko-dlg, .kp) { --pop: #1e1132; --pop-ram: #a874ff; --pop-ram2: #ff8cc6; --pop-horn: #ffe4f3; }
+html:is([data-tema="skiffer"], [data-tema="jessi"]) body :is(.rc-dlg, .eko-dlg, .kp) {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--pop), var(--pop)) padding-box,
+    radial-gradient(circle at 0 0, var(--pop-horn) 30px, transparent 50px) border-box,
+    radial-gradient(circle at 100% 0, var(--pop-horn) 30px, transparent 50px) border-box,
+    radial-gradient(circle at 0 100%, var(--pop-horn) 30px, transparent 50px) border-box,
+    radial-gradient(circle at 100% 100%, var(--pop-horn) 30px, transparent 50px) border-box,
+    conic-gradient(from var(--pop-varv), rgb(255 255 255 / var(--pop-ljus)), transparent 11% 39%, rgb(255 255 255 / var(--pop-ljus)) 50%, transparent 61% 89%, rgb(255 255 255 / var(--pop-ljus))) border-box,
+    linear-gradient(135deg, var(--pop-ram), var(--pop-ram2)) border-box;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pop-ram2) 16%, transparent), 0 0 38px color-mix(in srgb, var(--pop-ram) 34%, transparent), 0 30px 80px rgba(0,0,0,.6);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:is([data-tema="skiffer"], [data-tema="jessi"]) body .rc-dlg[open] { animation: rc-in .42s cubic-bezier(.2, 1.25, .35, 1) both, pop-ram 7s cubic-bezier(.35,.1,.45,.95) .2s; }
+  html:is([data-tema="skiffer"], [data-tema="jessi"]) body .kp { animation: kp-upp .28s cubic-bezier(.2,.8,.2,1), pop-ram 7s cubic-bezier(.35,.1,.45,.95) .2s; }
+  html:is([data-tema="skiffer"], [data-tema="jessi"]) body .eko-dlg[open] { animation: pop-ram 7s cubic-bezier(.35,.1,.45,.95) .2s; }
+}
+@keyframes pop-ram { 0% { --pop-varv: -30deg; --pop-ljus: 0; } 12%, 80% { --pop-ljus: 1; } 100% { --pop-varv: 330deg; --pop-ljus: 0; } }
+
 /* Temaväljaren i menyn och i svepmenyn */
 .tema-rull { min-width: 250px; }
 .tema-val { display: flex; flex-direction: column; gap: 2px; width: 100%; }

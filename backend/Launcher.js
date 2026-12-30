@@ -49,9 +49,9 @@ function launcherBuildView_(b) {
   b = b || {};
   return {
     configured: true,
-    run: b.run ? { number: b.run.number, status: b.run.status, conclusion: b.run.conclusion, created: b.run.created || null, updated: b.run.updated, url: b.run.url } : null,
+    run: b.run ? { number: b.run.number, status: b.run.status, conclusion: b.run.conclusion, created: b.run.created || null, updated: b.run.updated, url: b.run.url, sha: b.run.sha || null } : null,
     ahead: b.ahead === undefined ? null : b.ahead,
-    pending: (b.pending || []).slice(0, 10),
+    pending: (b.pending || []).slice(0, 15),
     devVersion: b.devVersion || null,
     latestRelease: b.latestRelease || null,
     synced: b.synced || null,
