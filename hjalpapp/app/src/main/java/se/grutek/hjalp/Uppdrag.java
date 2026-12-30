@@ -332,8 +332,12 @@ final class Uppdrag {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(20000);
         h.setReadTimeout(30000);
-        try (InputStream in = h.getInputStream()) { spara(in, summa, f); } finally { h.disconnect(); }
+        try (InputStream in = las(url, h.getInputStream())) { spara(in, summa, f); } finally { h.disconnect(); }
     }
+
+    /** När GitHub strular kommer launcherns bygge från Drive via Apps Script, som bara kan svara med text: filen är base64-kodad. */
+    static final String DRIVE = "https://script.google.com/";
+    static InputStream las(String url, InputStream in) { return url.startsWith(DRIVE) ? Base64.getMimeDecoder().wrap(in) : in; }
 
     /** Sparar filen och kontrollerar att den är den som var menad. */
     static void spara(InputStream in, String summa, File f) throws Exception {

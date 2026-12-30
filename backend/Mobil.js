@@ -242,7 +242,7 @@ function apiMobil_(session, params) {
     return { configured: true, mobil: s.mobil ? saviddenMarkera_(s.mobil) : s.mobil, nya: parVy_() };
   }
   if (gor === 'apk') {   // länk till ett bygge åt Fjärrhjälp. Gäller i fem minuter och bara den filen, loggas inte
-    var apk = mobilHook_('mobilApk', { versionCode: Number(params.versionCode) || 0 }).apk;
+    var apk = launcherApk_(Number(params.versionCode) || 0, params.hjalp);
     if (!apk || !apk.url) throw httpError_(400, 'Publicera backend först, i kortet Bygge och backend');
     logJob_('mobil', 'OK', 'apk b' + apk.versionCode + ' (' + session.user + ')');
     return { apk: apk };
