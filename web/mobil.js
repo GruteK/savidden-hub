@@ -711,27 +711,16 @@
   }
   function ronnyHamtad() { ritaSpar(); if (synlig && D && !skriver() && !fraga && !upptagen) ritaEnheter(); }
 
-  /* Beta eller Stabil för alla på en gång, när flera arbetar ihop (Niklas 2026-12-30). Ronnys platta har sitt eget val i Fjärrhjälp.
-     Hubben sparar en enhet i taget. Går en inte att spara stannar det där, och listan visar Olika. */
-  var kanalAlla = '';
-  function sattAlla(v) {
-    kanalAlla = v;
-    var kvar = D.phones.filter(function (p) { return !p.franko && (p.channel === 'stabil' ? 'stabil' : 'beta') !== v; });
-    kvar.reduce(function (kedja, p, i) {
-      return kedja.then(function (ok) {
-        if (i === kvar.length - 1) kanalAlla = '';
-        return ok && gor({ gor: 'enhet', device: p.id, channel: v }, i < kvar.length - 1 ? 'Sparar…' : 'Sparat. Alla enheter får ' + (v === 'beta' ? 'Beta' : 'Stabil') + ' från nästa synk.');
-      });
-    }, Promise.resolve(true)).then(function (ok) { kanalAlla = ''; if (!ok) ritaEnheter(); });
-  }
+  /* Beta på alla i fem timmar när flera arbetar ihop, sedan tillbaka till varje enhets standard (Niklas 2026-12-30). Hubben byter
+     tillbaka själv (backend/Kanal.js). Ronnys platta har sitt eget val i Fjärrhjälp. */
   function allaRad() {
-    var l = D.phones.filter(function (p) { return !p.franko; });
-    if (l.length < 2) return null;
-    var stabila = l.filter(function (p) { return p.channel === 'stabil'; }).length, nu = kanalAlla || (stabila === l.length ? 'stabil' : stabila ? '' : 'beta');
-    var s = valj((nu ? [] : [['', 'Olika']]).concat([['beta', 'Beta, varje nytt bygge'], ['stabil', 'Stabil, bara godkända']]), nu, sattAlla, 'Version att få för alla enheter');
-    if (!nu) s.options[0].disabled = true;
-    s.disabled = s.disabled || !!kanalAlla;
-    return nod('div', 'mk-sida mk-alla', [nod('span', null, ['Alla enheter', C.el('span', 'muted small mk-info', 'Version att få. Går även att välja för en enhet i taget.')]), s]);
+    if (D.betaTill === undefined || !D.phones.length) return null;   // backend är inte uppdaterad än
+    var till = D.betaTill, kl = till ? C.hhmm(till) : '';
+    var s = valj([['std', 'Standard']].concat(till ? [['beta', 'Beta till ' + kl], ['mer', 'Beta, 5 timmar från nu']] : [['beta', 'Beta i 5 timmar']]), till ? 'beta' : 'std', function (v) {
+      gor({ gor: 'betaTid', pa: v !== 'std' }, v === 'std' ? 'Sparat. Enheterna har sin standard igen.' : 'Sparat. Alla enheter får Beta i 5 timmar.');
+    }, 'Version att få för alla enheter');
+    var info = !till ? 'Beta på alla när ni arbetar ihop. Efter 5 timmar får varje enhet sin standard igen.' : till < Date.now() ? 'Tiden är slut. Enheterna får sin standard inom några minuter.' : 'Alla får Beta till ' + kl + '. Sedan får varje enhet sin standard igen.';
+    return nod('div', 'mk-sida mk-alla', [nod('span', null, ['Alla enheter', C.el('span', 'muted small mk-info', info)]), s]);
   }
   function ritaEnheter() {
     ritaRuta();
@@ -743,7 +732,7 @@
       var kopia = D.backups.filter(function (x) { return x.deviceId === p.id; })[0];
       var b = nod('button', 'mk-grupp mk-telefon', [
         bild(p),
-        nod('span', 'mk-vem', [nod('span', 'mk-namn', [C.el('strong', null, p.name), p.channel === 'stabil' ? C.el('span', 'mk-beta mk-stabil', 'Stabil') : C.el('span', 'mk-beta', 'Beta')]), modell(p) !== p.name ? C.el('span', 'muted small', modell(p)) : null, avstamd(p), hjalpRad(p), r ? C.el('span', 'small mk-ringtext ' + r[0], r[1]) : null,
+        nod('span', 'mk-vem', [nod('span', 'mk-namn', [C.el('strong', null, p.name), p.channel === 'stabil' ? C.el('span', 'mk-beta mk-stabil', 'Stabil') : C.el('span', 'mk-beta', 'Beta')]), modell(p) !== p.name ? C.el('span', 'muted small', modell(p)) : null, D.betaTill && p.standard === 'stabil' && p.channel !== 'stabil' ? C.el('span', 'muted small', 'Stabil igen ' + C.hhmm(D.betaTill)) : null, avstamd(p), hjalpRad(p), r ? C.el('span', 'small mk-ringtext ' + r[0], r[1]) : null,
           p.franko ? C.el('span', 'bad small', 'kopplas från') : null]),
         nod('span', 'mk-data', [
           fakta('Batteri', batteri(l ? { battery: l.batteri } : p), (l ? l.laddar : p.charging) ? C.el('span', 'good small', 'laddar') : null),
@@ -809,7 +798,7 @@
     var inp = C.el('input'); inp.type = 'text'; inp.maxLength = 60; inp.value = p.ownName ? p.name : ''; inp.placeholder = p.model; inp.disabled = upptagen;
     inp.setAttribute('aria-label', 'Namn på ' + p.name);
     inp.addEventListener('change', function () { gor({ gor: 'enhet', device: p.id, name: inp.value }, 'Namnet är sparat.'); });
-    var regel = p.update, kanal = p.channel === 'stabil' ? 'stabil' : 'beta';
+    var regel = p.update, kanal = (p.standard || p.channel) === 'stabil' ? 'stabil' : 'beta';
     var bestalld = p.backupRequested || p.restoring;
     return nod('div', 'mk-enhet', nod('div', 'mk-delning', [
       grupp('Enhet', [
@@ -819,7 +808,7 @@
         }, 'Våra egna widgetar på ' + p.name), gammal ? 'Kräver bygge ' + NY_APP + ' eller nyare på enheten.' : 'Klocka och väder syns alltid.')
       ]),
       grupp('Uppdateringar', [
-        falt('Version att få', valj([['beta', 'Beta, varje nytt bygge'], ['stabil', 'Stabil, bara godkända']], kanal, function (v) { gor({ gor: 'enhet', device: p.id, channel: v }, 'Sparat. Gäller från nästa synk.'); }, 'Version att få för ' + p.name), p.sekundar ? 'Appen är gemensam för alla konton på enheten. Ägarens konto bestämmer vad Fjärrhjälp lägger in.' : kanal === 'beta' ? 'Fjärrhjälp lägger in nya byggen själv när skärmen är släckt.' : 'Fjärrhjälp lägger in det stabila bygget på fredagar från kl. 20, när skärmen är släckt.'),
+        falt(D.betaTill ? 'Standard, gäller efter ' + C.hhmm(D.betaTill) : 'Standardversion', valj([['beta', 'Beta, varje nytt bygge'], ['stabil', 'Stabil, bara godkända']], kanal, function (v) { gor({ gor: 'enhet', device: p.id, channel: v }, D.betaTill ? 'Sparat. Gäller när Beta-tiden är slut.' : 'Sparat. Gäller från nästa synk.'); }, 'Standardversion för ' + p.name), p.sekundar ? 'Appen är gemensam för alla konton på enheten. Ägarens konto bestämmer vad Fjärrhjälp lägger in.' : kanal === 'beta' ? 'Fjärrhjälp lägger in nya byggen själv när skärmen är släckt.' : 'Fjärrhjälp lägger in det stabila bygget på fredagar från kl. 20, när skärmen är släckt.'),
         falt('Spärr', [
           valj(takVal(true), regel ? regel.maxVersionCode || '' : 'arv', function (v) {
             gor({ gor: 'enhet', device: p.id, update: v === 'arv' ? null : { maxVersionCode: v ? Number(v) : null, force: !!(regel && regel.force) } }, 'Sparat. Gäller från nästa synk.');

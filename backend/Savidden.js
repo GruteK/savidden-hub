@@ -37,7 +37,7 @@ function saviddenMarkera_(mobil) {
     var id = p.appen && saviddenHjalp_(p, enheter)[0], u = id && ut[id];
     if (u && u.k) p.appenUt = { k: u.k, n: u.n, t: u.t || 0 };
   });
-  return mobil;
+  return kanalMarkera_(mobil);
 }
 
 /** Fjärrhjälpens id för en av launcherns enheter, som bara har modellen gemensamt. */
