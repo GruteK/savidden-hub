@@ -18,6 +18,7 @@
  *  - "inkop" kräver FEED_KEY och läser/skriver bara den gemensamma inköpslistan (Inkop.js).
  *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
  *  - "fjarrhjalp" är hjälpappens brevlåda (Fjarrhjalp.js). Uppdragen signeras i ägarens webbläsare, inte här.
+ *  - "datorvakt" är vakten på byggdatorn (Dator.js). Egen hemlighet, kan inte beställa något.
  *  - "ronnyrapport" får hubben att läsa Ronnys felrapporter ur hans ark (Felrapport.js). Öppen, men tar inte emot eller lämnar ut något.
  *  - Automationsregler (Regler.js) styr bara via nedisSet_; att stänga av en stickpropp kräver ägarens kryss per regel.
  *  - Endast åtgärderna i OWNER_ACTIONS_ finns. Inget styr Victron eller Tibber.
@@ -46,6 +47,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   // Bygg APK till GK Launcher (bara ägaren, se Launcher.js). Styr ingen enhet.
   launcherBuildStatus: function (params, session) { return apiLauncherBuildStatus_(session); },
   launcherBygge: function (params, session) { return apiLauncherBygge_(session); },
+  // Stäng av byggdatorn (Dator.js, Niklas 2026-12-30). Bara ägaren. Hubben lämnar bara en beställning som datorn själv hämtar.
+  datorAv: function (params, session) { return apiDatorAv_(session, params); },
   launcherBuild: function (params, session) { return apiLauncherBuild_(session); },
   launcherPair: function (params, session) { return apiLauncherPair_(session, params); },
   // Mobilkontroll (Niklas 2026-12-25): uppdateringar, kopior och nya telefoner (Mobil.js). Bara ägaren.
@@ -191,6 +194,10 @@ function doPost(e) {
     if (action === 'fjarrhjalp') {
       // Hjälpappen på Ronnys platta (Fjarrhjalp.js). Får inget förrän ägaren godkänt enheten, och uppdragen är signerade.
       return json_({ ok: true, data: fjarrhjalp_(req) });
+    }
+    if (action === 'datorvakt') {
+      // Vakten på byggdatorn (Dator.js, Niklas 2026-12-30) med sin egen hemlighet. Läser bara den beställda nedstängningen och berättar läget.
+      return json_({ ok: true, data: feedDatorvakt_(req) });
     }
     if (action === 'ronnyrapport') {
       // Ronnyhub säger till att Ronny rapporterat ett fel (Felrapport.js). Tar inte emot något innehåll.

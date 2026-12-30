@@ -103,6 +103,7 @@
     if (window.HubBujobok) window.HubBujobok.glom();
     if (window.HubDagen) window.HubDagen.glom();
     if (window.HubReflektion) window.HubReflektion.glom();
+    if (window.HubByggdator) window.HubByggdator.glom();
     if (window.HubMobil) { window.HubMobil.glom(); window.HubMobil.stang(); }   // en öppen popup får inte ligga över inloggningen
     clearTimeout(nowTimer); nowTimer = null;
     // Nästa som loggar in är kanske inte ägaren: visa inget av ägarens förrän servern har svarat
@@ -813,6 +814,8 @@
     nf: nf, ore: ore, kr: kr, kwh: kwh, hhmm: hhmm, dayName: dayName,
     now: function () { return state.now; }
   };
+
+  window.HubByggdator.start(core.api);
 
   /* ---------- Navigering ---------- */
   // Flikarna som gick upp i El (gamla bokmärken och sparade adresser)
