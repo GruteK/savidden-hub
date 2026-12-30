@@ -1010,6 +1010,20 @@
     s.classList.toggle('ko', l.ko); s.firstChild.style.width = l.pct + '%';
     if (l.ko) s.removeAttribute('aria-valuenow'); else s.setAttribute('aria-valuenow', String(Math.floor(l.pct)));
   }
+  /* Savidden-appen byggs för sig (Niklas 2026-12-30): egen rad bara medan något händer, se appbygge.js */
+  function appKort(l) {
+    var host = $('app-bygg'), kort = host.firstElementChild;
+    if (!l) { if (kort) host.replaceChildren(); return; }
+    if (!kort) {
+      kort = el('div', 'card bygger');
+      kort.append(el('div', 'label', 'Savidden-appen'), el('div', 'value'), el('div', 'sub'), el('div', 'bygg-stapel'));
+      kort.lastChild.appendChild(el('i'));
+      host.appendChild(kort);
+    }
+    kort.children[1].textContent = l.varde; kort.children[1].className = 'value' + (l.steg === 'fel' ? ' bad' : l.steg === 'klar' ? ' mk-klar' : '');
+    kort.children[2].textContent = l.text;
+    kort.lastChild.hidden = !/^(bygger|ut)$/.test(l.steg); kort.lastChild.classList.toggle('ko', !kort.lastChild.hidden);
+  }
   function minSek(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function loadLauncher() {
     $('launcher-note').textContent = 'Hämtar status…';
@@ -1019,6 +1033,7 @@
   HubKort.uppdatera($('launcher-cards').closest('.kort'), function () {
     byggeHamta();
     return Promise.all([
+      window.HubAppBygge.hamta(true),
       api('launcherBuildStatus').then(function (b) { renderLauncher(b); return true; }).catch(function () { return false; }),
       window.HubMobil.kolla()
     ]).then(function (svar) { return svar.every(Boolean); });
@@ -1058,6 +1073,8 @@
   }
   function byggeRita() {
     byggeKort();
+    var app = window.HubAppBygge.lage(), appMeny = app && app.meny ? app : null;
+    appKort(app);
     var a = $('bygge'), linje = $('bygge-linje'), d = bygge.data, r = d && d.run;
     var visa = false, kl = '', pct = 0, txt = '', tips = '';
     if (agareNu && r) {
@@ -1083,25 +1100,43 @@
       }
       tips = 'Bygg APK #' + r.number + (r.title ? ': ' + r.title : '') + (tips ? '\n' + tips : '');
     }
+    // Savidden-appen: ensam i indikatorn, eller efter launcherns text när båda byggs. Hur långt den har kommit går inte att veta, så linjen vandrar.
+    var url = r && r.url;
+    if (appMeny) {
+      var appTips = 'Savidden-appen: ' + appMeny.varde + '\n' + appMeny.text, appTxt = 'Savidden ' + { bygger: 'byggs', byggd: 'byggd', ut: 'läggs ut', fel: 'misslyckades', klar: 'klar' }[appMeny.steg];
+      if (visa) { txt += ' · ' + appTxt; tips += '\n' + appTips; }
+      else { visa = true; url = appMeny.url; txt = appTxt; tips = appTips; pct = 100; kl = { fel: 'fel', klar: 'klar', byggd: 'klar' }[appMeny.steg] || 'ko'; }
+    }
     a.hidden = !visa; linje.hidden = !visa;
     if (!visa) return;
     a.className = 'bygge' + (kl ? ' ' + kl : ''); linje.className = 'bygge-linje' + (kl ? ' ' + kl : '');
     $('bygge-txt').textContent = txt;
     a.title = tips; linje.title = tips;
-    if (r.url && /^https:\/\/github\.com\//.test(r.url)) a.href = r.url; else a.removeAttribute('href');
+    if (url && /^https:\/\/github\.com\//.test(url)) a.href = url; else a.removeAttribute('href');
     $('bygge-fyll').style.width = pct + '%'; linje.firstChild.style.width = pct + '%';
+  }
+  /* Räknar upp tiden varje sekund så länge något byggs eller visas */
+  function byggeTakt() {
+    var r = bygge.data && bygge.data.run;
+    byggeRita();
+    clearInterval(bygge.tick); bygge.tick = r && r.status !== 'completed' || !$('bygge').hidden || $('app-bygg').firstChild ? setInterval(byggeRita, 1000) : null;
   }
   function byggeHamta() {
     clearTimeout(bygge.timer); bygge.timer = null;
+    window.HubAppBygge.satt(agareNu && !!state.token, function () {
+      byggeTakt();
+      // Den nya versionen ligger ute: raden Senaste Savidden (mobil.js) läses om
+      var l = window.HubAppBygge.lage();
+      if (l && l.steg === 'klar' && bygge.appKlar !== l.kod) { bygge.appKlar = l.kod; if (HubKort.syns('launcher')) window.HubMobil.kolla(); }
+    });
     if (!agareNu || !state.token) { bygge.data = null; byggeRita(); return; }
     if (document.hidden) return;
     bygge.hamtad = Date.now();
     api('launcherBygge').then(function (d) { bygge.data = d && d.configured ? d : null; })
       .catch(function () { /* nästa försök sköter sig */ })
       .then(function () {
-        byggeRita();
+        byggeTakt();
         var r = bygge.data && bygge.data.run, igang = r && r.status !== 'completed';
-        clearInterval(bygge.tick); bygge.tick = igang || !$('bygge').hidden ? setInterval(byggeRita, 1000) : null;
         bygge.timer = setTimeout(byggeHamta, igang ? 15000 : 60000);
       });
   }

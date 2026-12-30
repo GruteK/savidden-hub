@@ -1417,7 +1417,7 @@ html[data-tema="grafit"] .mk-osaker { color: #000; }
 .kort:is([data-hem="launcher"], [data-hem="savidden"]) .kort-inne { container: mk-kort / inline-size; }
 #mk-not:empty { margin: 0; } #launcher-note:empty { display: none; }
 .mk-bygg { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-#launcher-bygg, #mk-spar { display: contents; }
+#launcher-bygg, #app-bygg, #mk-spar { display: contents; }
 .bygg-stapel { position: relative; grid-column: 1 / -1; height: 4px; margin-top: 7px; border-radius: 2px; background: rgb(var(--ink) / .1); overflow: hidden; }
 .bygg-stapel i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit; background: var(--accent); transition: width 1s linear; }
 .bygg-stapel.ko i { width: 30% !important; animation: bygge-ko 1.4s ease-in-out infinite; }
