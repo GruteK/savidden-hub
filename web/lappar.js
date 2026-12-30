@@ -60,6 +60,80 @@
     if (vantar && svarsform && e.target === svarsform.text) setTimeout(function () { if (vantar) rita(); }, 1000);
   });
 
+  /* ---------- Stor under musen (Niklas 2026-12-30) ----------
+   * Kortet klipper allt som går utanför, så den stora lappen är en egen ruta direkt på sidan med samma innehåll och knappar.
+   * Den växer kring musen, så att det man pekar på ligger kvar under pekaren. Svarar man i den stannar den tills svaret är skickat eller avbrutet. */
+  var STOR = 2, KANT = 10, stor = null, storTimer = null, vilaTill = 0;
+  function svararStort() { return !!stor && svarar === stor.id; }
+  function vaxer(a, l) {
+    a.addEventListener('pointerenter', function (e) {
+      if (e.pointerType !== 'mouse' || e.buttons || stor || svarar === l.id || Date.now() < vilaTill) return;
+      var x = e.clientX, y = e.clientY;
+      a.onpointermove = function (m) { x = m.clientX; y = m.clientY; };
+      clearTimeout(storTimer);
+      storTimer = setTimeout(function () { a.onpointermove = null; if (a.isConnected && !stor && svarar !== l.id) oppnaStor(a, l, x, y); }, 150);
+    });
+    // Ett klick som redan börjat ska landa på den lilla lappen
+    ['pointerleave', 'pointerdown'].forEach(function (n) { a.addEventListener(n, function () { clearTimeout(storTimer); a.onpointermove = null; }); });
+  }
+  function oppnaStor(a, l, x, y) {
+    var r = a.getBoundingClientRect(), b = a.offsetWidth, h = a.offsetHeight, x0 = r.left + (r.width - b) / 2, y0 = r.top + (r.height - h) / 2;
+    var m = new DOMMatrix(getComputedStyle(a).transform), ram = el('div', 'lpp-stor');
+    stor = { id: l.id, ram: ram, x0: x0, y0: y0, b: b };
+    var kopia = lapp(l, svar.jag, true);
+    kopia.style.transform = 'rotate(' + Math.atan2(m.b, m.a) + 'rad)';
+    ram.style.cssText = 'left:' + x0 + 'px;top:' + y0 + 'px;width:' + b + 'px;';
+    kopia.style.minHeight = h + 'px';
+    ram.appendChild(kopia);
+    ram.addEventListener('pointerleave', function () { if (!svararStort()) { clearTimeout(storTimer); storTimer = setTimeout(function () { if (stor && stor.ram === ram && !svararStort()) stangStor(); }, 80); } });
+    ram.addEventListener('pointerenter', function () { clearTimeout(storTimer); });
+    document.body.appendChild(ram);
+    a.classList.add('lpp-borta');
+    ram.getBoundingClientRect();   // utgångsläget ritas först, annars blir det ingen rörelse
+    var s = skala(h);
+    stor.x = x - (x - x0) * s; stor.y = y - (y - y0) * s;
+    kopia.style.transform = 'rotate(' + lutning(l.id) * .4 + 'deg)';
+    placera();
+    // Byter man flik eller tas kortet bort följer den stora lappen inte med
+    stor.vakt = setInterval(function () { var h = host(); if (!h || h.offsetParent === null) stangStor(); }, 400);
+  }
+  function skala(h) { return Math.max(1, Math.min(STOR, (document.documentElement.clientWidth - 2 * KANT) / stor.b, (window.innerHeight - 2 * KANT) / h)); }
+  function placera() {
+    var h = stor.ram.offsetHeight, s = skala(h);
+    var x = Math.max(KANT, Math.min(stor.x, document.documentElement.clientWidth - KANT - stor.b * s)), y = Math.max(KANT, Math.min(stor.y, window.innerHeight - KANT - h * s));
+    stor.ram.style.translate = (x - stor.x0) + 'px ' + (y - stor.y0) + 'px'; stor.ram.style.scale = s;
+  }
+  /** Samma ändringar som på den lilla lappen. Skrivrutan lossas aldrig medan man skriver i den. */
+  function ritaStor(nya, jag) {
+    if (!stor) return;
+    var l = nya.filter(function (x) { return x.id === stor.id; })[0];
+    if (!l || arkiv) { stangStor(!l); return; }
+    var a = stor.ram.firstChild, ny = lapp(l, jag, true);
+    a.className = ny.className;
+    if (svararStort() && a.contains(svarsform)) a.firstChild.replaceWith(ny.firstChild);
+    else { if (stor.svarade && !svararStort()) { stangStor(); return; } a.replaceChildren.apply(a, Array.from(ny.childNodes)); if (svararStort()) a.appendChild(svarsform); }
+    stor.svarade = svararStort();
+    if (stor.svarade) svarsform.upp.disabled = pagar || !svarsform.text.value.trim();
+    var f = a.querySelector('.lpp-storfel'); if (f) f.remove();
+    if (fel) a.appendChild(el('p', 'lpp-storfel', fel + '.'));
+    placera();
+  }
+  function stangStor(borta) {
+    if (!stor) return;
+    var ram = stor.ram, kvar = svararStort();
+    clearInterval(stor.vakt); clearTimeout(storTimer); stor = null; vilaTill = Date.now() + 700;
+    ram.classList.add('pavag');
+    if (borta) ram.style.opacity = 0; else { ram.style.translate = '0px 0px'; ram.style.scale = 1; }
+    setTimeout(function () { ram.remove(); if (!stor) document.querySelectorAll('.lpp-borta').forEach(function (e) { e.classList.remove('lpp-borta'); }); }, 230);
+    if (kvar) rita();   // det man hunnit skriva flyttar till den lilla lappen
+  }
+  window.addEventListener('scroll', function (e) { if (stor && !svararStort() && !stor.ram.contains(e.target)) stangStor(); }, true);
+  window.addEventListener('resize', function () { if (stor) { if (svararStort()) placera(); else stangStor(); } });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !stor) return;
+    if (svararStort()) { svarar = svarsform = null; fel = ''; rita(); } else stangStor();
+  });
+
   /* ---------- Kortet ---------- */
   var ritatLage = null, vantar = false;
   function rita() {
@@ -67,7 +141,7 @@
     if (!h) return;
     var k = h.closest('.kort'), dold = !!svar && !svar.jag;
     if (dold !== 'dold' in k.dataset) { if (dold) k.dataset.dold = ''; else delete k.dataset.dold; HubKort.layout(k.hubVy.vy); }
-    if (dold) { h.replaceChildren(); return; }
+    if (dold) { stangStor(true); h.replaceChildren(); return; }
     // Skrivrutan görs en gång, så att det man skriver ligger kvar när lapparna ritas om
     if (!h.firstChild) h.append(el('div', 'lpp-topp'), skrivruta(), el('div', 'lpp-kropp'));
     var alla = svar ? svar.lappar : [], jag = svar && svar.jag;
@@ -75,6 +149,7 @@
     nya = nya.filter(function (l) { return sist(l).fran !== jag; }).concat(nya.filter(function (l) { return sist(l).fran === jag; }));
     if (svarar && !nya.some(function (l) { return l.id === svarar; })) { svarar = svarsform = null; }
     if (arkiv && !lasta.length) arkiv = false;
+    ritaStor(nya, jag);
 
     var topp = [];
     if (svar && !skriver) topp.push(knapp('Skriv en lapp', 'rc-knapp rc-prim', function () { oppna(); }));
@@ -116,7 +191,8 @@
     b.setAttribute('aria-label', pa ? 'Tryck igen för att slänga lappen' : 'Släng lappen');
     return b;
   }
-  function lapp(l, jag) {
+  /** iStor = lappen som ligger stor under musen. Skrivrutan finns bara på en av dem. */
+  function lapp(l, jag, iStor) {
     var alla = inlagg(l), s = alla[alla.length - 1], till = s.fran !== jag;
     var a = el('article', 'lpp-lapp lpp-f' + klamp(l.farg)), rad = el('div', 'lpp-knappar'), kropp = el('div', 'lpp-samtal');
     a.style.setProperty('--lut', lutning(l.id) + 'deg');
@@ -127,7 +203,9 @@
         el('span', 'lpp-fot' + (nu && till ? ' ny' : ''), namn(x.fran) + ' ' + nar(x.t) + (nu && !till ? ', inte läst än' : '')));
     });
     a.appendChild(kropp);
-    if (svarar === l.id) { a.appendChild(svarsform); svarsform.upp.disabled = pagar || !svarsform.text.value.trim(); return a; }
+    if (!iStor) { vaxer(a, l); if (stor && stor.id === l.id) a.classList.add('lpp-borta'); }
+    if (svarar === l.id && iStor) return a;   // ritaStor sätter dit skrivrutan
+    if (svarar === l.id && !svararStort()) { a.appendChild(svarsform); svarsform.upp.disabled = pagar || !svarsform.text.value.trim(); return a; }
     rad.appendChild(slang(l, 'lpp-knapp'));
     var v = knapp(till ? 'Svara' : 'Skriv mer', 'lpp-knapp', function () { oppnaSvar(l); });
     v.disabled = pagar;
@@ -153,7 +231,7 @@
       if (pagar || !t.value.trim()) return;
       anrop({ gor: 'svara', id: l.id, sid: sid, text: t.value }).then(function (ok) { if (ok && svarar === l.id) { svarar = svarsform = null; rita(); } });
     });
-    svarar = l.id; svarsform = form; rita(); t.focus();
+    svarar = l.id; svarsform = form; rita(); t.focus({ preventScroll: svararStort() });
   }
   function arkivlista(lasta) {
     var ul = el('ul', 'lpp-arkiv');
@@ -209,6 +287,7 @@
     /** Utloggad: nästa som loggar in får inte se något av det som låg här. */
     glom: function () {
       varv++; svar = null; fel = ''; pagar = false; senast = 0; skriver = arkiv = false; utkast = ''; farg = null; svarar = svarsform = null;
+      stangStor(true);
       var h = document.querySelector('.lpp'); if (h) h.replaceChildren();
     },
     /** Till kortet Dagen: de olästa lapparna till den som är inloggad, [{ fran, text }], nyast först. */
