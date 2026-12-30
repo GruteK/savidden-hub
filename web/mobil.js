@@ -711,11 +711,33 @@
   }
   function ronnyHamtad() { ritaSpar(); if (synlig && D && !skriver() && !fraga && !upptagen) ritaEnheter(); }
 
+  /* Beta eller Stabil för alla på en gång, när flera arbetar ihop (Niklas 2026-12-30). Ronnys platta har sitt eget val i Fjärrhjälp.
+     Hubben sparar en enhet i taget. Går en inte att spara stannar det där, och listan visar Olika. */
+  var kanalAlla = '';
+  function sattAlla(v) {
+    kanalAlla = v;
+    var kvar = D.phones.filter(function (p) { return !p.franko && (p.channel === 'stabil' ? 'stabil' : 'beta') !== v; });
+    kvar.reduce(function (kedja, p, i) {
+      return kedja.then(function (ok) {
+        if (i === kvar.length - 1) kanalAlla = '';
+        return ok && gor({ gor: 'enhet', device: p.id, channel: v }, i < kvar.length - 1 ? 'Sparar…' : 'Sparat. Alla enheter får ' + (v === 'beta' ? 'Beta' : 'Stabil') + ' från nästa synk.');
+      });
+    }, Promise.resolve(true)).then(function (ok) { kanalAlla = ''; if (!ok) ritaEnheter(); });
+  }
+  function allaRad() {
+    var l = D.phones.filter(function (p) { return !p.franko; });
+    if (l.length < 2) return null;
+    var stabila = l.filter(function (p) { return p.channel === 'stabil'; }).length, nu = kanalAlla || (stabila === l.length ? 'stabil' : stabila ? '' : 'beta');
+    var s = valj((nu ? [] : [['', 'Olika']]).concat([['beta', 'Beta, varje nytt bygge'], ['stabil', 'Stabil, bara godkända']]), nu, sattAlla, 'Version att få för alla enheter');
+    if (!nu) s.options[0].disabled = true;
+    s.disabled = s.disabled || !!kanalAlla;
+    return nod('div', 'mk-sida mk-alla', [nod('span', null, ['Alla enheter', C.el('span', 'muted small mk-info', 'Version att få. Går även att välja för en enhet i taget.')]), s]);
+  }
   function ritaEnheter() {
     ritaRuta();
     var ronny = ronnyRader();
     if (!D.phones.length && !ronny.length) { C.fill('mk-enheter', [C.el('p', 'muted small', 'Ingen enhet har synkat än.')]); return; }
-    var delar = [];
+    var delar = [allaRad()].filter(Boolean);
     D.phones.forEach(function (p) {
       var n = nasta(p), r = ring(p), l = hordes(p).lage;   // batteriet från den som hördes av sist
       var kopia = D.backups.filter(function (x) { return x.deviceId === p.id; })[0];
