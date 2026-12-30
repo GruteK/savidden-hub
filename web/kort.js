@@ -6,6 +6,8 @@
  *                    data-layouter="Diagram|Tabell"><h2>Rubrik <small>info</small></h2> … innehåll … </article>
  * data-h: 1–4 stora rutor (170 px) eller "a" (följ innehållet). Rutnätet har halva rader (1–8) och 6 kolumner på bred skärm.
  * Plats och storlek går i fjärdedelar av en kolumn och en rad (STEG, Niklas 2026-12-27), alltså 24 steg på bredden på en bred skärm.
+ * Antalet kolumner följer sidans bredd, från 1 till 16. Platserna sparas för varje antal. Ett antal som inget är sparat för får
+ * en layout härledd ur närmaste sparade (harled). På fler än 6 kolumner läggs korten då ut automatiskt (_auto) tills man flyttar något.
  * Sparade platser räknas fortfarande i hela kolumner och rader, med decimaler (x: 2.25), så gamla layouter gäller som de är.
  * Staplar: flera kort på samma plats (stapel.js har sorterna och rörelsen). Dra ett kort mitt på ett annat, eller
  * välj i kugghjulet. Staplarna sparas i hub:kortval:<vy> under _staplar, platsen per kolumnantal som ett eget kort.
@@ -80,7 +82,8 @@
     if (w < 700) return 1;
     if (w < 1000) return 2;
     if (w < 1250) return 4;
-    return 6;
+    // Stora skärmar (Niklas 2026-12-30): fler kolumner i stället för bredare kort, alltid ett jämnt antal och minst 200 px breda
+    return Math.max(6, Math.min(16, 2 * Math.floor((w + GAP) / (200 + GAP) / 2)));
   }
 
   /* ---------- Sparat läge ---------- */
@@ -91,10 +94,10 @@
     try {
       var s = localStorage.getItem(nyckel(vy, kol));
       if (s) return JSON.parse(s) || {};
-      if (lv(vy)) return {};
+      if (lv(vy)) return harled(vy, kol);
       // Flytta en sparad layout från det gamla rutnätet (hela rader) till halva rader
       var gammal = JSON.parse(localStorage.getItem('hub:kort:' + vy + ':' + kol) || 'null');
-      if (!gammal) return {};
+      if (!gammal) return harled(vy, kol);
       Object.keys(gammal).forEach(function (id) {
         var c = gammal[id];
         if (c.y != null) c.y *= 2;
@@ -102,6 +105,55 @@
       });
       return gammal;
     } catch (e) { return {}; }
+  }
+  /** Platserna räknade i proportion från `fran` kolumner till `till`, mellan 4 och 6 kolumner. */
+  function raknaOm(s, fran, till) {
+    var ut = {};
+    Object.keys(s).forEach(function (id) {
+      if (id[0] === '_') return;
+      var c = JSON.parse(JSON.stringify(s[id]));
+      if (c.x != null) {
+        var x = Math.min(till - MINB, steg(c.x * till / fran));
+        if (c.w) c.w = Math.max(MINB, steg((c.x + c.w) * till / fran) - x);
+        c.x = x;
+      } else if (c.w) c.w = Math.max(MINB, steg(c.w * till / fran));
+      ut[id] = c;
+    });
+    ut._packa = true;
+    return ut;
+  }
+  /**
+   * Inget är sparat för det här antalet kolumner: utgå från närmaste antal som har något sparat.
+   * Mellan 4 och 6 kolumner behåller korten sina platser i proportion. Med fler än 6 inblandade behåller de storlek och ordning
+   * (_ordn) och läggs ut på nytt, så att fler får plats bredvid varandra. Ett smalt fönster på datorn får bara ordningen.
+   */
+  function harled(vy, kol) {
+    var fore = 'hub:kort2:' + vy + lv(vy) + ':', fran = [6, 4, 8, 10, 12, 14, 16].filter(function (n) { return n !== kol && localStorage.getItem(fore + n); })
+      .sort(function (a, b) { return Math.abs(a - kol) - Math.abs(b - kol); })[0];
+    if (!fran || (kol <= 2 && laeg() !== 'desktop')) return kol > 6 ? { _auto: true } : {};
+    var s = JSON.parse(localStorage.getItem(fore + fran)) || {};
+    if (kol <= 6 && kol > 2 && fran <= 6) return raknaOm(s, fran, kol);
+    var ut = {}, ids = Object.keys(s).filter(function (id) { return s[id] && s[id].y != null; }).sort(function (a, b) { return s[a].y - s[b].y || s[a].x - s[b].x; });
+    if (s._ordn || ids.length) ut._ordn = ids.length ? ids : s._ordn;
+    if (kol <= 2) return ut;
+    Object.keys(s).forEach(function (id) {
+      if (id[0] === '_') return;
+      ut[id] = { h: s[id].h, min: s[id].min };
+      // Kolumnerna är ungefär lika breda från 6 och uppåt, men bredare när de är 4
+      if (s[id].w) ut[id].w = steg(Math.max(MINB, Math.min(kol, s[id].w * Math.min(6, kol) / Math.min(6, fran))));
+    });
+    ut._auto = true;
+    return ut;
+  }
+  /** Läser platserna för att ändra dem. En automatisk utläggning blir då flikens egen, så att bara det man ändrar flyttar sig. */
+  function lasEgen(v) {
+    var s = las(v.vy, v.kol);
+    if (!s._auto) return s;
+    var pos = platser(v);
+    knuffa(v, pos);
+    Object.keys(pos).forEach(function (id) { var p = pos[id]; s[id] = { x: p.x, y: p.y, w: p.w, h: p.h, min: p.min }; });
+    delete s._auto; delete s._ordn;
+    return s;
   }
   function spara(vy, kol, s) { try { localStorage.setItem(nyckel(vy, kol), JSON.stringify(s)); } catch (e) { /* fullt */ } }
   function gemensamt(vy) {
@@ -325,7 +377,7 @@
     valda.forEach(function (gid) { if (!v.kort[gid]) lana(v, gid); });
   }
   function valjGast(v, gid, pa) {
-    var g = gemensamt(v.vy), s = las(v.vy, v.kol);
+    var g = gemensamt(v.vy), s = lasEgen(v);
     g._gaster = (g._gaster || []).filter(function (x) { return x !== gid; });
     if (pa) g._gaster.push(gid);
     else {
@@ -394,7 +446,7 @@
       e.stopPropagation();
       var v = plats(k), st = v.st.av[k.dataset.id];
       if (st && st.typ === 'rader') { vaxlaRad(v, st.id, k.dataset.id); return; }
-      var eid = st ? st.id : k.dataset.id, s = las(v.vy, v.kol), c = s[eid] = s[eid] || {};
+      var eid = st ? st.id : k.dataset.id, s = lasEgen(v), c = s[eid] = s[eid] || {};
       c.min = !c.min;
       spara(v.vy, v.kol, s);
       layout(v.vy);
@@ -428,10 +480,12 @@
   function rubrik(v, id, g) { return (g[id] || {}).rub || v.kort[id].dataset.rubrik || id; }
   /** Ändrar en sparad stapel. fn får stapeln, hela valet och platserna för nuvarande kolumnantal. */
   function andraStapel(v, sid, fn, tyst) {
-    var g = gemensamt(v.vy), s = las(v.vy, v.kol), st = (g._staplar || []).filter(function (x) { return x.id === sid; })[0];
+    // tyst: bara vilket kort som ligger överst, platserna rörs inte
+    var g = gemensamt(v.vy), s = tyst ? las(v.vy, v.kol) : lasEgen(v), st = (g._staplar || []).filter(function (x) { return x.id === sid; })[0];
     if (!st) return;
     fn(st, g, s);
-    spara(v.vy, v.kol, s); sparaGem(v.vy, g);
+    if (!tyst) spara(v.vy, v.kol, s);
+    sparaGem(v.vy, g);
     layout(v.vy);
     if (!tyst) onAndrad(v.vy);
   }
@@ -466,7 +520,7 @@
   }
   /** Lägger fran (kort eller stapel) i till (kort eller stapel). Ny stapel: fråga hur den ska fungera. */
   function stapla(v, fran, till) {
-    var g = gemensamt(v.vy), s = las(v.vy, v.kol), pos = platser(v), p = pos[till], lista = g._staplar = g._staplar || [];
+    var s = lasEgen(v), g = gemensamt(v.vy), pos = platser(v), p = pos[till], lista = g._staplar = g._staplar || [];
     if (!p || fran === till) return;
     function hitta(id) { return lista.filter(function (x) { return x.id === id; })[0]; }
     var A = hitta(till), B = hitta(fran), nya = B ? B.kort : [fran], h = Math.max(3, hojdRutor(v, p), hojdRutor(v, pos[fran] || p)), ny = !A;
@@ -550,10 +604,10 @@
     return { w: dw, h: dh };
   }
   /** Flikens ordning, eller den som följde med en layout från en skärm med annan bredd (_ordning, se layout.js). */
-  function lasordning(v, g) {
-    var o = g._ordning;
+  function lasordning(v, g, s) {
+    var o = s._ordn || g._ordning;
     if (!o) return v.ordning;
-    function plats(id) { var i = o.indexOf(id); return i < 0 ? o.length : i; }
+    function plats(id) { if (s._ordn && v.st.av[id]) id = v.st.av[id].id; var i = o.indexOf(id); return i < 0 ? o.length : i; }
     return v.ordning.slice().sort(function (a, b) { return plats(a) - plats(b) || v.ordning.indexOf(a) - v.ordning.indexOf(b); });
   }
   /** Lägger kort utan sparad plats på första lediga ruta, i flikens ordning. En stapel räknas som ett kort. */
@@ -562,18 +616,23 @@
   function platser(v) {
     var kol = v.kol, s = las(v.vy, kol), g = gemensamt(v.vy), pos = {}, lagda = [];
     v.st = lasStaplar(v, g);
-    lasordning(v, g).forEach(function (id) {
+    var lista = [];
+    lasordning(v, g, s).forEach(function (id) {
       if (borta(v, id, g) || appDold(v, id)) return;
       var st = v.st.av[id], c = s[id] || {}, d;
       if (st) {
-        if (pos[st.id]) return;
+        if (lista.some(function (p) { return p.id === st.id; })) return;
         // Annat kolumnantal än där stapeln skapades: börja på första kortets plats
         c = s[st.id] || { x: (s[st.kort[0]] || {}).x, y: (s[st.kort[0]] || {}).y };
         d = { w: standard(v, st.kort[0]).w, h: st.typ === 'rader' || (st.id.indexOf('std-') === 0 && standard(v, st.kort[0]).h === 'a') ? 'a' : 4 };
         id = st.id;
       } else d = standard(v, id);
       var w = Math.min(kol, c.w || d.w), h = c.h || d.h;
-      var p = { id: id, w: w, h: h, x: c.x, y: c.y, min: !!c.min };
+      lista.push({ id: id, w: w, h: h, x: c.x, y: c.y, min: !!c.min });
+    });
+    if (s._auto) breddaUt(lista, kol);
+    lista.forEach(function (p) {
+      var w = p.w;
       if (p.x == null || p.y == null || p.x + w > kol) {
         p.x = null;
         var hojd = hojdRutor(v, p);
@@ -588,10 +647,31 @@
           });
         });
       }
-      pos[id] = p;
+      pos[p.id] = p;
       lagda.push(rutor(v, p));
     });
     return pos;
+  }
+  /**
+   * Automatisk utläggning på en bred skärm: fyll raden. Korten räknas rad för rad i ordning, och det som blir över delas mellan
+   * de breda korten på raden (3 kolumner eller mer). Små kort behåller sin storlek, luckan efter dem tar nästa lilla kort.
+   * Räknar bara på bredden, aldrig på höjden, annars skulle bredden kunna ändras fram och tillbaka när innehållet mäts.
+   */
+  function breddaUt(lista, kol) {
+    var rad = [], summa = 0;
+    function klar() {
+      var breda = rad.filter(function (p) { return p.w >= 3; }), over = kol - summa, tot = breda.reduce(function (n, p) { return n + p.w; }, 0);
+      breda.forEach(function (p, i) {
+        var till = i === breda.length - 1 ? over : steg(over * p.w / tot);
+        tot -= p.w; over -= till; p.w += till;
+      });
+      rad = []; summa = 0;
+    }
+    lista.forEach(function (p) {
+      if (summa + p.w > kol) klar();
+      rad.push(p); summa += p.w;
+    });
+    klar();
   }
   /** 0 och alla ställen där ett kort slutar, i ordning. */
   function kanter(lagda, start, langd) {
@@ -864,7 +944,7 @@
       if (pos || m || akt.e0.pointerType === 'touch') v.drogs = Date.now();
       document.body.classList.remove('kort-drar');
       if (pos) {
-        var s = las(v.vy, v.kol);
+        var s = lasEgen(v);
         Object.keys(pos).forEach(function (id) {
           var c = s[id] = s[id] || {}, p = pos[id];
           c.x = p.x; c.y = p.y;
@@ -908,7 +988,7 @@
     var s, c, g, gg, st, w, h, hojd;
     /** Läser om det sparade. I en stapel gäller bredd och höjd hela stapeln. */
     function hamta() {
-      s = las(vy, v.kol); g = gemensamt(vy); gg = g[id] = g[id] || {};
+      s = lasEgen(v); g = gemensamt(vy); gg = g[id] = g[id] || {};
       var p = platser(v)[(v.st.av[id] || { id: id }).id] || { w: 1, h: 1 };
       st = v.st.av[id];
       var eid = st ? st.id : id;
@@ -1112,7 +1192,7 @@
       b.querySelector('span').textContent = (g[id] || {}).rub || v.kort[id].dataset.rubrik;
       b.addEventListener('click', function () {
         delete g[id].bort; sparaGem(vy, g);
-        var s = las(vy, v.kol); if (s[id]) { delete s[id].x; delete s[id].y; } spara(vy, v.kol, s);
+        var s = lasEgen(v); if (s[id]) { delete s[id].x; delete s[id].y; } spara(vy, v.kol, s);
         stang(); layout(vy); onAndrad(vy);
       });
       lista.appendChild(b);
@@ -1178,7 +1258,7 @@
     var v = vyer[vy], g = gemensamt(vy), s;
     if (arGast(id)) { valjGast(v, id, pa); return; }
     g[id] = g[id] || {};
-    if (pa) { delete g[id].bort; s = las(vy, v.kol); if (s[id]) { delete s[id].x; delete s[id].y; } spara(vy, v.kol, s); }
+    if (pa) { delete g[id].bort; s = lasEgen(v); if (s[id]) { delete s[id].x; delete s[id].y; } spara(vy, v.kol, s); }
     else g[id].bort = true;
     sparaGem(vy, g); layout(vy); onAndrad(vy);
   }
@@ -1251,7 +1331,7 @@
     flikar: function (o) { flikar = o; }, vila: function (pa) { vilar = pa; },
     onAndrad: function (fn) { onAndrad = fn; },
     utlagt: utlagt, sidans: sidans, far: far, omrita: omrita, kol: function () { var a = aktiv(); return a && a.kol || 0; }, rensaVal: rensaVal,
-    steg: steg, minBredd: MINB,
+    steg: steg, minBredd: MINB, raknaOm: raknaOm, las: las,
     standardlayout: function (fn) { standardlayout = fn; },
     reduceraRorelse: function () { return reducera.matches; }
   };

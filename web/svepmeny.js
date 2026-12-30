@@ -41,7 +41,7 @@
   document.body.append(bak, panel, handtag);
 
   function aktivNamn() {
-    var a = side.querySelector('#tabs .mv.aktiv, #tabs .mv.active'), b = side.querySelector('[data-svep].active');
+    var a = side.querySelector('.mv[data-view].aktiv, .mv[data-view].active'), b = side.querySelector('[data-svep].active');
     var t = a ? (a.querySelector('span') || a).textContent.trim() : b ? b.dataset.svep : document.title;
     namn.textContent = t;
   }
@@ -49,7 +49,7 @@
   function bygg() {
     var delar = [];
     // Flikarna som stora rutor med ikon, som launcherns lådor
-    var flikar = Array.prototype.filter.call(side.querySelectorAll('#tabs .mv'), synlig);
+    var flikar = Array.prototype.filter.call(side.querySelectorAll('#tabs .mv, .hoger .mv[data-view]'), synlig);
     if (flikar.length) {
       var rut = el('div', 'svep-rutor');
       flikar.forEach(function (b) {

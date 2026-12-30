@@ -11446,7 +11446,7 @@ function layoutKolla_(l) {
     Object.keys(o).forEach(function (k) { if (!re.test(k) || !objekt(o[k])) throw httpError_(400, 'Layouten gick inte att läsa'); });
     return o;
   }
-  if (!objekt(l) || l.v !== 1 || [1, 2, 4, 6].indexOf(l.kol) < 0) throw httpError_(400, 'Layouten gick inte att läsa');
+  if (!objekt(l) || l.v !== 1 || [1, 2, 4, 6, 8, 10, 12, 14, 16].indexOf(l.kol) < 0) throw httpError_(400, 'Layouten gick inte att läsa');
   var ut = { v: 1, kol: l.kol, val: del(l.val, /^[a-z]{2,20}$/), plats: del(l.plats, /^[a-z]{2,20}(:\d{1,3})?$/) };
   if (JSON.stringify(ut).length > LAYOUT_MAX_) throw httpError_(413, 'Layouten är för stor');
   return ut;

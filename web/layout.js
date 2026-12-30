@@ -4,7 +4,7 @@
  * har den i localStorage per webbläsare. Här görs den till ett paket som sparas i hubben (backend/Layout.js):
  *   { v: 1, kol: 6, val: { flik: hub:kortval }, plats: { "flik[:version]": hub:kort2 för kol kolumner } }
  * Textstorlek och tema följer aldrig med. Platserna gäller skärmbredden de gjordes på. För andra bredder räknas de om: 4 och 6
- * kolumner i proportion, telefonen får korten i läsordning (val._ordning) i sina vanliga mobilstorlekar.
+ * kolumner i proportion, bredare skärmar får korten i samma ordning och storlek på fler kolumner, telefonen får korten i läsordning (val._ordning) i sina vanliga mobilstorlekar.
  *
  * Utskick: "me" och "sync" talar om numret på den senaste utskickade layouten. Är det nyare än webbläsarens byts layouten en gång,
  * och det som fanns innan sparas i hub:layout:lage, så att ett ångrat utskick ger tillbaka var och ens egen.
@@ -13,6 +13,7 @@
   'use strict';
 
   var LAGE = 'hub:layout:lage', STANDARD = 'hub:layout:standard';
+  // Bredare skärmar (8 till 16 kolumner) härleder kortmotorn själv ur den layout som finns
   var BREDDER = [1, 2, 4, 6];
   // Hubbens, Ekonomins och Experiments flikar: layouten sparas och byts för alla sidorna oavsett vilken man står på.
   // GK Admin har samma adress och egna flikar i samma localStorage, därför en lista och inte alla nycklar.
@@ -41,7 +42,7 @@
     flikar().forEach(function (vy) {
       var nk = nycklar(vy), val = {}, g = json('hub:kortval:' + vy), fore = 'hub:kort2:' + vy, platser = {};
       nk.forEach(function (k) {
-        var m = k.indexOf(fore + ':') === 0 && /^((?::\d+)?):(\d)$/.exec(k.slice(fore.length));
+        var m = k.indexOf(fore + ':') === 0 && /^((?::\d+)?):(\d+)$/.exec(k.slice(fore.length));
         if (m && Number(m[2]) === kol && (!har[vy] || har[vy].lv === m[1])) platser[vy + m[1]] = json(k);
       });
       Object.keys(g).forEach(function (id) {
@@ -51,6 +52,11 @@
         ['rub', 'lay', 'bort'].forEach(function (f) { if (g[id][f]) c[f] = g[id][f]; });
         if (Object.keys(c).length) val[id] = c;
       });
+      // Den breda skärmen har lagt ut fliken själv, ur en layout från en smalare: skicka med korten som de ligger
+      if (kol > 6 && har[vy] && !platser[vy + har[vy].lv]) {
+        var auto = HubKort.las(vy, kol);
+        if (Object.keys(auto).length > 1) platser[vy + har[vy].lv] = auto;
+      }
       if (!Object.keys(val).length && !Object.keys(platser).length) return;   // fliken är orörd
       var lagda = HubKort.utlagt(vy), s = platser[vy + (har[vy] ? har[vy].lv : '')];
       if (lagda) {
@@ -81,17 +87,7 @@
       });
       return ut;
     }
-    Object.keys(s).forEach(function (id) {
-      var c = kopia(s[id]);
-      if (c.x != null) {
-        var x = Math.min(till - HubKort.minBredd, HubKort.steg(c.x * till / fran));
-        if (c.w) c.w = Math.max(HubKort.minBredd, HubKort.steg((c.x + c.w) * till / fran) - x);
-        c.x = x;
-      } else if (c.w) c.w = Math.max(HubKort.minBredd, HubKort.steg(c.w * till / fran));
-      ut[id] = c;
-    });
-    ut._packa = true;
-    return ut;
+    return HubKort.raknaOm(s, fran, till);
   }
 
   /** Tar bort ett kort ur platserna. Korten till höger om det på samma höjd flyttar in i hålet, om de får plats. */
@@ -137,7 +133,7 @@
       });
       Object.keys(platser).forEach(function (k) {
         Object.keys(borta).forEach(function (id) { taBort(platser[k], id); });
-        BREDDER.forEach(function (kol) {
+        (l.kol > 6 ? [1, 2, l.kol] : BREDDER).forEach(function (kol) {
           var s = kol === l.kol ? platser[k] : raknaOm(platser[k], l.kol, kol, val._staplar || []);
           if (tappat && Object.keys(s).length) s._packa = true;
           if (Object.keys(s).length) localStorage.setItem('hub:kort2:' + k + ':' + kol, JSON.stringify(s));

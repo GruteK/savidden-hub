@@ -790,14 +790,13 @@
     state.view = vy;
     ritaUnderflikar();
     $('page-title').textContent = TITLAR[vy];
-    document.querySelectorAll('#tabs button[data-view], #dolda button[data-view]').forEach(function (x) { x.classList.toggle('active', x === b); x.classList.toggle('aktiv', x === b); });
+    document.querySelectorAll('#side button[data-view]').forEach(function (x) { x.classList.toggle('active', x === b); x.classList.toggle('aktiv', x === b); });
     document.querySelectorAll('main .view').forEach(function (v) { v.hidden = v.dataset.view !== vy; });
     // Fliken sparas i adressen så att F5 stannar kvar på samma sida (Niklas 2026-12-18)
     try { history.replaceState(null, '', vy === 'eo' ? location.pathname + location.search : '#' + vy); } catch (e) { /* file:// m.m. */ }
     renderAll();
   }
-  $('tabs').addEventListener('click', function (e) { var b = e.target.closest('button[data-view]'); if (b) visaFlik(b.dataset.view); });
-  $('dolda').addEventListener('click', function (e) { var b = e.target.closest('button[data-view]'); if (b) visaFlik(b.dataset.view); });
+  $('side').addEventListener('click', function (e) { var b = e.target.closest('button[data-view]'); if (b) visaFlik(b.dataset.view); });
   $('eo-import-knapp').addEventListener('click', function () { visaFlik('ei'); });
   function renderImportPuff() {
     var k = importKonton().filter(function (x) { return x.senast && x.senast.d; }), aldst = k.reduce(function (a, x) { return !a || x.senast.d < a.senast.d ? x : a; }, null);
