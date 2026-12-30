@@ -312,7 +312,7 @@
     not(''); rita();
     var lank = null, lankTid = 0;
     function hamtaLank() {   // först, så att ett fel syns direkt, och igen om enheten dröjt: GitHubs länk gäller i fem minuter
-      return C.api('mobil', { gor: 'apk', versionCode: kod }).then(function (s) { lank = s; lankTid = Date.now(); return s; }, function (x) {
+      return C.api('mobil', { gor: 'apk', versionCode: kod, hjalp: app(e, JAG) }).then(function (s) { lank = s; lankTid = Date.now(); return s; }, function (x) {
         throw /Okänd åtgärd/.test(x.message) ? new Error('Hubben uppdaterar sig själv just nu. Prova igen om några minuter.') : x;
       });
     }

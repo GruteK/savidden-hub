@@ -31,6 +31,19 @@ public class InstalleraTest {
         assertTrue(f.delete());
     }
 
+    @Test public void filenFranDriveArBase64() throws Exception {
+        byte[] d = new byte[200_000];
+        new java.util.Random(1).nextBytes(d);
+        String summa = Plats.hex(MessageDigest.getInstance("SHA-256").digest(d)), drive = Uppdrag.DRIVE + "macros/s/x/exec?action=apkBiljett";
+        byte[] text = java.util.Base64.getEncoder().encode(d);
+        File f = File.createTempFile("bygge", ".apk");
+        Uppdrag.spara(Uppdrag.las(drive, new ByteArrayInputStream(text)), summa, f);
+        assertArrayEquals(d, Files.readAllBytes(f.toPath()));
+        Uppdrag.spara(Uppdrag.las("https://x.githubusercontent.com/a", new ByteArrayInputStream(d)), summa, f);
+        assertThrows(IOException.class, () -> Uppdrag.spara(Uppdrag.las(drive, new ByteArrayInputStream("{\"ok\":false}".getBytes("UTF-8"))), summa, f));
+        assertTrue(f.delete());
+    }
+
     @Test public void hemskarmenOppnasBaraOmDenVarFramme() {
         String hem = "\n1 activities found:\n  Activity #0:\n    se.grutek.launcher/.MainActivity\n  Activity #1:\n    com.android.launcher/.Launcher\n  Activity #2:\n    com.android.settings/.FallbackHome\n", l = "se.grutek.launcher";
         assertTrue(Uppdrag.hemskarm("  mFocusedApp=ActivityRecord{a1b2 u0 se.grutek.launcher/.MainActivity t5}" + hem, l));
