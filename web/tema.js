@@ -56,7 +56,15 @@
   });
 
   function rorlig(t) { return t === 'dyn' || t === 'jessi'; }
-  function glimrar(t) { return t === 'jessi' || t === 'grafit' || t === 'skiffer'; }
+  /* Savidden-appen (Niklas 2026-12-30): ljuset runt korten även där, i Skiffer och Jessis tema. Egna element som bara vrids och tonas,
+     så att grafikkretsen sköter rörelsen och rullningen inte väntar på den. Går att stänga av på varje enhet med Rörligt ljus bland temana. */
+  var iAppen = !!window.HubAppen, LJUS = 'hub:tema:ljus';
+  var stilla = !iAppen ? lugn : window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  function ljusPa() { return las(LJUS) !== '0'; }
+  function glimrar(t) {
+    if (iAppen) return (t === 'jessi' || t === 'skiffer') && ljusPa();
+    return t === 'jessi' || t === 'grafit' || t === 'skiffer';
+  }
 
   /* ---------- Dynamisk och Jessis tema: byt färgpar med jämna mellanrum, CSS gör övergången (@property --dA/--dB/--dC) ---------- */
   var tick = null, steg = 0;
@@ -78,7 +86,23 @@
   var glimT = null, glimTick = null, GLIM_FORST = 9000, GLIM_VAR = 63000; // ungefär en gång i minuten
   var GLIM_MS = 6200; // lite längre än den längsta rörelsen i styles.css
   var glimKort = null, glimSenast = new WeakMap(), glimVarv = 0;
-  function slack() { clearTimeout(glimT); if (glimKort) glimKort.classList.remove('glimmer'); glimKort = null; }
+  var glimLjus = null;
+  function slack() {
+    clearTimeout(glimT);
+    if (glimKort && !iAppen) glimKort.classList.remove('glimmer');
+    if (glimLjus) glimLjus.remove();
+    glimKort = glimLjus = null;
+  }
+  /** Appens ljus: ramen (i) är ett smalt fönster mot en stor skiva (b) som vrids ett varv bakom den. u = blänket i Jessis tema. */
+  function appLjus(k) {
+    var d = Math.ceil(Math.hypot(k.offsetWidth, k.offsetHeight)), h = el('div', 'ap-ljus'), i = el('i'), b = el('b');
+    if (d > 1400) return;   // för stor yta för att vrida
+    b.style.width = b.style.height = d + 'px'; b.style.margin = -d / 2 + 'px';
+    i.appendChild(b); h.appendChild(i);
+    if (tema() === 'jessi') h.appendChild(el('u'));
+    h._utanHojd = true; h.setAttribute('aria-hidden', 'true');   // kortens höjd ändras inte, se kort.js
+    k.appendChild(glimLjus = h);
+  }
   /** Minst 60 % av kortet syns, det ligger framme i sin stapel och inget annat (meny, ruta) ligger över mitten. */
   function kortSyns(k) {
     var r = k.getBoundingClientRect(), yta = r.width * r.height;
@@ -98,14 +122,14 @@
       glimKort = valjKort();
       if (!glimKort) return;
       glimSenast.set(glimKort, ++glimVarv);
-      glimKort.classList.add('glimmer');
+      if (iAppen) appLjus(glimKort); else glimKort.classList.add('glimmer');
       glimT = setTimeout(slack, GLIM_MS);
     }, om);
   }
   function stoppaGlim() { clearInterval(glimTick); glimTick = null; slack(); }
   function startaGlim() {
     stoppaGlim();
-    if (lugn.matches) return;
+    if (stilla.matches) return;
     glimma(GLIM_FORST);
     glimTick = setInterval(function () { if (!document.hidden) glimma(0); }, GLIM_VAR);
   }
@@ -127,6 +151,7 @@
       var p = b.getAttribute('data-tema-val') === t;
       b.classList.toggle('aktiv', p); b.setAttribute('aria-checked', String(p));
     });
+    document.querySelectorAll('.tema-ljus-val').forEach(function (e) { e.hidden = t !== 'jessi' && t !== 'skiffer'; });
     document.querySelectorAll('.tema-farger').forEach(function (e) { e.hidden = t !== 'dyn'; });
     document.querySelectorAll('.tema-knapp-namn').forEach(function (e) {
       e.textContent = TEMAN.filter(function (x) { return x.id === t; })[0].namn;
@@ -187,7 +212,7 @@
     markeraFolj();
   }
   function markeraFolj() {
-    document.querySelectorAll('.tema-folj').forEach(function (b) {
+    document.querySelectorAll('.tema-folj:not(.tema-ljus-val)').forEach(function (b) {
       b.setAttribute('aria-checked', String(foljer()));
       b.lastChild.textContent = foljer() ? 'På' : 'Av';
     });
@@ -245,6 +270,13 @@
     rad.appendChild(aterst);
     fb.appendChild(rad);
     box.appendChild(fb);
+    if (iAppen) {
+      var lj = el('button', radKlass + ' tema-folj tema-ljus-val'), satt = function () { lj.setAttribute('aria-checked', String(ljusPa())); lj.lastChild.textContent = ljusPa() ? 'På' : 'Av'; };
+      lj.type = 'button'; lj.setAttribute('role', 'switch');
+      lj.append(el('span', '', 'Rörligt ljus'), el('span', 'tema-folj-lage')); satt();
+      lj.addEventListener('click', function (e) { e.stopPropagation(); spara(LJUS, ljusPa() ? '0' : '1'); satt(); if (glimrar(tema())) startaGlim(); else stoppaGlim(); });
+      box.appendChild(lj);
+    }
     box.appendChild(folj);
     return box;
   }
