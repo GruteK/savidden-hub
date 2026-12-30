@@ -589,11 +589,11 @@
     e.preventDefault();
     var under = document.elementFromPoint(e.clientX, e.clientY);
     var mal = under && under.closest('.smh-ruta');
-    if (mal && mal !== d.r && mal.parentNode === d.g && mal.dataset.grupp === d.r.dataset.grupp) {
+    if (mal && mal !== d.r && mal.parentNode === d.r.parentNode && mal.dataset.grupp === d.r.dataset.grupp) {
       var syskon = Array.prototype.slice.call(d.g.querySelectorAll('.smh-ruta:not(.drar)'));
       var fore = syskon.map(function (x) { return x.getBoundingClientRect(); });
-      var barn = Array.prototype.slice.call(d.g.children);
-      d.g.insertBefore(d.r, barn.indexOf(mal) > barn.indexOf(d.r) ? mal.nextSibling : mal);
+      var hylla = d.r.parentNode, barn = Array.prototype.slice.call(hylla.children);
+      hylla.insertBefore(d.r, barn.indexOf(mal) > barn.indexOf(d.r) ? mal.nextSibling : mal);
       // Mjuk glidning för rutorna som fick flytta på sig
       syskon.forEach(function (x, i) {
         var ny = x.getBoundingClientRect(), ddx = fore[i].left - ny.left, ddy = fore[i].top - ny.top;
@@ -668,20 +668,22 @@
       feltext(h);
       return;
     }
-    var g = el('div', 'smh-rutor'), forraT = null;
+    var g = el('div', 'smh-rutor'), forraT = null, del = g;
     // Kategorier efter typ (Niklas 2026-12-18); rubrik bara när flera kategorier visas
     var flera = visa.some(function (d) { return typ(d) !== typ(visa[0]); });
     visa.forEach(function (d) {
       var t = typ(d);
       if (flera && t !== forraT) {
-        var rub = el('div', 'smh-grupp-rub');
+        // Varje kategori för sig, så att små kategorier kan ligga bredvid varandra i breda nya kort (kortny.css). Annars ett enda rutnät som förut.
+        var antal = visa.filter(function (x) { return typ(x) === t; }).length, rub = el('div', 'smh-grupp-rub');
+        del = el('div', 'smh-grupp' + (antal < 5 ? ' n' + antal : '')); g.appendChild(del);
         rub.appendChild(ikon(IKON[t]));
         rub.appendChild(el('span', null, GRUPPNAMN[t]));
-        rub.appendChild(el('small', null, String(visa.filter(function (x) { return typ(x) === t; }).length)));
-        g.appendChild(rub);
+        rub.appendChild(el('small', null, String(antal)));
+        del.appendChild(rub);
       }
       forraT = t;
-      g.appendChild(ruta(d, maxW));
+      del.appendChild(ruta(d, maxW));
     });
     sorterbar(g, h);
     h.appendChild(g);

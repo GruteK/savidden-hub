@@ -17,6 +17,10 @@ html[data-kort] .kort { border-color: rgb(var(--ka) / .17); border-radius: 20px;
   box-shadow: 0 10px 26px rgb(0 0 0 / .28), inset 0 1px 0 rgb(255 255 255 / .05); }
 html[data-kort] .kort:nth-child(even) { background: radial-gradient(ellipse 60% 190px at 78% 0, rgb(var(--ka) / .12), transparent), radial-gradient(ellipse 65% 190px at 20% 100%, rgb(var(--kb) / .13), transparent), var(--ky); }
 html[data-kort] .kort:is(.flyttas, .andras) { box-shadow: 0 26px 60px rgb(0 0 0 / .6), 0 0 0 1px rgb(var(--ka) / .5); }
+/* Kortlek och karusell: korten ligger omlott, så ytan måste vara helt tät. Annars syns kortet bakom som grå fläckar (Niklas 2026-12-30). */
+html[data-kort] .stapel:is([data-typ="kortlek"], [data-typ="karusell"]) .kort { -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: radial-gradient(ellipse 65% 170px at 16% 0, rgb(var(--ka) / .13), transparent), radial-gradient(ellipse 60% 210px at 88% 100%, rgb(var(--kb) / .13), transparent), var(--ky); }
+html[data-kort][data-tema="jessi"] .stapel:is([data-typ="kortlek"], [data-typ="karusell"]) .kort { --ky: linear-gradient(170deg, #342055, #23143b 60%, #201236); }
 html[data-kort] .stapel > .stapel-scen, html[data-kort] .stapla-mal { border-radius: 20px; }
 
 /* Huvudet: kransen runt ikonen, rubriken och det lilla under. Lika högt som förut, så att allas utlagda kort får plats. */
@@ -120,6 +124,13 @@ html[data-kort] .kort .legend span::before { border-radius: 50%; }
 /* ---------- Rutor och knappar i korten ---------- */
 html[data-kort] .kort .hj-enhet { background: #222d38; margin-inline: -20px; padding-inline: 20px; } html[data-kort][data-tema="jessi"] .kort .hj-enhet { background: #362158; }
 html[data-kort] .kort :is(.smh-lampa, .smh-ruta, .smh-stor, .smh-liten, .smh-tre-del, .smh-brand, .smh-brand-ruta, .ap-bricka):not(.pa, .larm, .varning, .kar-ram *) { background: var(--kr); border-color: rgb(var(--ka) / .14); }
+/* Enheter i ett brett kort: små kategorier bredvid varandra i samma rutnät, i samma ordning. 760 px ger minst fyra rutor i bredd (n1–n4 i smart.js). */
+html[data-kort] .smh:has(> .smh-enh-huv) { container: smh-enh / inline-size; }
+@container smh-enh (min-width: 760px) {
+  html[data-kort] .smh-grupp { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; gap: 10px; align-content: start; min-width: 0; }
+  html[data-kort] .smh-grupp.n1 { grid-column: span 1; } html[data-kort] .smh-grupp.n2 { grid-column: span 2; } html[data-kort] .smh-grupp.n3 { grid-column: span 3; } html[data-kort] .smh-grupp.n4 { grid-column: span 4; }
+  html[data-kort] .smh-grupp > .smh-grupp-rub { margin-top: 0; white-space: nowrap; }
+}
 /* Påslagen lampa: ikonens fält i färg till vänster, och skenet därifrån in över rutan */
 html[data-kort] .kort .smh-lampa { position: relative; overflow: hidden; padding-left: 58px; }
 html[data-kort] .kort .smh-lampa > .smh-ik { position: absolute; left: 0; top: 0; bottom: 0; width: 46px; height: auto; border-radius: 0; background: rgb(var(--ka) / .08); }
