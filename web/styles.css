@@ -1329,6 +1329,7 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-grupp[aria-expanded="true"]::after { margin-top: -2px; transform: rotate(225deg); }
 .mk-telefon::after { margin-top: -4px; transform: rotate(-45deg); }
 .mk-telefon { flex-wrap: nowrap; align-items: center; gap: 16px; padding: 14px 34px 14px 0; }
+.mk-alla { padding-bottom: 12px; border-bottom: 1px solid var(--kant); }
 .mk-enhetsrad { position: relative; }
 .mk-utan::after { display: none; }
 .mk-enhetsrad .mk-utan { padding-right: 0; }
