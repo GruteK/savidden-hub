@@ -701,9 +701,13 @@ html:is([data-tema="grafit"], [data-tema="skiffer"]) .kort.glimmer::before { pad
 .tema-aterst:hover { color: var(--stark); }
 .svep-tema .tema-val { border: 1px solid var(--meny-kant); border-radius: 16px; background: var(--yta); gap: 0; overflow: hidden; }
 .svep-tema-knapp { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; cursor: pointer; color: var(--text); font: 500 15px Inter, sans-serif; }
-.svep-tema-knapp + .svep-tema-knapp { border-top: 1px solid var(--meny-kant); }
+.svep-tema-knapp + .svep-tema-knapp, .svep-tema .tema-folj { border-top: 1px solid var(--meny-kant); }
 .svep-tema-knapp.aktiv { color: var(--stark); font-weight: 600; }
 .svep-tema .tema-farger { margin-top: 0; padding: 12px 16px 14px; }
+.tema-val .tema-folj { justify-content: space-between; }
+.tema-val .rv.tema-folj { border-top: 1px solid var(--meny-kant); border-radius: 0; margin-top: 6px; padding-top: 12px; }
+.tema-folj-lage { color: var(--dov); }
+.tema-folj[aria-checked="true"] .tema-folj-lage { color: var(--gron); }
 html:is([data-mode="tablet"], [data-mode="mobile"]) .temagrupp { display: none; }
 html[data-tema="dyn"] :is(.rull, .kp, .hj-lista) { background: rgba(14,14,18,.92); }
 html[data-tema="jessi"] :is(.rull, .kp, .hj-lista) { background: rgba(28,16,46,.95); }

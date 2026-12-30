@@ -26,12 +26,12 @@
 
 var OWNER_ACTIONS_ = Object.freeze({
   me: function (params, session) {
-    return { user: session.user, device: session.device, owner: session.user === hubOwner_(), kameror: farSeKameror_(session), settings: clientSettings_(), layout: layoutLv_(), appLayout: appLayoutLv_() };
+    return { user: session.user, device: session.device, owner: session.user === hubOwner_(), kameror: farSeKameror_(session), settings: clientSettings_(), layout: layoutLv_(), appLayout: appLayoutLv_(), tema: temaFor_(session) };
   },
   logout: function (params, session, req) { return logout_(req.token); },
   now: function () { return apiNow_(); },
   // layout: numret på den layout ägaren senast skickat ut (Layout.js), så att en öppen sida märker ett nytt utskick
-  sync: function (params) { var r = apiSync_(params); r.layout = layoutLv_(); r.appLayout = appLayoutLv_(); return r; },
+  sync: function (params, session) { var r = apiSync_(params); r.layout = layoutLv_(); r.appLayout = appLayoutLv_(); r.tema = temaFor_(session); return r; },
   layout: function (params, session) { return apiLayout_(params, session); },
   archive: function (params) { return apiArchive_(params); },
   archiveIndex: function () { return apiArchiveIndex_(); },
@@ -128,6 +128,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   inkop: function (params, session) { return feedInkop_(params, ''); },
   // Lapparna mellan Niklas och Jessi (Lappar.js, Niklas 2026-12-29) på Översikten. Heter inte "lappar": det är launcherns namn och kräver feednyckel.
   hubbLappar: function (params, session) { return apiHubbLappar_(params, session); },
+  // Temat följer kontot (Tema.js, Niklas 2026-12-30). Alla inloggade, var och en bara sitt eget.
+  hubbTema: function (params, session) { return apiHubbTema_(params, session); },
   // Födelsedagarna i utskrifterna på Jessis grejer (Dagar.js, Niklas 2026-12-29). Alla inloggade.
   hubbDagar: function (params, session) { return apiHubbDagar_(params, session); },
   // Kortet Dagen på Jessis grejer (Dagen.js, Niklas 2026-12-29): kalendern i dag och i morgon. Bara läsning, bara Niklas och Jessi.
@@ -266,6 +268,12 @@ function doPost(e) {
       var lappar = requireFeedKey_(req.feedKey, 'lappar');
       feedRateLimit_('lappar', 600);
       return json_({ ok: true, data: feedLappar_(req.params, lappar) });
+    }
+    if (action === 'tema') {
+      // Temat följer kontot (Tema.js, Niklas 2026-12-30). Skriver bara data/delat/tema.json. Delen lappar = familjens egna enheter.
+      var temat = requireFeedKey_(req.feedKey, 'lappar');
+      feedRateLimit_('tema', 300);
+      return json_({ ok: true, data: feedTema_(req.params, temat) });
     }
     if (action === 'kalenderDela') {
       // Jessis jobbkalender från Niklas telefon (Kalender.js, Niklas 2026-12-30). Skriver bara data/delat/kalender.json.

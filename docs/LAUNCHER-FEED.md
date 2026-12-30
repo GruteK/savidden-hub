@@ -321,6 +321,13 @@ så en lapp kan skickas om. `svar: 1` = enheten kan visa svar, annars kommer det
 Hubbens Översikt använder i stället `hubbLappar` med inloggningen. Ge aldrig en webbåtgärd samma namn som en feed-åtgärd: en äldre backend svarar
 då 401 "Fel nyckel" och webben loggar ut.
 
+## Temat följer kontot: action `tema` (2026-12-30)
+
+`{action:"tema", feedKey, params:{enhet, vem, gor, tema}}`, delen `lappar` (familjens egna enheter). `vem` = niklas|jessi, `gor` = `las` eller
+`satt` (`tema` = grafit|skiffer|jessi, de som finns både i launchern och hubben). Svarar `{v, val:{vem, t, n}}`. `n` höjs bara när just den
+personens tema byts, och är 0 med `t` = null innan någon valt. Samma tema igen ändrar inget. Högst 300 anrop i timmen.
+Hubben använder `hubbTema` med inloggningen, och får valet i `tema` i svaren från `me` och `sync`.
+
 ## Gemensam inköpslista: action `inkop` (2026-12-29)
 
 `{action:"inkop", feedKey, params:{enhet, v, andra:[{gor:"ny"|"klar"|"angra"|"bort", id, t}]}}` (Inkop.js, delen `inkop`). `v` = listan enheten

@@ -190,6 +190,7 @@
       if (res.now) gotNow(res.now);
       else if (withNow) refreshNow(); // äldre backend utan withNow
       if (changed.length) renderAll();
+      HubTema.kolla(res.tema);
       if (!withNow) HubLayout.kolla(res.layout, res.appLayout); // vid start sköts det när vi vet vem som är inloggad (checkOwner)
     }).catch(function (e) { setStatus('Offline: visar sparad data'); console.warn(e); });
   }
@@ -908,6 +909,7 @@
   $('ts-minus').addEventListener('click', function () { HubKort.textSida(state.view, -1); });
   $('ts-plus').addEventListener('click', function () { HubKort.textSida(state.view, 1); });
   HubLayout.start(api);
+  if (state.token) HubTema.start(api);
   $('layout-knapp').addEventListener('click', function () { HubLayout.oppna(state.view); });
   $('history-range').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-days]');
@@ -951,6 +953,8 @@
       if (!agare && flik && flik.hidden) visaFlik('now');
       else if (!agare && document.querySelector('main .view[data-view="' + state.view + '"][data-agare]')) visaFlik(flikFor(state.view));
       if (byte) renderAll();
+      HubTema.start(api);   // även efter en ny inloggning
+      HubTema.kolla(me.tema);
       HubLayout.kolla(me.layout, me.appLayout);
       byggeHamta();
     }).catch(function () {});

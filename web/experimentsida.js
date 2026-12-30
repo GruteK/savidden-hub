@@ -76,6 +76,7 @@
   $('ts-minus').addEventListener('click', function () { HubKort.textSida(VY, -1); });
   $('ts-plus').addEventListener('click', function () { HubKort.textSida(VY, 1); });
   HubLayout.start(api);
+  HubTema.start(api);
   $('layout-knapp').addEventListener('click', function () { HubLayout.oppna(VY); });
   $('uppdatera').addEventListener('click', function () { HubOppnaData.glom(); rita(); });
   $('page-date').textContent = new Date().toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, function (b) { return b.toUpperCase(); });
@@ -84,7 +85,7 @@
   if (localStorage.getItem('hub:agare') === '1') visa();
   api('me').then(function (me) {
     localStorage.setItem('hub:agare', me && me.owner ? '1' : '0');
-    if (me && me.owner) { visa(); return; }
+    if (me && me.owner) { visa(); HubTema.kolla(me.tema); return; }
     HubOppnaData.glom();
     location.replace('./');
   }).catch(function (e) { if (!agare) { $('app').hidden = false; meddela(e.message); } });

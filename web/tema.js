@@ -1,6 +1,7 @@
 /* Teman för alla avdelningar (Niklas 2026-12-17): Mörk (som förut), Ljus och Dynamisk, där bakgrunden
  * pendlar mjukt mellan färger man väljer själv. Jessis tema (2026-12-25) är Dynamisk i fasta lila toner. Grafit (2026-12-25) är en ljusare mörk, efter Bonway Fordonshanterings Grafit. Skiffer (2026-12-30) är Grafit i mörkt gråblått, som i launchern. Väljs i toppmenyn bakom prickarna (och i svepmenyn på mobilen).
  * Laddas i <head> utan defer så att rätt tema sitter innan sidan ritas (ingen blinkning).
+ * Temat följer kontot (Niklas 2026-12-30): DELADE teman byts på personens alla enheter, se Kontot nedan.
  * Sparas i localStorage: hub:tema = mork|grafit|skiffer|ljus|dyn|jessi, hub:tema:farger = ["#rrggbb", ...]. */
 (function () {
   'use strict';
@@ -131,7 +132,66 @@
       e.textContent = TEMAN.filter(function (x) { return x.id === t; })[0].namn;
     });
   }
-  function valj(t) { spara(NYCKEL, t); anvand(t); }
+  function valj(t) { spara(NYCKEL, t); anvand(t); if (DELADE.indexOf(t) >= 0) vald(t); }
+
+  /* ---------- Kontot: samma tema på alla personens enheter (backend/Tema.js) ----------
+   * Bara teman som launchern också har. Ett val sparas som väntande och skickas när en sida som når hubben är öppen, även när det gjordes
+   * i GK Admin eller utan nät. hub:tema:konto = "vem:nummer" för det senaste bytet som webbläsaren har tagit emot, hub:tema:egen = 1 när den står utanför. */
+  var DELADE = ['grafit', 'skiffer', 'jessi'], VANTAR = 'hub:tema:vantar', KONTO = 'hub:tema:konto', EGEN = 'hub:tema:egen', DYGN = 86400000;
+  var api = null, skickar = false;
+  function foljer() { return las(EGEN) !== '1'; }
+  function forhandsvisning() { return rot.classList.contains('appvy'); }
+  function glomVantar() { try { localStorage.removeItem(VANTAR); } catch (e) { /* privat läge */ } }
+  /** Valet som inte är skickat än. Ett gammalt räknas inte: då kan ett nyare val finnas på en annan enhet. */
+  function vantar() {
+    var v; try { v = JSON.parse(las(VANTAR)); } catch (e) { v = null; }
+    return v && DELADE.indexOf(v.t) >= 0 && Date.now() - v.tid < DYGN ? v.t : null;
+  }
+  function vald(t) {
+    if (!foljer() || forhandsvisning()) return;
+    spara(VANTAR, JSON.stringify({ t: t, tid: Date.now() }));
+    skicka();
+  }
+  function skicka() {
+    var t = vantar();
+    if (!api || !t || skickar) return;
+    skickar = true;
+    api('hubbTema', { gor: 'satt', tema: t }).then(function (val) {
+      skickar = false;
+      if (vantar() !== t) { skicka(); return; }   // ett nytt val under tiden
+      glomVantar();
+      ta(val);
+    }).catch(function (e) { skickar = false; console.warn(e); });   // nästa synk försöker igen
+  }
+  /** Personens val enligt hubben. Varje byte tas emot en gång, sedan gäller det som väljs här. */
+  function ta(val) {
+    if (!val || !val.n) return;
+    var nr = val.vem + ':' + val.n;
+    var har = (las(KONTO) || '').split(':');
+    if (har[0] === val.vem && Number(har[1]) >= val.n) return;   // redan taget, eller ett svar som var på väg när ett nyare val gjordes
+    spara(KONTO, nr);
+    if (DELADE.indexOf(val.t) >= 0 && val.t !== tema()) { spara(NYCKEL, val.t); anvand(val.t); }
+  }
+  /** Ur svaren från me och sync. En äldre backend skickar inget tema. */
+  function kolla(val) {
+    if (!val || !foljer() || forhandsvisning()) return;
+    if (vantar()) skicka(); else ta(val);
+  }
+  function satFoljer(pa) {
+    spara(EGEN, pa ? '0' : '1');
+    glomVantar();
+    if (pa) {
+      spara(KONTO, '');
+      if (api) api('hubbTema').then(kolla).catch(function (e) { console.warn(e); });
+    }
+    markeraFolj();
+  }
+  function markeraFolj() {
+    document.querySelectorAll('.tema-folj').forEach(function (b) {
+      b.setAttribute('aria-checked', String(foljer()));
+      b.lastChild.textContent = foljer() ? 'På' : 'Av';
+    });
+  }
 
   anvand(tema());
 
@@ -149,6 +209,11 @@
       b.addEventListener('click', function (e) { e.stopPropagation(); valj(x.id); });
       box.appendChild(b);
     });
+    var folj = el('button', radKlass + ' tema-folj');
+    folj.type = 'button'; folj.setAttribute('role', 'switch'); folj.setAttribute('aria-checked', String(foljer()));
+    folj.title = 'Grafit, Skiffer och Jessis tema byts på alla dina enheter. Stäng av för att välja tema bara här.';
+    folj.append(el('span', '', 'Samma på mina enheter'), el('span', 'tema-folj-lage', foljer() ? 'På' : 'Av'));
+    folj.addEventListener('click', function (e) { e.stopPropagation(); satFoljer(!foljer()); });
     // Färgerna för Dynamisk: fyra rutor man klickar på för att välja färg
     var fb = el('div', 'tema-farger');
     fb.appendChild(el('span', 'tema-farger-rub', 'Färger'));
@@ -180,6 +245,7 @@
     rad.appendChild(aterst);
     fb.appendChild(rad);
     box.appendChild(fb);
+    box.appendChild(folj);
     return box;
   }
 
@@ -213,11 +279,14 @@
   if (lugn.addEventListener) lugn.addEventListener('change', function () { if (rorlig(tema())) startaDyn(); if (glimrar(tema())) startaGlim(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', toppmeny); else toppmeny();
   // Andra flikar/fönster byter med
-  window.addEventListener('storage', function (e) { if (e.key === NYCKEL || e.key === FNYCKEL) anvand(tema()); });
+  window.addEventListener('storage', function (e) { if (e.key === NYCKEL || e.key === FNYCKEL) anvand(tema()); else if (e.key === EGEN) markeraFolj(); else if (e.key === VANTAR && e.newValue) skicka(); });
 
   window.HubTema = {
     tema: tema,
     valj: valj,
+    /* Sidorna som når hubben: fn = sidans api, sedan temat ur me och sync */
+    start: function (fn) { if (!forhandsvisning()) { api = fn; skicka(); } },
+    kolla: kolla,
     /* Svepmenyn: rubrik + väljare */
     svepDel: function () {
       var d = el('div', 'svep-tema');
