@@ -1535,9 +1535,16 @@ html[data-tema="ljus"] #launcher-cards .value.mk-klar, html[data-tema="ljus"] .m
 [data-vald="kort"] .mk-enheter { display: contents; }
 [data-vald="kort"] .mk-enheter > :not(.mk-enhetsrad) { grid-column: 1 / -1; }
 [data-vald="kort"] .mk-alla { padding-bottom: 4px; border-bottom: 0; }
-[data-vald="kort"] .mk-enhetsrad { container: mk-ruta / inline-size; display: flex; min-width: 0; margin: 0; background: rgb(var(--ink) / .03); border: 1px solid var(--meny-kant); border-radius: 14px; transition: background .2s; }
-[data-vald="kort"] .mk-enhetsrad:has(> button):hover { background: rgb(var(--ink) / .06); }
+[data-vald="kort"] .mk-enhetsrad { container: mk-ruta / inline-size; display: flex; min-width: 0; margin: 0; background: rgb(var(--ink) / .03); border: 1px solid var(--meny-kant); border-radius: 14px; transition: background .2s, border-color .2s, transform .2s, box-shadow .2s; }
+/* Kortet under musen lyfts (Niklas 2026-12-30). Remsan under täcker glipan, annars hoppar kortet när musen står på nederkanten. */
+@media (hover: hover) {
+  [data-vald="kort"] .mk-enhetsrad:hover { transform: translateY(-4px); background: rgb(var(--ink) / .08); border-color: rgb(var(--ink) / .3); box-shadow: var(--lyft, 0 10px 22px rgba(0, 0, 0, .32)); }
+  [data-vald="kort"] .mk-enhetsrad:hover::before { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 6px; }
+  html[data-tema="ljus"] .mk-enhetsyta { --lyft: 0 8px 18px rgba(0, 0, 0, .14); }
+}
+@media (prefers-reduced-motion: reduce) { [data-vald="kort"] .mk-enhetsrad { transition: none; } [data-vald="kort"] .mk-enhetsrad:hover { transform: none; } }
 [data-vald="kort"] .mk-enhetsrad:is(.ring-adb, .ring-styrs) { border-color: var(--ring); box-shadow: inset 0 0 0 1px var(--ring); }
+[data-vald="kort"] .mk-enhetsrad:is(.ring-adb, .ring-styrs):hover { border-color: var(--ring); box-shadow: inset 0 0 0 1px var(--ring), var(--lyft, 0 10px 22px rgba(0, 0, 0, .32)); }
 [data-vald="kort"] .mk-enhetsrad .mk-telefon { flex-flow: column; align-items: stretch; gap: 10px; min-width: 0; padding: 12px; border: 0; border-radius: inherit; }
 [data-vald="kort"] .mk-telefon::after { display: none; }
 [data-vald="kort"] .mk-telefon .mk-bild { align-self: flex-start; justify-content: flex-start; width: auto; height: 56px; }
