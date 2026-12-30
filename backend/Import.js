@@ -48,7 +48,7 @@ function jobImport() {
     importPrices_();
     return h + ' timmar, ' + d + ' dagar';
   });
-  try { rapportHamta_(); } catch (e) { logJob_('felrapport', 'FEL', e.message); }
+  try { rapportHamta_(); jobbBra_('felrapport', true); } catch (e) { jobbFel_('felrapport', e); }
   try { ekoMejlKvall_(); } catch (e) { logJob_('mejlimport', 'FEL', e.message); }
   try { ronnyNattkopia_(); } catch (e) { logJob_('ronnykopia', 'FEL', e.message); }
 }

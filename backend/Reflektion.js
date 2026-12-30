@@ -131,6 +131,8 @@ function reflLogg_(lista) {
   if (jobb._fel) throw new Error(jobb._fel);
   Object.keys(REFL_JOBB_).forEach(function (j) {
     var r = jobb[j] && jobb[j].last;
+    // De här loggar inte när de lyckas igen, men ett nätfel som håller i sig loggas på nytt inom ett par timmar
+    if (r && (j === 'fjärrhjälp' || j === 'mobil') && JOBB_NATFEL_.test(r.msg) && Date.now() - new Date(r.at).getTime() > 3 * 3600000) return;
     if (r && r.status === 'FEL') refl_(lista, 'varning', 7, 'Fel', REFL_JOBB_[j] + ': det senaste försöket misslyckades', r.msg, 'installningar');
   });
 }

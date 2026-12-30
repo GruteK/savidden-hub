@@ -140,20 +140,18 @@ function launcherAutoSync_() {
     var body = launcherHookRaw_('progress');
     if (!body.ok) throw new Error(body.error || 'okänt fel');
     var run = body.progress && body.progress.run;
-    if (!run || run.status !== 'completed' || run.conclusion !== 'success') return;
-    if (cache.get('launcher:drive') === String(run.number)) return;
+    if (!run || run.status !== 'completed' || run.conclusion !== 'success') return jobbBra_('launcher', false);
+    if (cache.get('launcher:drive') === String(run.number)) return jobbBra_('launcher', true);
     var b = launcherHook_('status');
     if (b.syncError) throw new Error(b.syncError);
-    if (!b.synced) return;
+    if (!b.synced) return jobbBra_('launcher', false);
     if (!b.synced.already) logJob_('launcher', 'OK', b.synced.name + ' kopierad till Drive');
+    jobbBra_('launcher', true, !b.synced.already);
     // Är releasen inte synlig än fås förra bygget tillbaka: försök då igen vid nästa körning.
     if (b.synced.name.slice(-('-b' + run.number + '.apk').length) === '-b' + run.number + '.apk') {
       cache.put('launcher:drive', String(run.number), 21600);
     }
   } catch (err) {
-    // Samma fel loggas högst var 6:e timme, annars fylls loggen var 5:e minut.
-    if (cache.get('launcher:drivefel') === err.message) return;
-    cache.put('launcher:drivefel', err.message, 21600);
-    logJob_('launcher', 'FEL', 'Kopia till Drive: ' + err.message);
+    jobbFel_('launcher', err, 'Kopia till Drive: ');
   }
 }

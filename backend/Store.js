@@ -104,6 +104,39 @@ function logJob_(job, status, message) {
   }
 }
 
+/* ---------- Jobb som är tysta när allt fungerar ----------
+ *
+ * Tidstriggerns jobb loggar bara när de har gjort något. Då låg ett fel kvar som "senaste försöket" fast jobbet hade lyckats
+ * många gånger sedan dess (Niklas 2026-12-31). Script Property JOBB_FEL_<jobb>: { t: första felet, nat, msg, loggat }.
+ *  - Ett nätfel går oftast över av sig självt och loggas först när det har varat i en kvart.
+ *  - Andra fel loggas direkt. Samma fel loggas igen först efter sex timmar.
+ *  - När jobbet lyckas igen skrivs EN rad, "Fungerar igen", och bara om felet hann loggas.
+ */
+var JOBB_NATFEL_ = /Address unavailable|Adressen ej tillgänglig|DNS|time(d )?.?out|tidsgräns|svarade (403|429|5\d\d)|\(5\d\d\)$/i;
+var JOBB_TALAMOD_MS_ = 15 * 60000, JOBB_IGEN_MS_ = 6 * 3600000;
+
+function jobbFel_(jobb, err, inledning) {
+  var props = PropertiesService.getScriptProperties(), nyckel = 'JOBB_FEL_' + jobb, nu = Date.now(), msg = String(err.message || err).slice(0, 300);
+  var nat = JOBB_NATFEL_.test(msg), rad = JSON.parse(props.getProperty(nyckel) || 'null');
+  if (rad && !rad.nat && nat) return;   // ett kvarstående fel ska inte bytas mot ett nätfel som går över
+  if (!rad || rad.nat !== nat || !nat && rad.msg !== msg) rad = { t: nu, nat: nat, msg: msg, loggat: 0 };
+  if ((!nat || nu - rad.t >= JOBB_TALAMOD_MS_) && nu - rad.loggat >= JOBB_IGEN_MS_) {
+    logJob_(jobb, 'FEL', (inledning || '') + msg);
+    rad.loggat = nu;
+  }
+  props.setProperty(nyckel, JSON.stringify(rad));
+}
+
+/** Jobbet gick bra. allt = false när körningen bara visar att nätet fungerar, då står andra fel kvar. tyst = jobbet har själv loggat OK. */
+function jobbBra_(jobb, allt, tyst) {
+  var props = PropertiesService.getScriptProperties(), nyckel = 'JOBB_FEL_' + jobb, text = props.getProperty(nyckel);
+  if (!text) return;
+  var rad = JSON.parse(text);
+  if (!allt && !rad.nat) return;
+  props.deleteProperty(nyckel);
+  if (rad.loggat && !tyst) logJob_(jobb, 'OK', 'Fungerar igen');
+}
+
 /* ---------- JSON-partitioner i Drive ----------
  *
  * Data delas i små filer ("partitioner") så att varje uppdatering bara skriver det som ändrats:
