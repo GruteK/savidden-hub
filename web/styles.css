@@ -1453,6 +1453,17 @@ html[data-tema="grafit"] .mk-osaker { color: #000; }
 .bygg-stapel i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit; background: var(--accent); transition: width 1s linear; }
 .bygg-stapel.ko i { width: 30% !important; animation: bygge-ko 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .bygg-stapel i { transition: none; } .bygg-stapel.ko i { animation: none; width: 100% !important; opacity: .5; } }
+/* Byggets förlopp i Skiffer och Jessis tema (Niklas 2026-12-30): samma ljus som i ramarna, isblått till vitt respektive lila till rosa, med en lysande spets.
+   Under huvudmenyn, överst i appen och i kortet Bygge och backend. Klart och misslyckat är grönt och rött som i de andra temana. Ljuset står still, bara bredden rör sig. */
+html[data-tema="skiffer"] { --bygg-ton: linear-gradient(90deg, rgb(115 153 181 / .45), #a0c6dc 65%, #fff); --bygg-sken: 160 198 220; --bygg-topp: #fff; }
+html[data-tema="jessi"] { --bygg-ton: linear-gradient(90deg, rgb(139 82 255 / .6), #a874ff 40%, #ff85db 85%, #ffe4f3); --bygg-sken: 255 133 219; --bygg-topp: #ffe4f3; }
+html:is([data-tema="skiffer"], [data-tema="jessi"]) :is(.bygge:not(.klar, .fel) .bygge-spar, .bygge-linje:not(.klar, .fel), .bygg-stapel) {
+  & i { background: var(--bygg-ton); box-shadow: 0 0 9px rgb(var(--bygg-sken) / .5); }
+  & i::after { content: ""; position: absolute; right: 0; top: 50%; width: 7px; height: 7px; margin: -3.5px -2px 0 0; border-radius: 50%; background: var(--bygg-topp); box-shadow: 0 0 10px 3px rgb(var(--bygg-sken) / .75); }
+}
+html:is([data-tema="skiffer"], [data-tema="jessi"]) :is(.bygge:not(.ko) .bygge-spar, .bygge-linje:not(.ko), .bygg-stapel:not(.ko)) { overflow: visible; }
+html:is([data-tema="skiffer"], [data-tema="jessi"]) .ko:is(.bygge, .bygge-linje, .bygg-stapel) i::after { display: none; }
+html:is([data-tema="skiffer"], [data-tema="jessi"]) .bygge:not(.klar, .fel) .bygge-txt { border-color: rgb(var(--bygg-sken) / .45); }
 /* Launcherns backend: egen avdelning överst, den styr mest webbsidan och inte enheterna (Niklas 2026-12-27) */
 .mk-avd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 4px 0 16px; padding: 10px 12px; border: 1px solid var(--kant); border-radius: 12px; background: var(--falt); }
 /* Bekräftelsen som en knapp byts mot, se bekrafta() i mobil.js */
