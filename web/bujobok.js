@@ -140,7 +140,7 @@
   }
   /** Det den andra delat med sig av, och den vanliga kalendern. Går bara att läsa. */
   function dagensKal(d) { var G = stilar(); return dagensKal_(d).map(function (h) { return Object.assign(h, G[norm(h.text)]); }); }
-  function dagensKal_(d) { return delade.filter(function (h) { return h.d === d; }).map(function (h) { var n = h.av.charAt(0).toUpperCase() + h.av.slice(1); return { d: d, t: h.t + ' (' + n + ')', text: h.t, kl: h.kl, sl: h.sl, k: h.k, las: true, vem: n, f: '#a0502c' }; }).concat((kal || []).filter(function (h) { return h.d === d; }).map(function (h) { return { d: d, t: h.titel, text: h.titel, kl: h.kl, las: true, f: '#5d6b86' }; })); }
+  function dagensKal_(d) { return delade.filter(function (h) { return h.d === d; }).map(function (h) { var n = h.av.charAt(0).toUpperCase() + h.av.slice(1); return { d: d, t: h.t + ' (' + n + ')', text: h.t, kl: h.kl, sl: h.sl, k: h.k, las: true, vem: n, f: h.f || '#a0502c' }; }).concat((kal || []).filter(function (h) { return h.d === d; }).map(function (h) { return { d: d, t: h.titel, text: h.titel, kl: h.kl, las: true, f: '#5d6b86' }; })); }
   /** "14.30 Tandläkaren", "kl 14-15 Möte" och "Tandläkaren kl 14" får en tid. */
   function tolka(t) {
     t = t.replace(/\s+/g, ' ').trim();

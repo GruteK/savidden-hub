@@ -22,7 +22,7 @@ function apiHubbBujo_(params, session) {
   var andra = Array.isArray(params.andra) ? params.andra : [], fragar = params.filer && typeof params.filer === 'object' ? params.filer : {};
   if (andra.length > 60 || Object.keys(fragar).length > 16) throw httpError_(400, 'För mycket på en gång');
   if (andra.length) ut.sparat = bujonAndra_(vem, andra, lappVem_(session));
-  var jag = lappVem_(session), namn = Object.keys(fragar);
+  var jag = lappVem_(session), namn = Object.keys(fragar), utanFarg = 0;
   // Alla filer hämtas med en fråga till cachen. Först efter sparningen: under låset ska den läsa det som gäller just då.
   medForhamtat_(namn.map(function (fil) { return bujonNyckel_(vem, fil); }).concat(jag ? [bujonNyckel_('', 'delat')] : []), function () {
     namn.forEach(function (fil) {
@@ -30,8 +30,9 @@ function apiHubbBujo_(params, session) {
       var o = bujonLas_(vem, fil);
       if (Number(fragar[fil]) !== o.v) ut.filer[fil] = o;
     });
-    if (jag) { ut.jag = jag; ut.delade = bujonDelade_(jag); }
+    if (jag) { utanFarg = bujonUtanFarg_(jag, bujonLas_('', 'delat').p).length; ut.jag = jag; ut.delade = bujonDelade_(jag); }
   });
+  if (utanFarg) bujonFargaDelade_(vem, jag);   // utanför det förhämtade: under låset ska filen läsas på nytt
   // Kalendern (Kalender.js) finns för en månad framåt, och bara för Niklas och Jessi, som i kortet Dagen
   if (params.kalender) ut.kalender = jag ? bujonKalender_() : [];
   return ut;
@@ -78,12 +79,25 @@ function bujonDela_(jag, andra) {
     poster.forEach(function (a) {
       var v = a.v, k = jag + '|' + a.k;
       // Flyttas en post till en annan månad tas den bort ur den gamla filen: en post i en annan månad får då inte försvinna
-      if (v && v.dl) p[k] = { d: String(v.d), t: String(v.t || '').slice(0, 200), kl: v.kl, sl: v.sl, k: v.k ? 1 : undefined, av: jag };
+      if (v && v.dl) p[k] = { d: String(v.d), t: String(v.t || '').slice(0, 200), kl: v.kl, sl: v.sl, k: v.k ? 1 : undefined, f: bujonFarg_(v.f), av: jag };
       else if (v || p[k] && p[k].d.slice(0, 7) === a.fil) delete p[k];
     });
     var gammal = new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10);
     Object.keys(p).forEach(function (k) { if (p[k].d < gammal) delete p[k]; });
   });
+}
+/** Pennans färg följer med det som delas (Jessi 2026-12-30): den andra ser raden i samma färg som den skrevs med. '' = ingen känd färg. */
+function bujonFarg_(f) { return /^#[0-9a-f]{6}$/i.test(f) ? String(f) : ''; }
+function bujonUtanFarg_(jag, p) { return Object.keys(p || {}).filter(function (k) { return p[k].av === jag && p[k].f === undefined; }); }
+/** Det som delades innan färgen följde med får den här, en gång, när den som skrev det öppnar sin bok. */
+function bujonFargaDelade_(vem, jag) {
+  var lock = LockService.getUserLock();
+  if (!lock.tryLock(2000)) return;   // nästa fråga gör det
+  try {
+    bujonSpara_('', 'delat', function (p) {
+      bujonUtanFarg_(jag, p).forEach(function (k) { p[k].f = bujonFarg_(((bujonLas_(vem, p[k].d.slice(0, 7)).p || {})[k.slice(jag.length + 1)] || {}).f); });
+    });
+  } finally { lock.releaseLock(); }
 }
 /** Det den andra har delat. */
 function bujonDelade_(jag) {
