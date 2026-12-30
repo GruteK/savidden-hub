@@ -382,7 +382,12 @@
     ruta.appendChild(el('p', 'muted small', 'Tryck på Markera och dra en ruta runt det som ska följas, så hålls det kvar även när det sitter still. Zoomen sparas per kamera.'));
     bg.appendChild(ruta);
     document.body.appendChild(bg);
-    var hls = null, stangd = false, stoppad = false;
+    /* Smart Life låter videoadressen gå ut efter några minuter, och då fryser bilden utan att det alltid blir ett fel.
+       Därför hämtas en ny adress så fort bilden stannar (Niklas 2026-12-30: "varför slutar dom uppdatera"). Sista bilden
+       ligger kvar under tiden. Livebilden går i fyra timmar, på mobildata i 15 minuter, sedan får man trycka. */
+    var VANTA = [0, 3, 8, 15, 30, 60, 60, 60], MAX_MIN = 240, MAX_MOBIL = 15;
+    var hls = null, stangd = false, stoppad = false, forsok = 0, spelade = 0, ansluter = false, stannad = false, vantar = false, timer = 0, omgang = 0;
+    var sistTid = -1, sistRort = Date.now(), startad = Date.now();
     var slutaFolja = window.HubKamFolj ? HubKamFolj.koppla({ id: d.id, video: video, ram: ram, rad: kamRad }) : null;
     function felVisa(text, orsak) {
       if (stangd || (stoppad && info.textContent && ram.classList.contains('fel'))) return;
@@ -399,13 +404,50 @@
       felVisa('Smart Life skickar bilden från en server som hubben inte släpper in' + (vard ? ': ' + vard : ''));
     }
     document.addEventListener('securitypolicyviolation', cspFel);
+    function slapp() { if (hls) { try { hls.destroy(); } catch (x3) { /* redan stängd */ } hls = null; } }
+    /* Sista bilden ligger kvar medan en ny adress hämtas */
+    function behallBild() {
+      if (video.readyState < 2 || !video.videoWidth) return;
+      try {
+        var c = document.createElement('canvas'); c.width = 960; c.height = Math.round(960 * video.videoHeight / video.videoWidth);
+        c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+        video.poster = c.toDataURL('image/jpeg', 0.8);
+      } catch (x6) { /* bilden går inte att läsa */ }
+    }
+    function stanna(text) {
+      if (stangd) return;
+      behallBild(); omgang++; clearTimeout(timer); ansluter = false; vantar = false; stannad = true;
+      slapp(); video.removeAttribute('src'); video.load();
+      ram.classList.remove('fel', 'ater'); info.textContent = text + ' Klicka för att fortsätta.'; info.hidden = false;
+    }
+    /* Bilden bröts: anslut igen, med längre väntan för varje försök. orsak skrivs bara i konsolen. */
+    function igen(orsak) {
+      if (stangd || stoppad || stannad || ansluter) return;
+      console.warn('Kamera ' + d.name + ': ansluter igen,', orsak);
+      if (spelade && Date.now() - spelade > 60000) forsok = 0;
+      ansluter = true; behallBild(); omgang++; slapp();
+      if (document.hidden) { vantar = true; return; }
+      if (forsok >= VANTA.length) { stanna('Bilden kom inte tillbaka.'); return; }
+      ram.classList.remove('fel'); ram.classList.add('ater'); info.textContent = 'Ansluter igen …'; info.hidden = false;
+      timer = setTimeout(anslut, VANTA[forsok++] * 1000);
+    }
+    function synlig() { sistRort = Date.now(); if (!document.hidden && vantar) { vantar = false; ansluter = false; igen('sidan syns igen'); } }
+    document.addEventListener('visibilitychange', synlig);
+    var vakt = setInterval(function () {
+      var nu = Date.now(), c = navigator.connection, max = c && c.type === 'cellular' ? MAX_MOBIL : MAX_MIN;
+      if (stannad || stoppad) return;
+      if (nu - startad > max * 60000) { stanna(max === MAX_MOBIL ? 'Bilden stannade efter 15 minuter på mobildata.' : 'Bilden stannade efter 4 timmar.'); return; }
+      if (ansluter || !spelade || video.paused || document.hidden || video.currentTime !== sistTid) { sistTid = video.currentTime; sistRort = nu; return; }
+      if (nu - sistRort > 12000) igen('bilden stod still');
+    }, 2000);
     function stang() {
-      stangd = true;
+      stangd = true; omgang++; clearTimeout(timer); clearInterval(vakt);
       if (slutaFolja) { slutaFolja(); slutaFolja = null; }
       if (document.fullscreenElement) try { document.exitFullscreen(); } catch (x5) { /* inte helskärm */ }
-      if (hls) { try { hls.destroy(); } catch (x3) { /* redan stängd */ } hls = null; }
+      slapp();
       video.pause(); video.removeAttribute('src'); video.load();
       document.removeEventListener('securitypolicyviolation', cspFel);
+      document.removeEventListener('visibilitychange', synlig);
       document.removeEventListener('keydown', esc);
       bg.remove();
     }
@@ -413,35 +455,53 @@
     x.addEventListener('click', stang);
     bg.addEventListener('click', function (e) { if (e.target === bg) stang(); });
     document.addEventListener('keydown', esc);
-    video.addEventListener('playing', function () { info.hidden = true; ram.classList.remove('fel'); });
-    video.addEventListener('pause', function () { if (!stangd) { info.textContent = 'Klicka för att spela'; info.hidden = false; } });
-    ram.addEventListener('click', function () { if (video.paused && video.readyState >= 2) { var pp = video.play(); if (pp && pp.catch) pp.catch(function () { /* nekad */ }); } });
-    Promise.all([C.api('nedisKameraStream', { id: d.id, type: 'hls' }), laddaHls().catch(function () { return null; })]).then(function (svar) {
-      if (stangd) return;
-      var url = svar[0] && svar[0].url, Hls = svar[1];
-      if (!url) return felVisa('Kameran gav ingen bild', 'tomt svar');
-      info.textContent = 'Startar bilden…';
-      if (Hls && Hls.isSupported()) {
-        hls = new Hls({ enableWorker: false, lowLatencyMode: true, backBufferLength: 10 });
-        hls.on(Hls.Events.ERROR, function (ev, fd) {
-          if (!fd || !fd.fatal) return;
-          var natfel = fd.type === Hls.ErrorTypes.NETWORK_ERROR;
-          felVisa(natfel ? 'Ingen kontakt med kamerans videoserver. Stäng och prova igen.' : 'Webbläsaren klarar inte kamerans videoformat',
-            fd.type + ' / ' + fd.details + (fd.response && fd.response.code != null ? ' (HTTP ' + fd.response.code + ')' : ''));
-          try { hls.destroy(); } catch (x4) { /* stängd */ } hls = null;
-        });
-        hls.loadSource(url);
-        hls.attachMedia(video);
-      } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-        video.src = url; // Safari spelar HLS själv
-        video.addEventListener('error', function () { felVisa('Kameran kan inte spelas upp i webbläsaren', 'mediafel ' + (video.error && video.error.code)); });
-      } else felVisa('Webbläsaren kan inte spela upp kamerabild', 'varken MSE eller HLS');
-      var p = video.play(); if (p && p.catch) p.catch(function () { /* autoplay nekad: kontrollerna finns */ });
-      url = null;
-    }, function (e) {
-      var m = e && e.message || '';
-      felVisa(/ikryssad|403/.test(m) ? 'Kameran är inte ikryssad under Inställningar' : /offline|409/.test(m) ? d.name + ' är offline' : 'Kunde inte ansluta: ' + (m || 'okänt fel'), m);
+    video.addEventListener('playing', function () {
+      if (stannad || ansluter && !hls && !video.src) return;
+      ansluter = false; spelade = Date.now(); sistRort = spelade; info.hidden = true; ram.classList.remove('fel', 'ater');
     });
+    video.addEventListener('pause', function () { if (!stangd && !ansluter && !stannad) { info.textContent = 'Klicka för att spela'; info.hidden = false; } });
+    video.addEventListener('ended', function () { igen('strömmen tog slut'); });
+    video.addEventListener('error', function () {
+      if (hls || !video.getAttribute('src')) return;                  // hls.js sköter sina egna fel
+      if (spelade) igen('mediafel'); else felVisa('Kameran kan inte spelas upp i webbläsaren', 'mediafel ' + (video.error && video.error.code));
+    });
+    ram.addEventListener('click', function () {
+      if (stannad) { stannad = false; forsok = 0; startad = Date.now(); info.textContent = 'Ansluter till kameran…'; ansluter = true; anslut(); return; }
+      if (video.paused && video.readyState >= 2) { var pp = video.play(); if (pp && pp.catch) pp.catch(function () { /* nekad */ }); }
+    });
+    function anslut() {
+      var min = ++omgang;                                              // ett svar från ett äldre försök räknas inte
+      Promise.all([C.api('nedisKameraStream', { id: d.id, type: 'hls' }), laddaHls().catch(function () { return null; })]).then(function (svar) {
+        if (stangd || min !== omgang) return;
+        var url = svar[0] && svar[0].url, Hls = svar[1];
+        if (!url) { if (spelade) { ansluter = false; igen('tomt svar'); } else felVisa('Kameran gav ingen bild', 'tomt svar'); return; }
+        if (!spelade) info.textContent = 'Startar bilden…';
+        if (Hls && Hls.isSupported()) {
+          hls = new Hls({ enableWorker: false, lowLatencyMode: true, backBufferLength: 10 });
+          hls.on(Hls.Events.ERROR, function (ev, fd) {
+            if (!fd || !fd.fatal || min !== omgang) return;
+            var orsak = fd.type + ' / ' + fd.details + (fd.response && fd.response.code != null ? ' (HTTP ' + fd.response.code + ')' : '');
+            if (spelade) { ansluter = false; igen(orsak); return; }
+            felVisa(fd.type === Hls.ErrorTypes.NETWORK_ERROR ? 'Ingen kontakt med kamerans videoserver. Stäng och prova igen.' : 'Webbläsaren klarar inte kamerans videoformat', orsak);
+            slapp();
+          });
+          hls.loadSource(url);
+          hls.attachMedia(video);
+        } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+          video.src = url; // Safari spelar HLS själv
+        } else felVisa('Webbläsaren kan inte spela upp kamerabild', 'varken MSE eller HLS');
+        var p = video.play(); if (p && p.catch) p.catch(function () { /* autoplay nekad: kontrollerna finns */ });
+        // Kommer ingen bild på 25 s efter ett avbrott: försök igen med en ny adress
+        if (spelade) { clearTimeout(timer); timer = setTimeout(function () { if (ansluter && min === omgang) { ansluter = false; igen('ingen bild på 25 s'); } }, 25000); }
+        url = null;
+      }, function (e) {
+        if (stangd || min !== omgang) return;
+        var m = e && e.message || '';
+        if (spelade) { ansluter = false; igen(m || 'okänt fel'); return; }
+        felVisa(/ikryssad|403/.test(m) ? 'Kameran är inte ikryssad under Inställningar' : /offline|409/.test(m) ? d.name + ' är offline' : 'Kunde inte ansluta: ' + (m || 'okänt fel'), m);
+      });
+    }
+    anslut();
   }
 
   /* ---------- Flytta rutorna i egen ordning (Niklas 2026-12-18) ----------
