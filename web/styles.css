@@ -1537,6 +1537,23 @@ html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) :is(.bygge:not(.kla
 html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) :is(.bygge:not(.ko) .bygge-spar, .bygge-linje:not(.ko), .bygg-stapel:not(.ko)) { overflow: visible; }
 html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) .ko:is(.bygge, .bygge-linje, .bygg-stapel) i::after { display: none; }
 html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) .bygge:not(.klar, .fel) .bygge-txt { border-color: rgb(var(--bygg-sken) / .45); }
+/* Stapeln medan sidan hämtar innehåll (Niklas 2026-12-30), laddar.js. Till vänster om menyn och loggan, i det tomma utrymmet, så inget flyttar sig.
+   I appen och på smala skärmar en tunn linje överst. Samma färger som byggets stapel, i de andra temana accentfärgen. */
+.laddar { position: fixed; z-index: 71; top: 0; left: 0; right: 0; height: 3px; opacity: 0; transition: opacity .25s; pointer-events: none;
+  --ld-topp: var(--bygg-topp, var(--accent)); --ld-ton: var(--bygg-ton, linear-gradient(90deg, color-mix(in srgb, var(--accent) 35%, transparent), var(--accent))); }
+.laddar.syns { opacity: 1; }
+.laddar.klar { opacity: 0; transition: opacity .45s .3s; }
+.laddar span { position: absolute; inset: 0; border-radius: 2px; background: rgb(var(--ink) / .1); clip-path: inset(-14px -14px -14px 0); }
+.laddar i { position: absolute; inset: 0; border-radius: inherit; background: var(--ld-ton); transform: translateX(-100%); transition: transform 7s cubic-bezier(.08,.6,.2,1); will-change: transform; }
+.laddar.klar i { transition: transform .3s ease-out; }
+.laddar i::after { content: ""; position: absolute; right: 0; top: 50%; width: 7px; height: 7px; margin: -3.5px -2px 0 0; border-radius: 50%; background: var(--ld-topp); box-shadow: 0 0 10px 3px color-mix(in srgb, var(--ld-topp) 55%, transparent); }
+html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) .laddar i { box-shadow: 0 0 9px rgb(var(--bygg-sken) / .5); }
+html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) .laddar i::after { box-shadow: 0 0 10px 3px rgb(var(--bygg-sken) / .75); }
+@media (min-width: 901px) {
+  html:is([data-mode="desktop"], :not([data-mode])) .menyrad > .laddar { position: absolute; top: 50%; left: auto; right: calc(100% + 18px); width: 148px; height: 4px; margin-top: -2px; }
+}
+@media (min-width: 901px) and (max-width: 1150px) { html:is([data-mode="desktop"], :not([data-mode])) .menyrad > .laddar { right: calc(100% + 12px); width: 48px; } }
+@media (prefers-reduced-motion: reduce) { .laddar i { transition: none; } }
 /* Launcherns backend: egen avdelning överst, den styr mest webbsidan och inte enheterna (Niklas 2026-12-27) */
 .mk-avd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 4px 0 16px; padding: 10px 12px; border: 1px solid var(--kant); border-radius: 12px; background: var(--falt); }
 /* Bekräftelsen som en knapp byts mot, se bekrafta() i mobil.js */
