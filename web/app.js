@@ -830,12 +830,12 @@
   }
   function visaFlik(vy) {
     vy = GAMLA_FLIKAR[vy] || vy;
-    var flik = flikFor(vy), b = document.querySelector('#tabs button[data-view="' + flik + '"]');
+    var flik = flikFor(vy), b = document.querySelector('#side button[data-view="' + flik + '"]');
     if (!b) return;
     state.view = vy;
     $('page-title').textContent = b.textContent.trim();
     ritaUnderflikar();
-    document.querySelectorAll('#tabs button[data-view]').forEach(function (x) {
+    document.querySelectorAll('#side button[data-view]').forEach(function (x) {
       x.classList.toggle('active', x === b); x.classList.toggle('aktiv', x === b);
     });
     document.querySelectorAll('main .view').forEach(function (v) { v.hidden = v.dataset.view !== state.view; });
@@ -848,7 +848,7 @@
     laddade = {};
     renderAll();
   }
-  $('tabs').addEventListener('click', function (e) {
+  $('side').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-view]');
     if (b) visaFlik(b.dataset.view);
   });
@@ -895,11 +895,11 @@
   });
   HubKort.flikar({
     namn: function (vy) {
-      var s = document.querySelector('main .view[data-view="' + vy + '"]'), b = document.querySelector('#tabs button[data-view="' + flikFor(vy) + '"]');
+      var s = document.querySelector('main .view[data-view="' + vy + '"]'), b = document.querySelector('#side button[data-view="' + flikFor(vy) + '"]');
       return b.textContent.trim() + (s.dataset.under ? ', ' + (s.dataset.namn || 'Analys') : '');
     },
     far: function (vy) {
-      var s = document.querySelector('main .view[data-view="' + vy + '"]'), b = document.querySelector('#tabs button[data-view="' + flikFor(vy) + '"]');
+      var s = document.querySelector('main .view[data-view="' + vy + '"]'), b = document.querySelector('#side button[data-view="' + flikFor(vy) + '"]');
       return !!b && !b.hidden && (agareNu || !('agare' in s.dataset));
     }
   });
@@ -947,7 +947,7 @@
       visaAgareFlikar(agare);
       if (HubLayout.person(String(me.user || '').toLowerCase())) { window.HubJessi.glom(); byte = true; }
       if (!agare && window.HubOppnaData) window.HubOppnaData.glom(true);   // avdelningen Experiment är bara ägarens
-      var flik = document.querySelector('#tabs button[data-view="' + flikFor(state.view) + '"]');
+      var flik = document.querySelector('#side button[data-view="' + flikFor(state.view) + '"]');
       if (!agare && flik && flik.hidden) visaFlik('now');
       else if (!agare && document.querySelector('main .view[data-view="' + state.view + '"][data-agare]')) visaFlik(flikFor(state.view));
       if (byte) renderAll();

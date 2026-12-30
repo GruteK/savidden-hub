@@ -365,6 +365,10 @@ html[data-mode="mobile"] .mobil-logga { display: block; height: 24px; width: aut
   html[data-mode="desktop"] .menyrad, html:not([data-mode]) .menyrad { margin-left: 194px; }
   html[data-mode="desktop"] main, html:not([data-mode]) main { max-width: none; padding-left: min(219px, max(28px, calc((100% - 1280px) / 2))); padding-right: min(219px, max(28px, calc((100% - 1280px) / 2))); }
 }
+/* Stor skärm (Niklas 2026-12-30): sidan går nästan ända ut, så att fler kort får plats bredvid varandra (kolumner() i kort.js) */
+@media (min-width: 1840px) {
+  html[data-mode="desktop"] main, html:not([data-mode]) main { padding-left: 56px; padding-right: 56px; }
+}
 @media (min-width: 901px) and (max-width: 1150px) {
   html[data-mode="desktop"] .menyrad, html:not([data-mode]) .menyrad { margin-left: 74px; }
 }
@@ -705,7 +709,6 @@ html:is([data-tema="dyn"], [data-tema="jessi"]) .tema-knapp-prov { background: c
 /* Ekonomi har sex flikar: komprimera tidigare */
 @media (max-width: 1520px) { body.eko .meny .mv { letter-spacing: .9px; } body.eko .meny .sida > * + *::before { margin: 0 10px; } }
 @media (max-width: 1380px) { body.eko .meny .mv { font-size: 10.5px; letter-spacing: .5px; } body.eko .meny .sida > * + *::before { margin: 0 7px; } body.eko .logga { margin-right: 14px; } }
-@media (max-width: 1250px) { body.eko .meny .mv { font-size: 10px; letter-spacing: .3px; } body.eko .meny .sida > * + *::before { margin: 0 5px; } }
 
 /* ---------- Smarta hem (smart.js, Niklas 2026-12-18) ---------- */
 .smh { display: flex; flex-direction: column; gap: 12px; }
@@ -731,12 +734,11 @@ html:is([data-tema="dyn"], [data-tema="jessi"]) .tema-knapp-prov { background: c
 .smh-rad.pa .smh-varde { color: var(--text); }
 .smh-fel { margin: 0; color: var(--roda); font-size: .9em; }
 @media (prefers-reduced-motion: reduce) { .smh-lampa, .smh-ik { transition: none; } }
-/* Inställningar är en ikon på datorn. Mobilkontroll visas med sitt namn (Niklas 2026-12-25). */
-html:not([data-mode="tablet"]):not([data-mode="mobile"]) #tab-installningar svg { display: block !important; }
-html:not([data-mode="tablet"]):not([data-mode="mobile"]) #tab-installningar span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Inställningar är en ikon längst till höger, efter prickarna (Niklas 2026-12-30). Mobilkontroll visas med sitt namn (Niklas 2026-12-25). */
+html #tab-installningar svg { display: block !important; }
+html #tab-installningar span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 1520px) { body.hubb:not(#_) .meny .mv { letter-spacing: .9px; } body.hubb:not(#_) .meny .sida > * + *::before { margin: 0 10px; } }
 @media (max-width: 1380px) { body.hubb:not(#_) .meny .mv { font-size: 10.5px; letter-spacing: .5px; } body.hubb:not(#_) .meny .sida > * + *::before { margin: 0 7px; } }
-@media (max-width: 1250px) { body.hubb:not(#_) .meny .mv { font-size: 10px; letter-spacing: .3px; } body.hubb:not(#_) .meny .sida > * + *::before { margin: 0 5px; } }
 
 /* Smarta hem: nyckeltalskort per enhet (Niklas 2026-12-18). Fyller kortet; animeras när läget byts. */
 .smh { flex: 1; min-height: 0; }
@@ -1099,7 +1101,6 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 }
 /* Recept-fliken (2026-12-19): med ägarens flikar behöver menyn bli tätare tidigare */
 @media (max-width: 1560px) { body.agare:not(#_) .meny .mv { font-size: 10.5px; letter-spacing: .5px; } body.agare:not(#_) .meny .sida > * + *::before { margin: 0 7px; } }
-@media (max-width: 1400px) { body.agare:not(#_) .meny .mv { font-size: 10px; letter-spacing: .2px; } body.agare:not(#_) .meny .sida > * + *::before { margin: 0 4px; } body.agare:not(#_) .meny .mv svg:not(.pil) { display: none; } body.agare:not(#_) .meny { padding: 0 14px; } }
 
 /* ===== Visningar i kugghjulet (Niklas 2026-12-19): insikt, mätare, topplista, växlande, ring, flöde, reglage ===== */
 .vx-insikt { display: flex; flex-direction: column; gap: 12px; }
@@ -1624,8 +1625,25 @@ html:not([data-mode="tablet"], [data-mode="mobile"]) #side .meny .sida.hoger .av
 .wk-rad { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 2fr) auto; gap: 8px; margin-bottom: 8px; }
 @media (max-width: 560px) { .wk-rad { grid-template-columns: auto minmax(0, 1fr) auto; } .wk-rad .wk-adress { grid-column: 1 / -1; grid-row: 2; } }
 .smh-rutor.breda { grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); }
-/* Med fliken Kameror behöver menyn bli tätare på smala fönster */
-@media (max-width: 980px) { html:not([data-mode="tablet"], [data-mode="mobile"]) body:is(#_, .hubb) .meny .mv { font-size: 9.5px; letter-spacing: 0; } html:not([data-mode="tablet"], [data-mode="mobile"]) body:is(#_, .hubb) #tabs > * + *::before { margin: 0 3px; } }
+
+/* Flikarna går att skrolla i sidled när de inte får plats (menyrull.js, Niklas 2026-12-30). Texten blir därför aldrig mindre än 10,5 px. */
+.meny .sida.hoger { flex: none; }
+#side .meny #tab-installningar { min-width: 0; }
+.meny .ikb.kugg.aktiv { color: var(--stark); }
+.meny-ram { display: contents; }
+.meny-pil { display: none; }
+html:not([data-mode="tablet"], [data-mode="mobile"]) .meny-ram { position: relative; display: flex; flex: 0 1 auto; min-width: 0; height: 100%; }
+html:not([data-mode="tablet"], [data-mode="mobile"]) #tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; --mv: 0px; --mh: 0px; }
+html:not([data-mode="tablet"], [data-mode="mobile"]) #tabs::-webkit-scrollbar { display: none; }
+html:not([data-mode="tablet"], [data-mode="mobile"]) #tabs > * { flex: none; }
+html:not([data-mode="tablet"], [data-mode="mobile"]) .meny-ram:is(.mer-v, .mer-h) #tabs { -webkit-mask-image: linear-gradient(90deg, transparent var(--mv), #000 calc(var(--mv) * 2), #000 calc(100% - var(--mh) * 2), transparent calc(100% - var(--mh))); mask-image: linear-gradient(90deg, transparent var(--mv), #000 calc(var(--mv) * 2), #000 calc(100% - var(--mh) * 2), transparent calc(100% - var(--mh))); }
+html:not([data-mode="tablet"], [data-mode="mobile"]) .meny-ram.mer-v #tabs { --mv: 24px; }
+html:not([data-mode="tablet"], [data-mode="mobile"]) .meny-ram.mer-h #tabs { --mh: 24px; }
+html:not([data-mode="tablet"], [data-mode="mobile"]) .meny-ram.mer-v .meny-pil.v, html:not([data-mode="tablet"], [data-mode="mobile"]) .meny-ram.mer-h .meny-pil.h { all: unset; box-sizing: border-box; position: absolute; top: 0; bottom: 0; width: 26px; display: grid; place-items: center; color: var(--meny-text); cursor: pointer; }
+html:not(#_) .meny-ram .meny-pil.v { left: 0; } html:not(#_) .meny-ram .meny-pil.h { right: 0; }
+.meny-ram .meny-pil:hover { color: var(--stark) !important; }
+.meny-pil svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.meny-pil.v svg { transform: rotate(90deg); } .meny-pil.h svg { transform: rotate(-90deg); }
 
 /* Karusellen för kamerorna (karusell.js). Raden med pilar och namn är samma som ovanför staplade kort (stapel.css) */
 .karusell { display: flex; flex-direction: column; gap: 12px; min-width: 0; outline: none; border-radius: 17px; }
