@@ -72,6 +72,7 @@
         : { rubrik: 'Datorn stängdes inte av', text: a.text, klass: 'warn', slut: true };
     var r = a.sort === 'tid' ? 'Stängs av ' + klocka(a.tid) : a.sort === 'ko' ? 'Stängs av när byggkön är klar' : 'Stängs av när Claude är klar';
     if (!a.lage) return nu - a.skapad > SVAR_MS ? { rubrik: r, text: 'Datorn har inte tagit emot det än. Är den på?', klass: 'warn' } : { rubrik: r, text: 'Skickas till datorn…', klass: '' };
+    if (nu - a.sedd > 5 * 60000) return { rubrik: r, text: 'Datorn har inte svarat sedan ' + klocka(a.sedd) + '.', klass: 'warn' };
     return { rubrik: r, text: a.text, klass: a.lage === 'nedräkning' ? 'warn' : '' };
   }
   /** Nästa gång klockan är hh:mm, i millisekunder. NaN när tiden inte är ifylld. */

@@ -162,6 +162,8 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
      inte larmen, och appen säger då till om att logga in igen.
 
 13. **Stäng av byggdatorn** (`backend/Dator.js`, datorkortet i Mobilkontroll).
-    - Åtgärden `datorAv` är bara för ägaren. Hubben når inte datorn: den lämnar en beställning i `data/dator/` i ägarens Drive, och en vakt på datorn läser den.
-    - Vakten godtar tre fasta val och ett klockslag och kan bara stänga av datorn. Inget ur filen körs. En beställning gäller en gång och högst ett dygn framåt.
-    - Klartecknet från Claude (`klart-<id>.json`) gör ingenting utan en beställning från ägaren. Nedräkningen på tio minuter går att ångra på datorn och i hubben.
+    - Åtgärden `datorAv` är bara för ägaren. Hubben når inte datorn: en vakt på datorn frågar hubben (`datorvakt`) och kan bara stänga av datorn. Inget ur svaret körs.
+    - Vakten skapar sin egen hemlighet (32 slumpade byte, kvar på datorn). Hubben godtar den bara om dess SHA-256 ligger i `data/dator/nyckel.json` i ägarens Drive.
+      Med den går det att läsa beställningen och berätta läget, inte att beställa. Högst 500 frågor i timmen.
+    - En beställning gäller en gång och högst ett dygn framåt. Nedräkningen på tio minuter går att ångra på datorn och i hubben.
+    - Klartecknet från Claude (`klart-<id>.json` i samma mapp) gör ingenting utan en beställning från ägaren.
