@@ -67,3 +67,21 @@ html[data-tema="grafit"] .stapel-rad { --meny: #26272a; } /* mörkare än korten
 /* Små steg för bredd och höjd i kugghjulet. Här och inte i styles.css, eftersom GK Admin bara laddar den här filen */
 .kp-stegar { display: inline-flex; align-items: center; } .kp-stegar span { min-width: 40px; }
 .kp-val button:disabled { opacity: .35; pointer-events: none; }
+
+/* Linjen som åker ett varv runt ett kort i taget, ungefär en gång i minuten, i temats färger (tand() i tema.js). Ligger här eftersom GK Admin också laddar filen.
+   Jessis tema 2026-12-25 med blänk, Grafit 2026-12-28 hårfin och silvergrå. Skiffer och Jessis tema fick 2026-12-30 samma ljus som popupernas ram:
+   isblå till vit respektive lila till rosa, med ett svagt sken innanför. */
+html[data-tema="grafit"] { --lj-bredd: 1px; --lj-farg: conic-gradient(transparent 0 70%, rgb(200 204 211 / .22) 82%, rgb(222 225 230 / .75) 94%, transparent); }
+html[data-tema="skiffer"] { --lj-bredd: 2px; --lj-farg: conic-gradient(transparent 0 64%, rgb(115 153 181 / .4) 76%, #a0c6dc 88%, #fff 97%, transparent); }
+html[data-tema="jessi"] { --lj-bredd: 2px; --lj-tid: 4.8s; --lj-farg: conic-gradient(transparent 0 60%, #8b52ff 72%, #ff85db 88%, #ffe4f3 98%, transparent); }
+.kort-ljus, .kort-ljus > * { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.kort-ljus { z-index: 3; }
+.kort-ljus i { padding: var(--lj-bredd, 1px); animation: ljus-syns var(--lj-tid, 6s) linear both; will-change: opacity;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.kort-ljus i.sken { padding: 7px; --lj-styrka: .2; }
+.kort-ljus b { position: absolute; left: 50%; top: 50%; border-radius: 50%; background: var(--lj-farg); animation: ljus-varv var(--lj-tid, 6s) cubic-bezier(.45,.05,.45,.95) both; will-change: transform; }
+.kort-ljus u { background: linear-gradient(107deg, transparent 32%, rgb(139 82 255 / .14) 41%, rgb(255 133 219 / .26) 47%, rgb(255 168 230 / .3) 50%, rgb(255 133 219 / .26) 53%, rgb(201 166 255 / .14) 60%, transparent 68%);
+  animation: ljus-blank 3.4s cubic-bezier(.45,.05,.45,.95) .6s both; will-change: transform; }
+@keyframes ljus-syns { 0%, 100% { opacity: 0; } 12%, 84% { opacity: var(--lj-styrka, 1); } }
+@keyframes ljus-varv { from { transform: rotate(-40deg); } to { transform: rotate(340deg); } }
+@keyframes ljus-blank { from { transform: translateX(-70%); } to { transform: translateX(70%); } }

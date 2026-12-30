@@ -106,7 +106,7 @@ function launcherBygge_(session) {
     var p = body.progress, r = p.run;
     out = { configured: true, run: r ? { number: r.number, status: r.status, conclusion: r.conclusion, title: r.title || '',
       started: r.started, updated: r.updated, url: r.url } : null, est: p.est || null, step: p.step || null, 'var': p.runner || null,
-      dator: p.dator ? { runner: p.dator.runner ? { online: !!p.dator.runner.online, busy: !!p.dator.runner.busy } : null, egen: p.dator.egen, reserv: p.dator.reserv || null, error: !!p.dator.error,
+      dator: p.dator ? { runner: p.dator.runner ? { online: !!p.dator.runner.online, busy: !!p.dator.runner.busy } : null, egen: p.dator.egen, reserv: p.dator.reserv || null, error: byggdatorFel_(p.dator.error),
         ko: Array.isArray(p.dator.ko) ? p.dator.ko.slice(0, 20) : null } : null };
   } else if (body.error === 'unknown op') {
     var b = launcherHook_('status'), rr = b.run;
@@ -118,6 +118,14 @@ function launcherBygge_(session) {
   ttl = out.run && out.run.status !== 'completed' ? 15 : 45;
   cache.put('launcher:bygge', JSON.stringify(out), ttl);
   return out;
+}
+
+/** Varför byggdatorns status inte gick att läsa: 'ratt' = nyckeln får inte läsa den, 'nyckel' = ogiltig, 'grans' = för många frågor, annars GitHubs felkod. null = inget fel. */
+function byggdatorFel_(fel) {
+  if (!fel) return null;
+  var kod = (/svarade (\d{3})/.exec(fel) || [])[1];
+  if (/rate limit/i.test(fel) || kod === '429') return 'grans';
+  return kod === '403' || kod === '404' ? 'ratt' : kod === '401' ? 'nyckel' : kod || 'fel';
 }
 
 /**

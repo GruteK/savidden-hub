@@ -288,8 +288,10 @@
   }
   /** Kan ändringen påverka utläggningen? Bara kort som följer innehållet ändrar höjd. _utanHojd: text som räknas upp eller följer ett reglage. data-fast: en yta med egen höjd, som boken i Bujjo.
       Det som redan är borttaget räknas inte, borttagningen är en egen ändring i rutan det låg i. */
+  function utanHojd(n) { return !!n._utanHojd; }
   function andrarHojd(m) {
     var e = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+    if (m.type === 'childList' && [].every.call(m.addedNodes, utanHojd) && [].every.call(m.removedNodes, utanHojd)) return false;
     if (!e || e._utanHojd || !e.isConnected || e.closest('[data-fast]')) return false;
     var k = e.closest('.kort');
     return !k || k.classList.contains('folj') || !!e.closest('.kort-huv');

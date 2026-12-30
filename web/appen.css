@@ -194,3 +194,15 @@ html.appen:is([data-tema="grafit"], [data-tema="skiffer"]) .smh-brand-topp.varni
 /* Kortens rubriker får två rader i appen, annars klipps de med större text. Upplysningen till höger (2 tända) syns på appens egna kort. */
 html.appen .kort-rub { white-space: normal; line-height: 1.2; overflow: hidden; }
 html.appen .ap-kort .kort-info:not([hidden]) { display: block; flex: 0 1 auto; }
+
+/* Skiffer och Jessis tema i appen (Niklas 2026-12-30): popupernas ram och menyns kant står stilla, och skuggorna är små. Linjen runt korten: stapel.css. */
+html.appen:is([data-tema="skiffer"], [data-tema="jessi"]) body :is(.rc-dlg, .eko-dlg, .kp) { box-shadow: 0 0 0 4px color-mix(in srgb, var(--pop-ram2) 16%, transparent), 0 0 18px color-mix(in srgb, var(--pop-ram) 30%, transparent); }
+html.appen:is([data-tema="skiffer"], [data-tema="jessi"]) body .rc-dlg[open] { animation: rc-in .42s cubic-bezier(.2, 1.25, .35, 1) both; }
+html.appen:is([data-tema="skiffer"], [data-tema="jessi"]) body .kp { animation: kp-upp .28s cubic-bezier(.2,.8,.2,1); }
+html.appen:is([data-tema="skiffer"], [data-tema="jessi"]) body .eko-dlg[open] { animation: none; }
+html.appen[data-tema="skiffer"] body { --pop-ram: #a0c6dc; --pop-ram2: #a0c6dc; --pop-horn: #fff; }
+html.appen[data-tema="jessi"] body { --pop-ram: #a874ff; --pop-ram2: #ff8cc6; --pop-horn: #ffe4f3; }
+html.appen:is([data-tema="skiffer"], [data-tema="jessi"]) body .svep-panel { border: 2px solid transparent; border-bottom: 0;
+  background: linear-gradient(var(--meny), var(--meny)) padding-box, radial-gradient(circle at 0 0, var(--pop-horn) 34px, transparent 56px) border-box, radial-gradient(circle at 100% 0, var(--pop-horn) 34px, transparent 56px) border-box,
+    linear-gradient(135deg, var(--pop-ram), var(--pop-ram2)) border-box; }
+html.appen:is([data-tema="skiffer"], [data-tema="jessi"]) body nav.ap-rad { border-image: linear-gradient(90deg, transparent, var(--pop-ram) 30%, var(--pop-horn) 50%, var(--pop-ram2) 70%, transparent) 1; }

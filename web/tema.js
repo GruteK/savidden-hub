@@ -56,7 +56,13 @@
   });
 
   function rorlig(t) { return t === 'dyn' || t === 'jessi'; }
-  function glimrar(t) { return t === 'jessi' || t === 'grafit' || t === 'skiffer'; }
+  /* Linjen finns överallt: hubben, GK Admin och Savidden-appen (Niklas 2026-12-30). I appen går den att stänga av på varje enhet med Rörligt ljus bland temana. */
+  var iAppen = !!window.HubAppen, LJUS = 'hub:tema:ljus', LJUSTEMAN = ['jessi', 'grafit', 'skiffer'];
+  var stilla = !iAppen ? lugn : window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  function ljusPa() { return las(LJUS) !== '0'; }
+  function glimrar(t) {
+    return LJUSTEMAN.indexOf(t) >= 0 && (!iAppen || ljusPa());
+  }
 
   /* ---------- Dynamisk och Jessis tema: byt färgpar med jämna mellanrum, CSS gör övergången (@property --dA/--dB/--dC) ---------- */
   var tick = null, steg = 0;
@@ -74,11 +80,34 @@
     tick = setInterval(function () { if (document.hidden) return; steg++; satsFarger(); }, BYTE_MS);
   }
   /* Jessis tema: färglinje och blänk på ett kort i taget (Niklas 2026-12-25), slumpat bland dem som syns, helst ett som inte
-   * har lyst på länge. Grafit har samma linje, tunn och silvergrå utan blänk (2026-12-28), och Skiffer har den i isblått. Klassen sitter bara på det kortet och bara medan ljuset går, så att inget ritas om i pausen. */
+   * har lyst på länge. Grafit har samma linje, tunn och silvergrå utan blänk (2026-12-28), och Skiffer har den i isblått och vitt. Den ligger bara i det kortet och bara medan ljuset går, så att inget ritas om i pausen. */
   var glimT = null, glimTick = null, GLIM_FORST = 9000, GLIM_VAR = 63000; // ungefär en gång i minuten
   var GLIM_MS = 6200; // lite längre än den längsta rörelsen i styles.css
   var glimKort = null, glimSenast = new WeakMap(), glimVarv = 0;
-  function slack() { clearTimeout(glimT); if (glimKort) glimKort.classList.remove('glimmer'); glimKort = null; }
+  var glimLjus = null;
+  function slack() {
+    clearTimeout(glimT);
+    if (glimLjus) glimLjus.remove();
+    glimKort = glimLjus = null;
+  }
+  /** Linjen: ramen (i) är ett smalt fönster mot en stor skiva (b) som vrids ett varv bakom den. Bara transform och opacity rör sig, så grafikkretsen
+     sköter det och kortet ritas inte om. i.sken = det svaga skenet innanför i Skiffer och Jessis tema, u = blänket i Jessis tema. Färgerna står i stapel.css,
+     som även GK Admin laddar. */
+  function tand(k) {
+    var d = Math.ceil(Math.hypot(k.offsetWidth, k.offsetHeight)), h = el('div', 'kort-ljus'), t = tema();
+    if (d > 2200 || iAppen && d > 1400) return;   // för stor yta för att vrida
+    (t === 'grafit' || iAppen ? ['linje'] : ['sken', 'linje']).forEach(function (cls) {
+      var i = el('i', cls), b = el('b');
+      b.style.width = b.style.height = d + 'px'; b.style.margin = -d / 2 + 'px';
+      i.appendChild(b); h.appendChild(i);
+    });
+    if (t === 'jessi') h.appendChild(el('u'));
+    h._utanHojd = true; h.setAttribute('aria-hidden', 'true');   // kortens höjd ändras inte, se kort.js
+    h.style.position = 'absolute'; h.style.visibility = 'hidden';
+    k.appendChild(glimLjus = h);
+    if (getComputedStyle(h).zIndex !== '3') { h.remove(); glimLjus = null; return; }   // en äldre sparad stilmall
+    h.style.visibility = '';
+  }
   /** Minst 60 % av kortet syns, det ligger framme i sin stapel och inget annat (meny, ruta) ligger över mitten. */
   function kortSyns(k) {
     var r = k.getBoundingClientRect(), yta = r.width * r.height;
@@ -88,7 +117,7 @@
     return k.contains(document.elementFromPoint((v + h) / 2, (u + n) / 2));
   }
   function valjKort() {
-    var syns = [].filter.call(document.querySelectorAll('.kort'), kortSyns);
+    var syns = [].filter.call(document.querySelectorAll(rot.dataset.ljusKort || '.kort'), kortSyns);
     syns.sort(function (a, b) { return (glimSenast.get(a) || 0) - (glimSenast.get(b) || 0); });
     return syns[Math.floor(Math.random() * Math.ceil(syns.length / 2))] || null;
   }
@@ -98,14 +127,14 @@
       glimKort = valjKort();
       if (!glimKort) return;
       glimSenast.set(glimKort, ++glimVarv);
-      glimKort.classList.add('glimmer');
+      tand(glimKort);
       glimT = setTimeout(slack, GLIM_MS);
     }, om);
   }
   function stoppaGlim() { clearInterval(glimTick); glimTick = null; slack(); }
   function startaGlim() {
     stoppaGlim();
-    if (lugn.matches) return;
+    if (stilla.matches) return;
     glimma(GLIM_FORST);
     glimTick = setInterval(function () { if (!document.hidden) glimma(0); }, GLIM_VAR);
   }
@@ -127,6 +156,7 @@
       var p = b.getAttribute('data-tema-val') === t;
       b.classList.toggle('aktiv', p); b.setAttribute('aria-checked', String(p));
     });
+    document.querySelectorAll('.tema-ljus-val').forEach(function (e) { e.hidden = LJUSTEMAN.indexOf(t) < 0; });
     document.querySelectorAll('.tema-farger').forEach(function (e) { e.hidden = t !== 'dyn'; });
     document.querySelectorAll('.tema-knapp-namn').forEach(function (e) {
       e.textContent = TEMAN.filter(function (x) { return x.id === t; })[0].namn;
@@ -187,7 +217,7 @@
     markeraFolj();
   }
   function markeraFolj() {
-    document.querySelectorAll('.tema-folj').forEach(function (b) {
+    document.querySelectorAll('.tema-folj:not(.tema-ljus-val)').forEach(function (b) {
       b.setAttribute('aria-checked', String(foljer()));
       b.lastChild.textContent = foljer() ? 'På' : 'Av';
     });
@@ -245,6 +275,13 @@
     rad.appendChild(aterst);
     fb.appendChild(rad);
     box.appendChild(fb);
+    if (iAppen) {
+      var lj = el('button', radKlass + ' tema-folj tema-ljus-val'), satt = function () { lj.setAttribute('aria-checked', String(ljusPa())); lj.lastChild.textContent = ljusPa() ? 'På' : 'Av'; };
+      lj.type = 'button'; lj.setAttribute('role', 'switch');
+      lj.append(el('span', '', 'Rörligt ljus'), el('span', 'tema-folj-lage')); satt();
+      lj.addEventListener('click', function (e) { e.stopPropagation(); spara(LJUS, ljusPa() ? '0' : '1'); satt(); if (glimrar(tema())) startaGlim(); else stoppaGlim(); });
+      box.appendChild(lj);
+    }
     box.appendChild(folj);
     return box;
   }
