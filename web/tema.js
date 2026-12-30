@@ -1,8 +1,10 @@
 /* Teman för alla avdelningar (Niklas 2026-12-17): Mörk (som förut), Ljus och Dynamisk, där bakgrunden
  * pendlar mjukt mellan färger man väljer själv. Jessis tema (2026-12-25) är Dynamisk i fasta lila toner. Grafit (2026-12-25) är en ljusare mörk, efter Bonway Fordonshanterings Grafit. Skiffer (2026-12-30) är Grafit i mörkt gråblått, som i launchern. Väljs i toppmenyn bakom prickarna (och i svepmenyn på mobilen).
+ * Jessis tema+ (jessi2, 2026-12-30) har samma färger som Jessis tema men det nya ljuset: på html står data-tema="jessi" för båda och data-ny bara för det nya.
+ * REGEL: Jessis tema (jessi) ska se ut som det alltid har gjort. Allt nytt i utseendet får [data-ny] i stilmallen.
  * Laddas i <head> utan defer så att rätt tema sitter innan sidan ritas (ingen blinkning).
  * Temat följer kontot (Niklas 2026-12-30): DELADE teman byts på personens alla enheter, se Kontot nedan.
- * Sparas i localStorage: hub:tema = mork|grafit|skiffer|ljus|dyn|jessi, hub:tema:farger = ["#rrggbb", ...]. */
+ * Sparas i localStorage: hub:tema = mork|grafit|skiffer|ljus|dyn|jessi|jessi2, hub:tema:farger = ["#rrggbb", ...]. */
 (function () {
   'use strict';
   var NYCKEL = 'hub:tema', FNYCKEL = 'hub:tema:farger';
@@ -12,7 +14,8 @@
     { id: 'skiffer', namn: 'Skiffer' },
     { id: 'ljus', namn: 'Ljus' },
     { id: 'dyn', namn: 'Dynamisk' },
-    { id: 'jessi', namn: 'Jessis tema' }
+    { id: 'jessi', namn: 'Jessis tema' },
+    { id: 'jessi2', namn: 'Jessis tema+' }
   ];
   var STD = ['#3CC8B4', '#6AA6FF', '#B06AFF', '#F5B83D'];
   var JESSI = ['#8B5CF6', '#C77DFF', '#E08AC8', '#6D5AE6']; // violett, orkidé, rosa, indigo
@@ -55,12 +58,14 @@
     if (new URL(l.href).origin === location.origin && tomMall(l)) hamtaMall(l, 0);
   });
 
-  function rorlig(t) { return t === 'dyn' || t === 'jessi'; }
-  /* Linjen finns överallt: hubben, GK Admin och Savidden-appen (Niklas 2026-12-30). I appen går den att stänga av på varje enhet med Rörligt ljus bland temana. */
-  var iAppen = !!window.HubAppen, LJUS = 'hub:tema:ljus', LJUSTEMAN = ['jessi', 'grafit', 'skiffer'];
+  function jessis(t) { return t === 'jessi' || t === 'jessi2'; }
+  function rorlig(t) { return t === 'dyn' || jessis(t); }
+  /* Linjen finns överallt: hubben, GK Admin och Savidden-appen (Niklas 2026-12-30). Jessis tema har den bara i hubben på webben, som förut. I appen går den att stänga av på varje enhet med Rörligt ljus bland temana. */
+  var iAppen = !!window.HubAppen, LJUS = 'hub:tema:ljus', LJUSTEMAN = ['jessi2', 'grafit', 'skiffer'];
   var stilla = !iAppen ? lugn : window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   function ljusPa() { return las(LJUS) !== '0'; }
   function glimrar(t) {
+    if (t === 'jessi') return !iAppen && !rot.dataset.ljusKort;   // data-ljus-kort = GK Admin
     return LJUSTEMAN.indexOf(t) >= 0 && (!iAppen || ljusPa());
   }
 
@@ -68,7 +73,7 @@
   var tick = null, steg = 0;
   /** Färgerna ärvs inte (se styles.css), så pricken i temaknappen får dem för sig. */
   function satsFarger() {
-    var f = tema() === 'jessi' ? JESSI : farger(), n = f.length;
+    var f = jessis(tema()) ? JESSI : farger(), n = f.length;
     [rot, document.querySelector('.tema-knapp-prov')].forEach(function (e) {
       if (e) ['--dA', '--dB', '--dC'].forEach(function (p, i) { e.style.setProperty(p, f[(steg + i) % n]); });
     });
@@ -91,17 +96,17 @@
     glimKort = glimLjus = null;
   }
   /** Linjen: ramen (i) är ett smalt fönster mot en stor skiva (b) som vrids ett varv bakom den. Bara transform och opacity rör sig, så grafikkretsen
-     sköter det och kortet ritas inte om. i.sken = det svaga skenet innanför i Skiffer och Jessis tema, u = blänket i Jessis tema. Färgerna står i stapel.css,
+     sköter det och kortet ritas inte om. i.sken = det svaga skenet innanför i Skiffer och Jessis tema+, u = blänket i båda Jessis teman. Färgerna står i stapel.css,
      som även GK Admin laddar. */
   function tand(k) {
     var d = Math.ceil(Math.hypot(k.offsetWidth, k.offsetHeight)), h = el('div', 'kort-ljus'), t = tema();
     if (d > 2200 || iAppen && d > 1400) return;   // för stor yta för att vrida
-    (t === 'grafit' || iAppen ? ['linje'] : ['sken', 'linje']).forEach(function (cls) {
+    (t === 'grafit' || t === 'jessi' || iAppen ? ['linje'] : ['sken', 'linje']).forEach(function (cls) {
       var i = el('i', cls), b = el('b');
       b.style.width = b.style.height = d + 'px'; b.style.margin = -d / 2 + 'px';
       i.appendChild(b); h.appendChild(i);
     });
-    if (t === 'jessi') h.appendChild(el('u'));
+    if (jessis(t)) h.appendChild(el('u'));
     h._utanHojd = true; h.setAttribute('aria-hidden', 'true');   // kortens höjd ändras inte, se kort.js
     h.style.position = 'absolute'; h.style.visibility = 'hidden';
     k.appendChild(glimLjus = h);
@@ -144,9 +149,10 @@
   }
 
   function anvand(t) {
-    rot.setAttribute('data-tema', t);
+    rot.setAttribute('data-tema', jessis(t) ? 'jessi' : t);
+    rot.toggleAttribute('data-ny', t === 'jessi2');
     var m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', t === 'ljus' ? '#f2f3f5' : t === 'jessi' ? '#1a1029' : t === 'grafit' ? '#2f3032' : t === 'skiffer' ? '#18212a' : '#0f0f0f');
+    if (m) m.setAttribute('content', t === 'ljus' ? '#f2f3f5' : jessis(t) ? '#1a1029' : t === 'grafit' ? '#2f3032' : t === 'skiffer' ? '#18212a' : '#0f0f0f');
     if (rorlig(t)) startaDyn(); else stoppaDyn();
     if (glimrar(t)) startaGlim(); else stoppaGlim();
     markera(t);
@@ -167,7 +173,7 @@
   /* ---------- Kontot: samma tema på alla personens enheter (backend/Tema.js) ----------
    * Bara teman som launchern också har. Ett val sparas som väntande och skickas när en sida som når hubben är öppen, även när det gjordes
    * i GK Admin eller utan nät. hub:tema:konto = "vem:nummer" för det senaste bytet som webbläsaren har tagit emot, hub:tema:egen = 1 när den står utanför. */
-  var DELADE = ['grafit', 'skiffer', 'jessi'], VANTAR = 'hub:tema:vantar', KONTO = 'hub:tema:konto', EGEN = 'hub:tema:egen', DYGN = 86400000;
+  var DELADE = ['grafit', 'skiffer', 'jessi', 'jessi2'], VANTAR = 'hub:tema:vantar', KONTO = 'hub:tema:konto', EGEN = 'hub:tema:egen', DYGN = 86400000;
   var api = null, skickar = false;
   function foljer() { return las(EGEN) !== '1'; }
   function forhandsvisning() { return rot.classList.contains('appvy'); }
@@ -241,7 +247,7 @@
     });
     var folj = el('button', radKlass + ' tema-folj');
     folj.type = 'button'; folj.setAttribute('role', 'switch'); folj.setAttribute('aria-checked', String(foljer()));
-    folj.title = 'Grafit, Skiffer och Jessis tema byts på alla dina enheter. Stäng av för att välja tema bara här.';
+    folj.title = 'Grafit, Skiffer och Jessis teman byts på alla dina enheter. Stäng av för att välja tema bara här.';
     folj.append(el('span', '', 'Samma på mina enheter'), el('span', 'tema-folj-lage', foljer() ? 'På' : 'Av'));
     folj.addEventListener('click', function (e) { e.stopPropagation(); satFoljer(!foljer()); });
     // Färgerna för Dynamisk: fyra rutor man klickar på för att välja färg

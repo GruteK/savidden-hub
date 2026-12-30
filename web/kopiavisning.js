@@ -29,7 +29,7 @@
   var BAKGRUND = { LEVANDE: ['Skiftande blå', '#0A3E53', '#030F16'], GRASMARK: ['Gräsmark', '#6E93AD', '#0A0F08'], LILAGRAS: ['Gräsmark i lila', '#6C308E', '#0B0612'], HIMMEL: ['Himmel efter tid och väder', '#2B6CB0', '#A9C8DD'],
     FARGFALT: ['Långsamma färgfält', '#1E3A8A', '#5B3FA8'], ELPRIS: ['Elpris-aura', '#0E5A50', '#101418'], NATT: ['Norrsken och stjärnor', '#0B3B46', '#060A14'], METALL: ['Åska och stål', '#3A3F47', '#2A0D0D'],
     GARDEN: ['Gården', '#2B6CB0', '#26351A'], FLODE: ['Energiflöde', '#122A40', '#060A14'], LANDSKAP: ['Elpriset som landskap', '#2F8F6B', '#101418'] };
-  var TEMAN = { glas: ['Glas', '#0C4553', '#04181D'], grafit: ['Grafit', '#1C1F22', '#16181A'], skiffer: ['Skiffer', '#22303D', '#121A22'], jessi: ['Jessis tema', '#5B2BA8', '#150A2B'] };
+  var TEMAN = { glas: ['Glas', '#0C4553', '#04181D'], grafit: ['Grafit', '#1C1F22', '#16181A'], skiffer: ['Skiffer', '#22303D', '#121A22'], jessi: ['Jessis tema', '#5B2BA8', '#150A2B'], jessi2: ['Jessis tema+', '#5B2BA8', '#150A2B'] };
 
   function lista(s) { try { var a = typeof s === 'string' ? JSON.parse(s) : s; return Array.isArray(a) ? a.filter(function (x) { return x && typeof x === 'object'; }) : []; } catch (e) { return []; } }
   function rader(s) { return String(s == null ? '' : s).split('\n').filter(function (x) { return x.trim(); }); }

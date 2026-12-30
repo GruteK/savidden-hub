@@ -13858,7 +13858,7 @@ function lapparUt_(o) { return { v: Number(o.v) || 0, lappar: o.lappar || [] }; 
  * data/delat/tema.json: { v, niklas: { t: temat, n: nummer som höjs när personens tema byts }, jessi: samma }. En kopia ligger i Script
  * Property TEMA_VAL, så att "me" och "sync" kan tala om temat utan att röra Drive.
  */
-var TEMA_DELADE_ = Object.freeze(['grafit', 'skiffer', 'jessi']);
+var TEMA_DELADE_ = Object.freeze(['grafit', 'skiffer', 'jessi', 'jessi2']);
 
 /** Personens val: { vem, t, n }, n = 0 innan något valts. null för den som varken är Niklas eller Jessi. */
 function temaUt_(o, vem) {

@@ -656,7 +656,7 @@ html[data-tema="jessi"] {
 html:is([data-tema="dyn"], [data-tema="jessi"]) :is(.kort, .meny, .rull, .kp, .svep-panel) { -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
 @media (prefers-reduced-motion: reduce) { html:is([data-tema="dyn"], [data-tema="jessi"]), html:is([data-tema="dyn"], [data-tema="jessi"]) .tema-knapp-prov { transition: none; } }
 
-/* Popuperna i Skiffer och Jessis tema (Niklas 2026-12-30): samma lysande ram som runt en widget som ändras i GK Launcher, isblå med vita hörn
+/* Popuperna i Skiffer och Jessis tema+ (Niklas 2026-12-30): samma lysande ram som runt en widget som ändras i GK Launcher, isblå med vita hörn
    respektive lila och rosa. Gäller varje ruta med klassen rc-dlg, eko-dlg eller kp, så en ny popup får den av sig själv.
    Ramen är kantens egen bakgrund: inget extra element, och den klipps inte av rutor som rullar. Ytan innanför (--pop) måste därför vara tät.
    body i selektorn: temana har egna regler längre ner för samma rutor.
@@ -665,8 +665,8 @@ html:is([data-tema="dyn"], [data-tema="jessi"]) :is(.kort, .meny, .rull, .kp, .s
 @property --pop-ljus { syntax: "<number>"; inherits: false; initial-value: 0; }
 html[data-tema="skiffer"] body :is(.rc-dlg, .eko-dlg, .kp) { --pop: #2a3743; --pop-ram: #a0c6dc; --pop-ram2: #a0c6dc; --pop-horn: #fff; }
 html[data-tema="skiffer"] body .kp { --pop: #202b36; }
-html[data-tema="jessi"] body :is(.rc-dlg, .eko-dlg, .kp) { --pop: #1e1132; --pop-ram: #a874ff; --pop-ram2: #ff8cc6; --pop-horn: #ffe4f3; }
-html:is([data-tema="skiffer"], [data-tema="jessi"]) body :is(.rc-dlg, .eko-dlg, .kp) {
+html[data-tema="jessi"][data-ny] body :is(.rc-dlg, .eko-dlg, .kp) { --pop: #1e1132; --pop-ram: #a874ff; --pop-ram2: #ff8cc6; --pop-horn: #ffe4f3; }
+html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) body :is(.rc-dlg, .eko-dlg, .kp) {
   border: 2px solid transparent;
   background:
     linear-gradient(var(--pop), var(--pop)) padding-box,
@@ -680,9 +680,9 @@ html:is([data-tema="skiffer"], [data-tema="jessi"]) body :is(.rc-dlg, .eko-dlg, 
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--pop-ram2) 16%, transparent), 0 0 38px color-mix(in srgb, var(--pop-ram) 34%, transparent), 0 30px 80px rgba(0,0,0,.6);
 }
 @media (prefers-reduced-motion: no-preference) {
-  html:is([data-tema="skiffer"], [data-tema="jessi"]) body .rc-dlg[open] { animation: rc-in .42s cubic-bezier(.2, 1.25, .35, 1) both, pop-ram 7s cubic-bezier(.35,.1,.45,.95) .2s; }
-  html:is([data-tema="skiffer"], [data-tema="jessi"]) body .kp { animation: kp-upp .28s cubic-bezier(.2,.8,.2,1), pop-ram 7s cubic-bezier(.35,.1,.45,.95) .2s; }
-  html:is([data-tema="skiffer"], [data-tema="jessi"]) body .eko-dlg[open] { animation: pop-ram 7s cubic-bezier(.35,.1,.45,.95) .2s; }
+  html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) body .rc-dlg[open] { animation: rc-in .42s cubic-bezier(.2, 1.25, .35, 1) both, pop-ram 7s cubic-bezier(.35,.1,.45,.95) .2s; }
+  html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) body .kp { animation: kp-upp .28s cubic-bezier(.2,.8,.2,1), pop-ram 7s cubic-bezier(.35,.1,.45,.95) .2s; }
+  html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) body .eko-dlg[open] { animation: pop-ram 7s cubic-bezier(.35,.1,.45,.95) .2s; }
 }
 @keyframes pop-ram { 0% { --pop-varv: -30deg; --pop-ljus: 0; } 12%, 80% { --pop-ljus: 1; } 100% { --pop-varv: 330deg; --pop-ljus: 0; } }
 
@@ -699,7 +699,8 @@ html:is([data-tema="skiffer"], [data-tema="jessi"]) body :is(.rc-dlg, .eko-dlg, 
 .tema-skiffer .tema-prov { background: linear-gradient(135deg, #4d6a83, #18212a); }
 .tema-ljus .tema-prov { background: linear-gradient(135deg, #ffffff, #e3e6ea); }
 .tema-dyn .tema-prov { background: conic-gradient(#3CC8B4, #6AA6FF, #B06AFF, #F5B83D, #3CC8B4); }
-.tema-jessi .tema-prov { background: conic-gradient(#8B5CF6, #C77DFF, #E08AC8, #6D5AE6, #8B5CF6); }
+.tema-jessi2 .tema-prov { box-shadow: 0 0 0 1.5px #ffe4f3, 0 0 9px 2px rgb(255 133 219 / .7); }
+:is(.tema-jessi, .tema-jessi2) .tema-prov { background: conic-gradient(#8B5CF6, #C77DFF, #E08AC8, #6D5AE6, #8B5CF6); }
 .aktiv > .tema-prov { box-shadow: 0 0 0 2px var(--meny), 0 0 0 3.5px var(--stark); }
 .tema-farger { padding: 8px 12px 6px; border-top: 1px solid var(--meny-kant); margin-top: 6px; }
 .tema-farger-rub { display: block; margin-bottom: 8px; font: 600 10px Inter, sans-serif; letter-spacing: 1.4px; text-transform: uppercase; color: var(--dov); }
@@ -1486,17 +1487,17 @@ html[data-tema="grafit"] .mk-osaker { color: #000; }
 .bygg-stapel i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit; background: var(--accent); transition: width 1s linear; }
 .bygg-stapel.ko i { width: 30% !important; animation: bygge-ko 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .bygg-stapel i { transition: none; } .bygg-stapel.ko i { animation: none; width: 100% !important; opacity: .5; } }
-/* Byggets förlopp i Skiffer och Jessis tema (Niklas 2026-12-30): samma ljus som i ramarna, isblått till vitt respektive lila till rosa, med en lysande spets.
+/* Byggets förlopp i Skiffer och Jessis tema+ (Niklas 2026-12-30): samma ljus som i ramarna, isblått till vitt respektive lila till rosa, med en lysande spets.
    Under huvudmenyn, överst i appen och i kortet Bygge och backend. Klart och misslyckat är grönt och rött som i de andra temana. Ljuset står still, bara bredden rör sig. */
 html[data-tema="skiffer"] { --bygg-ton: linear-gradient(90deg, rgb(115 153 181 / .45), #a0c6dc 65%, #fff); --bygg-sken: 160 198 220; --bygg-topp: #fff; }
-html[data-tema="jessi"] { --bygg-ton: linear-gradient(90deg, rgb(139 82 255 / .6), #a874ff 40%, #ff85db 85%, #ffe4f3); --bygg-sken: 255 133 219; --bygg-topp: #ffe4f3; }
-html:is([data-tema="skiffer"], [data-tema="jessi"]) :is(.bygge:not(.klar, .fel) .bygge-spar, .bygge-linje:not(.klar, .fel), .bygg-stapel) {
+html[data-tema="jessi"][data-ny] { --bygg-ton: linear-gradient(90deg, rgb(139 82 255 / .6), #a874ff 40%, #ff85db 85%, #ffe4f3); --bygg-sken: 255 133 219; --bygg-topp: #ffe4f3; }
+html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) :is(.bygge:not(.klar, .fel) .bygge-spar, .bygge-linje:not(.klar, .fel), .bygg-stapel) {
   & i { background: var(--bygg-ton); box-shadow: 0 0 9px rgb(var(--bygg-sken) / .5); }
   & i::after { content: ""; position: absolute; right: 0; top: 50%; width: 7px; height: 7px; margin: -3.5px -2px 0 0; border-radius: 50%; background: var(--bygg-topp); box-shadow: 0 0 10px 3px rgb(var(--bygg-sken) / .75); }
 }
-html:is([data-tema="skiffer"], [data-tema="jessi"]) :is(.bygge:not(.ko) .bygge-spar, .bygge-linje:not(.ko), .bygg-stapel:not(.ko)) { overflow: visible; }
-html:is([data-tema="skiffer"], [data-tema="jessi"]) .ko:is(.bygge, .bygge-linje, .bygg-stapel) i::after { display: none; }
-html:is([data-tema="skiffer"], [data-tema="jessi"]) .bygge:not(.klar, .fel) .bygge-txt { border-color: rgb(var(--bygg-sken) / .45); }
+html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) :is(.bygge:not(.ko) .bygge-spar, .bygge-linje:not(.ko), .bygg-stapel:not(.ko)) { overflow: visible; }
+html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) .ko:is(.bygge, .bygge-linje, .bygg-stapel) i::after { display: none; }
+html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) .bygge:not(.klar, .fel) .bygge-txt { border-color: rgb(var(--bygg-sken) / .45); }
 /* Launcherns backend: egen avdelning överst, den styr mest webbsidan och inte enheterna (Niklas 2026-12-27) */
 .mk-avd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 4px 0 16px; padding: 10px 12px; border: 1px solid var(--kant); border-radius: 12px; background: var(--falt); }
 /* Bekräftelsen som en knapp byts mot, se bekrafta() i mobil.js */

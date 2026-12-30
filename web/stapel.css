@@ -73,7 +73,8 @@ html[data-tema="grafit"] .stapel-rad { --meny: #26272a; } /* mörkare än korten
    isblå till vit respektive lila till rosa, med ett svagt sken innanför. */
 html[data-tema="grafit"] { --lj-bredd: 1px; --lj-farg: conic-gradient(transparent 0 70%, rgb(200 204 211 / .22) 82%, rgb(222 225 230 / .75) 94%, transparent); }
 html[data-tema="skiffer"] { --lj-bredd: 2px; --lj-farg: conic-gradient(transparent 0 64%, rgb(115 153 181 / .4) 76%, #a0c6dc 88%, #fff 97%, transparent); }
-html[data-tema="jessi"] { --lj-bredd: 2px; --lj-tid: 4.8s; --lj-farg: conic-gradient(transparent 0 60%, #8b52ff 72%, #ff85db 88%, #ffe4f3 98%, transparent); }
+html[data-tema="jessi"] { --lj-bredd: 2px; --lj-tid: 4.8s; --lj-farg: conic-gradient(transparent 0 62%, #8b52ff 74%, #ff85db 90%, #ffa8e6 99.6%, transparent); }
+html[data-tema="jessi"][data-ny] { --lj-bredd: 2px; --lj-tid: 4.8s; --lj-farg: conic-gradient(transparent 0 60%, #8b52ff 72%, #ff85db 88%, #ffe4f3 98%, transparent); }
 .kort-ljus, .kort-ljus > * { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
 .kort-ljus { z-index: 3; }
 .kort-ljus i { padding: var(--lj-bredd, 1px); animation: ljus-syns var(--lj-tid, 6s) linear both; will-change: opacity;
