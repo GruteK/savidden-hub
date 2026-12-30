@@ -914,7 +914,8 @@ html[data-mode="mobile"] .smh-ruta { padding: 10px; }
 .smh-ruta.typ-varme { --smh-farg: var(--exp); }
 .smh-ruta.typ-kamera { --smh-farg: var(--grid); }
 .smh-grupp-rub { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin: 6px 2px -2px; font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgb(var(--ink) / .62); }
-.smh-grupp-rub:first-child { margin-top: 0; }
+.smh-grupp { display: contents; }
+.smh-grupp:first-child > .smh-grupp-rub { margin-top: 0; }
 .smh-grupp-rub .smh-ik { width: 16px; height: 16px; opacity: .8; }
 .smh-grupp-rub small { font-weight: 500; color: rgb(var(--ink) / .4); letter-spacing: 0; }
 .smh-grupp-rub::after { content: ""; flex: 1; height: 1px; background: rgb(var(--ink) / .08); }
