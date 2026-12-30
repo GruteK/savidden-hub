@@ -8,7 +8,8 @@
  *  - Byte till/från IR-läge (hela bilden ändras) ignoreras. Står kaninen still ligger utsnittet kvar.
  *  - Markera (Niklas 2026-12-29: "när kaninen är still hittar inte kameran"): dra en ruta runt det som ska följas.
  *    Då räknas utseendet i rutan, inte bara rörelsen, se spana() nedan. Markeringen gäller tills rutan stängs.
- *  - Senaste läget sparas per kamera (hub:kam:<id>, bara zoom/läge/punkt, aldrig bild eller adress) och används
+ *  - Buren utan kanin lärs in medan den följs, eller med knappen Buren är tom, och sparas i webbläsaren till nästa gång.
+ *  - Senaste läget sparas per kamera (hub:kam:<id>, bara zoom/läge/punkt, aldrig adressen) och används
  *    också för förhandsbilden på kamerarutan, som dessutom jämför de två senaste stillbilderna.
  * Allt räknas lokalt; inga bilder skickas någonstans. */
 (function () {
@@ -90,154 +91,234 @@
   }
 
   /* ---------- Följ det markerade ----------
-     Räknar på en större gråskalebild (320×180) i två lägen:
-     LUGN: rutan ser likadan ut som nyss. Då ligger den kvar, hur länge som helst, och rörelse på andra ställen
-     i bilden struntar den i.
-     JAKT: något i rutan ändrades. Det som ändrades ÄR kaninens form (resten av rutan är halm och stolsben), så just den
-     biten av den sparade bilden letas upp igen, bara där bilden har ändrats. Så fort den flyttat sig krymper rutan till
-     kaninen, därför gör det inget om man markerar slarvigt. Känns den inte igen (vänder sig i farten) följs rörelsen som
-     börjar vid rutan. Försvinner den ligger rutan kvar och letar i hela bilden. */
-  var MW = 320, MH = 180, RUT = 20, CELL = 8, SKILL = 20;
-  function spana(g0, ruta) {
-    var nere = Math.floor(MH * (1 - GOM_NERE)), B = MW + 1;
+     Launchern räknar likadant i Spanare.kt: ändras den ena ska den andra ändras lika, talen här är provade ihop.
+
+     Buren utan kanin lärs in (Niklas 2026-12-30: "lära sökfunktionen hur bakgrunden är utan en kanin"). Allt utanför den
+     markerade rutan är känd bakgrund från början. Det som sedan skiljer sig från bakgrunden är kaninen, hur den än vrider sig.
+     PÅ PLATS: under kaninen har bakgrunden aldrig synts. Rutan ligger kvar tills något lika stort dyker upp utanför den
+     samtidigt som något i rutan ändrats. När kaninen gått lärs även den platsen in.
+     FÖLJER: rutan läggs på fläcken som skiljer sig från bakgrunden. Syns ingen letas en lagom stor i hela bilden.
+     Ändrat ljus räknas bort. Flyttade saker blir bakgrund efter en stund. Byter kameran till nattläge lärs bakgrunden om.
+     VÄNTAR (ruta = null, eller efter vanta()): inget följs, men svaret säger om något nytt kommit in i bilden (ny).
+     [minne] är bakgrunder från förra gången: [{ b: Uint8Array, k: Uint8Array }], högst två, dag och natt. */
+  var MW = 320, MH = 180, CELL = 4, CB = MW / CELL, CH = MH / CELL, GAMMAL = 600, VANTAR_GAMMAL = 150;
+  function likhet(a, b) {                                       // samma bild? 1 = precis lika, ljusstyrkan spelar ingen roll
+    var n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+    for (var i = 0; i < a.length * (1 - GOM_NERE); i += 5) { n++; sa += a[i]; sb += b[i]; saa += a[i] * a[i]; sbb += b[i] * b[i]; sab += a[i] * b[i]; }
+    var va = saa - sa * sa / n, vb = sbb - sb * sb / n;
+    return va > n && vb > n ? (sab - sa * sb / n) / Math.sqrt(va * vb) : 0;
+  }
+  /* Lägg en bakgrund i minnet: den som liknar byts, annars den äldsta. Senast använd ligger först. */
+  function laggMinne(minne, ny) {
+    var kvar = minne.filter(function (m) { return likhet(m.b, ny.b) < 0.8; });
+    kvar.unshift(ny); minne.length = 0; kvar.slice(0, 2).forEach(function (m) { minne.push(m); });
+  }
+  function medel(g) { var s = 0; for (var i = 0; i < g.length; i += 97) s += g[i]; return s / Math.ceil(g.length / 97); }
+  function sudda(g) {                                           // medel av 3×3 tar bort bruset i nattläget
+    var t = new Float32Array(g.length), u = new Float32Array(g.length), x, y, i;
+    for (y = 0; y < MH; y++) for (x = 0; x < MW; x++) { i = y * MW + x; t[i] = (g[x ? i - 1 : i] + g[i] + g[x < MW - 1 ? i + 1 : i]) / 3; }
+    for (y = 0; y < MH; y++) for (x = 0; x < MW; x++) { i = y * MW + x; u[i] = (t[y ? i - MW : i] + t[i] + t[y < MH - 1 ? i + MW : i]) / 3; }
+    return u;
+  }
+  function spana(g0, ruta, minne) {
+    var vantar = !ruta, kand1 = false; minne = minne || []; ruta = ruta || { x: 0.45, y: 0.4, w: 0.1, h: 0.2 };
+    var nere = Math.floor(MH * (1 - GOM_NERE)), NP = MW * MH, i;
     var w = klamp(ruta.w * MW, 10, MW * 0.6), h = klamp(ruta.h * MH, 10, MH * 0.7);
-    function hall(x, y) { return { x: klamp(x, w / 2, MW - w / 2 - 1), y: klamp(y, h / 2, MH - h / 2 - 1) }; }
-    var pos = hall((ruta.x + ruta.w / 2) * MW, (ruta.y + ruta.h / 2) * MH);
-    var lugna = [g0], jakt = null, forsta = null, forra = g0, borta = 0, sum = new Uint32Array(B * (MH + 1)), prov = new Float32Array(RUT * RUT);
+    var px = klamp((ruta.x + ruta.w / 2) * MW, w / 2, MW - w / 2), py = klamp((ruta.y + ruta.h / 2) * MH, h / 2, MH - h / 2);
+    var bak = sudda(g0), kand = new Uint8Array(NP), brus = new Float32Array(NP).fill(3), F = new Uint8Array(NP);
+    var cell = new Uint8Array(CB * CH), alder = new Uint16Array(CB * CH), marke = new Int16Array(CB * CH);
+    var hem = null, snap = bak, yta = 0, borta = 0, kandidat = 0, lamnat = 0, fynd = null, A = 1, M = 0, T = 10, ljus = 0;
 
-    /* En mall: punkter ur bilden g kring (x, y), med vikt per punkt. Normerad så att ljusare/mörkare bild inte spelar roll. */
-    function mall(g, x, y, mw, mh, viktAv) {
-      var nx = Math.min(RUT, Math.round(mw)), ny = Math.min(RUT, Math.round(mh)), N = nx * ny, k, m = 0, sv = 0, s2 = 0;
-      var t = { N: N, w: mw, h: mh, ox: new Float32Array(N), oy: new Float32Array(N), v: new Float32Array(N), t: new Float32Array(N) };
-      for (k = 0; k < N; k++) {
-        t.ox[k] = ((k % nx + 0.5) / nx - 0.5) * mw; t.oy[k] = ((Math.floor(k / nx) + 0.5) / ny - 0.5) * mh;
-        t.v[k] = viktAv(Math.round(x + t.ox[k]), Math.round(y + t.oy[k]));
-        t.t[k] = punkt(g, x + t.ox[k], y + t.oy[k]);
-        sv += t.v[k]; m += t.v[k] * t.t[k];
+    /* Rutan där kaninen satt när man markerade: bakgrunden bakom den är okänd */
+    function nyttHem(g) {
+      hem = { x0: Math.max(0, Math.floor(px - w / 2 - 3)), x1: Math.min(MW, Math.ceil(px + w / 2 + 3)), y0: Math.max(0, Math.floor(py - h / 2 - 3)), y1: Math.min(MH, Math.ceil(py + h / 2 + 3)), w: w, h: h, x: px, y: py };
+      for (var y = hem.y0; y < hem.y1; y++) for (var x = hem.x0; x < hem.x1; x++) { kand[y * MW + x] = 0; bak[y * MW + x] = g[y * MW + x]; }
+      snap = g; lamnat = 0; yta = 0; borta = 0;
+    }
+    function bas(g) { var u = new Float32Array(NP); for (var q = 0; q < NP; q++) u[q] = (g[q] - M) / A; return u; }   // i bakgrundens ljus
+    function borjaOm(g) { bak = g.slice(); kand.fill(1); brus.fill(3); alder.fill(0); if (vantar || (borta > 8 && !hem)) hem = null; else nyttHem(g); }
+
+    /* Ljuset nu mot bakgrunden: g ≈ A·bak + M. Två varv, så att kaninen själv inte räknas in. */
+    function passaLjus(g) {
+      for (var varv = 0; varv < 2; varv++) {
+        var n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, k, r;
+        for (k = varv; k < nere * MW; k += 3) {
+          if (!kand[k] || (varv && Math.abs(g[k] - A * bak[k] - M) > 3 * T)) continue;
+          n++; sx += bak[k]; sy += g[k]; sxx += bak[k] * bak[k]; sxy += bak[k] * g[k];
+        }
+        if (n < 500) return;
+        var v = sxx - sx * sx / n;
+        A = v > n ? klamp((sxy - sx * sy / n) / v, 0.4, 2.5) : 1; M = (sy - A * sx) / n;
+        // Bruset: mittersta avvikelsen
+        var hist = new Uint32Array(256), m = 0, sedda = 0;
+        for (k = varv; k < nere * MW; k += 3) if (kand[k]) { r = Math.abs(g[k] - A * bak[k] - M); hist[Math.min(255, Math.floor(r * 2))]++; m++; }
+        for (k = 0; k < 256 && sedda < m / 2; k++) sedda += hist[k];
+        T = klamp(k / 2 * 1.48 * 4, 10, 40);
       }
-      t.sv = sv || 1; m /= t.sv;
-      for (k = 0; k < N; k++) { t.t[k] -= m; s2 += t.v[k] * t.t[k] * t.t[k]; }
-      var l = Math.sqrt(s2) || 1;
-      for (k = 0; k < N; k++) t.t[k] *= t.v[k] / l;
-      return t;
-    }
-    function punkt(g, x, y) { return g[klamp(Math.round(y), 0, MH - 1) * MW + klamp(Math.round(x), 0, MW - 1)]; }
-    function likhet(ma, g, x, y) {
-      var a = 0, m = 0, s2 = 0, k;
-      for (k = 0; k < ma.N; k++) prov[k] = punkt(g, x + ma.ox[k], y + ma.oy[k]);
-      for (k = 0; k < ma.N; k++) { var p = prov[k], v = ma.v[k]; a += ma.t[k] * p; m += v * p; s2 += v * p * p; }
-      return a / Math.sqrt(Math.max(s2 - m * m / ma.sv, ma.sv * 9));
-    }
-    // Ändrade punkter mot en tidigare bild, som summatabell så att varje läge går fort att fråga
-    function andring(g, mot) {
-      for (var y = 0; y < MH; y++) for (var x = 0, rad = 0; x < MW; x++) {
-        var q = y * MW + x;
-        if (y < nere && Math.abs(g[q] - mot[q]) > SKILL) rad++;
-        sum[(y + 1) * B + x + 1] = sum[y * B + x + 1] + rad;
-      }
-      return sum[nere * B + MW] / (MW * nere);
-    }
-    function antal(x, y, bw, bh) {
-      var x0 = klamp(Math.round(x - bw / 2), 0, MW), x1 = klamp(Math.round(x + bw / 2), 0, MW), y0 = klamp(Math.round(y - bh / 2), 0, MH), y1 = klamp(Math.round(y + bh / 2), 0, MH);
-      return sum[y1 * B + x1] - sum[y0 * B + x1] - sum[y1 * B + x0] + sum[y0 * B + x0];
-    }
-    function snitt(g, x, y, bw, bh, utom) {                     // medelljus i en ruta, eller i ramen utanför den
-      var a = 0, n = 0, yt = utom ? 1.6 : 1;
-      for (var yy = Math.round(y - bh * yt / 2); yy < y + bh * yt / 2; yy++) for (var xx = Math.round(x - bw * yt / 2); xx < x + bw * yt / 2; xx++) {
-        if (utom && Math.abs(xx - x) < bw / 2 && Math.abs(yy - y) < bh / 2) continue;
-        a += punkt(g, xx, yy); n++;
-      }
-      return a / Math.max(1, n);
     }
 
-    /* Formen på det som lämnade rutan: ändrade punkter i den gamla rutan -> tät ruta + mall ur bilden innan */
-    function form(j, g) {
-      var xs = [], ys = [], x0 = Math.round(j.x - j.w / 2), y0 = Math.round(j.y - j.h / 2);
-      function andrad(x, y) { return x >= 0 && y >= 0 && x < MW && y < MH && Math.abs(g[y * MW + x] - j.bild[y * MW + x]) > SKILL; }
-      for (var y = y0; y < y0 + j.h; y++) for (var x = x0; x < x0 + j.w; x++) if (andrad(x, y) && antal(x, y, 3, 3) >= 5) { xs.push(x); ys.push(y); }
-      if (xs.length < 20 || xs.length <= j.storst * 1.05) return;
-      j.storst = xs.length;
-      function num(a, b) { return a - b; }
-      xs.sort(num); ys.sort(num);
-      var i0 = Math.floor(xs.length * 0.02), i1 = Math.ceil(xs.length * 0.98) - 1;
-      var bw = Math.max(10, xs[i1] - xs[i0] + 5), bh = Math.max(10, ys[i1] - ys[i0] + 5), mx = (xs[i0] + xs[i1]) / 2, my = (ys[i0] + ys[i1]) / 2;
-      if (!j.mall) { pos = { x: pos.x + mx - j.x, y: pos.y + my - j.y }; }
-      else pos = { x: pos.x + mx - j.fx, y: pos.y + my - j.fy };
-      j.fx = mx; j.fy = my;
-      // Kanten runt formen tas med (5×5): siluetten mot halmen säger mer än den mörka pälsen
-      j.mall = mall(j.bild, mx, my, bw, bh, function (a, b) { return antal(a, b, 5, 5) >= 4 ? 1 : 0.1; });
-    }
-    function sok(g, ma, racke, steg) {
-      var bast = { s: -1, x: pos.x, y: pos.y }, yta = ma.w * ma.h;
-      function testa(x, y) {
-        if (x < 2 || y < 2 || x > MW - 3 || y > nere) return;
-        if (antal(x, y, ma.w, ma.h) < yta * 0.15) return;
-        var s = likhet(ma, g, x, y);
-        if (forsta) s = Math.max(s, likhet(forsta, g, x, y));
-        s -= 0.1 * Math.min(1, Math.hypot(x - pos.x, y - pos.y) / racke);
-        if (s > bast.s) bast = { s: s, x: x, y: y };
+    /* Fläckar som skiljer sig från bakgrunden. Bitar som ligger nära varandra hör ihop. */
+    function flackar(g) {
+      var x, y, k;
+      cell.fill(0); marke.fill(0);
+      for (y = 0; y < nere; y++) for (x = 0; x < MW; x++) {
+        k = y * MW + x;
+        F[k] = kand[k] && Math.abs(g[k] - A * bak[k] - M) > Math.max(T, 4 * brus[k]) ? 1 : 0;
+        if (F[k]) cell[(y >> 2) * CB + (x >> 2)]++;
       }
-      for (var y = pos.y - racke; y <= pos.y + racke; y += steg) for (var x = pos.x - racke; x <= pos.x + racke; x += steg) testa(x, y);
-      var bx = bast.x, by = bast.y;
-      if (bast.s > 0) for (var dy = 1 - steg; dy < steg; dy++) for (var dx = 1 - steg; dx < steg; dx++) testa(bx + dx, by + dy);
-      return bast;
-    }
-    // Tyngdpunkten för det som rört sig sedan förra bilden, inom räckhåll från rutan
-    function ror(g, racke) {
-      var sx = 0, sy = 0, n = 0;
-      for (var y = Math.max(0, Math.floor(pos.y - racke)); y < Math.min(nere, pos.y + racke); y += CELL) for (var x = Math.max(0, Math.floor(pos.x - racke)); x < Math.min(MW, pos.x + racke); x += CELL) {
-        var a = 0;
-        for (var yy = y; yy < Math.min(nere, y + CELL); yy++) for (var xx = x; xx < Math.min(MW, x + CELL); xx++) if (Math.abs(g[yy * MW + xx] - forra[yy * MW + xx]) > SKILL) a++;
-        if (a >= 10) { sx += a * (x + CELL / 2); sy += a * (y + CELL / 2); n += a; }
+      var ut = [], ko = [], nr = 0;
+      for (var c = 0; c < CB * CH; c++) {
+        if (cell[c] < 8 || marke[c]) continue;
+        nr++; ko.length = 0; ko.push(c); marke[c] = nr;
+        var f = { nr: nr, n: 0, sx: 0, sy: 0, x0: MW, x1: 0, y0: MH, y1: 0, gammal: 0 };
+        for (var q = 0; q < ko.length; q++) {
+          var cc = ko[q], cx = cc % CB, cy = (cc - cx) / CB, a = cell[cc];
+          f.n += a; f.sx += a * (cx + 0.5) * CELL; f.sy += a * (cy + 0.5) * CELL; f.gammal += alder[cc] > (vantar ? 40 : 5) ? a : 0;
+          f.x0 = Math.min(f.x0, cx * CELL); f.x1 = Math.max(f.x1, (cx + 1) * CELL); f.y0 = Math.min(f.y0, cy * CELL); f.y1 = Math.max(f.y1, (cy + 1) * CELL);
+          for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) {
+            var nx = cx + dx, ny = cy + dy, e = ny * CB + nx;
+            if (nx >= 0 && ny >= 0 && nx < CB && ny < CH && !marke[e] && cell[e] >= 8) { marke[e] = nr; ko.push(e); }
+          }
+        }
+        f.x = f.sx / f.n; f.y = f.sy / f.n;
+        if (f.n >= 24) ut.push(f);
       }
-      return n >= 20 ? { x: sx / n, y: sy / n } : null;
+      return ut;
     }
-    /* Sitter den kvar (kanske vänd åt ett annat håll), eller är det bara halmen under den? Jämför ljuset med det som var där. */
-    function arKvar(g, j, x, y) {
-      var mw = j.mall.w, mh = j.mall.h, nu = snitt(g, x, y, mw * 0.7, mh * 0.7), var_ = snitt(j.bild, j.fx, j.fy, mw * 0.7, mh * 0.7);
-      return Math.abs(nu - var_) < 0.5 * Math.abs(snitt(j.bild, j.fx, j.fy, mw, mh, true) - var_);
+    function avstand(f, x, y, bw, bh) {                         // mellan fläcken och en ruta, 0 om de rör varandra
+      return Math.hypot(Math.max(0, f.x0 - (x + bw / 2), x - bw / 2 - f.x1), Math.max(0, f.y0 - (y + bh / 2), y - bh / 2 - f.y1));
     }
-    function lugn(g) { lugna = [g]; jakt = null; borta = 0; }
+    function likaStor(f) { return yta ? Math.min(f.n / yta, yta / f.n) : 1; }
 
-    function steg(g) {
-      var bild = jakt ? jakt.bild : lugna[0], del = andring(g, bild), m;
-      if (del > 0.35) { lugn(g); forra = g; return svar(); }     // ljusbyte eller IR: ligg kvar och lär om
-      if (!jakt) {
-        if (antal(pos.x, pos.y, w, h) < Math.max(14, w * h * 0.05)) {
-          lugna.push(g); if (lugna.length > 6) lugna.shift();   // jämför med bilden strax innan det började röra sig
-          forra = g; return svar();
+    function lagg(f) {                                          // rutan på fläcken, storleken mjukt
+      var bw = klamp(f.x1 - f.x0 + 4, 12, MW * 0.6), bh = klamp(f.y1 - f.y0 + 4, 12, MH * 0.7), k = yta ? 0.15 : 0.5;
+      w += (bw - w) * k; h += (bh - h) * k;
+      px = (f.x + (f.x0 + f.x1) / 2) / 2; py = (f.y + (f.y0 + f.y1) / 2) / 2;
+      yta = yta ? yta + (f.n - yta) * 0.05 : f.n; borta = 0; kandidat = 0;
+    }
+
+    /* Bakgrunden följer med: ljus som ändras i en del av bilden, saker som flyttats */
+    function larIn(g, min) {
+      for (var cy = 0; cy < CH; cy++) for (var cx = 0; cx < CB; cx++) {
+        var c = cy * CB + cx, x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL, mitt = min && marke[c] === min.nr;
+        if (mitt || (!vantar && Math.abs(x - px) < w / 2 + 6 && Math.abs(y - py) < h / 2 + 6)) { alder[c] = 0; continue; }
+        alder[c] = cell[c] >= 4 ? alder[c] + 1 : 0;
+        var byt = alder[c] > (vantar ? VANTAR_GAMMAL : GAMMAL);
+        if (byt) alder[c] = 0;
+        for (var yy = cy * CELL; yy < (cy + 1) * CELL; yy++) for (var xx = cx * CELL; xx < (cx + 1) * CELL; xx++) {
+          var k = yy * MW + xx; if (!kand[k]) continue;
+          var r = (g[k] - M) / A - bak[k];
+          if (byt) { bak[k] += r; brus[k] = 3; } else if (!F[k]) { bak[k] += r * 0.03; brus[k] += (Math.abs(r) - brus[k]) * 0.03; }
         }
-        jakt = { bild: bild, x: pos.x, y: pos.y, w: w, h: h, storst: 0, mall: null, stilla: 0, lost: false };
       }
-      var j = jakt;
-      if (!j.lost) {
-        if (antal(j.x, j.y, j.w, j.h) < Math.max(10, j.w * j.h * 0.03)) {   // allt är som förut igen
-          pos = { x: j.x, y: j.y }; lugn(g); forra = g; return svar();
-        }
-        form(j, g);
+    }
+
+    function steg(ra) {
+      var g = sudda(ra), lik = likhet(bak, g), alla, i2, f, bast = null, bs = 0;
+      if (lik < 0.7) {                                      // nattläge på eller av, eller en helt annan bild: lär om, ligg kvar
+        if (++ljus >= 10) { spara(); if (!valjMinne(g)) borjaOm(g); ljus = 0; }
+        return svar();
       }
-      var traff = null, leta = j.mall && (borta < 15 || borta % 6 === 0);
-      if (leta) traff = sok(g, j.mall, borta > 30 ? MW : Math.min(MW, 36 + borta * 4), borta > 6 ? 3 : 2);
-      var fx = pos.x, fy = pos.y;
-      // En träff på samma ställe som nyss kan vara halmen den låg på
-      if (traff && traff.s > 0 && Math.abs(traff.x - j.fx) < j.mall.w * 0.5 && Math.abs(traff.y - j.fy) < j.mall.h * 0.5 && !arKvar(g, j, traff.x, traff.y)) traff = null;
-      if (traff && traff.s > (borta > 15 ? 0.65 : 0.55)) {
-        pos = { x: traff.x, y: traff.y }; borta = 0;
-        if (!j.lost && (Math.abs(pos.x - j.fx) > j.mall.w * 0.8 || Math.abs(pos.y - j.fy) > j.mall.h * 0.8)) {
-          j.lost = true; w = j.mall.w; h = j.mall.h; forsta = forsta || j.mall;   // hela formen är känd: krymp rutan till den
+      ljus = 0; passaLjus(g); alla = flackar(g);
+      if (vantar) {                                             // bara titta: har något i lagom storlek kommit in?
+        alla.forEach(function (q) { if (q.n >= 60 && q.n < NP * 0.1 && (!q.gammal || q.gammal < q.n * 0.5 || kand1) && (!bast || q.n > bast.n)) bast = q; });
+        kandidat = bast ? kandidat + 1 : 0; fynd = bast; larIn(g, null);
+        return svar();
+      }
+      if (hem && !yta) {
+        // PÅ PLATS. Har något lämnat rutan? Då syns en fläck utanför, och något i rutan har ändrats.
+        var andrat = 0, storl = hem.w * hem.h;
+        for (var y = hem.y0; y < hem.y1; y++) for (var x = hem.x0; x < hem.x1; x++) if (Math.abs(g[y * MW + x] - snap[y * MW + x] * A - M) > T) andrat++;
+        alla.forEach(function (q) {
+          if (q.n < klamp(storl * 0.1, 40, 120) || q.n > storl * 2.5 || avstand(q, hem.x, hem.y, hem.w, hem.h) > 40 || q.gammal > q.n / 2 || andrat < q.n * 0.4) return;
+          if (!bast || q.n > bast.n) bast = q;
+        });
+        kandidat = bast ? kandidat + 1 : 0;
+        if (kandidat >= 2) { var ut = bast; lagg(ut); }
+        else if (kandidat === 0) { px = hem.x; py = hem.y; }
+        larIn(g, bast);
+        return svar();
+      }
+      // FÖLJER. Fläcken närmast rutan, helst lika stor som förut. Är den borta letas det längre och längre bort.
+      var racke = 14 + Math.max(w, h) * 0.5 + borta * 6;
+      for (i2 = 0; i2 < alla.length; i2++) {
+        f = alla[i2]; var av = avstand(f, px, py, w, h), lika = likaStor(f);
+        if (av > racke || lika < (borta > 5 ? 0.35 : 0.15)) continue;
+        var p = lika + 1 - av / racke; if (p > bs) { bs = p; bast = f; }
+      }
+      if (bast && (borta <= 5 || ++kandidat >= 3)) lagg(bast);
+      else if (!bast) {
+        kandidat = 0; borta++;
+        // Gick den tillbaka till platsen där den satt från början? Bakgrunden där är inte känd än.
+        if (hem && borta === 6 && Math.abs(px - hem.x) < hem.w && Math.abs(py - hem.y) < hem.h) { px = hem.x; py = hem.y; w = hem.w; h = hem.h; yta = 0; borta = 0; snap = bas(g); }
+      }
+      // Platsen den lämnade: tom en stund = bakgrund
+      if (hem) {
+        var fri = !borta && (Math.abs(px - hem.x) > (w + hem.w) / 2 + 4 || Math.abs(py - hem.y) > (h + hem.h) / 2 + 4);
+        lamnat = fri ? lamnat + 1 : 0;
+        if (lamnat >= 10) {
+          for (var y3 = hem.y0; y3 < hem.y1; y3++) for (var x3 = hem.x0; x3 < hem.x1; x3++) { var k3 = y3 * MW + x3; if (!kand[k3]) { bak[k3] = (g[k3] - M) / A; kand[k3] = 1; brus[k3] = 3; } }
+          hem = null;
         }
-        j.stilla = Math.hypot(pos.x - fx, pos.y - fy) < 1.5 ? j.stilla + 1 : 0;
-        if (j.stilla >= 8) lugn(g);
-      } else if ((m = ror(g, borta > 30 ? MW : Math.max(28, w * 0.8)))) {
-        pos = hall(m.x, m.y); j.stilla = 0; borta = Math.min(borta, 10);
-      } else if (++j.stilla >= 8 && borta < 9 && j.mall) {
-        if (arKvar(g, j, pos.x, pos.y)) lugn(g); else borta = 9;    // inget rör sig längre
-      } else borta++;
-      forra = g;
+      }
+      larIn(g, bast);
       return svar();
     }
-    function svar() { return { lage: borta > 8 ? 'borta' : 'ser', fx: klamp(pos.x / MW, 0, 1), fy: klamp(pos.y / MH, 0, 1), w: w / MW, h: h / MH }; }
-    return { steg: steg, lage: svar };
+
+    /* En sparad bakgrund som stämmer med bilden nu (dag och natt sparas var för sig) */
+    function valjMinne(g) {
+      var ut = null, mest = 0.8;
+      minne.forEach(function (m) {
+        var s = likhet(m.b, g); if (s > mest) { mest = s; ut = m; }
+      });
+      if (!ut) return false;
+      bak = Float32Array.from(ut.b); kand = Uint8Array.from(ut.k); brus.fill(3); alder.fill(0); T = 10; passaLjus(g);
+      if (vantar || (borta > 8 && !hem)) { hem = null; kandKvar(g); return true; }
+      // Syns kaninen mot den sparade bakgrunden behövs ingen okänd ruta
+      var traff = null, bast = 0;
+      flackar(g).forEach(function (f) { var inne = f.x > px - w / 2 && f.x < px + w / 2 && f.y > py - h / 2 && f.y < py + h / 2; if (inne && f.n > Math.max(bast, w * h * 0.12)) { bast = f.n; traff = f; } });
+      kandKvar(g);
+      if (traff) { hem = null; yta = 0; lagg(traff); } else nyttHem(bas(g));
+      return true;
+    }
+    function kandKvar(g) { for (var q = 0; q < NP; q++) if (!kand[q]) { bak[q] = (g[q] - M) / A; kand[q] = 1; } }   // aldrig sett förut: gäller som bakgrund nu
+    function spara() { var b = new Uint8Array(NP); for (var q = 0; q < NP; q++) b[q] = klamp(Math.round(bak[q]), 0, 255); laggMinne(minne, { b: b, k: kand.slice() }); }
+    function svar() { return { lage: !vantar && borta <= 8 ? 'ser' : 'borta', ny: vantar ? kandidat : 0, fx: klamp(px / MW, 0, 1), fy: klamp(py / MH, 0, 1), w: w / MW, h: h / MH }; }
+    kand1 = valjMinne(bak.slice());
+    if (!kand1) borjaOm(sudda(g0));
+    return {
+      steg: steg, lage: svar,
+      /* Följ det som kommit in medan den väntade */
+      ta: function () { if (!vantar || !fynd) return false; vantar = false; kand1 = false; yta = 0; w = fynd.x1 - fynd.x0 + 4; h = fynd.y1 - fynd.y0 + 4; lagg(fynd); return true; },
+      /* Sluta följa men håll utkik. Platsen den lämnade är tom nu. */
+      vanta: function (g) { if (vantar) return; vantar = true; kandidat = 0; fynd = null; kand1 = false; if (hem) { kandKvar(sudda(g)); hem = null; } alder.fill(0); },
+      /* Allt som lärts in, att spara till nästa gång. Där kaninen suttit hela tiden är k = 0. */
+      minne: function () { spara(); return minne; }
+    };
+  }
+  /* Knappen "Buren är tom": hela bilden är bakgrund */
+  function tomBur(g, minne) { laggMinne(minne, { b: Uint8Array.from(sudda(g), function (v) { return Math.round(v); }), k: new Uint8Array(MW * MH).fill(1) }); }
+
+  /* Bakgrunderna sparas bara i den här webbläsaren, som små gråskalebilder (hub-kambak:<id>) */
+  function till64(u) { var s = ''; for (var i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
+  function fran64(t) { var s = atob(t), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+  function lasMinne(id) {
+    try {
+      return JSON.parse(localStorage.getItem('hub-kambak:' + id) || '[]').map(function (m) {
+        var p = fran64(m.k), k = new Uint8Array(MW * MH);
+        for (var i = 0; i < k.length; i++) k[i] = p[i >> 3] >> (i & 7) & 1;
+        return { b: fran64(m.b), k: k };
+      }).filter(function (m) { return m.b.length === MW * MH; }).slice(0, 2);
+    } catch (e) { return []; }
+  }
+  function sparaMinne(id, minne) {
+    try {
+      localStorage.setItem('hub-kambak:' + id, JSON.stringify(minne.map(function (m) {
+        var p = new Uint8Array(m.k.length >> 3);
+        for (var i = 0; i < m.k.length; i++) if (m.k[i]) p[i >> 3] |= 1 << (i & 7);
+        return { b: till64(m.b), k: till64(p) };
+      })));
+    } catch (e) { /* fullt eller avstängt: då lärs det in på nytt */ }
   }
 
   /* ---------- Livebilden ---------- */
@@ -247,6 +328,7 @@
     var cx = d.fx, cy = d.fy, mx = d.fx, my = d.fy;      // nuvarande och mål
     var ctx = duk(), bak = null, senastAnalys = 0, senastSparad = 0, senastRorelse = 0, raf = 0, stopp = false, kanEj = false;
     var spanare = null, mctx = null, syns = 'ser', markerar = false, drar = null;   // det markerade
+    var minne = lasMinne(id), senastMinne = Date.now(), besked = '', beskedTimer = 0;
 
     function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
     var foljKnapp = el('button', 'smh-kam-chip folj'); foljKnapp.type = 'button';
@@ -256,11 +338,13 @@
       return b;
     });
     var markKnapp = el('button', 'smh-kam-chip'); markKnapp.type = 'button';
+    var tomKnapp = el('button', 'smh-kam-chip', 'Buren är tom'); tomKnapp.type = 'button';
+    tomKnapp.title = 'Tryck när kaninen inte syns i bilden, så lär sig kameran hur buren ser ut utan den';
     var status = el('span', 'smh-kam-status');
     var markRam = el('div', 'smh-kam-mark'); markRam.hidden = true; ram.appendChild(markRam);
     var ljud = el('button', 'smh-kam-chip', 'Ljud av'); ljud.type = 'button';
     var helskarm = el('button', 'smh-kam-chip', 'Helskärm'); helskarm.type = 'button';
-    rad.append(foljKnapp, markKnapp);
+    rad.append(foljKnapp, markKnapp, tomKnapp);
     zoomKnappar.forEach(function (b) { rad.appendChild(b); });
     rad.append(status, ljud, helskarm);
 
@@ -297,23 +381,34 @@
       markKnapp.title = 'Välj själv vad som ska följas';
       markKnapp.classList.toggle('pa', markerar);
       markKnapp.disabled = kanEj;
+      tomKnapp.hidden = kanEj || markerar || !!spanare;
       zoomKnappar.forEach(function (b, i) { b.classList.toggle('pa', ZOOMAR[i] === d.zoom); });
       ram.classList.toggle('zoomad', d.zoom > 1);
       ram.classList.toggle('markerar', markerar);
       markRam.classList.toggle('borta', syns === 'borta');
       status.textContent = kanEj ? 'Följ fungerar inte i den här webbläsaren' : markerar ? 'Dra en ruta runt det som ska följas'
-        : spanare && syns === 'borta' ? 'Syns inte just nu, letar' : !d.folj && d.zoom > 1 ? 'Klicka i bilden för att flytta' : '';
+        : spanare && syns === 'borta' ? 'Syns inte just nu, letar' : besked ? besked : !d.folj && d.zoom > 1 ? 'Klicka i bilden för att flytta' : '';
       if (kanEj || !d.folj) { cx = mx; cy = my; }
       flytta();
     }
-    foljKnapp.addEventListener('click', function () { d.folj = !d.folj; spanare = null; markerar = false; drar = null; bak = null; spara(id, d); visa(); });
+    foljKnapp.addEventListener('click', function () { d.folj = !d.folj; minnas(); spanare = null; markerar = false; drar = null; bak = null; spara(id, d); visa(); });
+
+    function minnas() { if (spanare) { sparaMinne(id, spanare.minne()); senastMinne = Date.now(); } }
+    tomKnapp.addEventListener('click', function () {
+      if (video.readyState < 2 || !video.videoWidth) besked = 'Vänta tills bilden är igång';
+      else {
+        try { tomBur(grabb(mctx || (mctx = duk(MW, MH)), video), minne); sparaMinne(id, minne); besked = 'Sparat. Nu känner kameran igen den tomma buren.'; } catch (e) { kanEj = true; }
+      }
+      clearTimeout(beskedTimer); beskedTimer = setTimeout(function () { besked = ''; if (!stopp) visa(); }, 6000);
+      visa();
+    });
 
     /* Markera: tryck på knappen, dra en ruta runt kaninen. Ett enkelt tryck ger en lagom stor ruta. */
     function markera(x, y, w, h) {
       var g;
       markerar = false; drar = null;
       try { g = grabb(mctx || (mctx = duk(MW, MH)), video); } catch (e) { kanEj = true; visa(); return; }
-      spanare = spana(g, { x: x, y: y, w: w, h: h });
+      spanare = spana(g, { x: x, y: y, w: w, h: h }, minne); senastMinne = Date.now();
       syns = 'ser'; d.folj = true;
       if (d.zoom <= 1) d.zoom = 2;                              // utan zoom syns det inte att något följs
       var m = spanare.lage(); mx = d.fx = m.fx; my = d.fy = m.fy; d.t = Date.now();
@@ -357,7 +452,7 @@
     });
     // Klick i bilden: flytta utsnittet dit (och pausa följningen en stund)
     ram.addEventListener('click', function (e) {
-      if (markerar || d.zoom <= 1 || e.target.closest('button')) return;
+      if (markerar || d.zoom <= 1 || video.readyState < 2 || e.target.closest('button')) return;
       var p = plats(e, d.zoom);
       if (spanare) { markeraPunkt(p); return; }                 // redan markerat: följ det man trycker på i stället
       mx = p.x; my = p.y;
@@ -371,7 +466,9 @@
       var g;
       if (spanare) {
         try { g = grabb(mctx, video); } catch (e) { spanare = null; kanEj = true; visa(); return; }
+        if (medel(g) < 5) return;                               // svart bild vid återanslutning
         var s = spanare.steg(g);
+        if (nu - senastMinne > 60000 && s.lage === 'ser') minnas();
         mx = d.fx = s.fx; my = d.fy = s.fy;
         if (s.lage !== syns) { syns = s.lage; visa(); }
         if (syns === 'ser') d.t = Date.now();
@@ -404,7 +501,7 @@
     }
     visa();
     raf = requestAnimationFrame(steg);
-    return function stang() { stopp = true; cancelAnimationFrame(raf); window.removeEventListener('keydown', esc, true); spara(id, d); };
+    return function stang() { stopp = true; minnas(); clearTimeout(beskedTimer); cancelAnimationFrame(raf); window.removeEventListener('keydown', esc, true); spara(id, d); };
   }
 
   /* ---------- Förhandsbilden på rutan ----------
@@ -433,5 +530,5 @@
     ny.src = url;
   }
 
-  window.HubKamFolj = { koppla: koppla, forhandsbild: forhandsbild, _rorelse: rorelse, _spana: spana };
+  window.HubKamFolj = { koppla: koppla, forhandsbild: forhandsbild, _rorelse: rorelse, _spana: spana, _tomBur: tomBur };
 })();

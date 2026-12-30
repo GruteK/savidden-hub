@@ -936,6 +936,8 @@ html[data-mode="mobile"] .smh-ruta { padding: 10px; }
 .smh-kam-ram { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
 .smh-kam-video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
 .smh-kam-info { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: #e8e8e8; font-weight: 600; background: rgb(0 0 0 / .55); pointer-events: none; }
+/* Ansluter igen: sista bilden syns kvar, texten ligger överst */
+.smh-kam-ram.ater .smh-kam-info { inset: 10px auto auto 50%; transform: translateX(-50%); padding: 5px 12px; border-radius: 999px; font-size: .8rem; white-space: nowrap; }
 .smh-kam-ram.fel .smh-kam-info { color: var(--roda); }
 .smh-kam-video { will-change: transform; }
 .smh-kam-ram.zoomad { cursor: crosshair; }
