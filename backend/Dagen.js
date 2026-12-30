@@ -6,7 +6,8 @@
 
 /** Action "hubbDagen": { kalender: [{ b, e, h: heldag, titel, plats, namn: kalendern }] } för i dag och i morgon. */
 function apiHubbDagen_(session) {
-  if (!lappVem_(session)) return { kalender: [] };
+  var jag = lappVem_(session);
+  if (!jag) return { kalender: [] };
   var k = feedKalender_(), ut = [];
   if (!k) return { kalender: [] };
   function dag(ms, tz) { return Utilities.formatDate(new Date(ms), tz, 'yyyy-MM-dd'); }
@@ -16,7 +17,7 @@ function apiHubbDagen_(session) {
       // Heldagar räknas i UTC-midnatt och slutar vid nästa midnatt
       var tz = h.h ? 'UTC' : KALENDER_TZ_, fran = dag(h.b, tz), till = dag(Math.max(h.b, h.e - 1), tz);
       if (till < idag || fran > imorgon) return;
-      ut.push({ b: h.b, e: h.e, h: !!h.h, titel: h.titel, plats: h.plats, namn: kal.namn || '', dagar: [fran <= idag && till >= idag, fran <= imorgon && till >= imorgon] });
+      ut.push({ b: h.b, e: h.e, h: !!h.h, titel: kalJobb_(kal) ? kalTitel_(kal, h, jag) : h.titel, plats: h.plats, namn: kal.namn || '', dagar: [fran <= idag && till >= idag, fran <= imorgon && till >= imorgon] });
     });
   });
   return { kalender: ut.sort(function (a, b) { return a.b - b.b; }).slice(0, 30), fel: k.fel || null };

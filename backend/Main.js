@@ -14,6 +14,7 @@
  *  - "delat" kräver FEED_KEY och svarar bara med vilka delade listor som ändrats (Delat.js).
  *  - "lappar" kräver FEED_KEY och läser/skriver bara lapparna mellan Niklas och Jessi (Lappar.js).
  *  - "bujowidget" kräver FEED_KEY och dessutom widgetens egen nyckel till en enda bok (Bujon.js).
+ *  - "kalenderDela" kräver FEED_KEY och skriver bara kalendern som en telefon delar med de andra (Kalender.js).
  *  - "inkop" kräver FEED_KEY och läser/skriver bara den gemensamma inköpslistan (Inkop.js).
  *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
  *  - "fjarrhjalp" är hjälpappens brevlåda (Fjarrhjalp.js). Uppdragen signeras i ägarens webbläsare, inte här.
@@ -265,6 +266,12 @@ function doPost(e) {
       var lappar = requireFeedKey_(req.feedKey, 'lappar');
       feedRateLimit_('lappar', 600);
       return json_({ ok: true, data: feedLappar_(req.params, lappar) });
+    }
+    if (action === 'kalenderDela') {
+      // Jessis jobbkalender från Niklas telefon (Kalender.js, Niklas 2026-12-30). Skriver bara data/delat/kalender.json.
+      var delarKal = requireFeedKey_(req.feedKey, 'kalender');
+      feedRateLimit_('kalenderdela', 120);
+      return json_({ ok: true, data: feedKalenderDela_(req.params, delarKal) });
     }
     if (action === 'bujowidget') {
       // Launcherns widget Bujjo (Bujon.js, Niklas 2026-12-29). Enhetens nyckel räcker inte: widgeten har en egen nyckel till en enda bok.
