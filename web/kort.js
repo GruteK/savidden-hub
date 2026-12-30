@@ -61,6 +61,7 @@
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IK[namn] || IK.lista) + '</svg>';
   }
 
+  var RAM = window.HubKortram;   // ändringsläget med ram och grepp, bara i appen (kortram.js)
   var vilar = false;      // appen ritar om flera delar i rad och lägger ut korten själv när allt är klart
   var vyer = {};          // vy -> { rot, kort: {id: el}, def: {id: {w,h}}, ordning: [] }
   var onAndrad = function () {};
@@ -71,7 +72,8 @@
   function laeg() { return document.documentElement.dataset.mode || 'desktop'; }
   // Halva rader (Niklas 2026-12-16: finare rutnät): 2 rader + mellanrum = en gammal ruta (170 resp. 130 px)
   function rutH() { return laeg() === 'mobile' ? 57 : 77; }
-  var MAXH = 8;
+  // I appen går höjden att dra till drygt två skärmar, som kort i launcherns flöde
+  var MAXH = window.HubAppen ? 24 : 8;
   // Finaste steget i rutnätet, i kolumner och rader. En fjärdedel går att räkna med exakt. MINB = minsta bredd man kan dra till.
   var STEG = 0.25, MINB = 0.75;
   function steg(n) { return Math.round(n / STEG) * STEG; }
@@ -726,6 +728,7 @@
       // Fliken syns inte, men dess kort kan ligga på den som gör det
       var a = v.rot.hidden && syns(vy) && aktiv();
       if (a) a.snart();
+      if (RAM) RAM.folj(v);
       return;
     }
     var kol = kolumner(v.rot);
@@ -824,36 +827,68 @@
     var botten = 0;
     lista.forEach(function (p) {
       var k = elFor(v, p.id);
-      if (k.classList.contains('flyttas') || k.classList.contains('andras')) return;
+      var dras = k.classList.contains('flyttas') || k.classList.contains('andras');
+      if (dras && !RAM) return;
       var t = topp(p.ey), h;
       if (p.min) h = HDR;
       else h = topp(p.ey + p.eh) - GAP - t; // följ innehållet: fyll ut till hela rader så att inga hål uppstår
+      if (dras) {
+        // Kortet sitter vid fingret, men platsen där det hamnar hålls ledig och ritas streckad
+        v.landa = { l: p.x * (colW + GAP), t: t, w: colW * p.w + GAP * (p.w - 1), h: h };
+        botten = Math.max(botten, t + h);
+        return;
+      }
       k.style.left = (p.x * (colW + GAP)) + 'px';
       k.style.top = t + 'px';
       k.style.width = (colW * p.w + GAP * (p.w - 1)) + 'px';
       k.style.height = h + 'px';
       botten = Math.max(botten, t + h);
     });
-    if (window.HubAppen && v.kol <= 2 && !v.drar) botten = tatt(v, lista);
+    if (arTatt(v)) botten = tatt(v, lista);
     v.rot.style.height = botten + 'px';
     v.colW = colW; v.toppar = toppar;
+    if (RAM) RAM.folj(v);
     if (!tillfallig) v.vakt.takeRecords();   // allt som ändrats hittills är redan mätt här
     if (window.HubDiagram && window.HubDiagram.sena) window.HubDiagram.sena();
   }
 
   /** Appen: korten tätt under varandra i sin exakta höjd, utan utfyllnad till hela rader. */
-  function tatt(v, lista) {
-    var ned = [];
+  function arTatt(v) { return !!window.HubAppen && v.kol <= 2; }
+  /** Överkanten för varje kort när de ligger tätt: { id: { t, h } }, och hur långt ner det sista når. */
+  function tataLagen(v, lista) {
+    var ned = [], ut = {}, botten = 0;
     lista.slice().sort(function (a, b) { return a.ey - b.ey || a.x - b.x; }).forEach(function (p) {
-      var k = elFor(v, p.id), t = 0, x;
-      if (k.classList.contains('flyttas') || k.classList.contains('andras')) return;
+      var t = 0, x, h = p.min ? HDR : p.h === 'a' && v.auto[p.id] ? v.auto[p.id] : hojdRutor(v, p) * (rutH() + GAP) - GAP;
       for (x = p.x / STEG; x < (p.x + p.w) / STEG; x++) t = Math.max(t, ned[x] || 0);
-      var h = p.min ? HDR : p.h === 'a' && v.auto[p.id] ? v.auto[p.id] : parseFloat(k.style.height);
-      k.style.top = t + 'px'; k.style.height = h + 'px';
       for (x = p.x / STEG; x < (p.x + p.w) / STEG; x++) ned[x] = t + h + GAP;
+      ut[p.id] = { t: t, h: h }; botten = Math.max(botten, t + h);
     });
-    return Math.max.apply(null, [0].concat(ned.filter(Boolean))) - (ned.length ? GAP : 0);
+    return { kort: ut, botten: botten };
   }
+  function tatt(v, lista) {
+    var l = tataLagen(v, lista);
+    lista.forEach(function (p) {
+      var k = elFor(v, p.id), q = l.kort[p.id];
+      if (k.classList.contains('flyttas')) { v.landa.t = q.t; v.landa.h = q.h; return; }
+      k.style.top = q.t + 'px'; k.style.height = q.h + 'px';
+    });
+    return l.botten;
+  }
+  /** Raden där kortet ska ligga för att hamna närmast höjden T när korten ligger tätt. Bara kanterna på de andra korten är möjliga. */
+  function tatRad(v, start, id, x, T) {
+    var bast = null, y0 = start[id].y, ys = [0];
+    Object.keys(start).forEach(function (n) { if (n !== id) { var r = rutor(v, start[n]); ys.push(r.y, r.y + r.h); } });
+    ys.filter(function (y, i) { return ys.indexOf(y) === i; }).forEach(function (y) {
+      var pos = kopia(start), lista;
+      pos[id].x = x; pos[id].y = y;
+      knuffa(v, pos, id);
+      lista = Object.keys(pos).map(function (n) { pos[n].ey = pos[n].y; return pos[n]; });
+      var d = Math.abs(tataLagen(v, lista).kort[id].t - T);
+      if (!bast || d < bast.d - 0.5 || (d < bast.d + 0.5 && Math.abs(y - y0) < Math.abs(bast.y - y0))) bast = { d: d, y: y };
+    });
+    return bast.y;
+  }
+  function kopia(pos) { var ut = {}; Object.keys(pos).forEach(function (id) { ut[id] = Object.assign({}, pos[id]); }); return ut; }
 
   /* ---------- Flytta och ändra storlek ---------- */
   function dra(v) {
@@ -888,6 +923,17 @@
       akt.tips.style.left = m.cx + 'px'; akt.tips.style.top = m.cy + 'px';
       v.rot.appendChild(akt.tips);
     }
+    /** Appen: draget följer bildrutorna i stället för varje rörelse, och sidan rullar med när fingret når skärmens kant. */
+    function folj() {
+      if (!akt) return;
+      var e = akt.sista, h = akt.horn, ned = RAM.nederkant(), d = 0;
+      if (!h || /[ns]/.test(h)) {
+        if (e.clientY > ned - 70) d = Math.min(16, (e.clientY - ned + 70) / 5); else if (e.clientY < 70) d = -Math.min(16, (70 - e.clientY) / 5);
+        if (d && akt.rort) window.scrollBy(0, d);
+      }
+      if (akt.rort && (d || akt.ny || akt.over)) { akt.ny = false; flytta(e); }
+      akt.raf = requestAnimationFrame(folj);
+    }
     function start(e, k, horn) {
       var id = k.dataset.id, start = platser(v), p = start[id];
       var rect = k.getBoundingClientRect(), rot = v.rot.getBoundingClientRect();
@@ -895,18 +941,36 @@
         dx: e.clientX - rect.left, dy: e.clientY - rect.top, rot: rot, l0: rect.left - rot.left, t0: rect.top - rot.top,
         w0: rect.width, h0: rect.height, sist: null, mal: horn ? [] : malRutor(id) };
       v.drar = true;
-      k.classList.add(horn ? 'andras' : 'flyttas');
+      // I appen följer ramen fingret, och kortet lägger sig i närmaste steg innanför
+      if (!RAM || !horn) k.classList.add(horn ? 'andras' : 'flyttas');
       document.body.classList.add('kort-drar');
+      if (RAM) {
+        akt.sista = e; RAM.valj(v, id);
+        if (e.pointerType !== 'mouse' && navigator.vibrate) navigator.vibrate(12);
+        folj();
+      }
+    }
+    function ror(e) {
+      if (!akt) return;
+      if (e.cancelable) e.preventDefault();
+      if (!RAM) { flytta(e); return; }
+      if (e.pointerId !== akt.e0.pointerId) return;
+      if (!akt.rort && Math.abs(e.clientX - akt.e0.clientX) + Math.abs(e.clientY - akt.e0.clientY) < 5) return;
+      akt.sista = e; akt.ny = akt.rort = true;
     }
     function flytta(e) {
-      if (!akt) return;
-      e.preventDefault();
-      var rot = v.rot.getBoundingClientRect(), k = akt.k, pos = JSON.parse(JSON.stringify(akt.start)), p = pos[akt.id];
+      var rot = v.rot.getBoundingClientRect(), k = akt.k, pos = kopia(akt.start), p = pos[akt.id];
       if (!akt.horn) {
         var L = e.clientX - rot.left - akt.dx, T = e.clientY - rot.top - akt.dy;
         k.style.left = L + 'px'; k.style.top = T + 'px';
         var mx = e.clientX - rot.left, my = e.clientY - rot.top;
         var m = akt.mal.filter(function (x) { return Math.abs(mx - x.cx) < x.rx && Math.abs(my - x.cy) < x.ry; })[0] || null;
+        if (RAM) {
+          // Man ska kunna dra förbi ett kort utan att det blir en stapel: håll kvar en liten stund
+          if (akt.over !== m) { akt.over = m; akt.overT = Date.now(); }
+          if (m && Date.now() - akt.overT < 600) m = null;
+          RAM.drar({ horn: null, y: e.clientY, r: { l: L, t: T, w: akt.w0, h: akt.h0 }, matt: [p.w, hojdRutor(v, p)], mal: m && m.id });
+        }
         visaMal(m);
         if (m) {
           // De andra korten går tillbaka till sina platser medan man siktar på ett av dem
@@ -914,13 +978,15 @@
           return;
         }
         var c = cell(L, T);
-        p.x = Math.max(0, Math.min(v.kol - p.w, c.x)); p.y = Math.max(0, c.y);
+        p.x = Math.max(0, Math.min(v.kol - p.w, c.x));
+        p.y = arTatt(v) ? tatRad(v, akt.start, akt.id, p.x, T) : Math.max(0, c.y);
       } else {
         var h = akt.horn, ex = e.clientX - rot.left, ey = e.clientY - rot.top;
         var l = akt.l0, t = akt.t0, r = akt.l0 + akt.w0, b = akt.t0 + akt.h0;
-        if (h.indexOf('w') >= 0) l = Math.min(ex, r - 60); else r = Math.max(ex, l + 60);
-        if (h.indexOf('n') >= 0) t = Math.min(ey, b - 40); else b = Math.max(ey, t + 40);
-        k.style.left = l + 'px'; k.style.top = t + 'px'; k.style.width = (r - l) + 'px'; k.style.height = (b - t) + 'px';
+        if (h.indexOf('w') >= 0) l = Math.min(ex, r - 60); else if (h.indexOf('e') >= 0) r = Math.max(ex, l + 60);
+        if (h.indexOf('n') >= 0) t = Math.min(ey, b - 40); else if (h.indexOf('s') >= 0) b = Math.max(ey, t + 40);
+        if (RAM) { l = Math.max(0, l); r = Math.min(v.rot.clientWidth, r); }
+        else { k.style.left = l + 'px'; k.style.top = t + 'px'; k.style.width = (r - l) + 'px'; k.style.height = (b - t) + 'px'; }
         var cw = v.colW + GAP, ch = rutH() + GAP;
         // Inte utanför kanten, då skulle kortet hoppa till en annan ledig plats
         var plats = h.indexOf('w') >= 0 ? akt.p0.x + akt.p0.w : v.kol - akt.p0.x;
@@ -928,7 +994,10 @@
         var hh = Math.max(1, Math.min(MAXH, steg((b - t + GAP) / ch)));
         if (h.indexOf('w') >= 0) p.x = Math.max(0, akt.p0.x + akt.p0.w - w);
         if (h.indexOf('n') >= 0) p.y = Math.max(0, akt.p0.y + rutor(v, akt.p0).h - hh);
-        p.w = w; p.h = hh; p.min = false;
+        // Kanterna finns bara i appen: där ändras bara det ena måttet, och ett kort som följer innehållet fortsätter med det när bredden ändras
+        if (/[ew]/.test(h)) p.w = w;
+        if (/[ns]/.test(h)) { p.h = hh; p.min = false; }
+        if (RAM) RAM.drar({ horn: h, y: e.clientY, r: { l: l, t: t, w: r - l, h: b - t }, matt: [p.w, hojdRutor(v, p)], mal: null });
       }
       var sig = p.x + ',' + p.y + ',' + p.w + ',' + p.h;
       if (sig === akt.sist) return;
@@ -936,10 +1005,13 @@
       knuffa(v, pos, akt.id);
       akt.pos = pos;
       layout(v.vy, pos);
+      // Ny bredd kan ha gett kortet en ny höjd: då måste korten under flyttas en gång till
+      if (RAM && akt.horn && p.h === 'a') { knuffa(v, pos, akt.id); layout(v.vy, pos); }
     }
     function slut(e) {
       var avbrutet = e && e.type === 'pointercancel';
-      if (!akt) return;
+      if (!akt || (RAM && e && e.pointerId !== akt.e0.pointerId)) return;
+      if (RAM) { cancelAnimationFrame(akt.raf); if (akt.ny && !avbrutet) flytta(akt.sista); }
       var k = akt.k, pos = akt.pos, id = akt.id, m = akt.stapla;
       visaMal(null);
       k.classList.remove('flyttas', 'andras', 'lyft');
@@ -955,14 +1027,17 @@
         spara(v.vy, v.kol, s);
       }
       akt = null; v.drar = false;
-      if (m && !avbrutet) { stapla(v, id, m.id); return; }
+      if (m && !avbrutet) { if (RAM) RAM.stang(); stapla(v, id, m.id); return; }
       layout(v.vy);
+      if (RAM) RAM.klart();
       onAndrad(v.vy);
     }
     v.rot.addEventListener('pointerdown', function (e) {
       if (e.button !== 0) return;
-      var horn = e.target.closest('.kort-horn'), huv = e.target.closest('.kort-huv, .stapel-rad');
-      if (!horn && (!huv || e.target.closest('button'))) return;
+      // I ändringsläget går hela kortet att hålla i
+      var horn = e.target.closest('.kort-horn'), huv = e.target.closest(RAM && RAM.pa(v) ? '.kort, .stapel' : '.kort-huv, .stapel-rad');
+      // Namnen fyller hela raden på en telefon: i appen går det att hålla inne på dem också, ett vanligt tryck byter kort som förut
+      if (!horn && (!huv || (e.target.closest('button') && !(RAM && e.pointerType === 'touch' && e.target.closest('.stapel-namn'))))) return;
       var k = e.target.closest('.stapel') || e.target.closest('.kort');
       if (!k || v.kol < 1) return;
       if (e.pointerType === 'touch') {
@@ -979,7 +1054,8 @@
       start(e, k, horn && horn.dataset.horn);
     });
     v.rot.addEventListener('touchmove', function (e) { if (akt) e.preventDefault(); }, { passive: false });
-    document.addEventListener('pointermove', flytta);
+    document.addEventListener('pointermove', ror);
+    v.borja = start;
     document.addEventListener('pointerup', slut);
     document.addEventListener('pointercancel', slut);
   }
@@ -1083,6 +1159,12 @@
       if (st) kids.push(rad('Textstorlek', ts), stapelDel());
       kids.push(rad('Bredd', matt(bredd, w, w, Math.min(MINB, v.kol), v.kol, function (x) { c.w = x; if (c.x + x > v.kol) c.x = v.kol - x; verkst(); })));
       kids.push(rad('Höjd', matt([['a', 'Följ innehållet']].concat([1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return [n, String(n)]; })), h, hojd, 1, MAXH, function (x) { c.h = x === 'a' ? 'a' : Number(x); c.min = false; verkst(); })));
+      if (RAM) {
+        var ram = document.createElement('button');
+        ram.type = 'button'; ram.className = 'knapp'; ram.textContent = 'Ändra med fingret';
+        ram.addEventListener('click', function () { stang(); RAM.valj(v, st ? st.id : id); });
+        kids.push(rad('Storlek', ram));
+      }
       if (!st) { kids.push(rad('Textstorlek', ts)); var med = staplaMed(); if (med) kids.push(med); }
       var fot = document.createElement('div');
       fot.className = 'kp-fot';
@@ -1326,6 +1408,28 @@
   }
   function textSidaNu(vy) { return gemensamt(vy)._sida || TS; }
   function layoutVal(vy, id) { return (gemensamt(vy)[id] || {}).lay || ''; }
+
+  /* ---------- För ändringsläget i appen (kortram.js). id är ett kort eller en stapel ---------- */
+  function stapeln(v, id) { return v.st.lista.filter(function (x) { return x.id === id; })[0]; }
+  if (RAM) RAM.koppla({
+    elFor: elFor, ikon: svg, steg: STEG, tatt: arTatt,
+    stapel: function (v, id) { return !!stapeln(v, id); },
+    namn: function (v, id) { var st = stapeln(v, id); return st ? 'stapeln med ' + rubrik(v, st.nu, gemensamt(v.vy)) : rubrik(v, id, gemensamt(v.vy)); },
+    matt: function (v, id) { var p = platser(v)[id]; return { w: p.w, h: hojdRutor(v, p), foljer: p.h === 'a', minst: MINB, mest: MAXH }; },
+    satt: function (v, id, m) {
+      var s = lasEgen(v), c = s[id] = s[id] || {};
+      if (m.w) { c.w = m.w; if (c.x + m.w > v.kol) c.x = v.kol - m.w; }
+      if (m.h) { c.h = m.h; c.min = false; }
+      spara(v.vy, v.kol, s); layout(v.vy); onAndrad(v.vy);
+    },
+    taBort: function (v, id) {
+      if (arGast(id)) { valjGast(v, id, false); return; }
+      var g = gemensamt(v.vy);
+      (g[id] = g[id] || {}).bort = true;
+      sparaGem(v.vy, g); layout(v.vy); onAndrad(v.vy);
+    },
+    panel: function (v, id) { var st = stapeln(v, id); panel(v.vy, st ? st.nu : id); }
+  });
 
   window.HubKort = {
     init: init, korten: korten, visa: visa, flyttaVal: flyttaVal, lagg: lagg, layout: layout, aterstall: aterstall, laggTill: laggTill, textSida: textSida, textSidaNu: textSidaNu,

@@ -206,3 +206,81 @@ html.appen:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) body .svep-pa
   background: linear-gradient(var(--meny), var(--meny)) padding-box, radial-gradient(circle at 0 0, var(--pop-horn) 34px, transparent 56px) border-box, radial-gradient(circle at 100% 0, var(--pop-horn) 34px, transparent 56px) border-box,
     linear-gradient(135deg, var(--pop-ram), var(--pop-ram2)) border-box; }
 html.appen:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) body nav.ap-rad { border-image: linear-gradient(90deg, transparent, var(--pop-ram) 30%, var(--pop-horn) 50%, var(--pop-ram2) 70%, transparent) 1; }
+
+/* ---------- Ändra ett kort: ram, grepp, sken och knappar (kortram.js, Niklas 2026-12-30: som widgetarna i GK Launcher) ----------
+   Skenet har temats färg. Grafit är silver, som linjen runt korten, och Jessis teman är rosa eftersom allt annat redan är lila. */
+html.appen { --ka-f: var(--accent); --ka-pa-f: #10202b; }
+html.appen[data-tema="grafit"] { --ka-f: #d3d9e0; }
+html.appen[data-tema="jessi"] { --ka-f: #ff8cc6; --ka-pa-f: #3a0d26; }
+html.appen[data-tema="ljus"] { --ka-f: #2f6fd0; --ka-pa-f: #fff; }
+html.appen[data-tema="ljus"] .ka-grepp { color: var(--ka-f); }
+.ka-lage :is(.sidhuvud, .mobil-logga, .ap-del) { opacity: .38; }
+.view.ka-pa { isolation: isolate; -webkit-user-select: none; user-select: none; }
+html.appen .view.ka-pa > :is(.kort, .stapel) { opacity: .38; transition: opacity .2s; }
+html.appen .view.ka-pa > :is(.kort, .stapel):not(.flyttas) { transition: opacity .2s, left .24s cubic-bezier(.2,.8,.2,1), top .24s cubic-bezier(.2,.8,.2,1), width .24s cubic-bezier(.2,.8,.2,1), height .24s cubic-bezier(.2,.8,.2,1); }
+html.appen .view.ka-pa > .ka-vald { opacity: 1; z-index: 5; box-shadow: none; }
+html.appen .view.ka-pa > .ka-vald.flyttas { z-index: 30; }
+.view.ka-pa > :is(.kort, .stapel) * { pointer-events: none; }
+.ka-ljus { position: absolute; left: -150px; top: -150px; width: 300px; height: 300px; z-index: -1; pointer-events: none; will-change: transform; opacity: .44;
+  background: radial-gradient(circle, var(--ka-f), color-mix(in srgb, var(--ka-f) 42%, transparent) 45%, transparent 70%); }
+.ka-ljus.svag { opacity: .26; } html[data-tema="ljus"] .ka-ljus { opacity: .3; }
+.ka-lyft .ka-ljus { opacity: 0; }
+
+.ka-ram { position: absolute; z-index: 31; border-radius: var(--ka-rund); box-shadow: inset 0 0 0 2px var(--ka-f), 0 0 0 4px color-mix(in srgb, var(--ka-f) 18%, transparent); opacity: 0; transform: scale(1.05);
+  transition: left .24s cubic-bezier(.2,.8,.2,1), top .24s cubic-bezier(.2,.8,.2,1), width .24s cubic-bezier(.2,.8,.2,1), height .24s cubic-bezier(.2,.8,.2,1); }
+.ka-ram.fram { opacity: 1; transform: none; transition: left .24s cubic-bezier(.2,.8,.2,1), top .24s cubic-bezier(.2,.8,.2,1), width .24s cubic-bezier(.2,.8,.2,1), height .24s cubic-bezier(.2,.8,.2,1), opacity .2s, transform .3s cubic-bezier(.2,1.3,.4,1); }
+.ka-ram.drar { transition: none; }
+.ka-yta { position: absolute; inset: 0; touch-action: none; } .ka-yta.hog { touch-action: pan-y; }
+/* Greppen: ytan för fingret är 44 px, det som syns är mindre */
+.ka-grepp { position: absolute; touch-action: none; color: #fff; transition: opacity .15s, color .15s; }
+.ka-horn { width: 48px; height: 48px; } .ka-horn svg { position: absolute; left: 11px; top: 11px; width: 36px; height: 36px; overflow: visible; }
+.ka-horn path { fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; } .ka-horn path:first-child { stroke: #000; opacity: .35; stroke-width: 8; }
+.ka-nw { left: -16px; top: -16px; } .ka-ne { right: -16px; top: -16px; transform: scaleX(-1); } .ka-sw { left: -16px; bottom: -16px; transform: scaleY(-1); } .ka-se { right: -16px; bottom: -16px; transform: scale(-1); }
+.ka-grepp u { position: absolute; left: 50%; top: 50%; width: 30px; height: 5px; margin: -2.5px 0 0 -15px; border-radius: 3px; background: currentColor; box-shadow: 0 0 0 1.5px rgb(0 0 0 / .35); }
+:is(.ka-w, .ka-e) u { width: 5px; height: 30px; margin: -15px 0 0 -2.5px; }
+:is(.ka-n, .ka-s) { left: 32px; right: 32px; height: 36px; } .ka-n { top: -18px; } .ka-s { bottom: -18px; }
+:is(.ka-w, .ka-e) { top: 32px; bottom: 32px; width: 32px; } .ka-w { left: -15px; } .ka-e { right: -15px; }
+.ka-w u, .ka-e u { left: 15px; } .ka-e u { left: 17px; }
+.ka-ram.smal :is(.ka-n, .ka-s) u, .ka-ram.lag :is(.ka-w, .ka-e) u { display: none; }
+.ka-ram.ka-flode :is(.ka-n, .ka-nw, .ka-ne) { display: none; }
+.ka-ram.drar .ka-grepp { opacity: .25; } .ka-ram.drar .ka-grepp.halls { opacity: 1; color: var(--ka-f); } .ka-ram.lyft .ka-grepp { opacity: 0; }
+.halls path:last-child { stroke-width: 8; }
+.ka-flytt { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; box-sizing: border-box; padding: 9px; border-radius: 50%; border: 1.5px solid var(--ka-f); color: var(--ka-f);
+  background: color-mix(in srgb, var(--bg) 86%, transparent); touch-action: none; transition: opacity .15s, transform .2s; }
+.ka-flytt svg { display: block; width: 100%; height: 100%; }
+.ka-ram.drar .ka-flytt { opacity: 0; transform: scale(.7); }
+.ka-matt { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.6); opacity: 0; padding: 7px 15px; border-radius: 999px; background: var(--ka-f); color: var(--ka-pa-f); font: 600 15px Inter, sans-serif; white-space: nowrap; pointer-events: none; transition: opacity .15s, transform .25s cubic-bezier(.2,1.5,.4,1); }
+.ka-ram.drar:not(.lyft) .ka-matt { opacity: 1; transform: translate(-50%, -50%); }
+/* Streckad ram där kortet hamnar */
+.ka-plats { position: absolute; z-index: 4; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.ka-lyft .ka-plats { opacity: 1; transition: opacity .15s, left .2s, top .2s, width .2s, height .2s; } .ka-lyft .ka-plats.dold { opacity: 0; }
+.ka-plats svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ka-plats rect { width: 100%; height: 100%; fill: color-mix(in srgb, var(--ka-f) 16%, transparent); stroke: var(--ka-f); stroke-width: 2; stroke-dasharray: 8 6; }
+.ka-lyft .ka-plats rect { animation: ka-streck .8s linear infinite; }
+@keyframes ka-streck { to { stroke-dashoffset: -14; } }
+.ka-pa .stapla-mal { outline: 3px solid var(--ka-f); outline-offset: 0; opacity: 1 !important; }
+.ka-pa .stapla-tips { background: var(--ka-f); border: 0; color: var(--ka-pa-f); }
+
+.ka-kort { position: fixed; z-index: 65; left: 12px; right: 12px; top: 0; max-width: 440px; margin: 0 auto; box-sizing: border-box; border: 1px solid var(--meny-kant); border-radius: 22px; background: color-mix(in srgb, var(--meny) 55%, #0b0c0e); box-shadow: 0 12px 34px rgb(0 0 0 / .5); text-align: center; opacity: 0;
+  -webkit-user-select: none; user-select: none; }
+html[data-tema="ljus"] .ka-kort { background: #fff; box-shadow: 0 10px 30px rgb(31 41 55 / .2); }
+.ka-kort.fram { opacity: 1; transition: opacity .2s, transform .28s cubic-bezier(.2,.8,.2,1); }
+.ka-kort.drar { pointer-events: none; }
+.ka-text { display: grid; gap: 2px; padding: 12px 16px 10px; } .ka-text b { font: 600 15px/1.35 Inter, sans-serif; color: var(--stark); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ka-text b::first-letter { text-transform: uppercase; }
+.ka-text span { font: 400 12.5px/1.35 Inter, sans-serif; color: var(--dov); }
+.ka-kort.drar .ka-text b { color: var(--ka-f); }
+.ka-fall { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .2s; } .ka-fall > div { overflow: hidden; min-height: 0; } .ka-kort.drar .ka-fall { grid-template-rows: 0fr; }
+.ka-knappar { display: flex; padding: 2px 6px 10px; } .ka-knappar[hidden], .ka-fin[hidden], .ka-knapp[hidden] { display: none; }
+.ka-knapp { all: unset; box-sizing: border-box; flex: 1 1 0; min-width: 0; display: grid; justify-items: center; gap: 7px; padding: 4px 0; cursor: pointer; font: 500 12px/1.2 Inter, sans-serif; color: var(--stark); }
+.ka-knapp i { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: color-mix(in srgb, var(--ka-f) 17%, transparent); color: var(--ka-f); } .ka-knapp svg { width: 21px; height: 21px; }
+.ka-knapp span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.ka-knapp.fara i { background: rgb(255 107 107 / .2); color: #ff6b6b; } html[data-tema="ljus"] .ka-knapp.fara i { color: #c92a2a; } .ka-knapp.klar i { background: var(--ka-f); color: var(--ka-pa-f); }
+.ka-knapp:active i { transform: scale(.93); } .ka-kort button:focus-visible { outline: 2px solid var(--ka-f); outline-offset: 2px; border-radius: 14px; }
+.ka-fin { display: grid; gap: 6px; padding: 0 14px 12px; }
+.ka-rad { display: flex; align-items: center; gap: 8px; } .ka-rad > span { flex: 1; text-align: left; font: 500 14px Inter, sans-serif; color: var(--text); } .ka-rad > b { min-width: 48px; font: 600 15px Inter, sans-serif; color: var(--stark); }
+.ka-steg, .ka-val { all: unset; box-sizing: border-box; height: 44px; border-radius: 22px; text-align: center; cursor: pointer; background: color-mix(in srgb, var(--ka-f) 15%, transparent); color: var(--stark); font: 600 13px Inter, sans-serif; }
+.ka-steg { width: 52px; font-size: 20px; } .ka-steg:disabled { opacity: .3; } .ka-val { flex: 1 1 auto; padding: 0 10px; } .ka-val:is(.klar, [aria-pressed="true"]) { background: var(--ka-f); color: var(--ka-pa-f); }
+.ka-steg:active, .ka-val:active { filter: brightness(1.2); }
+@media (prefers-reduced-motion: no-preference) { .ka-ram.fram:not(.drar) .ka-horn svg { animation: ka-andas .9s ease-in-out 3; } }
+@keyframes ka-andas { 50% { transform: translate(-3px, -3px); } }
+@media (prefers-reduced-motion: reduce) { .ka-ram, .ka-ram.fram, .ka-kort.fram, .ka-plats, .ka-lyft .ka-plats, html.appen .view.ka-pa > :is(.kort, .stapel):not(.flyttas) { transition: none; } .ka-lyft .ka-plats rect { animation: none; } }

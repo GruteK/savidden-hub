@@ -505,6 +505,7 @@
     if (d) { var x = d.querySelector('.kp-stang'); if (x) x.click(); else d.close(); return true; }
     var bg = Array.prototype.slice.call(document.querySelectorAll('.kp-bg')).pop();
     if (bg) { var s = bg.querySelector('.kp-stang'); if (s) s.click(); else bg.remove(); return true; }
+    if (window.HubKortram && window.HubKortram.pa()) { window.HubKortram.stang(); return true; }
     if (document.getElementById('side').hidden) return false;
     if (!pahubben() || vy !== 'now') { tillFlik(!pahubben() ? 'now' : ADMINVYER.indexOf(vy) > 0 ? 'launcher' : 'now'); return true; }
     return false;
