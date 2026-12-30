@@ -160,3 +160,8 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
      Firebase-projekt som inte innehåller något annat. `FIREBASE_APP` är ingen hemlighet: telefonen behöver värdena.
    - Telefonen tas bort vid utloggning, byte av lösenord, när användaren tas bort och när Google säger att adressen inte finns. En inloggning som bara gått ut stoppar
      inte larmen, och appen säger då till om att logga in igen.
+
+13. **Stäng av byggdatorn** (`backend/Dator.js`, datorkortet i Mobilkontroll).
+    - Åtgärden `datorAv` är bara för ägaren. Hubben når inte datorn: den lämnar en beställning i `data/dator/` i ägarens Drive, och en vakt på datorn läser den.
+    - Vakten godtar tre fasta val och ett klockslag och kan bara stänga av datorn. Inget ur filen körs. En beställning gäller en gång och högst ett dygn framåt.
+    - Klartecknet från Claude (`klart-<id>.json`) gör ingenting utan en beställning från ägaren. Nedräkningen på tio minuter går att ångra på datorn och i hubben.

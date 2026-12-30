@@ -90,6 +90,13 @@ function apiLauncherBuild_(session) {
  * för "progress" används "status" (utan steg och uppskattning), tills Publicera backend har tryckts.
  */
 function apiLauncherBygge_(session) {
+  var ut = launcherBygge_(session);
+  // Den beställda nedstängningen av datorn (Dator.js) cachas inte med resten: den ska synas direkt. null = ingen beställd.
+  try { ut.av = datorAvLage_(); } catch (e) { console.error('Dator: ' + e.message); }
+  return ut;
+}
+
+function launcherBygge_(session) {
   requireOwner_(session);
   if (!prop_('LAUNCHER_ADMIN_URL') || !prop_('LAUNCHER_BUILD_KEY')) return { configured: false };
   var cache = CacheService.getScriptCache(), hit = cache.get('launcher:bygge');
@@ -99,7 +106,8 @@ function apiLauncherBygge_(session) {
     var p = body.progress, r = p.run;
     out = { configured: true, run: r ? { number: r.number, status: r.status, conclusion: r.conclusion, title: r.title || '',
       started: r.started, updated: r.updated, url: r.url } : null, est: p.est || null, step: p.step || null, 'var': p.runner || null,
-      dator: p.dator ? { runner: p.dator.runner ? { online: !!p.dator.runner.online, busy: !!p.dator.runner.busy } : null, egen: p.dator.egen, reserv: p.dator.reserv || null, error: !!p.dator.error } : null };
+      dator: p.dator ? { runner: p.dator.runner ? { online: !!p.dator.runner.online, busy: !!p.dator.runner.busy } : null, egen: p.dator.egen, reserv: p.dator.reserv || null, error: !!p.dator.error,
+        ko: Array.isArray(p.dator.ko) ? p.dator.ko.slice(0, 20) : null } : null };
   } else if (body.error === 'unknown op') {
     var b = launcherHook_('status'), rr = b.run;
     out = { configured: true, old: true, run: rr ? { number: rr.number, status: rr.status, conclusion: rr.conclusion, title: '',

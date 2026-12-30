@@ -46,6 +46,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   // Bygg APK till GK Launcher (bara ägaren, se Launcher.js). Styr ingen enhet.
   launcherBuildStatus: function (params, session) { return apiLauncherBuildStatus_(session); },
   launcherBygge: function (params, session) { return apiLauncherBygge_(session); },
+  // Stäng av byggdatorn (Dator.js, Niklas 2026-12-30). Bara ägaren. Hubben lämnar bara en beställning som datorn själv hämtar.
+  datorAv: function (params, session) { return apiDatorAv_(session, params); },
   launcherBuild: function (params, session) { return apiLauncherBuild_(session); },
   launcherPair: function (params, session) { return apiLauncherPair_(session, params); },
   // Mobilkontroll (Niklas 2026-12-25): uppdateringar, kopior och nya telefoner (Mobil.js). Bara ägaren.

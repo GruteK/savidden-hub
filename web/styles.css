@@ -1442,6 +1442,20 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-ov-stapel > .stapel-rad { cursor: default; box-shadow: none; }
 .mk-ov-stapel .mk-ov-ruta { grid-area: 1 / 1; margin: 0 var(--kh, 0) 0 var(--kv, 0); touch-action: pan-y; transition: none; background: linear-gradient(rgb(var(--ink) / .04), rgb(var(--ink) / .04)), var(--meny); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 .mk-bild { flex: none; display: flex; align-items: center; justify-content: center; width: 60px; height: 76px; }
+/* Datorkortet: kön och nedstängningen under namnet, i listan bredvid när det finns plats (byggdator.js, Niklas 2026-12-30) */
+#mk-dator .mk-telefon { flex-wrap: wrap; }
+.bd-under { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.bd-ko ol { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; } .bd-ko li { overflow-wrap: anywhere; }
+.bd-av { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+#mk-dator .bd-av .mk-vem { flex: 1 1 9em; min-width: 0; } #mk-dator .bd-av strong { font-size: 13px; }
+[data-vald="kort"] .mk-enhetsrad .bd-under { flex: 1 1 auto; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--kant); }
+.bd-dlg .mk-dlg-kropp { display: flex; flex-direction: column; gap: 10px; } .bd-dlg p { margin: 0; }
+.bd-val { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--meny-kant); border-radius: 12px; cursor: pointer; }
+.bd-dlg .bd-val .mk-vem { flex: 1 1 0; } @media (max-width: 480px) { .bd-val:has([type="time"]) { flex-wrap: wrap; } .bd-val:has([type="time"]) .mk-vem { flex-basis: calc(100% - 40px); } .bd-val [type="time"] { margin-left: 30px; } }
+.bd-val:has(input:checked) { border-color: var(--accent); background: rgb(var(--ink) / .05); }
+.bd-val [type="radio"] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.bd-val [type="time"] { flex: none; font: inherit; padding: 8px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); }
+.bd-dlg .adm-knappar p { flex: 1; }
 #mk-dator .mk-bild { height: 56px; } #mk-dator .mk-bild img { width: 60px; height: auto; }
 .mk-bild img { display: block; height: 76px; width: auto; max-width: 60px; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .35)); }
 .mk-vem { flex: 1 1 10em; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
