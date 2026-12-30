@@ -1054,7 +1054,7 @@
       window.HubMobil.kolla()
     ]).then(function (svar) { return svar.every(Boolean); });
   });
-  HubKort.uppdatera($('mk-enheter').closest('.kort'), function () { return window.HubMobil.stamAv(); });
+  HubKort.uppdatera($('mk-enheter').closest('.kort'), function () { byggeHamta(); return window.HubMobil.stamAv(); });
   $('launcher-pair').addEventListener('click', function () {
     var btn = $('launcher-pair');
     btn.disabled = true;
@@ -1148,8 +1148,8 @@
     if (!agareNu || !state.token) { bygge.data = null; byggeRita(); return; }
     if (document.hidden) return;
     bygge.hamtad = Date.now();
-    api('launcherBygge').then(function (d) { bygge.data = d && d.configured ? d : null; })
-      .catch(function () { /* nästa försök sköter sig */ })
+    api('launcherBygge').then(function (d) { bygge.data = d && d.configured ? d : null; window.HubByggdator.rita(bygge.data); })
+      .catch(function () { window.HubByggdator.rita(null); /* nästa försök sköter sig */ })
       .then(function () {
         byggeTakt();
         var r = bygge.data && bygge.data.run, igang = r && r.status !== 'completed';

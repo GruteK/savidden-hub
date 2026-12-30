@@ -2338,7 +2338,8 @@ function apiLauncherBygge_(session) {
   if (body.ok && body.progress) {
     var p = body.progress, r = p.run;
     out = { configured: true, run: r ? { number: r.number, status: r.status, conclusion: r.conclusion, title: r.title || '',
-      started: r.started, updated: r.updated, url: r.url } : null, est: p.est || null, step: p.step || null, 'var': p.runner || null };
+      started: r.started, updated: r.updated, url: r.url } : null, est: p.est || null, step: p.step || null, 'var': p.runner || null,
+      dator: p.dator ? { runner: p.dator.runner ? { online: !!p.dator.runner.online, busy: !!p.dator.runner.busy } : null, egen: p.dator.egen, reserv: p.dator.reserv || null, error: !!p.dator.error } : null };
   } else if (body.error === 'unknown op') {
     var b = launcherHook_('status'), rr = b.run;
     out = { configured: true, old: true, run: rr ? { number: rr.number, status: rr.status, conclusion: rr.conclusion, title: '',
