@@ -27,9 +27,13 @@
     localStorage.setItem('hub:mode', next);
     applyMode(); renderAll();
   });
-  var resizeTimer;
+  var resizeTimer, ritadBredd = window.innerWidth;
   window.addEventListener('resize', function () {
     applyMode();
+    // Tangentbordet i appen ändrar bara höjden. Ritas sidan om då tappar fältet man skriver i markören, och tangentbordet stängs.
+    var f = document.activeElement;
+    if (window.innerWidth === ritadBredd && f && f.matches('input, textarea, [contenteditable]')) return;
+    ritadBredd = window.innerWidth;
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(renderAll, 200);
   });

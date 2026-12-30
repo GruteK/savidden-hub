@@ -55,7 +55,13 @@
   }
   document.addEventListener('visibilitychange', function () { if (C && syns() && (!svar || svar.jag) && Date.now() - senast > 5000) hamta(); });
 
+  // Med fördröjning, så att ett tryck på Skicka hinner fram innan knappen ritas om
+  document.addEventListener('focusout', function (e) {
+    if (vantar && svarsform && e.target === svarsform.text) setTimeout(function () { if (vantar) rita(); }, 1000);
+  });
+
   /* ---------- Kortet ---------- */
+  var ritatLage = null, vantar = false;
   function rita() {
     var h = host();
     if (!h) return;
@@ -81,14 +87,19 @@
     if (svar) form.text.placeholder = 'Till ' + andra(jag);
     form.upp.disabled = pagar || !utkast.trim();
 
+    // Lossa aldrig svarsrutan medan man skriver: då stängs tangentbordet i appen. Nya lappar får vänta tills markören lämnat rutan.
+    var falt = svarsform && svarsform.text, skrivs = !!falt && document.activeElement === falt;
+    var lage = JSON.stringify([svarar, fel, pagar, arkiv, saker, skriver]);
+    if (skrivs && lage === ritatLage && h.contains(falt)) { vantar = true; HubKort.layout(k.hubVy.vy); return; }
+
     var ut = [];
     if (fel) ut.push(el('p', 'rc-fel', fel + '.'));
     if (!svar) { if (!fel) ut.push(el('p', 'muted small', 'Hämtar lapparna …')); }
     else if (arkiv) ut.push(arkivlista(lasta));
     else if (nya.length) { var t = el('div', 'lpp-tavla'); nya.forEach(function (l) { t.appendChild(lapp(l, jag)); }); ut.push(t); }
     else if (!skriver) ut.push(el('p', 'muted', 'Inga nya lappar.'));
-    // Svarsrutan flyttar med när lapparna ritas om: behåll markören
-    var falt = svarsform && svarsform.text, fokus = falt && document.activeElement === falt ? [falt.selectionStart, falt.selectionEnd] : null;
+    var fokus = skrivs ? [falt.selectionStart, falt.selectionEnd] : null;
+    ritatLage = lage; vantar = false;
     h.children[2].replaceChildren.apply(h.children[2], ut);
     if (fokus) { falt.focus({ preventScroll: true }); falt.setSelectionRange(fokus[0], fokus[1]); }
     HubKort.layout(k.hubVy.vy);
