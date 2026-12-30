@@ -23,6 +23,11 @@ html[data-kort] .stapel:is([data-typ="kortlek"], [data-typ="karusell"]) .kort { 
 html[data-kort][data-tema="jessi"] .stapel:is([data-typ="kortlek"], [data-typ="karusell"]) .kort { --ky: linear-gradient(170deg, #342055, #23143b 60%, #201236); }
 html[data-kort] .stapel > .stapel-scen, html[data-kort] .stapla-mal { border-radius: 20px; }
 
+/* Inloggningsrutan */
+html[data-kort] .login { border-color: rgb(var(--ka) / .17); border-radius: 20px;
+  background: radial-gradient(ellipse 65% 170px at 16% 0, rgb(var(--ka) / .13), transparent), radial-gradient(ellipse 60% 210px at 88% 100%, rgb(var(--kb) / .13), transparent), var(--ky); }
+html[data-kort] #login-form button { background: rgb(var(--ka)); border-color: transparent; }
+
 /* Huvudet: kransen runt ikonen, rubriken och det lilla under. Lika högt som förut, så att allas utlagda kort får plats. */
 html[data-kort] .kort-huv { display: grid; grid-template: "ik rub min kugg" auto "ik info min kugg" auto / auto minmax(0, 1fr) auto auto; align-content: center; gap: 0 8px; padding: 4px 12px 0 16px; }
 html[data-kort] .kort-huv > :is(.kort-ik, .kort-ny) { grid-area: ik; }
