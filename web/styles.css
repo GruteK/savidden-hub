@@ -1479,6 +1479,32 @@ html[data-tema="ljus"] #launcher-cards .value.mk-klar, html[data-tema="ljus"] .m
   :is(.mk-ny, .mk-kopia) > .adm-knappar input { flex: 1 1 100%; }
   :is(.mk-ny, .mk-kopia) > .adm-knappar :is(select, .prim) { flex: 1 1 0; min-width: 0; justify-content: center; }
 }
+/* Enheter som egna kort (Niklas 2026-12-30), väljs i kugghjulet: tre i bredd i ett halvbrett kort, under varandra när det är smalt.
+   Samma innehåll som listan, bara utlagt på annat sätt, så mobil.js och byggdator.js vet inget om valet. */
+[data-vald="kort"] .mk-enhetsyta { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(170px, (100% - 20px) / 3)), 1fr)); gap: 10px; }
+@container mk-kort (min-width: 1000px) { [data-vald="kort"] .mk-enhetsyta { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); } }
+[data-vald="kort"] .mk-enheter { display: contents; }
+[data-vald="kort"] .mk-enheter > :not(.mk-enhetsrad) { grid-column: 1 / -1; }
+[data-vald="kort"] .mk-alla { padding-bottom: 4px; border-bottom: 0; }
+[data-vald="kort"] .mk-enhetsrad { container: mk-ruta / inline-size; display: flex; min-width: 0; margin: 0; background: rgb(var(--ink) / .03); border: 1px solid var(--meny-kant); border-radius: 14px; transition: background .2s; }
+[data-vald="kort"] .mk-enhetsrad:has(> button):hover { background: rgb(var(--ink) / .06); }
+[data-vald="kort"] .mk-enhetsrad:is(.ring-adb, .ring-styrs) { border-color: var(--ring); box-shadow: inset 0 0 0 1px var(--ring); }
+[data-vald="kort"] .mk-enhetsrad .mk-telefon { flex-flow: column; align-items: stretch; gap: 10px; min-width: 0; padding: 12px; border: 0; border-radius: inherit; }
+[data-vald="kort"] .mk-telefon::after { display: none; }
+[data-vald="kort"] .mk-telefon .mk-bild { align-self: flex-start; justify-content: flex-start; width: auto; height: 56px; }
+[data-vald="kort"] .mk-telefon .mk-bild img { width: auto; height: 56px; max-width: 60px; }
+[data-vald="kort"] .mk-enhetsrad .mk-vem { flex: none; padding-right: 0; }
+[data-vald="kort"] .mk-telefon .mk-data { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 8px; margin: auto 0 0; padding-top: 10px; border-top: 1px solid var(--kant); white-space: normal; }
+[data-vald="kort"] .mk-adb { top: 14px; right: 12px; transform: none; }
+/* Lika höga uppgifter, så att strecken hamnar i linje i alla kort på raden. Kopia sist får resten av raden. */
+[data-vald="kort"] .mk-telefon .mk-fakta { min-height: 4.5em; } [data-vald="kort"] .mk-telefon .mk-fakta:last-child { grid-column-end: -1; min-height: 0; }
+[data-vald="kort"] .mk-telefon .mk-fakta:nth-child(5) { grid-column-start: 1; }
+@container mk-ruta (min-width: 270px) { [data-vald="kort"] .mk-telefon .mk-data { grid-template-columns: repeat(3, minmax(0, 1fr)); } [data-vald="kort"] .mk-telefon .mk-fakta:nth-child(5) { grid-column-start: 2; } }
+@container mk-ruta (min-width: 310px) {
+  [data-vald="kort"] .mk-enhetsrad .mk-telefon { flex-flow: wrap; align-items: center; gap: 12px; }
+  [data-vald="kort"] .mk-telefon .mk-bild { align-self: center; } [data-vald="kort"] .mk-telefon .mk-data { flex: 1 1 100%; }
+  [data-vald="kort"] .mk-enhetsrad .mk-vem { flex: 1 1 0; } [data-vald="kort"] .mk-enhetsrad:has(.mk-adb) .mk-vem { padding-right: 84px; }
+}
 .mk-kopior { padding: 0 0 8px 14px; }
 .mk-kopior .mk-kopia:last-child { border-bottom: 0; }
 .mk-kod { font: 600 1.8em/1.1 Inter, sans-serif; letter-spacing: 3px; color: var(--stark); font-variant-numeric: tabular-nums; }
