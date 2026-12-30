@@ -554,6 +554,39 @@ function logJob_(job, status, message) {
   }
 }
 
+/* ---------- Jobb som är tysta när allt fungerar ----------
+ *
+ * Tidstriggerns jobb loggar bara när de har gjort något. Då låg ett fel kvar som "senaste försöket" fast jobbet hade lyckats
+ * många gånger sedan dess (Niklas 2026-12-31). Script Property JOBB_FEL_<jobb>: { t: första felet, nat, msg, loggat }.
+ *  - Ett nätfel går oftast över av sig självt och loggas först när det har varat i en kvart.
+ *  - Andra fel loggas direkt. Samma fel loggas igen först efter sex timmar.
+ *  - När jobbet lyckas igen skrivs EN rad, "Fungerar igen", och bara om felet hann loggas.
+ */
+var JOBB_NATFEL_ = /Address unavailable|Adressen ej tillgänglig|DNS|time(d )?.?out|tidsgräns|svarade (403|429|5\d\d)|\(5\d\d\)$/i;
+var JOBB_TALAMOD_MS_ = 15 * 60000, JOBB_IGEN_MS_ = 6 * 3600000;
+
+function jobbFel_(jobb, err, inledning) {
+  var props = PropertiesService.getScriptProperties(), nyckel = 'JOBB_FEL_' + jobb, nu = Date.now(), msg = String(err.message || err).slice(0, 300);
+  var nat = JOBB_NATFEL_.test(msg), rad = JSON.parse(props.getProperty(nyckel) || 'null');
+  if (rad && !rad.nat && nat) return;   // ett kvarstående fel ska inte bytas mot ett nätfel som går över
+  if (!rad || rad.nat !== nat || !nat && rad.msg !== msg) rad = { t: nu, nat: nat, msg: msg, loggat: 0 };
+  if ((!nat || nu - rad.t >= JOBB_TALAMOD_MS_) && nu - rad.loggat >= JOBB_IGEN_MS_) {
+    logJob_(jobb, 'FEL', (inledning || '') + msg);
+    rad.loggat = nu;
+  }
+  props.setProperty(nyckel, JSON.stringify(rad));
+}
+
+/** Jobbet gick bra. allt = false när körningen bara visar att nätet fungerar, då står andra fel kvar. tyst = jobbet har själv loggat OK. */
+function jobbBra_(jobb, allt, tyst) {
+  var props = PropertiesService.getScriptProperties(), nyckel = 'JOBB_FEL_' + jobb, text = props.getProperty(nyckel);
+  if (!text) return;
+  var rad = JSON.parse(text);
+  if (!allt && !rad.nat) return;
+  props.deleteProperty(nyckel);
+  if (rad.loggat && !tyst) logJob_(jobb, 'OK', 'Fungerar igen');
+}
+
 /* ---------- JSON-partitioner i Drive ----------
  *
  * Data delas i små filer ("partitioner") så att varje uppdatering bara skriver det som ändrats:
@@ -1123,7 +1156,7 @@ function jobImport() {
     importPrices_();
     return h + ' timmar, ' + d + ' dagar';
   });
-  try { rapportHamta_(); } catch (e) { logJob_('felrapport', 'FEL', e.message); }
+  try { rapportHamta_(); jobbBra_('felrapport', true); } catch (e) { jobbFel_('felrapport', e); }
   try { ekoMejlKvall_(); } catch (e) { logJob_('mejlimport', 'FEL', e.message); }
   try { ronnyNattkopia_(); } catch (e) { logJob_('ronnykopia', 'FEL', e.message); }
 }
@@ -2380,21 +2413,19 @@ function launcherAutoSync_() {
     var body = launcherHookRaw_('progress');
     if (!body.ok) throw new Error(body.error || 'okänt fel');
     var run = body.progress && body.progress.run;
-    if (!run || run.status !== 'completed' || run.conclusion !== 'success') return;
-    if (cache.get('launcher:drive') === String(run.number)) return;
+    if (!run || run.status !== 'completed' || run.conclusion !== 'success') return jobbBra_('launcher', false);
+    if (cache.get('launcher:drive') === String(run.number)) return jobbBra_('launcher', true);
     var b = launcherHook_('status');
     if (b.syncError) throw new Error(b.syncError);
-    if (!b.synced) return;
+    if (!b.synced) return jobbBra_('launcher', false);
     if (!b.synced.already) logJob_('launcher', 'OK', b.synced.name + ' kopierad till Drive');
+    jobbBra_('launcher', true, !b.synced.already);
     // Är releasen inte synlig än fås förra bygget tillbaka: försök då igen vid nästa körning.
     if (b.synced.name.slice(-('-b' + run.number + '.apk').length) === '-b' + run.number + '.apk') {
       cache.put('launcher:drive', String(run.number), 21600);
     }
   } catch (err) {
-    // Samma fel loggas högst var 6:e timme, annars fylls loggen var 5:e minut.
-    if (cache.get('launcher:drivefel') === err.message) return;
-    cache.put('launcher:drivefel', err.message, 21600);
-    logJob_('launcher', 'FEL', 'Kopia till Drive: ' + err.message);
+    jobbFel_('launcher', err, 'Kopia till Drive: ');
   }
 }
 
@@ -6005,8 +6036,11 @@ function jobGithubUpdate() {
   try {
     result = githubUpdate_(false);
     if (result) logJob_('github', 'OK', result);
+    jobbBra_('github', !!result, !!result);   // utan installation är bara nätet bevisat: en stoppad commit ska stå kvar som fel
   } catch (err) {
-    logJob_('github', 'FEL', err.message);
+    // Annars svarar GitHub 304 nästa gång, och en ändring som avbröts av ett nätfel installeras inte förrän någon pushar igen
+    PropertiesService.getScriptProperties().deleteProperty('GH_ETAG_COMMIT');
+    jobbFel_('github', err);
   } finally {
     lock.releaseLock();
   }
@@ -11407,6 +11441,8 @@ function reflLogg_(lista) {
   if (jobb._fel) throw new Error(jobb._fel);
   Object.keys(REFL_JOBB_).forEach(function (j) {
     var r = jobb[j] && jobb[j].last;
+    // De här loggar inte när de lyckas igen, men ett nätfel som håller i sig loggas på nytt inom ett par timmar
+    if (r && (j === 'fjärrhjälp' || j === 'mobil') && JOBB_NATFEL_.test(r.msg) && Date.now() - new Date(r.at).getTime() > 3 * 3600000) return;
     if (r && r.status === 'FEL') refl_(lista, 'varning', 7, 'Fel', REFL_JOBB_[j] + ': det senaste försöket misslyckades', r.msg, 'installningar');
   });
 }

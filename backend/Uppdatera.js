@@ -23,8 +23,11 @@ function jobGithubUpdate() {
   try {
     result = githubUpdate_(false);
     if (result) logJob_('github', 'OK', result);
+    jobbBra_('github', !!result, !!result);   // utan installation är bara nätet bevisat: en stoppad commit ska stå kvar som fel
   } catch (err) {
-    logJob_('github', 'FEL', err.message);
+    // Annars svarar GitHub 304 nästa gång, och en ändring som avbröts av ett nätfel installeras inte förrän någon pushar igen
+    PropertiesService.getScriptProperties().deleteProperty('GH_ETAG_COMMIT');
+    jobbFel_('github', err);
   } finally {
     lock.releaseLock();
   }
