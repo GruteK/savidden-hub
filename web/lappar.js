@@ -120,6 +120,7 @@
     var alla = inlagg(l), s = alla[alla.length - 1], till = s.fran !== jag;
     var a = el('article', 'lpp-lapp lpp-f' + klamp(l.farg)), rad = el('div', 'lpp-knappar'), kropp = el('div', 'lpp-samtal');
     a.style.setProperty('--lut', lutning(l.id) + 'deg');
+    a.style.setProperty('--fas', -((Date.now() / 1000 + (lutning(l.id) + 1.5) * 1.7) % 5.2).toFixed(2) + 's');   // varje lapp i egen takt, ett varv är 5,2 s
     alla.forEach(function (x, i) {
       var nu = i === alla.length - 1;
       kropp.append(el('p', 'lpp-text' + (x.text.length > 110 || alla.length > 1 ? ' lang' : ''), x.text),
