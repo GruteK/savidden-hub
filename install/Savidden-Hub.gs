@@ -12343,12 +12343,12 @@ function ekoForetagFlytta_(params) {
 
 var OWNER_ACTIONS_ = Object.freeze({
   me: function (params, session) {
-    return { user: session.user, device: session.device, owner: session.user === hubOwner_(), kameror: farSeKameror_(session), settings: clientSettings_(), layout: layoutLv_(), appLayout: appLayoutLv_() };
+    return { user: session.user, device: session.device, owner: session.user === hubOwner_(), kameror: farSeKameror_(session), settings: clientSettings_(), layout: layoutLv_(), appLayout: appLayoutLv_(), tema: temaFor_(session) };
   },
   logout: function (params, session, req) { return logout_(req.token); },
   now: function () { return apiNow_(); },
   // layout: numret på den layout ägaren senast skickat ut (Layout.js), så att en öppen sida märker ett nytt utskick
-  sync: function (params) { var r = apiSync_(params); r.layout = layoutLv_(); r.appLayout = appLayoutLv_(); return r; },
+  sync: function (params, session) { var r = apiSync_(params); r.layout = layoutLv_(); r.appLayout = appLayoutLv_(); r.tema = temaFor_(session); return r; },
   layout: function (params, session) { return apiLayout_(params, session); },
   archive: function (params) { return apiArchive_(params); },
   archiveIndex: function () { return apiArchiveIndex_(); },
@@ -12445,6 +12445,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   inkop: function (params, session) { return feedInkop_(params, ''); },
   // Lapparna mellan Niklas och Jessi (Lappar.js, Niklas 2026-12-29) på Översikten. Heter inte "lappar": det är launcherns namn och kräver feednyckel.
   hubbLappar: function (params, session) { return apiHubbLappar_(params, session); },
+  // Temat följer kontot (Tema.js, Niklas 2026-12-30). Alla inloggade, var och en bara sitt eget.
+  hubbTema: function (params, session) { return apiHubbTema_(params, session); },
   // Födelsedagarna i utskrifterna på Jessis grejer (Dagar.js, Niklas 2026-12-29). Alla inloggade.
   hubbDagar: function (params, session) { return apiHubbDagar_(params, session); },
   // Kortet Dagen på Jessis grejer (Dagen.js, Niklas 2026-12-29): kalendern i dag och i morgon. Bara läsning, bara Niklas och Jessi.
@@ -12583,6 +12585,12 @@ function doPost(e) {
       var lappar = requireFeedKey_(req.feedKey, 'lappar');
       feedRateLimit_('lappar', 600);
       return json_({ ok: true, data: feedLappar_(req.params, lappar) });
+    }
+    if (action === 'tema') {
+      // Temat följer kontot (Tema.js, Niklas 2026-12-30). Skriver bara data/delat/tema.json. Delen lappar = familjens egna enheter.
+      var temat = requireFeedKey_(req.feedKey, 'lappar');
+      feedRateLimit_('tema', 300);
+      return json_({ ok: true, data: feedTema_(req.params, temat) });
     }
     if (action === 'kalenderDela') {
       // Jessis jobbkalender från Niklas telefon (Kalender.js, Niklas 2026-12-30). Skriver bara data/delat/kalender.json.
@@ -13494,7 +13502,7 @@ function fbKollaVidByte_() {
 
 // ===== Delat.js =====
 /**
- * Sådant som familjens launchers delar med varandra (Niklas 2026-12-29): lapparna (Lappar.js) och inköpslistan (Inkop.js).
+ * Sådant som familjens launchers delar med varandra (Niklas 2026-12-29): lapparna (Lappar.js), inköpslistan (Inkop.js) och temat (Tema.js).
  *
  * Varje ämne är en fil i Drive, data/delat/<ämne>.json, med ett nummer (v) som höjs vid varje ändring. Launchern (sync/Delat.kt) frågar
  * efter numren med action "delat" och hämtar innehållet bara när numret är nytt. Enheter som följer ett ämne väcks dessutom med en push
@@ -13504,7 +13512,7 @@ function fbKollaVidByte_() {
  *
  * Script Property DELAT_ENHETER: { enhetens id: { a: [ämnen], f: push-adress, t: senast anmäld } }
  */
-var DELAT_AMNEN_ = Object.freeze({ lappar: 'lappar', inkop: 'inkop' });   // ämne -> delen i MOBIL_DELAR_ som krävs
+var DELAT_AMNEN_ = Object.freeze({ lappar: 'lappar', inkop: 'inkop', tema: 'lappar' });   // ämne -> delen i MOBIL_DELAR_ som krävs
 var DELAT_LAUNCHER_ = 'se.grutek.launcher', DELAT_MAX_ = 12, DELAT_GLOM_MS_ = 60 * 86400000;
 
 /** Filens id ligger i cachen (partFile_ i Store.js), så att den inte letas upp på namn vid varje ändring. */
@@ -13707,6 +13715,53 @@ function lappId_(v) {
   return id;
 }
 function lapparUt_(o) { return { v: Number(o.v) || 0, lappar: o.lappar || [] }; }
+
+// ===== Tema.js =====
+/**
+ * Temat följer kontot (Niklas 2026-12-30): byter man tema på en enhet byter man på alla sina, launchern, hubben och Savidden-appen.
+ * Niklas och Jessi har varsitt val och ser aldrig varandras. Bara teman som finns överallt kan delas. Enheterna byter ingenting
+ * förrän någon har valt ett tema själv, och varje enhet kan ställas utanför (det valet ligger på enheten).
+ *
+ * data/delat/tema.json: { v, niklas: { t: temat, n: nummer som höjs när personens tema byts }, jessi: samma }. En kopia ligger i Script
+ * Property TEMA_VAL, så att "me" och "sync" kan tala om temat utan att röra Drive.
+ */
+var TEMA_DELADE_ = Object.freeze(['grafit', 'skiffer', 'jessi']);
+
+/** Personens val: { vem, t, n }, n = 0 innan något valts. null för den som varken är Niklas eller Jessi. */
+function temaUt_(o, vem) {
+  if (!vem) return null;
+  var val = o && o[vem];
+  return { vem: vem, t: val ? val.t : null, n: val ? Number(val.n) || 0 : 0 };
+}
+/** Till "me" och "sync". */
+function temaFor_(session) { return temaUt_(hjalpLas_('TEMA_VAL', {}), lappVem_(session)); }
+
+function temaSatt_(vem, tema, enhet) {
+  if (TEMA_DELADE_.indexOf(tema) < 0) throw httpError_(400, 'Temat finns inte på alla enheter');
+  return delatAndra_('tema', enhet, function (o) {
+    if (o[vem] && o[vem].t === tema) return false;
+    o[vem] = { t: tema, n: (o[vem] ? Number(o[vem].n) || 0 : 0) + 1 };
+    PropertiesService.getScriptProperties().setProperty('TEMA_VAL', JSON.stringify({ niklas: o.niklas, jessi: o.jessi }));
+  }, true);
+}
+
+/** Action "tema" från launchern. params: { enhet, vem: 'niklas' | 'jessi', gor: 'las' | 'satt', tema }. Svarar med ämnets nummer och personens val. */
+function feedTema_(params, enhet) {
+  params = params && typeof params === 'object' ? params : {};
+  var vem = String(params.vem || ''), gor = String(params.gor || 'las'), o;
+  if (LAPP_VEM_.indexOf(vem) < 0) throw httpError_(400, 'Okänd person');
+  if (gor === 'las') o = delatLas_('tema');
+  else if (gor === 'satt') o = temaSatt_(vem, String(params.tema || ''), delatEnhetId_(params, enhet));
+  else throw httpError_(400, 'Okänd åtgärd');
+  return { v: Number(o.v) || 0, val: temaUt_(o, vem) };
+}
+
+/** Action "hubbTema" från hubben och Savidden-appen. Vem det gäller kommer ur inloggningen, aldrig ur anropet. */
+function apiHubbTema_(params, session) {
+  var vem = lappVem_(session);
+  if (!vem || String(params.gor || 'las') !== 'satt') return temaFor_(session);
+  return temaUt_(temaSatt_(vem, String(params.tema || ''), ''), vem);
+}
 
 // ===== Inkop.js =====
 /**

@@ -839,6 +839,7 @@
   $('ts-minus').addEventListener('click', function () { HubKort.textSida(state.view, -1); });
   $('ts-plus').addEventListener('click', function () { HubKort.textSida(state.view, 1); });
   HubLayout.start(api);
+  HubTema.start(api);
   $('layout-knapp').addEventListener('click', function () { HubLayout.oppna(state.view); });
   $('uppdatera').addEventListener('click', function () { laddaAllt(true); });
   var d = new Date().toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' });
