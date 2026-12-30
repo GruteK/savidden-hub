@@ -127,7 +127,7 @@
     var px = klamp((ruta.x + ruta.w / 2) * MW, w / 2, MW - w / 2), py = klamp((ruta.y + ruta.h / 2) * MH, h / 2, MH - h / 2);
     var bak = sudda(g0), kand = new Uint8Array(NP), brus = new Float32Array(NP).fill(3), F = new Uint8Array(NP);
     var cell = new Uint8Array(CB * CH), alder = new Uint16Array(CB * CH), marke = new Int16Array(CB * CH);
-    var hem = null, snap = bak, yta = 0, borta = 0, kandidat = 0, lamnat = 0, fynd = null, A = 1, M = 0, T = 10, ljus = 0;
+    var hem = null, snap = bak, yta = 0, borta = 0, kandidat = 0, lamnat = 0, fynd = null, ensam = false, A = 1, M = 0, T = 10, ljus = 0;
 
     /* Rutan där kaninen satt när man markerade: bakgrunden bakom den är okänd */
     function nyttHem(g) {
@@ -222,7 +222,7 @@
       ljus = 0; passaLjus(g); alla = flackar(g);
       if (vantar) {                                             // bara titta: har något i lagom storlek kommit in?
         alla.forEach(function (q) { if (q.n >= 60 && q.n < NP * 0.1 && (!q.gammal || q.gammal < q.n * 0.5 || kand1) && (!bast || q.n > bast.n)) bast = q; });
-        kandidat = bast ? kandidat + 1 : 0; fynd = bast; larIn(g, null);
+        kandidat = bast ? kandidat + 1 : 0; fynd = bast; ensam = !!bast && alla.every(function (q) { return q === bast || q.n < bast.n / 2; }); larIn(g, null);
         return svar();
       }
       if (hem && !yta) {
@@ -283,7 +283,7 @@
     }
     function kandKvar(g) { for (var q = 0; q < NP; q++) if (!kand[q]) { bak[q] = (g[q] - M) / A; kand[q] = 1; } }   // aldrig sett förut: gäller som bakgrund nu
     function spara() { var b = new Uint8Array(NP); for (var q = 0; q < NP; q++) b[q] = klamp(Math.round(bak[q]), 0, 255); laggMinne(minne, { b: b, k: kand.slice() }); }
-    function svar() { return { lage: !vantar && borta <= 8 ? 'ser' : 'borta', ny: vantar ? kandidat : 0, fx: klamp(px / MW, 0, 1), fy: klamp(py / MH, 0, 1), w: w / MW, h: h / MH }; }
+    function svar() { return { lage: !vantar && borta <= 8 ? 'ser' : 'borta', ny: vantar ? kandidat : 0, kand: vantar && kand1 && ensam ? kandidat : 0, fx: klamp(px / MW, 0, 1), fy: klamp(py / MH, 0, 1), w: w / MW, h: h / MH }; }
     kand1 = valjMinne(bak.slice());
     if (!kand1) borjaOm(sudda(g0));
     return {
@@ -329,6 +329,8 @@
     var ctx = duk(), bak = null, senastAnalys = 0, senastSparad = 0, senastRorelse = 0, raf = 0, stopp = false, kanEj = false;
     var spanare = null, mctx = null, syns = 'ser', markerar = false, drar = null;   // det markerade
     var minne = lasMinne(id), senastMinne = Date.now(), besked = '', beskedTimer = 0;
+    var utkik = null, liten = false, rent = false;               // Kanintracker: håller utkik medan kaninen är i den andra hagen
+    if (opt.par) mctx = duk(MW, MH);
 
     function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
     var foljKnapp = el('button', 'smh-kam-chip folj'); foljKnapp.type = 'button';
@@ -355,7 +357,7 @@
       var s = Math.min(b / vb, h / vh), w = vb * s / b, hh = vh * s / h;
       return { x: (1 - w) / 2, y: (1 - hh) / 2, w: w, h: hh };
     }
-    function zoomNu() { return markerar ? 1 : d.zoom; }       // hela bilden syns medan man markerar
+    function zoomNu() { return markerar || liten ? 1 : d.zoom; }       // hela bilden syns medan man markerar
     function flytta() {
       var k = kant(), z = zoomNu(), x = k.x + cx * k.w, y = k.y + cy * k.h;
       transform(video, x, y, z);
@@ -391,7 +393,7 @@
       if (kanEj || !d.folj) { cx = mx; cy = my; }
       flytta();
     }
-    foljKnapp.addEventListener('click', function () { d.folj = !d.folj; minnas(); spanare = null; markerar = false; drar = null; bak = null; spara(id, d); visa(); });
+    foljKnapp.addEventListener('click', function () { d.folj = !d.folj; minnas(); spanare = null; utkik = null; markerar = false; drar = null; bak = null; spara(id, d); visa(); if (api.andrat) api.andrat(); });
 
     function minnas() { if (spanare) { sparaMinne(id, spanare.minne()); senastMinne = Date.now(); } }
     tomKnapp.addEventListener('click', function () {
@@ -411,8 +413,8 @@
       spanare = spana(g, { x: x, y: y, w: w, h: h }, minne); senastMinne = Date.now();
       syns = 'ser'; d.folj = true;
       if (d.zoom <= 1) d.zoom = 2;                              // utan zoom syns det inte att något följs
-      var m = spanare.lage(); mx = d.fx = m.fx; my = d.fy = m.fy; d.t = Date.now();
-      spara(id, d); visa();
+      var m = spanare.lage(); mx = d.fx = m.fx; my = d.fy = m.fy; d.t = Date.now(); utkik = null; rent = false;
+      spara(id, d); visa(); if (api.andrat) api.andrat();
     }
     function markeraPunkt(p) { markera(p.x - 0.05, p.y - 0.08, 0.1, 0.16); }
     markKnapp.addEventListener('click', function () {
@@ -447,7 +449,7 @@
     ljud.addEventListener('click', function () { video.muted = !video.muted; ljud.textContent = video.muted ? 'Ljud av' : 'Ljud på'; ljud.classList.toggle('pa', !video.muted); });
     helskarm.addEventListener('click', function () {
       if (document.fullscreenElement) document.exitFullscreen();
-      else if (ram.requestFullscreen) ram.requestFullscreen().catch(function () { /* nekad */ });
+      else if (ram.requestFullscreen) (ram.closest('.smh-kanin') || ram).requestFullscreen().catch(function () { /* nekad */ });
       else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
     });
     // Klick i bilden: flytta utsnittet dit (och pausa följningen en stund)
@@ -475,6 +477,12 @@
         if (nu - senastSparad > 5000) { spara(id, d); senastSparad = nu; }
         return;
       }
+      if (opt.par) {
+        try { g = grabb(mctx, video); } catch (e) { kanEj = true; visa(); return; }
+        if (medel(g) < 5) return;
+        if (!utkik) utkik = spana(g, null, minne); else utkik.steg(g);
+        if (liten) return;
+      }
       try { g = grabb(ctx, video); } catch (e) { kanEj = true; visa(); return; }
       if (!bak) { bak = g; return; }
       var r = rorelse(g, bak, 22);
@@ -491,8 +499,8 @@
       if (stopp) return;
       raf = requestAnimationFrame(steg);
       var nu = Date.now();
-      if (d.folj && !kanEj && !markerar && nu - senastAnalys > (spanare ? 100 : 160)) { senastAnalys = nu; analys(nu); }
-      if (d.zoom > 1 && !markerar) {
+      if (d.folj && !kanEj && !markerar && nu - senastAnalys > (spanare || opt.par ? 100 : 160)) { senastAnalys = nu; analys(nu); }
+      if (d.zoom > 1 && !markerar && !liten) {
         var f = lugn ? 1 : 0.06;
         var nx = cx + (mx - cx) * f, ny = cy + (my - cy) * f;
         if (Math.abs(nx - cx) > 0.0004 || Math.abs(ny - cy) > 0.0004 || lugn) { cx = nx; cy = ny; flytta(); return; }
@@ -501,7 +509,50 @@
     }
     visa();
     raf = requestAnimationFrame(steg);
-    return function stang() { stopp = true; minnas(); clearTimeout(beskedTimer); cancelAnimationFrame(raf); window.removeEventListener('keydown', esc, true); spara(id, d); };
+    var api = {
+      stang: function () { stopp = true; minnas(); if (utkik && rent) sparaMinne(id, utkik.minne()); clearTimeout(beskedTimer); cancelAnimationFrame(raf); window.removeEventListener('keydown', esc, true); spara(id, d); },
+      /* Resten är för Kanintracker, se par() */
+      foljer: function () { return !!spanare; }, pa: function () { return d.folj; }, lage: function () { return spanare ? spanare.lage() : utkik ? utkik.lage() : null; },
+      liten: function (v) { liten = v; markerar = false; drar = null; cx = mx; cy = my; visa(); },
+      ta: function () {
+        if (!utkik || !utkik.ta()) return false;
+        spanare = utkik; utkik = null; rent = false; syns = 'ser'; d.folj = true; if (d.zoom <= 1) d.zoom = 2;
+        var m = spanare.lage(); cx = mx = d.fx = m.fx; cy = my = d.fy = m.fy; visa(); return true;
+      },
+      /* Kaninen är i den andra hagen: den här är tom */
+      vanta: function () {
+        rent = true; if (!spanare) return;
+        minnas(); try { spanare.vanta(grabb(mctx, video)); utkik = spanare; } catch (e) { utkik = null; }
+        spanare = null; syns = 'ser'; visa();
+      },
+      andrat: null
+    };
+    return api;
+  }
+
+  /* ---------- Kanintracker: två kameror, [vänster, höger] ----------
+     Tappas kaninen i den ena och något nytt av lagom storlek syns i den andra byter vyn dit. Försvann den ut åt grannhagens
+     håll räcker det att det nya synts i 0,3 sekunder, annars krävs 1,5. Syns inget nytt letar den vidare i båda.
+     visa(i) ropas när bild i ska vara den stora. */
+  function par(k, visa) {
+    var stor = -1, borta = 0;
+    function valj(i) { if (i === stor) return; stor = i; k.forEach(function (x, n) { x.liten(n !== i); }); visa(i); }
+    function foljare() { return k[0].foljer() ? 0 : k[1].foljer() ? 1 : -1; }
+    k.forEach(function (x, n) { x.andrat = function () { if (x.foljer()) k[1 - n].vanta(); }; });   // markerad här: släpp den andra
+    var t = setInterval(function () {
+      var f = foljare(), a, b, l;
+      if (f < 0) {                                              // inget markerat: känns hagen igen från förut hittas kaninen direkt
+        [stor, 1 - stor].some(function (n) { l = k[n].lage(); if (k[n].pa() && l && l.kand >= 10) { if (k[n].ta()) { valj(n); return true; } } return false; });
+        return;
+      }
+      a = k[f].lage(); b = k[1 - f].lage();
+      if (a.lage === 'ser') { borta = 0; return; }
+      borta++;
+      var mot = f === 0 ? a.fx + a.w / 2 > 0.8 : a.fx - a.w / 2 < 0.2;
+      if (b && b.ny >= (mot ? 3 : 15) && k[1 - f].ta()) { k[f].vanta(); borta = 0; valj(1 - f); }
+    }, 100);
+    valj(1);
+    return { valj: valj, stang: function () { clearInterval(t); } };
   }
 
   /* ---------- Förhandsbilden på rutan ----------
@@ -530,5 +581,5 @@
     ny.src = url;
   }
 
-  window.HubKamFolj = { koppla: koppla, forhandsbild: forhandsbild, _rorelse: rorelse, _spana: spana, _tomBur: tomBur };
+  window.HubKamFolj = { koppla: koppla, par: par, forhandsbild: forhandsbild, _rorelse: rorelse, _spana: spana, _tomBur: tomBur };
 })();

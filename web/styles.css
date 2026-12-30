@@ -945,6 +945,23 @@ html[data-mode="mobile"] .smh-ruta { padding: 10px; }
 .smh-kam-mark { position: absolute; box-sizing: border-box; border: 2px solid rgb(60 200 180 / .9); border-radius: 10px; box-shadow: 0 0 0 1px rgb(0 0 0 / .35); pointer-events: none; }
 .smh-kam-mark[hidden] { display: none; }
 .smh-kam-mark.borta { border-style: dashed; border-color: rgb(255 255 255 / .6); }
+.smh-kanin { display: flex; align-items: flex-start; gap: 10px; }
+.smh-kanin .smh-kam-ram { flex: 3.2; min-width: 0; transition: flex-grow .45s ease; }
+.smh-kanin-namn { position: absolute; left: 8px; bottom: 7px; padding: 2px 8px; border-radius: 999px; background: rgb(0 0 0 / .6); color: #fff; font-size: .7rem; font-weight: 600; pointer-events: none; }
+.smh-kanin .smh-kam-ram.liten { flex: 1; cursor: pointer; }
+.smh-kanin:fullscreen { align-items: center; padding: 10px; background: #000; }
+@media (max-width: 700px) {
+  .smh-kanin:not(:fullscreen) { flex-direction: column; }
+  .smh-kanin:not(:fullscreen) .smh-kam-ram { flex: none; width: 100%; transition: none; }
+  .smh-kanin:not(:fullscreen) .smh-kam-ram.liten { order: 1; width: 48%; }
+  .smh-kanin:not(:fullscreen) .smh-kam-ram.liten:last-child { align-self: flex-end; }
+}
+@media (prefers-reduced-motion: reduce) { .smh-kanin .smh-kam-ram { transition: none; } }
+.smh-kanin .liten .smh-kam-info { font-size: .7rem; padding: 6px; }
+.smh-kanin .liten .smh-kam-mark { display: none; }
+.smh-kam-rad[hidden] { display: none; }
+.smh-kaninruta .smh-kambild { display: flex; gap: 2px; }
+.smh-kaninruta .smh-kambild > * { flex: 1; min-width: 0; width: 50%; }
 .smh-kam-ram:fullscreen { border-radius: 0; aspect-ratio: auto; }
 .smh-kam-rad { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
 .smh-kam-chip { padding: 6px 11px; border-radius: 999px; border: 1px solid rgb(var(--ink) / .14); background: rgb(var(--ink) / .06); color: var(--stark); font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; transition: background .2s, border-color .2s; }
