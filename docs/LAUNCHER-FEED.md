@@ -294,6 +294,10 @@ kalenderns hemliga iCal-adress (`KALENDER_ICS`, Inställningar → Nycklar). Tv�
 `b`/`e` är ms sedan 1970. `h` = heldag, då är `b`/`e` midnatt i UTC som i Androids kalender. Launchern visar bara dessa när
 telefonens egen kalender med samma namn saknar händelser, så inget visas dubbelt.
 
+Kalendern kan också komma från en telefon som synkar den (2026-12-30): action `kalenderDela`, kräver `feedKey` med delen `kalender`.
+`{ enhet, gor: "spara", namn, egenBujjo, handelser: [{ b, e, h, titel, plats }] }` ersätter det som delats förut, `{ enhet, gor: "bort" }` tar bort det.
+Launchern skickar när något ändrats och minst var tolfte timme. Efter två dygns tystnad sätts `fel`. Finns samma namn i iCal gäller den.
+
 ## Delade listor: action `delat` (2026-12-29)
 
 Vägen för sådant som familjens launchers delar med varandra (Delat.js, launcherns sync/Delat.kt). Varje ämne har ett nummer som höjs vid

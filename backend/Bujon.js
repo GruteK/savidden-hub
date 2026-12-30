@@ -34,7 +34,7 @@ function apiHubbBujo_(params, session) {
   });
   if (utanFarg) bujonFargaDelade_(vem, jag);   // utanför det förhämtade: under låset ska filen läsas på nytt
   // Kalendern (Kalender.js) finns för en månad framåt, och bara för Niklas och Jessi, som i kortet Dagen
-  if (params.kalender) ut.kalender = jag ? bujonKalender_() : [];
+  if (params.kalender) ut.kalender = jag ? bujonKalender_(jag) : [];
   return ut;
 }
 
@@ -136,16 +136,24 @@ function bujonSpara_(vem, fil, fn) {
   return o.v;
 }
 
-/** Händelserna ur den vanliga kalendern: [{ d: dagen, kl, titel }]. En händelse över flera dagar blir en rad per dag. */
-function bujonKalender_() {
-  var k = feedKalender_(), ut = [];
+/** Händelserna ur den vanliga kalendern: [{ d: dagen, kl, titel }]. En händelse över flera dagar blir en rad per dag.
+ * Arbetspassen (Niklas 2026-12-30: "så arbetstiderna läggs in automatiskt") står bara på dagen de börjar, med sluttiden i texten, även nattpass. */
+function bujonKalender_(jag) {
+  var k = feedKalender_(true), ut = [];
   ((k && k.kalendrar) || []).forEach(function (kal) {
+    var jobb = kalJobb_(kal);
+    if (jobb && kal.dold && jobb.toLowerCase() !== jag) return;
     (kal.handelser || []).forEach(function (h) {
+      if (jobb && !h.h) {
+        var kl = function (ms, f) { return Utilities.formatDate(new Date(ms), KALENDER_TZ_, f); };
+        ut.push({ d: kl(h.b, 'yyyy-MM-dd'), kl: kl(h.b, 'HH.mm'), titel: kalTitel_(kal, h, jag) + ' till ' + kl(h.e, 'HH.mm') });
+        return;
+      }
       var tz = h.h ? 'UTC' : KALENDER_TZ_, fran = Utilities.formatDate(new Date(h.b), tz, 'yyyy-MM-dd'), till = Utilities.formatDate(new Date(Math.max(h.b, h.e - 1)), tz, 'yyyy-MM-dd');
       for (var t = Date.parse(fran + 'T12:00:00Z'), n = 0; n < 32; n++, t += 864e5) {
         var d = new Date(t).toISOString().slice(0, 10);
         if (d > till) break;
-        ut.push({ d: d, kl: h.h || n ? '' : Utilities.formatDate(new Date(h.b), tz, 'HH.mm'), titel: h.titel || kal.namn || 'Upptaget' });
+        ut.push({ d: d, kl: h.h || n ? '' : Utilities.formatDate(new Date(h.b), tz, 'HH.mm'), titel: kalTitel_(kal, h, jag) });
       }
     });
   });

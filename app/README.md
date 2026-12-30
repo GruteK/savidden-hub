@@ -36,9 +36,11 @@ skärmen är släckt (`backend/Savidden.js`). Ronnys platta får den aldrig. På
 
 ## Ny version av Androiddelen
 
-1. Höj `versionCode` i `app/build.gradle`.
+1. Höj `versionCode` i `app/build.gradle`, pusha och öppna ändringsförslaget som **utkast** innan du bygger. Titeln ska innehålla `app 1.<nummer>`.
+   Hubben läser det på GitHub och visar bygget i Mobilkontroll och i menyn (`web/appbygge.js`): utkast = byggs, inte längre utkast = byggd, sammanslaget = läggs ut.
 2. Bygg med GK Launchers nyckel. Den ligger i det privata repot gk-launcher (`signing/`) och får aldrig hamna här. Miljövariablerna är `HJALP_KEYSTORE`,
    `HJALP_KEYSTORE_LOSEN`, `HJALP_NYCKEL_ALIAS` och `HJALP_NYCKEL_LOSEN`. Kör `gradle assembleRelease testReleaseUnitTest`.
 3. Lägg filen som `web/app/Savidden-<nummer>.apk` och skriv nummer och sha256 i `web/app/version.json`. Låt förra versionen ligga kvar.
+4. Pusha, ta bort utkastläget och slå ihop. Blir bygget inte av: stäng förslaget, annars står det kvar som pågående.
 
 Prov mot en låtsad hubb: `gradle -PprovHubb=http://10.0.2.2:8077 assembleRelease`.
