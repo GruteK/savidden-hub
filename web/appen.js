@@ -317,7 +317,7 @@
       if (b && b.url) { var i = el('img'); i.src = b.url; i.alt = ''; k.prepend(i); }
       k.disabled = !d.online || !d.cameraAllowed;
       return k;
-    }).concat(SM.kaninKameror() ? knapp('ap-kamera', [ikon('kamera'), el('span', null, [el('b', null, 'Kanintracker'), el('small', null, 'Båda hagarna')])], SM.visaKanin) : [])) : null);
+    }).concat(SM.kaninKameror() ? knapp('ap-kamera', [ikon('kamera'), el('span', null, [el('b', null, 'Bunny tracker'), el('small', null, 'Båda hagarna')])], SM.visaKanin) : [])) : null);
     fyll('ap-uttag', '', uttag.length ? el('div', 'ap-enheter', uttag.map(enhetsrad)) : null);
     if (!idag.length) fyll('ap-forbruk', '', null);
     else {

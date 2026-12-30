@@ -957,6 +957,14 @@ html[data-mode="mobile"] .smh-ruta { padding: 10px; }
   .smh-kanin:not(:fullscreen) .smh-kam-ram.liten { order: 1; width: 48%; }
   .smh-kanin:not(:fullscreen) .smh-kam-ram.liten:last-child { align-self: flex-end; }
 }
+/* Stor skärm (Niklas 2026-12-30): större ruta och båda hagarna lika stora. Ramen visar vilken kaninen är i. */
+@media (min-width: 1200px) {
+  .kp.smh-kaninvy { width: min(96vw, 2400px, calc((100vh - 230px) * 3.6)); min-width: 960px; }
+  .smh-kanin:not(:fullscreen) { gap: 14px; }
+  .smh-kanin .smh-kam-ram, .smh-kanin .smh-kam-ram.liten { flex: 1; }
+  .smh-kanin .smh-kam-ram.vald { box-shadow: 0 0 0 2px rgb(60 200 180 / .75); }
+  .smh-kanin .liten .smh-kam-info { font-size: inherit; }
+}
 @media (prefers-reduced-motion: reduce) { .smh-kanin .smh-kam-ram { transition: none; } }
 .smh-kanin .liten .smh-kam-info { font-size: .7rem; padding: 6px; }
 .smh-kanin .liten .smh-kam-mark { display: none; }
@@ -971,6 +979,7 @@ html[data-mode="mobile"] .smh-ruta { padding: 10px; }
 .smh-kam-chip.folj.pa { background: rgb(60 200 180 / .22); border-color: rgb(60 200 180 / .6); }
 .smh-kam-chip:disabled { opacity: .45; cursor: default; }
 .smh-kam-status { flex: 1; min-width: 0; font-size: .75rem; color: var(--dov); }
+.smh-kam-status:not(:empty) { flex-basis: 170px; }
 
 /* ---------- Automation (regler.js, Niklas 2026-12-18) ---------- */
 .rg { display: flex; flex-direction: column; gap: 12px; }

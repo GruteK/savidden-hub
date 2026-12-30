@@ -100,6 +100,9 @@
      FÖLJER: rutan läggs på fläcken som skiljer sig från bakgrunden. Syns ingen letas en lagom stor i hela bilden.
      Ändrat ljus räknas bort. Flyttade saker blir bakgrund efter en stund. Byter kameran till nattläge lärs bakgrunden om.
      VÄNTAR (ruta = null, eller efter vanta()): inget följs, men svaret säger om något nytt kommit in i bilden (ny).
+     AUTO (sattAuto, knappen Auto hitta i Bunny tracker): det som rör sig och är lagom stort är kaninen. Tomrummet efter något som
+     flyttat sig ser också ut som en fläck, men där finns kanten i bakgrunden och inte i bilden (akta): det lärs in direkt.
+     Har det som följs legat helt stilla i tre sekunder och något annat rör sig går rutan dit.
      [minne] är bakgrunder från förra gången: [{ b: Uint8Array, k: Uint8Array }], högst två, dag och natt. */
   var MW = 320, MH = 180, CELL = 4, CB = MW / CELL, CH = MH / CELL, GAMMAL = 600, VANTAR_GAMMAL = 150;
   function likhet(a, b) {                                       // samma bild? 1 = precis lika, ljusstyrkan spelar ingen roll
@@ -127,7 +130,7 @@
     var px = klamp((ruta.x + ruta.w / 2) * MW, w / 2, MW - w / 2), py = klamp((ruta.y + ruta.h / 2) * MH, h / 2, MH - h / 2);
     var bak = sudda(g0), kand = new Uint8Array(NP), brus = new Float32Array(NP).fill(3), F = new Uint8Array(NP);
     var cell = new Uint8Array(CB * CH), alder = new Uint16Array(CB * CH), marke = new Int16Array(CB * CH);
-    var hem = null, snap = bak, yta = 0, borta = 0, kandidat = 0, lamnat = 0, fynd = null, ensam = false, A = 1, M = 0, T = 10, ljus = 0;
+    var hem = null, snap = bak, yta = 0, borta = 0, kandidat = 0, lamnat = 0, fynd = null, ensam = false, auto = false, rorNu = 0, start = null, forr = [], stilla = 0, kvar = null, A = 1, M = 0, T = 10, ljus = 0;
 
     /* Rutan där kaninen satt när man markerade: bakgrunden bakom den är okänd */
     function nyttHem(g) {
@@ -185,6 +188,43 @@
       }
       return ut;
     }
+    /* Är fläcken en sak (över 1), eller tomrummet efter en (under)? Kanten runt en sak syns i bilden, kanten runt ett tomrum bara i bakgrunden. */
+    function akta(f, g) {
+      var nu = 0, da = 0, x, y, k;
+      for (y = Math.max(1, f.y0); y < Math.min(nere - 1, f.y1); y++) for (x = Math.max(1, f.x0); x < Math.min(MW - 1, f.x1); x++) {
+        k = y * MW + x;
+        if (!F[k] || (F[k - 1] && F[k + 1] && F[k - MW] && F[k + MW])) continue;
+        nu += Math.abs(g[k + 1] - g[k - 1]) + Math.abs(g[k + MW] - g[k - MW]);
+        da += A * (Math.abs(bak[k + 1] - bak[k - 1]) + Math.abs(bak[k + MW] - bak[k - MW]));
+      }
+      return nu / Math.max(1, da);
+    }
+    /* Hur stor del av fläcken som ändrats de senaste tre bilderna */
+    function rorelsen(f, g) {
+      if (forr.length < 3) return 0;
+      var n = 0, o = forr[0];
+      for (var y = f.y0; y < Math.min(nere, f.y1); y++) for (var x = f.x0; x < f.x1; x++) if (Math.abs(g[y * MW + x] - o[y * MW + x]) > T) n++;
+      return n / f.n;
+    }
+    function larTomrum(f, g) {
+      if (f) for (var c = 0; c < CB * CH; c++) if (marke[c] === f.nr) {
+        for (var yy = 0; yy < CELL; yy++) for (var xx = 0; xx < CELL; xx++) { var k = ((Math.floor(c / CB) * CELL) + yy) * MW + (c % CB) * CELL + xx; if (kand[k]) { bak[k] = (g[k] - M) / A; brus[k] = 3; } }
+        cell[c] = 0; alder[c] = 0;
+      }
+    }
+    /* Auto: tomrum blir bakgrund direkt, resten får veta om de rör sig */
+    function sortera(alla, g) {
+      return alla.filter(function (f) {
+        f.ror = rorelsen(f, g);
+        // Den som följs får bara räknas bort när det är tydligt
+        if (f.n >= 40 && f.ror < 0.05 && akta(f, g) < (!vantar && avstand(f, px, py, 12, 12) === 0 ? 0.6 : 0.9)) {
+          larTomrum(f, g);
+          return false;
+        }
+        return true;
+      });
+    }
+    function lagom(q) { return q.n >= 60 && q.n < NP * 0.1; }
     function avstand(f, x, y, bw, bh) {                         // mellan fläcken och en ruta, 0 om de rör varandra
       return Math.hypot(Math.max(0, f.x0 - (x + bw / 2), x - bw / 2 - f.x1), Math.max(0, f.y0 - (y + bh / 2), y - bh / 2 - f.y1));
     }
@@ -203,7 +243,7 @@
         var c = cy * CB + cx, x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL, mitt = min && marke[c] === min.nr;
         if (mitt || (!vantar && Math.abs(x - px) < w / 2 + 6 && Math.abs(y - py) < h / 2 + 6)) { alder[c] = 0; continue; }
         alder[c] = cell[c] >= 4 ? alder[c] + 1 : 0;
-        var byt = alder[c] > (vantar ? VANTAR_GAMMAL : GAMMAL);
+        var byt = alder[c] > (vantar ? VANTAR_GAMMAL : auto ? 10 : GAMMAL);   // auto: det som ligger still bredvid den som följs är bakgrund
         if (byt) alder[c] = 0;
         for (var yy = cy * CELL; yy < (cy + 1) * CELL; yy++) for (var xx = cx * CELL; xx < (cx + 1) * CELL; xx++) {
           var k = yy * MW + xx; if (!kand[k]) continue;
@@ -220,9 +260,13 @@
         return svar();
       }
       ljus = 0; passaLjus(g); alla = flackar(g);
+      if (auto) { if (!hem) alla = sortera(alla, g); forr.push(g); if (forr.length > 3) forr.shift(); }
       if (vantar) {                                             // bara titta: har något i lagom storlek kommit in?
-        alla.forEach(function (q) { if (q.n >= 60 && q.n < NP * 0.1 && (!q.gammal || q.gammal < q.n * 0.5 || kand1) && (!bast || q.n > bast.n)) bast = q; });
-        kandidat = bast ? kandidat + 1 : 0; fynd = bast; ensam = !!bast && alla.every(function (q) { return q === bast || q.n < bast.n / 2; }); larIn(g, null);
+        if (kvar) kvar = alla.filter(function (q) { return lagom(q) && avstand(q, kvar.x, kvar.y, 12, 12) === 0; })[0] || null;   // den som följdes nyss sitter kvar
+        if (auto) alla.forEach(function (q) { if (lagom(q) && q.ror > 0.12 && (!bast || q.ror * q.n > bast.ror * bast.n)) bast = q; });
+        rorNu = bast ? rorNu + 1 : 0;
+        if (!bast) alla.forEach(function (q) { if (q !== kvar && lagom(q) && (!q.gammal || q.gammal < q.n * 0.5 || kand1) && (!bast || q.n > bast.n)) bast = q; });
+        kandidat = bast ? kandidat + 1 : 0; fynd = bast; ensam = !!bast && alla.every(function (q) { return q === bast || q.n < bast.n / 2; }); larIn(g, kvar);
         return svar();
       }
       if (hem && !yta) {
@@ -233,8 +277,9 @@
           if (q.n < klamp(storl * 0.1, 40, 120) || q.n > storl * 2.5 || avstand(q, hem.x, hem.y, hem.w, hem.h) > 40 || q.gammal > q.n / 2 || andrat < q.n * 0.4) return;
           if (!bast || q.n > bast.n) bast = q;
         });
+        stilla = bast ? 0 : stilla + 1;
         kandidat = bast ? kandidat + 1 : 0;
-        if (kandidat >= 2) { var ut = bast; lagg(ut); }
+        if (kandidat >= 2) { start = null; var ut = bast; lagg(ut); }
         else if (kandidat === 0) { px = hem.x; py = hem.y; }
         larIn(g, bast);
         return svar();
@@ -246,9 +291,29 @@
         if (av > racke || lika < (borta > 5 ? 0.35 : 0.15)) continue;
         var p = lika + 1 - av / racke; if (p > bs) { bs = p; bast = f; }
       }
+      if (auto) {
+        stilla = bast && bast.ror < 0.03 ? stilla + 1 : bast ? 0 : stilla;
+        // Lossnar något nytt från en fläck som stannat är det kaninen, och det som ligger kvar är tomrummet efter den.
+        var annan = null, nara = false;
+        if (stilla > 2 || borta > 2) alla.forEach(function (q) {
+          var n = avstand(q, px, py, w, h) < 80 && likaStor(q) > 0.35;
+          if (q !== bast && lagom(q) && q.ror > 0.3 && (n || stilla > 10 || borta > 2) && (!annan || q.n > annan.n)) { annan = q; nara = n; }
+        });
+        rorNu = annan ? rorNu + 1 : 0;
+        if (annan && rorNu >= (nara ? 3 : 5)) {
+          if (nara) larTomrum(bast, g); else if (!borta) kvar = { x: px, y: py };
+          bast = annan; yta = 0; borta = 0; stilla = 0; rorNu = 0;
+        }
+        // Det som rörde sig försvann: tillbaka till den som satt stilla
+        if (kvar && borta > 5) { var hemma = alla.filter(function (q) { return lagom(q) && avstand(q, kvar.x, kvar.y, 12, 12) === 0; })[0]; if (hemma) { bast = hemma; yta = 0; borta = 0; } kvar = null; }
+      }
       if (bast && (borta <= 5 || ++kandidat >= 3)) lagg(bast);
       else if (!bast) {
         kandidat = 0; borta++;
+        // Auto: bara huvudet rörde sig och är stilla igen. Kaninen sitter kvar, fast den räknats in i bakgrunden: vakta platsen.
+        if (auto && !hem && borta === 4 && start && Math.hypot(px - start.x, py - start.y) < 10) {
+          px = start.x; py = start.y; w = Math.max(w, 28); h = Math.max(h, 30); nyttHem(bas(g));
+        }
         // Gick den tillbaka till platsen där den satt från början? Bakgrunden där är inte känd än.
         if (hem && borta === 6 && Math.abs(px - hem.x) < hem.w && Math.abs(py - hem.y) < hem.h) { px = hem.x; py = hem.y; w = hem.w; h = hem.h; yta = 0; borta = 0; snap = bas(g); }
       }
@@ -283,15 +348,18 @@
     }
     function kandKvar(g) { for (var q = 0; q < NP; q++) if (!kand[q]) { bak[q] = (g[q] - M) / A; kand[q] = 1; } }   // aldrig sett förut: gäller som bakgrund nu
     function spara() { var b = new Uint8Array(NP); for (var q = 0; q < NP; q++) b[q] = klamp(Math.round(bak[q]), 0, 255); laggMinne(minne, { b: b, k: kand.slice() }); }
-    function svar() { return { lage: !vantar && borta <= 8 ? 'ser' : 'borta', ny: vantar ? kandidat : 0, kand: vantar && kand1 && ensam ? kandidat : 0, fx: klamp(px / MW, 0, 1), fy: klamp(py / MH, 0, 1), w: w / MW, h: h / MH }; }
+    function svar() { return { lage: !vantar && borta <= 8 ? 'ser' : 'borta', ny: vantar ? kandidat : 0, kand: vantar && kand1 && ensam ? kandidat : 0, ror: vantar ? rorNu : 0, stilla: vantar ? 0 : stilla, kvar: vantar && !!kvar, fx: klamp(px / MW, 0, 1), fy: klamp(py / MH, 0, 1), w: w / MW, h: h / MH }; }
     kand1 = valjMinne(bak.slice());
     if (!kand1) borjaOm(sudda(g0));
     return {
       steg: steg, lage: svar,
       /* Följ det som kommit in medan den väntade */
-      ta: function () { if (!vantar || !fynd) return false; vantar = false; kand1 = false; yta = 0; w = fynd.x1 - fynd.x0 + 4; h = fynd.y1 - fynd.y0 + 4; lagg(fynd); return true; },
-      /* Sluta följa men håll utkik. Platsen den lämnade är tom nu. */
-      vanta: function (g) { if (vantar) return; vantar = true; kandidat = 0; fynd = null; kand1 = false; if (hem) { kandKvar(sudda(g)); hem = null; } alder.fill(0); },
+      ta: function () { if (!vantar || !fynd) return false; vantar = false; kand1 = false; stilla = 0; rorNu = 0; kvar = null; yta = 0; w = fynd.x1 - fynd.x0 + 4; h = fynd.y1 - fynd.y0 + 4; lagg(fynd); start = { x: px, y: py }; return true; },
+      /* Tillbaka till den som satt kvar här när något annat rörde sig */
+      tillbaka: function () { if (!vantar || !kvar) return false; fynd = kvar; return this.ta(); },
+      sattAuto: function (v) { auto = v; forr = []; },
+      /* Sluta följa men håll utkik. Platsen den lämnade är tom nu, om den inte sitter kvar (auto). */
+      vanta: function (g, borta2) { if (vantar) return; kvar = !borta2 && auto && borta === 0 && !hem ? { x: px, y: py } : null; rorNu = 0; vantar = true; kandidat = 0; fynd = null; kand1 = false; if (hem) { kandKvar(sudda(g)); hem = null; } alder.fill(0); },
       /* Allt som lärts in, att spara till nästa gång. Där kaninen suttit hela tiden är k = 0. */
       minne: function () { spara(); return minne; }
     };
@@ -329,7 +397,7 @@
     var ctx = duk(), bak = null, senastAnalys = 0, senastSparad = 0, senastRorelse = 0, raf = 0, stopp = false, kanEj = false;
     var spanare = null, mctx = null, syns = 'ser', markerar = false, drar = null;   // det markerade
     var minne = lasMinne(id), senastMinne = Date.now(), besked = '', beskedTimer = 0;
-    var utkik = null, liten = false, rent = false;               // Kanintracker: håller utkik medan kaninen är i den andra hagen
+    var utkik = null, liten = false, rent = false, auto = false;               // Bunny tracker: håller utkik medan kaninen är i den andra hagen
     if (opt.par) mctx = duk(MW, MH);
 
     function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -342,11 +410,14 @@
     var markKnapp = el('button', 'smh-kam-chip'); markKnapp.type = 'button';
     var tomKnapp = el('button', 'smh-kam-chip', 'Buren är tom'); tomKnapp.type = 'button';
     tomKnapp.title = 'Tryck när kaninen inte syns i bilden, så lär sig kameran hur buren ser ut utan den';
+    var autoKnapp = el('button', 'smh-kam-chip folj', 'Auto hitta'); autoKnapp.type = 'button'; autoKnapp.title = 'Letar upp kaninen i båda hagarna och byter kamera själv';
     var status = el('span', 'smh-kam-status');
     var markRam = el('div', 'smh-kam-mark'); markRam.hidden = true; ram.appendChild(markRam);
     var ljud = el('button', 'smh-kam-chip', 'Ljud av'); ljud.type = 'button';
     var helskarm = el('button', 'smh-kam-chip', 'Helskärm'); helskarm.type = 'button';
+    if (opt.par) rad.append(autoKnapp);
     rad.append(foljKnapp, markKnapp, tomKnapp);
+    autoKnapp.addEventListener('click', function () { if (api.autoKlick) api.autoKlick(!auto); });
     zoomKnappar.forEach(function (b) { rad.appendChild(b); });
     rad.append(status, ljud, helskarm);
 
@@ -377,6 +448,7 @@
 
     function visa() {
       foljKnapp.textContent = !d.folj ? 'Följ rörelse' : spanare ? 'Följer det markerade' : 'Följer rörelse';
+      foljKnapp.hidden = auto; autoKnapp.classList.toggle('pa', auto); autoKnapp.setAttribute('aria-pressed', auto); autoKnapp.disabled = kanEj;
       foljKnapp.classList.toggle('pa', d.folj);
       foljKnapp.disabled = kanEj;
       markKnapp.textContent = markerar ? 'Avbryt' : spanare ? 'Markera om' : 'Markera';
@@ -389,7 +461,7 @@
       ram.classList.toggle('markerar', markerar);
       markRam.classList.toggle('borta', syns === 'borta');
       status.textContent = kanEj ? 'Följ fungerar inte i den här webbläsaren' : markerar ? 'Dra en ruta runt det som ska följas'
-        : spanare && syns === 'borta' ? 'Syns inte just nu, letar' : besked ? besked : !d.folj && d.zoom > 1 ? 'Klicka i bilden för att flytta' : '';
+        : spanare && syns === 'borta' ? 'Syns inte just nu, letar' : besked ? besked : auto && !spanare ? 'Letar efter kaninen i båda hagarna' : !d.folj && d.zoom > 1 ? 'Klicka i bilden för att flytta' : '';
       if (kanEj || !d.folj) { cx = mx; cy = my; }
       flytta();
     }
@@ -480,7 +552,7 @@
       if (opt.par) {
         try { g = grabb(mctx, video); } catch (e) { kanEj = true; visa(); return; }
         if (medel(g) < 5) return;
-        if (!utkik) utkik = spana(g, null, minne); else utkik.steg(g);
+        if (!utkik) { utkik = spana(g, null, minne); utkik.sattAuto(auto); } else utkik.steg(g);
         if (liten) return;
       }
       try { g = grabb(ctx, video); } catch (e) { kanEj = true; visa(); return; }
@@ -511,48 +583,66 @@
     raf = requestAnimationFrame(steg);
     var api = {
       stang: function () { stopp = true; minnas(); if (utkik && rent) sparaMinne(id, utkik.minne()); clearTimeout(beskedTimer); cancelAnimationFrame(raf); window.removeEventListener('keydown', esc, true); spara(id, d); },
-      /* Resten är för Kanintracker, se par() */
+      /* Resten är för Bunny tracker, se par() */
       foljer: function () { return !!spanare; }, pa: function () { return d.folj; }, lage: function () { return spanare ? spanare.lage() : utkik ? utkik.lage() : null; },
       liten: function (v) { liten = v; markerar = false; drar = null; cx = mx; cy = my; visa(); },
       ta: function () {
-        if (!utkik || !utkik.ta()) return false;
+        return !!utkik && utkik.ta() && api.borja();
+      },
+      borja: function () {
         spanare = utkik; utkik = null; rent = false; syns = 'ser'; d.folj = true; if (d.zoom <= 1) d.zoom = 2;
         var m = spanare.lage(); cx = mx = d.fx = m.fx; cy = my = d.fy = m.fy; visa(); return true;
       },
       /* Kaninen är i den andra hagen: den här är tom */
-      vanta: function () {
+      vanta: function (gick) {
         rent = true; if (!spanare) return;
-        minnas(); try { spanare.vanta(grabb(mctx, video)); utkik = spanare; } catch (e) { utkik = null; }
+        minnas(); try { spanare.vanta(grabb(mctx, video), gick); utkik = spanare; } catch (e) { utkik = null; }
         spanare = null; syns = 'ser'; visa();
       },
-      andrat: null
+      tillbaka: function () { return !!utkik && utkik.tillbaka() && api.borja(); },
+      auto: function (v) {
+        auto = v; if (v) { d.folj = true; markerar = false; drar = null; }
+        if (spanare) spanare.sattAuto(v); if (utkik) utkik.sattAuto(v);
+        visa();
+      },
+      andrat: null, autoKlick: null
     };
     return api;
   }
 
-  /* ---------- Kanintracker: två kameror, [vänster, höger] ----------
+  /* ---------- Bunny tracker: två kameror, [vänster, höger] ----------
      Tappas kaninen i den ena och något nytt av lagom storlek syns i den andra byter vyn dit. Försvann den ut åt grannhagens
      håll räcker det att det nya synts i 0,3 sekunder, annars krävs 1,5. Syns inget nytt letar den vidare i båda.
+     Auto hitta: det som rör sig i någon av hagarna följs, utan att man markerar. Sitter den följda stilla och något rör sig i
+     den andra hagen byter vyn, och går tillbaka om det försvinner. Markerar man själv stängs Auto hitta av.
      visa(i) ropas när bild i ska vara den stora. */
   function par(k, visa) {
-    var stor = -1, borta = 0;
+    var stor = -1, borta = 0, auto = false, NYCKEL = 'hub:kanin:auto';
+    function sattAuto(v) { auto = v; try { localStorage.setItem(NYCKEL, v ? '1' : ''); } catch (e) { /* avstängt */ } k.forEach(function (x) { x.auto(v); }); }
+    function byt(fran, till, hur, gick) { if (!k[till][hur]()) return false; k[fran].vanta(gick); borta = 0; valj(till); return true; }
     function valj(i) { if (i === stor) return; stor = i; k.forEach(function (x, n) { x.liten(n !== i); }); visa(i); }
     function foljare() { return k[0].foljer() ? 0 : k[1].foljer() ? 1 : -1; }
-    k.forEach(function (x, n) { x.andrat = function () { if (x.foljer()) k[1 - n].vanta(); }; });   // markerad här: släpp den andra
+    k.forEach(function (x, n) { x.andrat = function () { if (auto) sattAuto(false); if (x.foljer()) k[1 - n].vanta(); }; x.autoKlick = sattAuto; });   // markerad här: släpp den andra
     var t = setInterval(function () {
       var f = foljare(), a, b, l;
       if (f < 0) {
+        if (auto) {
+          var n0 = k[0].lage(), n1 = k[1].lage(), m = !n0 || n1 && n1.ror > n0.ror ? 1 : 0, lm = m ? n1 : n0;
+          if (lm && lm.ror >= 3 && byt(1 - m, m, 'ta')) return;
+        }
         // Inget markerat: känns hagarna igen från förut och något nytt syns i bara en av dem är det kaninen. Annars får man markera.
         [0, 1].some(function (n) { l = k[n].lage(); b = k[1 - n].lage(); if (k[n].pa() && l && b && l.kand >= 10 && !b.ny && k[n].ta()) { k[1 - n].vanta(); valj(n); return true; } return false; });
         return;
       }
       a = k[f].lage(); b = k[1 - f].lage();
-      if (a.lage === 'ser') { borta = 0; return; }
-      borta++;
       var mot = f === 0 ? a.fx + a.w / 2 > 0.8 : a.fx - a.w / 2 < 0.2;
-      if (b && b.ny >= (mot ? 3 : 15) && k[1 - f].ta()) { k[f].vanta(); borta = 0; valj(1 - f); }
+      if (a.lage === 'ser') { borta = 0; if (auto && b && a.stilla > 10 && b.ror >= 5) byt(f, 1 - f, 'ta', mot); return; }
+      borta++;
+      if (b && b.ny >= (mot ? 3 : 15) && byt(f, 1 - f, 'ta')) return;
+      if (auto && b && b.kvar && borta > 5) byt(f, 1 - f, 'tillbaka');
     }, 100);
     valj(1);
+    try { if (localStorage.getItem(NYCKEL)) sattAuto(true); } catch (e) { /* avstängt */ }
     return { valj: valj, stang: function () { clearInterval(t); } };
   }
 
