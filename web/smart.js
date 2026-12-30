@@ -391,7 +391,7 @@
     strom = kameraStrom(d, ram, rad);
   }
 
-  /* Kanintracker (Niklas 2026-12-30: "en ny kameravy som kombinerar båda"): hagarna ligger bredvid varandra, Gurkcam till
+  /* Bunny tracker (Niklas 2026-12-30: "en ny kameravy som kombinerar båda"): hagarna ligger bredvid varandra, Gurkcam till
      vänster och Cookiecam till höger. Båda bilderna är igång, så att den andra kameran redan kan sin tomma hage när kaninen
      kommer dit. Den stora bilden är den där kaninen är, den lilla går att trycka på. Var för sig byter kamerorna aldrig. */
   function kaninKameror() {
@@ -402,9 +402,9 @@
   }
   function visaKanin() {
     var par = kaninKameror(); if (!par) return;
-    var delar, spar, ruta = kameraRuta('Kanintracker', function () { spar.stang(); delar.forEach(function (x) { x.strom.stang(); }); });
-    var scen = el('div', 'smh-kanin'), text = el('p', 'muted small', 'Markera kaninen en gång, så följs den även när den byter hage. Tryck på den lilla bilden för att byta själv.');
-    ruta.appendChild(scen);
+    var delar, spar, ruta = kameraRuta('Bunny tracker', function () { spar.stang(); delar.forEach(function (x) { x.strom.stang(); }); });
+    var scen = el('div', 'smh-kanin'), text = el('p', 'muted small', 'Med Auto hitta letar den upp kaninen när den rör sig, och byter kamera när den byter hage. Du kan också markera kaninen själv, eller trycka på den andra bilden för att byta.');
+    ruta.classList.add('smh-kaninvy'); ruta.appendChild(scen);
     delar = par.map(function (d) {
       var ram = el('div', 'smh-kam-ram'), rad = el('div', 'smh-kam-rad');
       ram.appendChild(el('span', 'smh-kanin-namn', d.name));
@@ -413,7 +413,7 @@
     });
     ruta.appendChild(text);
     spar = HubKamFolj.par(delar.map(function (x) { return x.strom.folj; }), function (i) {
-      delar.forEach(function (x, n) { x.ram.classList.toggle('liten', n !== i); x.rad.hidden = n !== i; });
+      delar.forEach(function (x, n) { x.ram.classList.toggle('liten', n !== i); x.ram.classList.toggle('vald', n === i); x.rad.hidden = n !== i; });
     });
     // Trycket på den lilla bilden byter, och får inte räknas som ett tryck i bilden
     delar.forEach(function (x, n) { x.ram.addEventListener('click', function (e) { if (x.ram.classList.contains('liten') && !x.ram.classList.contains('stannad')) { e.stopImmediatePropagation(); spar.valj(n); } }, true); });
@@ -692,7 +692,7 @@
     var f = el('div', 'smh-kambild klickbar'); f.title = 'Visa båda kamerorna';
     par.forEach(function (d) { var b = hamtaBild(d), img; if (b && b.url) { img = el('img'); img.src = b.url; img.alt = 'Senaste bilden från ' + d.name; f.appendChild(img); } else f.appendChild(el('span')); });
     f.addEventListener('click', function (e) { e.stopPropagation(); visaKanin(); });
-    var n = el('div', 'smh-ruta-namn'); n.append(el('span', 'smh-namn', 'Kanintracker'), el('span', 'smh-under', 'Följer kaninen mellan hagarna'));
+    var n = el('div', 'smh-ruta-namn'); n.append(el('span', 'smh-namn', 'Bunny tracker'), el('span', 'smh-under', 'Följer kaninen mellan hagarna'));
     topp.append(ikon('kamera'), n);
     var k = el('button', 'smh-kamera-knapp'); k.type = 'button'; k.append(ikon('spela'), el('span', null, 'Visa båda'));
     k.addEventListener('click', function (e) { e.stopPropagation(); visaKanin(); });
@@ -712,7 +712,7 @@
       // Karusellen ligger kvar i sidan när värdena uppdateras, så att den inte tappar fokus eller hoppar
       if (karusell.el.parentNode !== h) h.replaceChildren(karusell.el);
       else while (karusell.el.nextSibling) karusell.el.nextSibling.remove();
-      karusell.uppdatera(lista.map(function (d) { return { id: d.id, namn: d.name, el: ruta(d, 1) }; }).concat(kanin ? [{ id: 'kanintracker', namn: 'Kanintracker', el: kanin }] : []));
+      karusell.uppdatera(lista.map(function (d) { return { id: d.id, namn: d.name, el: ruta(d, 1) }; }).concat(kanin ? [{ id: 'kanintracker', namn: 'Bunny tracker', el: kanin }] : []));
       h.appendChild(el('p', 'muted small', info)); feltext(h);
       return;
     }
