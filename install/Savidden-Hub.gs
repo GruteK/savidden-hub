@@ -10218,7 +10218,7 @@ function apiMobil_(session, params) {
     return { configured: true, mobil: s.mobil ? saviddenMarkera_(s.mobil) : s.mobil, nya: parVy_() };
   }
   if (gor === 'apk') {   // länk till ett bygge åt Fjärrhjälp. Gäller i fem minuter och bara den filen, loggas inte
-    var apk = mobilHook_('mobilApk', { versionCode: Number(params.versionCode) || 0 }).apk;
+    var apk = launcherApk_(Number(params.versionCode) || 0, params.hjalp);
     if (!apk || !apk.url) throw httpError_(400, 'Publicera backend först, i kortet Bygge och backend');
     logJob_('mobil', 'OK', 'apk b' + apk.versionCode + ' (' + session.user + ')');
     return { apk: apk };
@@ -10738,8 +10738,19 @@ function hjalpByggen_(m) {
   return v;
 }
 
+/**
+ * Var enheten hämtar ett bygge av GK Launcher: GitHub, eller Drive via launcherns backend när GitHub strular (Niklas 2026-12-30).
+ * Drive kräver Fjärrhjälp 1.24, som kan läsa filen därifrån. app = versionen av Fjärrhjälp på enheten.
+ */
+var HJALP_DRIVE_ = 24;
+function launcherApk_(kod, app) {
+  var a = mobilHook_('mobilApk', { versionCode: kod, drive: Number(app) >= HJALP_DRIVE_ }).apk;
+  if (a && a.biljett) a = { versionCode: a.versionCode, url: prop_('LAUNCHER_ADMIN_URL') + '?action=apkBiljett&biljett=' + a.biljett, sha256: a.sha256 };
+  return a;
+}
+
 /** null = enheten står inte på Beta, annars bygget den ska ha nu eller false. */
-function hjalpBeta_(id, e, har, las) {
+function hjalpBeta_(id, e, har, las, app) {
   var cache = CacheService.getScriptCache(), v = hjalpByggen_(), modell = String(e.modell || '').trim().toLowerCase();
   var lika = v.enheter.filter(function (p) { return p.m === modell; });
   if (!lika.length || !lika.every(function (p) { return p.beta; })) return null;
@@ -10748,7 +10759,7 @@ function hjalpBeta_(id, e, har, las) {
   if (rad.k === v.ny && rad.n >= 3 || cache.get('hj:gb:' + id)) return false;
   cache.put('hj:gb:' + id, '1', 600);
   hjalpAndra_('HJALP_BETA', {}, function (b) { b[id] = { k: v.ny, n: rad.k === v.ny ? rad.n + 1 : 1 }; });
-  var lank = mobilHook_('mobilApk', { versionCode: v.ny }).apk;
+  var lank = launcherApk_(v.ny, app);
   if (!lank) return false;
   logJob_('fjärrhjälp', 'OK', 'launcher beta b' + v.ny + ' till ' + id);
   return { kod: v.ny, url: lank.url, sha256: lank.sha256 };
@@ -10759,7 +10770,7 @@ function hjalpLauncher_(id, e, req, las, nu) {
   if (!har || app < 15 || e.grupp !== 'vara' && e.grupp !== 'ovriga' || req.skarm !== false || !req.wifi || !req.behorig || !(req.laddar || Number(req.batteri) >= 30)) return null;
   var ut = las('HJALP_NU', {}), direkt = ut.k > har && ut.t > nu && !((ut.d || {})[id] >= 3);
   if (!direkt) {
-    if (e.grupp === 'vara') try { var beta = hjalpBeta_(id, e, har, las); if (beta !== null) return beta || null; } catch (x) {
+    if (e.grupp === 'vara') try { var beta = hjalpBeta_(id, e, har, las, app); if (beta !== null) return beta || null; } catch (x) {
       if (!CacheService.getScriptCache().get('hj:gf')) { CacheService.getScriptCache().put('hj:gf', '1', 3600); logJob_('fjärrhjälp', 'FEL', 'launcher beta: ' + x.message); }
       return null;
     }
@@ -10775,7 +10786,7 @@ function hjalpLauncher_(id, e, req, las, nu) {
     if (!direkt && hjalpNyss_(las('HJALP_STABIL', {}), mal, vecka)) { hjalpVeckaKlar_(id, vecka, true); return null; }
     var lika = m.phones.filter(function (p) { return !p.sekundar && String(p.model || '').trim().toLowerCase() === modell; });
     var last = har < mal && (lika.length ? lika : [{}]).some(function (p) { var tak = (p.update || m.policy || {}).maxVersionCode; return tak && mal > tak; });
-    var lank = har < mal && !last ? mobilHook_('mobilApk', { versionCode: mal }).apk : null;
+    var lank = har < mal && !last ? launcherApk_(mal, app) : null;
     if (direkt) hjalpAndra_('HJALP_NU', {}, function (v) { if (v.k === mal) v.d[id] = lank ? (v.d[id] || 0) + 1 : 3; });
     else hjalpVeckaKlar_(id, vecka, !lank);
     if (!lank) return null;

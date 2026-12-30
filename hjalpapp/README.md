@@ -64,6 +64,10 @@ Android kräver wifi för trådlös felsökning. På ett nytt wifi måste någon
 14. Från 1.23 skickas en första bild direkt efter ett tryck via Firebase, och en till bara om skärmen har ändrats (`Uppdrag.ror`). Svaret säger också hur lång
    tid enheten själv tog (`ms`), och den står under Status i hubben.
 
+15. Från 1.24 kan GK Launchers bygge komma från Google Drive när GitHub strular, även ett som är gjort på byggdatorn (`launcherApk_` i `backend/Fjarrhjalp.js`,
+   `tools/bygg-reserv.ps1` i gk-launcher). GitHub prövas alltid först. Filen hämtas med en engångskod via launcherns backend, base64-kodad, och
+   kontrolleras som vanligt: summa, högre version och vår signatur.
+
 ## Installera på en enhet (en gång, med dator)
 
 ```
