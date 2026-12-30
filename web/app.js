@@ -981,8 +981,37 @@
   function byggeRader(b) {
     fill('launcher-bygg', [
       byggeKlart(b.run, b),
-      card('Väntar på bygge', b.ahead == null ? '–' : b.ahead + ' ändringar', b.devVersion ? 'version ' + b.devVersion : null)
+      card('Väntar på bygge', andringar(b), b.devVersion ? 'version ' + b.devVersion : null)
     ]);
+    [].forEach.call($('launcher-bygg').children, byggeOppnas);
+  }
+  /* Det som byggs just nu räknas inte som väntande */
+  function andringar(b) {
+    var n = window.HubByggAndringar.dela(b).antal;
+    return n == null ? '–' : n + (n === 1 ? ' ändring' : ' ändringar');
+  }
+  /* Raderna om bygget öppnar en popup med vilka ändringar det gäller (Niklas 2026-12-30), se byggandringar.js */
+  var andringLas = { hamtar: false, fel: '' };
+  function byggeOppnas(kort) {
+    var l = kort.firstChild, k = el('button', 'rad-oppna', l.textContent);
+    k.type = 'button'; k.setAttribute('aria-haspopup', 'dialog'); k.title = 'Visa ändringarna';
+    k.addEventListener('click', function () {
+      window.HubByggAndringar.oppna();
+      andringLas = { hamtar: true, fel: '' }; andringRita();
+      api('launcherBuildStatus').then(function (b) { andringLas.hamtar = false; renderLauncher(b); })
+        .catch(function (e) { andringLas = { hamtar: false, fel: e.message }; }).then(andringRita);
+    });
+    l.replaceChildren(k); kort.classList.add('oppnas');
+  }
+  function andringRita() {
+    if (!window.HubByggAndringar.oppen()) return;
+    var b = launcherSvar, d = bygge.data, r = d && d.run, br = b && b.run, l = null;
+    if (!r || br && (br.number > r.number || br.number === r.number && br.status === 'completed')) r = br;
+    else l = byggeLage(d);
+    window.HubByggAndringar.rita({ b: b, run: r, lage: l ? byggeText(l, d) : 'Bygger', hamtar: andringLas.hamtar, fel: andringLas.fel });
+  }
+  function byggeText(l, d) {
+    return l.ko ? 'i kö, startar när datorn är ledig och på' : [Math.floor(l.pct) + ' %', minSek(l.gatt) + ' gått', l.gatt < l.est ? 'cirka ' + minSek(l.est - l.gatt) + ' kvar' : 'snart klart'].join(' · ');
   }
   /* Raderna som de såg ut sist. Knappen Bygg APK väntar på det färska svaret. Siffrorna räknas bara om när de ändras. */
   function byggeSparat() {
@@ -990,7 +1019,7 @@
     try {
       var b = JSON.parse(localStorage.getItem(BYGG_SPAR) || 'null');
       if (!b) return;
-      if (window.HubDiagram) { forraTal['Väntar på bygge'] = HubDiagram.tal(b.ahead + ' ändringar'); if (b.run) forraTal['Senaste bygget'] = HubDiagram.tal('#' + b.run.number); }
+      if (window.HubDiagram) { forraTal['Väntar på bygge'] = HubDiagram.tal(andringar(b)); if (b.run) forraTal['Senaste bygget'] = HubDiagram.tal('#' + b.run.number); }
       byggeRader(b);
     } catch (e) { /* trasig */ }
   }
@@ -1017,7 +1046,7 @@
       stapel.setAttribute('role', 'progressbar'); stapel.setAttribute('aria-label', 'Bygget'); stapel.setAttribute('aria-valuemin', '0'); stapel.setAttribute('aria-valuemax', '100');
       stapel.appendChild(el('i'));
       ny.append(el('div', 'label', 'Senaste bygget'), el('div', 'value'), el('div', 'sub'), stapel);
-      kort.replaceWith(ny); kort = ny;
+      byggeOppnas(ny); kort.replaceWith(ny); kort = ny;
     }
     var l = byggeLage(d), dator = d.var === 'dator' ? 'på din dator' : d.var === 'moln' ? 'i GitHubs moln' : '', s = kort.lastChild;
     kort.children[1].textContent = 'Bygger #' + r.number + (l.ko ? '' : ' · ' + Math.floor(l.pct) + ' %');
@@ -1088,7 +1117,7 @@
     return { ko: false, pct: Math.min(97, gatt / est * 100), gatt: gatt, est: est };
   }
   function byggeRita() {
-    byggeKort();
+    byggeKort(); andringRita();
     var app = window.HubAppBygge.lage(), appMeny = app && app.meny ? app : null;
     appKort(app);
     var a = $('bygge'), linje = $('bygge-linje'), d = bygge.data, r = d && d.run;
