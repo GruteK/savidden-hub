@@ -541,8 +541,9 @@
     k.forEach(function (x, n) { x.andrat = function () { if (x.foljer()) k[1 - n].vanta(); }; });   // markerad här: släpp den andra
     var t = setInterval(function () {
       var f = foljare(), a, b, l;
-      if (f < 0) {                                              // inget markerat: känns hagen igen från förut hittas kaninen direkt
-        [stor, 1 - stor].some(function (n) { l = k[n].lage(); if (k[n].pa() && l && l.kand >= 10) { if (k[n].ta()) { valj(n); return true; } } return false; });
+      if (f < 0) {
+        // Inget markerat: känns hagarna igen från förut och något nytt syns i bara en av dem är det kaninen. Annars får man markera.
+        [0, 1].some(function (n) { l = k[n].lage(); b = k[1 - n].lage(); if (k[n].pa() && l && b && l.kand >= 10 && !b.ny && k[n].ta()) { k[1 - n].vanta(); valj(n); return true; } return false; });
         return;
       }
       a = k[f].lage(); b = k[1 - f].lage();
