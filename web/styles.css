@@ -1393,6 +1393,7 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
 .mk-ov-stapel > .stapel-rad { cursor: default; box-shadow: none; }
 .mk-ov-stapel .mk-ov-ruta { grid-area: 1 / 1; margin: 0 var(--kh, 0) 0 var(--kv, 0); touch-action: pan-y; transition: none; background: linear-gradient(rgb(var(--ink) / .04), rgb(var(--ink) / .04)), var(--meny); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 .mk-bild { flex: none; display: flex; align-items: center; justify-content: center; width: 60px; height: 76px; }
+#mk-dator .mk-bild { height: 56px; } #mk-dator .mk-bild img { width: 60px; height: auto; }
 .mk-bild img { display: block; height: 76px; width: auto; max-width: 60px; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .35)); }
 .mk-vem { flex: 1 1 10em; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .mk-namn { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
