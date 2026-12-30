@@ -1118,12 +1118,15 @@ html[data-tema="jessi"] .rc-dlg { background: rgba(28,16,46,.95); }
   .lpp-lapp { transform-origin: 50% 0; animation: lpp-gung 2.6s var(--fas, 0s) ease-in-out infinite alternate; }
   .lpp-lapp:focus-within { animation-play-state: paused; }
 }
-/* Under musen kommer lappen närmare. Egna egenskaper (translate, scale), så att lutningen i transform är orörd. Växer minst så mycket som den lyfts, annars flimrar den i nederkanten. */
-@media (hover: hover) {
-  .lpp-lapp { position: relative; transition: translate .22s ease-out, scale .22s ease-out, box-shadow .22s ease-out; }
-  .lpp-lapp:hover { animation-play-state: paused; z-index: 1; translate: 0 -8px; scale: 1.05; box-shadow: 0 22px 30px -8px rgba(0,0,0,.55); }
-}
-@media (prefers-reduced-motion: reduce) { .lpp-lapp { transition: none; } }
+@media (hover: hover) { .lpp-lapp:hover { animation-play-state: paused; } }
+/* Under musen blir lappen dubbelt så stor och ligger ovanpå de andra korten (oppnaStor i lappar.js). Egna egenskaper (translate, scale), så att lutningen i transform är orörd. */
+.lpp-borta { visibility: hidden; }
+.lpp-stor { position: fixed; z-index: 90; transform-origin: 0 0; transition: translate .22s ease-out, scale .22s ease-out, opacity .2s; }
+.lpp-stor.pavag { pointer-events: none; }
+.lpp-stor .lpp-lapp { box-sizing: border-box; animation: none; transform-origin: 50% 50%; transition: transform .22s ease-out; box-shadow: 0 16px 28px -8px rgba(0,0,0,.6); }
+.lpp-stor p { margin: 0; }
+.lpp-storfel { font: 600 13px/1.35 Inter, sans-serif; color: #8E1F0B; }
+@media (prefers-reduced-motion: reduce) { .lpp-stor, .lpp-stor .lpp-lapp { transition: none; } }
 .lpp-samtal { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .lpp-samtal .lpp-fot:not(:last-child) { padding-bottom: 8px; margin-bottom: 6px; border-bottom: 1px solid rgba(42,41,36,.18); }
 .lpp-text:nth-last-child(2) { flex: 1; }
