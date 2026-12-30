@@ -48,6 +48,10 @@
     var a = document.activeElement;
     return !!a && /^(INPUT|SELECT)$/.test(a.tagName) && ($('mk-enheter').contains(a) || !!ruta && ruta.dlg.contains(a));
   }
+  /* Sparade uppgifter går att läsa men inte ändra: ett tryck kunde annars skicka gamla värden. Låset släpper när svaret kommit. */
+  function sparad() { return !!(D && D.sparad); }
+  function last() { return upptagen || sparad(); }
+  function fri(b) { b.disabled = upptagen; b.classList.remove('mk-last'); return b; }
   function nod(tag, cls, barn) {
     var e = C.el(tag, cls);
     [].concat(barn || []).forEach(function (b) { if (b != null && b !== false) e.appendChild(typeof b === 'string' ? document.createTextNode(b) : b); });
@@ -55,7 +59,8 @@
   }
   function knapp(text, cls, fn, av) {
     var b = C.el('button', 'knapp' + (cls ? ' ' + cls : ''), text);
-    b.type = 'button'; b.disabled = !!av || upptagen;
+    b.type = 'button'; b.disabled = !!av || last();
+    if (sparad() && !av) b.classList.add('mk-last');
     b.addEventListener('click', fn);
     return b;
   }
@@ -63,7 +68,7 @@
     var s = C.el('select');
     s.setAttribute('aria-label', namn);
     lista.forEach(function (v) { var o = C.el('option', null, v[1]); o.value = String(v[0]); s.appendChild(o); });
-    s.value = String(varde); s.disabled = upptagen;
+    s.value = String(varde); s.disabled = last();
     s.addEventListener('change', function () { fn(s.value); });
     return s;
   }
@@ -121,7 +126,7 @@
   function bekrafta(e, ja, info, fn) {
     var start = Date.now(), k = knapp('', 'mk-ja', function () { if (Date.now() - start < 500) return; ater(); fn(); }), t = setTimeout(ater, 10000);
     function ater() { clearTimeout(t); var fokus = document.activeElement === k; k.remove(); e.hidden = false; if (fokus) e.focus({ preventScroll: true }); }
-    k.append(C.el('strong', null, ja), C.el('span', null, info));
+    fri(k).append(C.el('strong', null, ja), C.el('span', null, info));
     k.addEventListener('keydown', function (x) { if (x.key === 'Escape') { x.stopPropagation(); ater(); } });
     e.before(k); e.hidden = true; k.focus({ preventScroll: true });
   }
@@ -132,6 +137,7 @@
     if (svar && svar.mobil) D = svar.mobil;
     if (svar && svar.modeller) NAMN = svar.modeller;
     byggen();
+    if (svar && svar.mobil) spara();
   }
   /* Launchern hör sällan av sig med släckt skärm. Fjärrhjälp på samma enhet vet vilket bygge som är inlagt, så det högsta numret gäller. */
   function byggen() {
@@ -141,6 +147,79 @@
     });
     ritaSpar();
   }
+  /* ---------- Sparat till nästa gång (Niklas 2026-12-30) ---------- */
+  /* Sidan ritas direkt ur det som visades sist, sedan byts det som ändrats. Launcherns lista tar flera sekunder att hämta. Bara namngivna
+     fält sparas: aldrig platser, nycklar eller nya enheters koder. D.sparad = när uppgifterna hämtades, saknas på ett färskt svar. */
+  var SPAR_NYCKEL = 'hub:mobil', sparTimer = null, HJT = 0, BACK = null, backendSparad = false;   // HJT: när en sparad HJ hämtades, 0 = färsk
+  var TELFALT = ['id', 'name', 'ownName', 'model', 'seen', 'battery', 'charging', 'sekundar', 'felsok', 'franko', 'egen', 'versionCode', 'appVersion', 'android', 'channel', 'standard', 'update', 'delar', 'ownWidgets', 'backupRequested', 'restoring', 'appen', 'appenUt'];
+  var HJFALT = ['id', 'namn', 'grupp', 'modell', 'status', 'av', 'kanal', 'sedd', 'lage', 'kand', 'styr', 'rh'];
+  function spara() {
+    clearTimeout(sparTimer);
+    sparTimer = setTimeout(function () {
+      // Ett svar som kom efter utloggningen får inte lägga tillbaka något
+      if (!D || !localStorage.getItem('hub:token') || localStorage.getItem('hub:agare') !== '1') return;
+      var d = plocka(D, ['stable', 'betaTill', 'policy', 'pending']), namnen = {};
+      d.phones = D.phones.map(function (p) { return plocka(p, TELFALT); });
+      d.versions = D.versions.map(function (v) { return plocka(v, ['versionCode', 'versionName', 'updated', 'notes']); });
+      d.backups = D.backups.map(function (b) { return plocka(b, ['id', 'deviceId', 'created', 'name', 'size', 'summary']); });
+      D.phones.concat((HJ || []).map(function (e) { return { model: e.modell }; })).forEach(function (p) { var m = modell(p); if (p.model && m !== p.model) namnen[p.model] = m; });
+      try {
+        localStorage.setItem(SPAR_NYCKEL, JSON.stringify({ t: D.sparad || Date.now(), d: d, ht: HJT || Date.now(), hj: HJ && HJ.map(function (e) { return plocka(e, HJFALT); }), hv: HJVER, av: APPVER, rh: RONNYHUB, namn: namnen, back: BACK }));
+      } catch (e) { /* fullt */ }
+    }, 800);
+  }
+  /* Svarar true när det finns något att rita. */
+  function lasSparat() {
+    if (D) return true;
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(SPAR_NYCKEL) || 'null'); } catch (e) { /* trasig */ }
+    if (!s || !s.d || !Array.isArray(s.d.phones) || !Array.isArray(s.d.versions) || !Array.isArray(s.d.backups)) return false;
+    D = s.d; D.sparad = s.t; D.policy = D.policy || {};
+    if (!HJ && s.hj) { HJ = s.hj; HJT = s.ht; }
+    HJVER = HJVER || s.hv; APPVER = APPVER || s.av; BACK = BACK || s.back;
+    if (!RONNYHUB.length) RONNYHUB = s.rh || [];
+    NAMN = Object.assign({}, s.namn, NAMN);
+    return true;
+  }
+  function minnsBackend(b) { if (b && !b.error && b.liveSha && b.github) { BACK = { liveSha: b.liveSha, github: plocka(b.github, ['sha', 'msg']) }; spara(); } }
+  /* Uppdateringsknapparnas ikon snurrar så länge sparade uppgifter visas och de nya är på väg. */
+  function snurra(pa) { ['gk0', 'mk3'].forEach(function (id) { var k = HubKort.visad('launcher', id), i = k && k.querySelector('.kort-ny'); if (i) i.classList.toggle('snurrar', pa); }); }
+
+  /* ---------- Rullande text där något ändrats (Niklas 2026-12-30) ---------- */
+  /* rull(element, nyckel) märker en uppgift. Efter varje omritning jämför rulla(host) med det som stod förut: det gamla rullar ut uppåt och
+     det nya in underifrån. Kopiorna ligger ovanpå, så korten läggs aldrig ut på nytt av rörelsen. */
+  var RULL = {}, lugn = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  function rull(e, nyckel) { if (e) e.dataset.rull = nyckel; return e; }
+  function rullRad(r, id) {
+    r.querySelectorAll('.mk-fakta').forEach(function (f) { var n = id + ':' + f.firstChild.textContent; rull(f.children[1], n); rull(f.children[2], n + ':u'); });
+    return r;
+  }
+  function rulla(host) {
+    var nr = 0, nu = performance.now();
+    host.querySelectorAll('[data-rull]').forEach(function (e) {
+      var n = e.dataset.rull, forr = RULL[n], text = e.textContent;
+      if (forr && forr.text === text) {
+        // Två svar kom tätt och ritade om mitt i rörelsen: den fortsätter där den var
+        if (forr.fran && nu - forr.start < forr.vanta + RULL_MS) spela(e, forr, nu - forr.start);
+        return;
+      }
+      var ny = RULL[n] = { text: text, kopia: e.cloneNode(true) };
+      if (!forr || lugn.matches || document.hidden || !e.animate || !e.offsetParent) return;
+      ny.fran = forr.kopia; ny.start = nu; ny.vanta = Math.min(nr++ * 35, 420);
+      spela(e, ny, 0);
+    });
+  }
+  var RULL_MS = 480;
+  function spela(e, r, vid) {
+    var lager = C.el('span', 'rull-lager'), ut = r.fran.cloneNode(true), inn = e.cloneNode(true), val = { duration: RULL_MS, delay: r.vanta, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'both' };
+    lager.setAttribute('aria-hidden', 'true');
+    e._utanHojd = true;   // kort.js
+    lager.append(ut, inn); e.appendChild(lager); e.classList.add('rullar');
+    var a = ut.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-100%)', opacity: 0 }], val), b = inn.animate([{ transform: 'translateY(100%)', opacity: 0 }, { transform: 'none', opacity: 1 }], val);
+    a.currentTime = b.currentTime = vid;
+    b.onfinish = function () { lager.remove(); e.classList.remove('rullar'); };
+  }
+
   /* ---------- Senaste versionerna i Bygge och backend (Niklas 2026-12-27) ---------- */
   /* Neongrönt med bock när alla enheter på spåret har versionen. alla: [{ namn, har, sen }], mal: numret som krävs. */
   function sparRad(etikett, varde, mal, alla, tomt) {
@@ -151,7 +230,7 @@
     }
     var v = C.el('div', 'value' + (klar ? ' mk-klar' : ''), varde);
     if (klar) v.appendChild(bock());
-    return nod('div', 'card', [C.el('div', 'label', etikett), v, under ? C.el('div', 'sub', under) : null]);
+    return nod('div', 'card', [C.el('div', 'label', etikett), rull(v, 'spar:' + etikett), under ? rull(C.el('div', 'sub', under), 'spar:' + etikett + ':u') : null]);
   }
   function bock() {
     var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
@@ -199,7 +278,9 @@
         ronny.map(function (e, i) { return { namn: e.namn || 'Ronnys platta', har: app(e, 'se.ronnyhub.launcher'), mal: mal[i] }; }), 'versionen är inte hämtad än'));
     }
     var ny = nod('div', null, rader);
-    if (h.innerHTML !== ny.innerHTML) h.replaceChildren.apply(h, rader);
+    if (h._html === ny.innerHTML && h.firstChild) return;   // inte innerHTML i h: där kan texten hålla på att rulla
+    h._html = ny.innerHTML;
+    h.replaceChildren.apply(h, rader); rulla(h);
   }
   function gor(params, klart) {
     if (upptagen) return Promise.resolve();
@@ -214,7 +295,7 @@
   function kryss(nyckel, vem) {
     var v = utkast[nyckel];
     return nod('div', 'mk-delar', DELAR.map(function (d) {
-      var c = C.el('input'); c.type = 'checkbox'; c.checked = v.indexOf(d[0]) >= 0; c.disabled = upptagen;
+      var c = C.el('input'); c.type = 'checkbox'; c.checked = v.indexOf(d[0]) >= 0; c.disabled = last();
       c.addEventListener('change', function () { utkast[nyckel] = DELAR.map(function (x) { return x[0]; }).filter(function (id) { return id === d[0] ? c.checked : utkast[nyckel].indexOf(id) >= 0; }); });
       var l = nod('label', null, [c, nod('span', null, [d[1], d[2] ? C.el('span', 'muted small', ' ' + d[2]) : null])]);
       c.setAttribute('aria-label', d[1] + ' till ' + vem);
@@ -263,7 +344,7 @@
       C.el('span', 'muted small', 'Version 1.' + APPVER.kod + (u ? ' har skickats ' + (u.n === 1 ? 'en gång' : u.n + ' gånger') + (u.t ? ', senast ' + C.hhmm(u.t) : '') + ', men enheten har inte svarat att den är inne.' : ' läggs in när skärmen har varit släckt några minuter.')),
       knapp('Uppdatera nu', null, function () { appenNu([p]); })
     ]);
-    var c = C.el('input'); c.type = 'checkbox'; c.checked = p.appen; c.disabled = upptagen;
+    var c = C.el('input'); c.type = 'checkbox'; c.checked = p.appen; c.disabled = last();
     c.setAttribute('aria-label', 'Savidden-appen på ' + p.name);
     c.addEventListener('change', function () { gor({ gor: 'appen', device: p.id, pa: c.checked }, c.checked ? 'Sparat. Appen läggs in när skärmen är släckt.' : 'Sparat. Appen skickas inte till enheten.'); });
     return [nod('div', etikett ? 'sv-enhet' : 'mk-delar', [nod('label', null, [c, nod('span', null, [C.el(etikett ? 'b' : 'span', null, etikett || 'Ska finnas på enheten'), C.el('span', 'muted small', ' ' + text)])])]), vantar || null];
@@ -312,6 +393,7 @@
   /* Senaste position, om enheten tappas bort. Slås bara på på enheten. Kartan öppnas först när man trycker, så inget skickas till Google innan dess. */
   function platsGrupp(p) {
     var l = p.plats;
+    if (sparad()) return grupp('Senaste position', [C.el('p', 'muted small', 'Hämtar positionen …')], 'hel');
     if (l === undefined) return grupp('Senaste position', [C.el('p', 'muted small', 'Publicera backend först, i kortet Bygge och backend.')], 'hel');
     if (!l) return grupp('Senaste position', [C.el('p', 'muted small', 'Delas inte. Slås på på enheten, under Inställningar, System, Senaste position.')], 'hel');
     var a = C.el('a', 'knapp', 'Visa på karta');
@@ -399,7 +481,7 @@
       else if (lage) klart('Provet gick inte: ' + lage + '.', 'bad');
       else if (Date.now() - start > 600000) klart('Enheten svarade inte. Tänd skärmen på den och prova igen.', 'bad');
       else mitt.text = 'Väntar på enheten. Med släckt skärm kan det ta några minuter, tänd den så går det fort.';
-      HJ = s.enheter || HJ; byggen();
+      if (s.enheter) { HJ = s.enheter; HJT = 0; } byggen();
       if (synlig && !skriver() && !upptagen) ritaEnheter();
       if (!mitt.slut && synlig) setTimeout(function () { C.api('hjalpAgare', { gor: 'las' }).then(las, function () { las({ enheter: HJ }); }); }, 2500);
       else if (!mitt.slut) klart('Avbrutet här. Enheten avslutar provet själv.', 'muted');
@@ -418,7 +500,8 @@
   }
   /* Versionerna av våra appar på enheten. Hubben glömmer läget efter sex timmars tystnad men minns de senast kända versionerna (kand). */
   function harAppar(e) { return e && e !== 'flera' && (e.lage ? e.lage.appar : e.kand) || {}; }
-  function tyst(e) { return !e.lage || Date.now() - e.lage.tid > 3600000; }
+  /* Ur sparade uppgifter räknas det från när de hämtades, annars står det Svarar inte tills svaret kommit. */
+  function tyst(e) { return !e.lage || (HJT || Date.now()) - e.lage.tid > 3600000; }
   /* [text, klass] */
   function hjalpLage(e) {
     if (e.status !== 'godkand') return ['Väntar på att godkännas', 'warn'];
@@ -477,7 +560,7 @@
   function hjalpAv(e, av, namnet) {
     if (upptagen) return;
     upptagen = true; fel(''); not('Sparar…'); rita();
-    C.api('hjalpAgare', { gor: 'av', id: e.id, av: av }).then(function (s) { HJ = s.enheter; not('Fjärrhjälp är ' + (av ? 'avstängd' : 'påslagen') + ' för ' + namnet + '.'); })
+    C.api('hjalpAgare', { gor: 'av', id: e.id, av: av }).then(function (s) { HJ = s.enheter; HJT = 0; not('Fjärrhjälp är ' + (av ? 'avstängd' : 'påslagen') + ' för ' + namnet + '.'); })
       .catch(function (x) { not(''); fel(x.message); }).then(function () { upptagen = false; rita(); });
   }
   function hamtaHjalp() {
@@ -485,9 +568,10 @@
   }
   function taHjalp(enheter) {
     if (upptagen || !synlig) return;
-    var fore = JSON.stringify(HJ); HJ = enheter || [];
+    var fore = JSON.stringify(HJ), sparadHj = HJT; HJ = enheter || []; HJT = 0;
     byggen();
-    if (D && !skriver() && !fraga && JSON.stringify(HJ) !== fore) ritaEnheter();
+    if (sparadHj || JSON.stringify(HJ) !== fore) spara();
+    if (D && !skriver() && !fraga && (sparadHj || JSON.stringify(HJ) !== fore)) ritaEnheter();
   }
   function paKnappar(p, fore) {
     return adbTider(p).map(function (t) { return knapp(fore + t[1], null, function () { gor({ gor: 'felsok', device: p.id, hjalp: hjalpId(p), pa: true, min: t[0] }, begard(p)); }); });
@@ -512,7 +596,7 @@
     var s = C.el('select');
     var val = [['', 'ADB: ' + text]].concat(adbTider(p).map(function (t) { return [String(t[0]), (annan ? 'Stäng av om ' : pa ? 'Ny tid: ' : 'På i ') + t[1]]; }), pa ? [['av', 'Stäng av']] : lage === 'vantar' ? [['av', 'Avbryt']] : []);
     val.forEach(function (v, i) { var o = C.el('option', null, v[1]); o.value = v[0]; if (!i) o.disabled = o.selected = true; s.appendChild(o); });
-    s.disabled = upptagen; s.title = 'Trådlös felsökning';
+    s.disabled = last(); s.title = 'Trådlös felsökning';
     s.setAttribute('aria-label', 'Trådlös felsökning på ' + p.name);
     s.addEventListener('change', function () {
       var av = s.value === 'av';
@@ -551,6 +635,7 @@
   }
   function ritaNya() {
     C.fill('mk-byt', D && D.phones.length ? [nod('div', 'mk-sida', [C.el('span', 'muted small', 'Ska någon byta telefon? Guiden tar med launchern, hemskärmarna och apparna.'), knapp('Byt till ny telefon', null, oppnaByt)])] : []);
+    if (!NYA.length && sparad()) { C.fill('mk-nya', [C.el('p', 'muted small', 'Kontrollerar om någon ny enhet väntar …')]); return; }
     if (!NYA.length) {
       C.fill('mk-nya', [C.el('p', 'muted small', 'Ingen ny enhet väntar. Installera GK Launcher på en telefon eller platta och öppna den, så syns den här av sig själv inom en minut. Den är en ren launcher tills du väljer vad den ska få.')]);
       return;
@@ -626,7 +711,7 @@
     var huvud = nod('tr', null, ['Enhet', 'Har', 'Får härnäst'].map(function (t) { return C.el('th', null, t); }));
     delar.push(nod('div', 'table-wrap', nod('table', 'mk-tabell', [huvud].concat(D.phones.map(function (p) {
       var n = nasta(p);
-      return nod('tr', null, [C.el('td', null, p.name), C.el('td', null, p.versionCode ? 'b' + p.versionCode : '–'), C.el('td', n.bra ? 'good' : null, n.text)]);
+      return nod('tr', null, [C.el('td', null, p.name), rull(C.el('td', null, p.versionCode ? 'b' + p.versionCode : '–'), 'kom:' + p.id + ':har'), rull(C.el('td', n.bra ? 'good' : null, n.text), 'kom:' + p.id)]);
     })))));
     var fran = D.phones.reduce(function (m, p) { var n = nasta(p); return n.mal ? Math.min(m, p.versionCode) : m; }, Infinity);
     var klara = D.versions.filter(function (v) { return v.versionCode > fran && v.notes; });
@@ -637,7 +722,7 @@
     delar.push(C.el('h3', 'adm-grupp', b.ahead ? 'Kommer i nästa bygge (' + b.ahead + ' ändringar' + (b.devVersion ? ', version ' + b.devVersion : '') + ')' : 'Nästa bygge'));
     delar.push(b.ahead ? nod('ul', 'small mk-lista', (b.pending || []).map(function (c) { return C.el('li', null, c.msg); }))
       : C.el('p', 'muted small', b.ahead === 0 ? 'Inga ändringar väntar på att byggas.' : 'Kunde inte läsa väntande ändringar från GitHub.'));
-    C.fill('mk-kommande', delar);
+    C.fill('mk-kommande', delar); rulla($('mk-kommande'));
   }
 
   /* ---------- Enheter ---------- */
@@ -699,7 +784,7 @@
       ]);
       b.type = 'button'; b.title = 'Öppna i Fjärrhjälp';
       b.addEventListener('click', function () { window.HubHjalp.visa(e); });
-      return nod('div', 'mk-enhetsrad' + (r ? ' ring-' + r[0] : ''), b);
+      return rullRad(nod('div', 'mk-enhetsrad' + (r ? ' ring-' + r[0] : ''), b), 'r' + e.id);
     }).concat(RONNYHUB.filter(function (k) { return !med.some(function (e) { return lika(e.modell, k.modell); }); }).map(function (k) {
       return nod('div', 'mk-enhetsrad', nod('div', 'mk-grupp mk-telefon mk-utan', [
         bild({ model: k.modell, name: 'platta' }),
@@ -732,7 +817,7 @@
       var kopia = D.backups.filter(function (x) { return x.deviceId === p.id; })[0];
       var b = nod('button', 'mk-grupp mk-telefon', [
         bild(p),
-        nod('span', 'mk-vem', [nod('span', 'mk-namn', [C.el('strong', null, p.name), p.channel === 'stabil' ? C.el('span', 'mk-beta mk-stabil', 'Stabil') : C.el('span', 'mk-beta', 'Beta')]), modell(p) !== p.name ? C.el('span', 'muted small', modell(p)) : null, D.betaTill && p.standard === 'stabil' && p.channel !== 'stabil' ? C.el('span', 'muted small', 'Stabil igen ' + C.hhmm(D.betaTill)) : null, avstamd(p), hjalpRad(p), r ? C.el('span', 'small mk-ringtext ' + r[0], r[1]) : null,
+        nod('span', 'mk-vem', [nod('span', 'mk-namn', [C.el('strong', null, p.name), p.channel === 'stabil' ? C.el('span', 'mk-beta mk-stabil', 'Stabil') : C.el('span', 'mk-beta', 'Beta')]), modell(p) !== p.name ? C.el('span', 'muted small', modell(p)) : null, D.betaTill && p.standard === 'stabil' && p.channel !== 'stabil' ? C.el('span', 'muted small', 'Stabil igen ' + C.hhmm(D.betaTill)) : null, rull(avstamd(p), p.id + ':hord'), rull(hjalpRad(p), p.id + ':hjalp'), r ? C.el('span', 'small mk-ringtext ' + r[0], r[1]) : null,
           p.franko ? C.el('span', 'bad small', 'kopplas från') : null]),
         nod('span', 'mk-data', [
           fakta('Batteri', batteri(l ? { battery: l.batteri } : p), (l ? l.laddar : p.charging) ? C.el('span', 'good small', 'laddar') : null),
@@ -744,9 +829,9 @@
       ]);
       b.type = 'button'; b.setAttribute('aria-haspopup', 'dialog');
       b.addEventListener('click', function () { oppnaRuta(p.id); });
-      delar.push(nod('div', 'mk-enhetsrad' + (r ? ' ring-' + r[0] : ''), [b, adbKnapp(p)]));
+      delar.push(rullRad(nod('div', 'mk-enhetsrad' + (r ? ' ring-' + r[0] : ''), [b, adbKnapp(p)]), p.id));
     });
-    C.fill('mk-enheter', delar.concat(ronny));
+    C.fill('mk-enheter', delar.concat(ronny)); rulla($('mk-enheter'));
   }
   function oppnaRuta(id) {
     if (!ruta) {
@@ -795,7 +880,7 @@
   }
   function enhetVal(p) {
     var kopior = D.backups.filter(function (b) { return b.deviceId === p.id; }), n = nasta(p), gammal = p.versionCode && p.versionCode < NY_APP;
-    var inp = C.el('input'); inp.type = 'text'; inp.maxLength = 60; inp.value = p.ownName ? p.name : ''; inp.placeholder = p.model; inp.disabled = upptagen;
+    var inp = C.el('input'); inp.type = 'text'; inp.maxLength = 60; inp.value = p.ownName ? p.name : ''; inp.placeholder = p.model; inp.disabled = last();
     inp.setAttribute('aria-label', 'Namn på ' + p.name);
     inp.addEventListener('change', function () { gor({ gor: 'enhet', device: p.id, name: inp.value }, 'Namnet är sparat.'); });
     var regel = p.update, kanal = (p.standard || p.channel) === 'stabil' ? 'stabil' : 'beta';
@@ -894,7 +979,7 @@
   function kopiaRader(alla) {
     var delar = [];
     alla.slice(0, kopiaAntal).forEach(function (b) {
-      var inp = C.el('input'); inp.type = 'text'; inp.maxLength = 80; inp.value = b.name; inp.placeholder = 'Automatisk, ge den ett namn'; inp.disabled = upptagen;
+      var inp = C.el('input'); inp.type = 'text'; inp.maxLength = 80; inp.value = b.name; inp.placeholder = 'Automatisk, ge den ett namn'; inp.disabled = last();
       inp.setAttribute('aria-label', 'Namn på kopian från ' + tid(b.created));
       inp.addEventListener('change', function () { gor({ gor: 'kopiaNamn', id: b.id, name: inp.value }, inp.value.trim() ? 'Kopian sparas för alltid.' : 'Namnet är borttaget.'); });
       var mal = valj([['', 'Återställ till…']].concat(D.phones.map(function (p) { return [p.id, p.name]; })), '', function (id) {
@@ -1030,6 +1115,7 @@
 
   var backendTid = 0, backendPa = false, backendVantar = false;   // ett eget tryck i rutan är på väg, eller sidan väntar på att laddas om
   function ritaBackend(b) {
+    backendSparad = false;
     var delar, aktuell = !!b && !b.error && !b.vantar && (!!b.klart || !!b.github && b.liveSha === b.github.sha);
     backendVantar = !!(b && b.vantar);
     if (!b || b.klart) delar = [b ? C.el('span', 'small good', b.klart) : null, b && b.vantar ? knapp('Ladda om sidan', 'prim', function () { laddaOm(b.klart); }) : knapp('Kontrollera', null, function () { backend('backend', 'Kontrollerar…'); })];
@@ -1042,6 +1128,7 @@
     }
     // Samma gröna bock som raderna under, längst till höger (Niklas 2026-12-27)
     if (aktuell) delar.push(nod('span', 'mk-aktuell mk-klar', ['Aktuell', bock()]));
+    delar.forEach(function (x) { if (x && x.tagName === 'BUTTON') fri(x); });   // hör inte till enheternas uppgifter
     C.fill('mk-backend', [nod('div', 'adm-knappar', delar)]);
   }
   function backend(g, t) {
@@ -1049,7 +1136,7 @@
     backendPa = true;
     C.api('mobil', { gor: g }).then(function (s) {
       backendPa = false;
-      var b = s.backend;
+      var b = s.backend; minnsBackend(b);
       if (g !== 'backendPublicera' || !b || b.error || !b.github || b.liveSha !== b.github.sha) { ritaBackend(b); return; }
       var text = 'Publicerat. ' + (b.message || '');
       if (osparat()) { ritaBackend({ klart: text + ' Ladda om när du är klar med det du håller på med.', vantar: true }); return; }
@@ -1062,9 +1149,10 @@
     function ledig() { return !backendPa && !backendVantar && !document.querySelector('#mk-backend .mk-ja'); }
     if (!ledig()) return Promise.resolve(true);
     return C.api('mobil', { gor: 'backend' }).then(function (s) {
+      minnsBackend(s.backend);
       if (ledig()) ritaBackend(s.backend);
       return !!s.backend && !s.backend.error;
-    }).catch(function () { return false; });
+    }).catch(function () { if (backendSparad && ledig()) ritaBackend(null); return false; });   // en bock som inte gått att kontrollera får inte stå kvar
   }
   /* Efter en publicering laddas sidan om av sig själv (Niklas 2026-12-27), men aldrig ifrån något som är öppet eller halvskrivet. */
   function osparat() {
@@ -1106,12 +1194,14 @@
       // Medan felsökningen är på väg på eller av läses allt, så att raden ändras av sig själv. Annars bara nya enheter.
       var vantarAdb = D && D.phones.some(function (p) { return /vantar|stoppas/.test(felsokLage(p)); });
       if (vantarAdb) hamtaHjalp();   // ringen ska följa med, och listan hämtas från launcherns backend som svarar långsammare
-      C.api('mobil', { gor: vantarAdb ? 'las' : 'nya', medHjalp: !vantarAdb }).then(function (s) {
+      var allt = sparad();   // första hämtningen gick inte: försök igen tills det färska finns
+      C.api('mobil', { gor: vantarAdb || allt ? 'las' : 'nya', medHjalp: !vantarAdb }).then(function (s) {
         if (s.hjalp) taHjalp(s.hjalp); else if (!vantarAdb) hamtaHjalp();   // en äldre backend svarar utan
         var foreRonny = JSON.stringify(RONNYHUB), fore = JSON.stringify(NYA.map(function (n) { return [n.ref, n.status]; })), foreAdb = D && JSON.stringify(D.phones.map(function (p) { return p.felsok; }));
         if (upptagen) return;   // ett tryck under tiden har ett nyare svar på väg
         if (skriver()) delete s.mobil;
         ta(s);
+        if (allt && s.mobil) { not(''); rita(); return; }
         if (s.mobil && JSON.stringify(D.phones.map(function (p) { return p.felsok; })) !== foreAdb || D && !skriver() && !fraga && JSON.stringify(RONNYHUB) !== foreRonny) ritaEnheter();
         if (JSON.stringify(NYA.map(function (n) { return [n.ref, n.status]; })) !== fore) { ritaNya(); slaUppModeller(); window.HubByt.rita(); }
       }).catch(function () {}).then(kollaNya);
@@ -1290,6 +1380,7 @@
     /* Till sidan Savidden-appen: enheterna och krysset, utan resten av Mobilkontroll. */
     appen: function (core) {
       C = core; synlig = true;
+      lasSparat();
       hamtaVersion(ritaAppen); hamtaHjalp(); ritaAppen();
       return C.api('mobil', { gor: 'las' }).then(function (s) { if (s.mobil) ta(s); else throw new Error('Launcherns backend är inte inställd i hubben.'); });
     },
@@ -1305,25 +1396,32 @@
       ritaKort();
     },
     /* Vid utloggning: inget om enheterna får ligga kvar till nästa inloggning. */
-    glom: function () { window.HubByt.glom(); K = {}; D = null; karta = { nyckel: '', el: null }; localStorage.removeItem(KORT_NYCKEL); kortAgare = false; kortForsok = 0; kortFel = ''; onskad = ''; ritaKort(); },
+    glom: function () { window.HubByt.glom(); K = {}; D = HJ = BACK = null; HJT = 0; NYA = []; RONNYHUB = []; RULL = {}; clearTimeout(sparTimer); localStorage.removeItem(SPAR_NYCKEL); karta = { nyckel: '', el: null }; localStorage.removeItem(KORT_NYCKEL); kortAgare = false; kortForsok = 0; kortFel = ''; onskad = ''; ritaKort(); },
     load: function (core) {
       C = core; synlig = true; fel(''); not('Hämtar…');
-      var visaKortet = efterPublicering();
-      if (!$('mk-backend').firstChild) ritaBackend(null);
+      var visaKortet = efterPublicering(), klara = 0;
+      lasSparat();
+      if (!$('mk-backend').firstChild) { ritaBackend(BACK); backendSparad = !!BACK; }
+      if (sparad()) {
+        rita(); snurra(true);
+        if (onskad && enhet(onskad)) { oppnaRuta(onskad); onskad = ''; }
+        not('Visar uppgifterna från ' + tid(D.sparad) + ' medan nya hämtas…');
+      }
+      function klar() { if (++klara === 2) snurra(false); }
       // Bocken ska synas utan ett tryck. Högst var tionde minut, och inte precis efter en publicering, då den redan står där.
       if (visaKortet) backendTid = Date.now();
       else if (Date.now() - backendTid > 600000) { backendTid = Date.now(); kollaBackend().then(function (ok) { if (!ok) backendTid = 0; }); }
       ritaSpar();
       hamtaListan(function () { if (D) rita(); });
-      hamtaHjalp();
-      hamtaVersion(function () { ritaSpar(); if (D && !upptagen && !fraga) ritaEnheter(); });
+      hamtaHjalp().then(klar);
+      hamtaVersion(function () { ritaSpar(); spara(); if (D && !upptagen && !fraga) ritaEnheter(); });
       C.api('mobil', { gor: 'las' }).then(function (s) {
         if (s.configured === false) { not('Inte inställt: LAUNCHER_ADMIN_URL och LAUNCHER_BUILD_KEY saknas i hubben.'); return; }
         ta(s); not(''); rita();
         if (visaKortet) visaKortet();
         if (onskad && synlig && enhet(onskad)) oppnaRuta(onskad);
         onskad = '';
-      }).catch(function (e) { not(e.message); }).then(kollaNya);
+      }).catch(function (e) { not(sparad() ? 'Visar uppgifterna från ' + tid(D.sparad) + '. Nya gick inte att hämta: ' + e.message : e.message); }).then(function () { klar(); kollaNya(); });
     },
     /* När ett APK-bygge blivit klart: versionerna och enheterna läses om. */
     lasOm: function () {
@@ -1384,7 +1482,7 @@
       C = core;
       function text(t) { return C.el('p', 'muted small', t); }
       if (e.grupp === 'ronny') return [text('Plattan skickar ingen position. Den kommer från GK Launcher, som inte finns på den.')];
-      if (!D) return [text('Hämtar positionen …')];
+      if (!D || sparad()) return [text('Hämtar positionen …')];
       var egna = D.phones.filter(function (p) { var h = hjalpEnhet(p, lista); return h && h.id === e.id; });   // även ett extra konto på samma platta
       if (!egna.length) return [text('Enheten finns inte bland launcherns enheter, så positionen är okänd.')];
       var l = egna.map(function (p) { return p.plats; }).filter(Boolean).sort(function (a, b) { return new Date(b.t) - new Date(a.t); })[0];

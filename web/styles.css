@@ -1431,6 +1431,12 @@ html[data-tema="grafit"] .mk-osaker { color: #000; }
 /* På telefon ryms den inte bredvid knapparna, utan står på rubrikens rad */
 @container mk-kort (max-width: 400px) { .mk-avd { position: relative; } .mk-aktuell { position: absolute; top: 8px; right: 12px; } }
 .mk-avd .adm-grupp { margin: 0; } .mk-avd p { margin: 0; }
+/* Sparade uppgifter visas medan nya hämtas: knapparna väntar på det färska (mobil.js) */
+.knapp.mk-last:disabled { opacity: .75; cursor: progress; }
+/* Text som ändrats rullar till det nya, se rulla() i mobil.js */
+.rullar { position: relative; overflow-x: visible; overflow-y: clip; visibility: hidden; }
+.rull-lager { position: absolute; inset: 0; display: block; visibility: visible; pointer-events: none; }
+.rull-lager > * { position: absolute !important; inset: 0; margin: 0 !important; padding: inherit !important; border: 0 !important; font-size: 1em !important; }
 /* Alla enheter på spåret har versionen (Niklas 2026-12-27) */
 #launcher-cards .value.mk-klar, .mk-aktuell { color: var(--neon); text-shadow: 0 0 12px color-mix(in srgb, var(--neon) 45%, transparent); }
 html[data-tema="ljus"] #launcher-cards .value.mk-klar, html[data-tema="ljus"] .mk-aktuell { text-shadow: none; }

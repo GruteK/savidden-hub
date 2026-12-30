@@ -91,7 +91,7 @@
 
   function signedOut(message) {
     state.token = null;
-    localStorage.removeItem(TOKEN_KEY); localStorage.removeItem('hub:agare'); localStorage.removeItem('hub:jessi');
+    localStorage.removeItem(TOKEN_KEY); localStorage.removeItem('hub:agare'); localStorage.removeItem('hub:jessi'); localStorage.removeItem(BYGG_SPAR);
     Object.keys(localStorage).filter(function (k) { return k.indexOf(LS_PREFIX) === 0; })
       .forEach(function (k) { localStorage.removeItem(k); });
     mem = null;
@@ -918,6 +918,7 @@
   });
 
   /* ---------- GK Launcher: Bygg APK (bara ägaren; servern kontrollerar också) ---------- */
+  var BYGG_SPAR = 'hub:launcherbygge';   // senaste svaret, så att kortet syns direkt nästa gång (Niklas 2026-12-30)
   var launcherTimer = null, launcherBygger = false, launcherSvar = null, launcherLast = 0, agareNu = false, kameror = false;   // kameror: får se bilderna från kamerorna hemma
   /* Ägarflikarna visas direkt vid start från förra svaret (hub:agare), så Smarta hem inte dyker upp sist.
      Det är bara utseende: servern kontrollerar ägaren vid varje anrop. */
@@ -965,10 +966,8 @@
       return;
     }
     var run = b.run, busy = run && run.status !== 'completed';
-    fill('launcher-bygg', [
-      byggeKlart(run, b),
-      card('Väntar på bygge', b.ahead == null ? '–' : b.ahead + ' ändringar', b.devVersion ? 'version ' + b.devVersion : null)
-    ]);
+    byggeRader(b);
+    try { if (busy || !state.token) localStorage.removeItem(BYGG_SPAR); else localStorage.setItem(BYGG_SPAR, JSON.stringify(b)); } catch (e) { /* fullt */ }
     // Nytt bygge klart: raderna för Stabil och Beta (mobil.js) läses om
     if (launcherBygger && !busy) window.HubMobil.lasOm();
     launcherBygger = !!busy;
@@ -978,6 +977,22 @@
     // Förloppet följs av byggeHamta och räknas fram här i webbläsaren. Det här är bara reserv om det svaret uteblir.
     if (busy && HubKort.syns('launcher')) launcherTimer = setTimeout(loadLauncher, 60000);
     byggeKort();
+  }
+  function byggeRader(b) {
+    fill('launcher-bygg', [
+      byggeKlart(b.run, b),
+      card('Väntar på bygge', b.ahead == null ? '–' : b.ahead + ' ändringar', b.devVersion ? 'version ' + b.devVersion : null)
+    ]);
+  }
+  /* Raderna som de såg ut sist. Knappen Bygg APK väntar på det färska svaret. Siffrorna räknas bara om när de ändras. */
+  function byggeSparat() {
+    if ($('launcher-bygg').firstChild) return;
+    try {
+      var b = JSON.parse(localStorage.getItem(BYGG_SPAR) || 'null');
+      if (!b) return;
+      if (window.HubDiagram) { forraTal['Väntar på bygge'] = HubDiagram.tal(b.ahead + ' ändringar'); if (b.run) forraTal['Senaste bygget'] = HubDiagram.tal('#' + b.run.number); }
+      byggeRader(b);
+    } catch (e) { /* trasig */ }
   }
   /* Raden Senaste bygget när inget byggs */
   function byggeKlart(run, b) {
@@ -1026,6 +1041,7 @@
   }
   function minSek(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function loadLauncher() {
+    byggeSparat();
     $('launcher-note').textContent = 'Hämtar status…';
     api('launcherBuildStatus').then(renderLauncher).catch(function (e) { $('launcher-note').textContent = e.message; });
   }
