@@ -62,6 +62,8 @@ html[data-kort] .ap-tre b { font-size: 23px; line-height: 1; } html[data-kort] .
 html[data-kort] .kv dd.big { font-size: 1.75em; line-height: .85; }
 html[data-kort] .card { border-left: 0; background: linear-gradient(transparent, rgb(var(--ka) / .35), transparent) left / 1px 100% no-repeat; }
 html[data-kort] .nt-rad .card:first-child { background: none; }
+/* Smalt Bygge och backend: raderna börjar vid kortets kant och skiljs åt av linjen under. Strecket till vänster skar i texten (Niklas 2026-12-30). */
+@container mk-kort (max-width: 720px) { html[data-kort] #launcher-cards .card { background: none; } }
 html[data-kort] .card .label, html[data-kort] #today-vrm > .small:first-child { font: 500 11.5px Inter, sans-serif; letter-spacing: .1px; text-transform: none; color: rgb(var(--ka) / .9); }
 
 /* ---------- Rubriker inne i kortet: en linje som tonar ut, som Idag och I morgon i launchern ---------- */
