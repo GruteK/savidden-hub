@@ -68,6 +68,7 @@
   function ritaSok() {
     var host = kort('rsok');
     if (!host) return;
+    doljStor();
     var valda = ord().map(lc);
     var rad = el('div', 'rc-sokrad');
     var inp = el('input', 'rc-falt'); inp.type = 'search'; inp.placeholder = 'Skriv vad du har, t.ex. kyckling, ris, broccoli'; inp.value = sok.text;
@@ -149,7 +150,77 @@
     tx.appendChild(el('div', 'rc-namn', r.namn));
     tx.appendChild(el('div', 'rc-meta', [r.minuter ? r.minuter + ' min' : '', kalla(r)].filter(String).join(' · ') || '\u00a0'));
     k.appendChild(tx);
+    storre(k, r);
     return k;
+  }
+
+  /* ---------- Större under musen (Niklas 2026-12-30: "se mer av bilderna ... lite extra info") ---------- */
+  /* En enda ruta i body, så att kortets kant aldrig klipper den. Den tar inte emot musen: klick och rullning går till det lilla kortet
+   * under, och nästa recept tar över när musen når dit. Bara med mus, aldrig vid tryck på platta och telefon. */
+  var stor = null, storKort = null, storTimer = null, vilaTimer = null, ritaSen = false;
+  function hemma(r) {
+    var hem = (r.matchar || []).map(function (w) { return lc(w).replace(/[rn]+$/, '') || lc(w); });
+    return function (i) { return hem.some(function (w) { return lc(i).indexOf(w) !== -1; }); };
+  }
+  function storre(k, r) {
+    k.addEventListener('pointerenter', function (e) {
+      if (e.pointerType !== 'mouse' || e.buttons) return;
+      clearTimeout(storTimer); clearTimeout(vilaTimer);
+      storTimer = setTimeout(function () { if (k.isConnected) visaStor(k, r); }, storKort ? 60 : 180);
+    });
+    k.addEventListener('pointerleave', function () {
+      clearTimeout(storTimer);
+      // Kort väntan, så att rutan byter recept i stället för att blinka när musen går över mellanrummet
+      storTimer = setTimeout(doljStor, 90);
+    });
+  }
+  function doljStor() {
+    clearTimeout(storTimer);
+    if (stor) stor.hidden = true;
+    storKort = null;
+    if (ritaSen) { clearTimeout(vilaTimer); vilaTimer = setTimeout(function () { if (!storKort && ritaSen) rita(); }, 400); }
+  }
+  function visaStor(k, r) {
+    if (!stor) {
+      stor = el('div', 'rc-stor'); stor.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(stor);
+      document.addEventListener('scroll', function (e) { if (storKort && e.target.contains(storKort)) doljStor(); }, { capture: true, passive: true });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && storKort) doljStor(); });
+      window.addEventListener('hashchange', doljStor);
+    }
+    var delar = [], liten = k.querySelector('.rc-kort-bild img');
+    if (liten) {
+      var b = bild(r.bild, 'rc-stor-bild'), nw = liten.naturalWidth, nh = liten.naturalHeight;
+      // Bildens egna proportioner, så att så lite som möjligt skärs bort
+      if (nw && nh) b.style.aspectRatio = String(Math.min(1.8, Math.max(1, nw / nh)));
+      if (b.firstChild) b.firstChild.loading = 'eager';
+      delar.push(b);
+    }
+    var tx = el('div', 'rc-stor-text');
+    tx.appendChild(el('div', 'rc-stor-namn', (r.favorit ? '★ ' : '') + r.namn));
+    tx.appendChild(el('div', 'rc-meta', [r.kategori, r.minuter ? r.minuter + ' min' : '', r.portioner, kalla(r)].filter(String).join(' · ')));
+    if (r.matchar) tx.appendChild(el('div', 'rc-match', 'Har ' + r.matchar.length + ' av ' + r.antal + ': ' + r.matchar.join(', ')));
+    if (r.saknas && r.saknas.length) tx.appendChild(el('div', 'rc-krav', 'Kräver ' + r.saknas.join(', ')));
+    var ing = r.ingredienser || [], steg = (r.steg || []).length;
+    if (ing.length) {
+      var ul = el('ul', 'rc-stor-ingr'), har = hemma(r), n = ing.length > 10 ? 9 : ing.length;
+      ing.slice(0, n).forEach(function (i) { ul.appendChild(el('li', har(i) ? 'har' : '', i)); });
+      if (ing.length > n) ul.appendChild(el('li', 'mer', 'och ' + (ing.length - n) + ' till'));
+      tx.appendChild(ul);
+    }
+    tx.appendChild(el('div', 'rc-meta', (steg ? steg + ' steg · ' : '') + 'Klicka för hela receptet'));
+    delar.push(tx);
+    stor.replaceChildren.apply(stor, delar);
+    stor.hidden = false;
+    // Mitt över kortet, men alltid helt inne i fönstret. Växer från kortets mitt och storlek.
+    var a = k.getBoundingClientRect(), w = stor.offsetWidth, h = stor.offsetHeight, bw = document.documentElement.clientWidth, bh = window.innerHeight;
+    var cx = a.left + a.width / 2, cy = a.top + a.height / 2;
+    var x = Math.max(10, Math.min(bw - w - 10, cx - w / 2)), y = Math.max(10, Math.min(bh - h - 10, cy - h / 2));
+    stor.style.left = x + 'px'; stor.style.top = y + 'px';
+    stor.style.transformOrigin = (cx - x) + 'px ' + (cy - y) + 'px';
+    stor.style.setProperty('--fran', (a.width / w).toFixed(3));
+    if (storKort !== k) { stor.style.animation = 'none'; void stor.offsetWidth; stor.style.animation = ''; }
+    storKort = k;
   }
   function ritaSparade() {
     var host = kort('rsparade');
@@ -167,6 +238,7 @@
     var listHost = el('div', 'rc-lista');
     host.replaceChildren(topp, listHost);
     function ritaLista() {
+      doljStor();
       listHost.replaceChildren();
       if (fel) listHost.appendChild(el('p', 'rc-fel', fel));
       if (!lista) { listHost.appendChild(el('p', 'muted small', 'Hämtar recepten …')); return; }
@@ -230,6 +302,7 @@
   /* ---------- Receptrutan ---------- */
   var dlg = null;
   function oppna(r, arTraff) {
+    doljStor();
     if (!dlg) {
       dlg = el('dialog', 'rc-dlg');
       dlg.setAttribute('aria-label', 'Recept');
@@ -245,7 +318,7 @@
     if (!dlg.open) dlg.showModal();
   }
   function ritaDlg(r, arTraff, meddelande) {
-    var hem = arTraff ? (r.matchar || []).map(lc) : [];
+    var har = arTraff ? hemma(r) : function () { return false; };
     var topp = el('div', 'rc-dlg-topp');
     var h = el('div', 'rc-dlg-rub');
     h.appendChild(el('h2', null, r.namn));
@@ -301,8 +374,7 @@
       r.ingredienser.forEach(function (i) {
         var li = el('li'); var lb = el('label'); var cb = el('input'); cb.type = 'checkbox';
         lb.appendChild(cb); lb.appendChild(el('span', null, i));
-        var stam = function (w) { return w.replace(/[rn]+$/, '') || w; };
-        if (hem.some(function (w) { return lc(i).indexOf(stam(w)) !== -1; })) { li.className = 'har'; lb.appendChild(el('small', null, 'har hemma')); }
+        if (har(i)) { li.className = 'har'; lb.appendChild(el('small', null, 'har hemma')); }
         li.appendChild(lb);
         if (window.HubInkop) li.appendChild(inkopKnapp(i));
         ul.appendChild(anim(li, 3 + ul.childNodes.length));
@@ -336,7 +408,8 @@
     dlg.replaceChildren.apply(dlg, delar);
   }
 
-  function rita() { ritaSok(); ritaSparade(); }
+  /** Nya uppgifter från hubben väntar medan ett recept visas stort, annars byts kortet ut under musen. */
+  function rita() { if (storKort) { ritaSen = true; return; } ritaSen = false; ritaSok(); ritaSparade(); }
 
   window.HubRecept = {
     ritaOm: function () { hamta(true); },
@@ -347,7 +420,7 @@
       var falt = document.activeElement;
       var skriver = falt && falt.closest('.kort[data-hem="recept"]') && /INPUT|SELECT/.test(falt.tagName);
       if (kort('rsok') && !kort('rsok').childNodes.length) ritaSok();
-      if (!skriver) ritaSparade();
+      if (storKort) ritaSen = true; else if (!skriver) ritaSparade();
       hamta(false);
     }
   };
