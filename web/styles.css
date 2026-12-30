@@ -24,7 +24,11 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { background: radial-gradient(ellipse 55% 38% at 18% 6%, rgb(var(--ink) / .038), transparent 72%), radial-gradient(ellipse 48% 32% at 84% 30%, rgb(var(--ink) / .022), transparent 70%), radial-gradient(ellipse 60% 30% at 40% 78%, rgb(var(--ink) / .012), transparent 70%), linear-gradient(170deg, #232323 0%, #1b1b1b 30%, #141414 64%, #0a0a0a 100%) fixed; }
+/* Temats ljusfläckar ligger i ett eget element som följer med sidan, och bara färgtoningen under dem står stilla. Med båda sorterna i samma
+   bakgrund ritades hela sidan om för varje steg man rullade (mätt 2026-12-30: 5 mot 20–60 bilder i sekunden). Nytt tema: linear-gradient … fixed på html, fläckarna i html::before. */
+html::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; background: radial-gradient(ellipse 55% 38% at 18% 6%, rgb(var(--ink) / .038), transparent 72%), radial-gradient(ellipse 48% 32% at 84% 30%, rgb(var(--ink) / .022), transparent 70%), radial-gradient(ellipse 60% 30% at 40% 78%, rgb(var(--ink) / .012), transparent 70%); }
+html:is([data-tema="skiffer"], [data-tema="grafit"])::before { content: none; }
+html { position: relative; background: linear-gradient(170deg, #232323 0%, #1b1b1b 30%, #141414 64%, #0a0a0a 100%) fixed; }
 html, body, button, input, select, textarea, table { font-family: Inter, system-ui, Arial, sans-serif; }
 body { margin: 0; min-height: 100vh; color: var(--text); font: 13px/1.45 Inter, system-ui, Arial, sans-serif; background: transparent; }
 /* På body, inte på html: en markeringsfärg på html gör att hela sidan räknas om så fort en variabel där ändras, till exempel temats färger */
@@ -592,8 +596,9 @@ html[data-tema="ljus"] {
   --stark: #0d0f12; --ink: 0 0 0; --meny-text: #6b7480; --meny-hover: #22272e; --rubrik: #3b424b;
   --meny-glas: rgba(255,255,255,.92); --falt: #ffffff;
   color-scheme: light;
-  background: radial-gradient(ellipse 55% 38% at 18% 6%, rgba(106,166,255,.10), transparent 72%), radial-gradient(ellipse 48% 32% at 84% 30%, rgba(60,200,180,.08), transparent 70%), linear-gradient(170deg, #f7f8fa 0%, #eef0f3 55%, #e6e9ee 100%) fixed;
+  background: linear-gradient(170deg, #f7f8fa 0%, #eef0f3 55%, #e6e9ee 100%) fixed;
 }
+html[data-tema="ljus"]::before { background: radial-gradient(ellipse 55% 38% at 18% 6%, rgba(106,166,255,.10), transparent 72%), radial-gradient(ellipse 48% 32% at 84% 30%, rgba(60,200,180,.08), transparent 70%); }
 html[data-tema="ljus"] :is(.logga img, .logga .logga-svg) { filter: drop-shadow(0 2px 6px rgba(31,41,55,.18)); }
 html[data-tema="ljus"] :is(.kp-bg, .svep-bak) { background: rgba(31,41,55,.35); }
 html[data-tema="ljus"]:is([data-mode="tablet"], [data-mode="mobile"]) .menyrad { background: linear-gradient(transparent, rgba(238,240,243,.85) 40%); }
@@ -633,12 +638,13 @@ html[data-tema="skiffer"]:is([data-mode="tablet"], [data-mode="mobile"]) .menyra
 html:is([data-tema="dyn"], [data-tema="jessi"]) {
   --meny: rgba(14,14,18,.62); --yta: rgba(26,26,32,.55); --yta2: rgba(40,40,48,.6); --meny-kant: rgb(255 255 255 / .09); --kant: rgb(255 255 255 / .08);
   --meny-glas: rgba(14,14,18,.72);
-  background:
+  background: linear-gradient(165deg, color-mix(in oklab, var(--dA) 16%, #0b0b0f), #09090c 55%, color-mix(in oklab, var(--dC) 14%, #09090c)) fixed;
+  transition: --dA 7s steps(70), --dB 7s steps(70), --dC 7s steps(70);
+}
+html:is([data-tema="dyn"], [data-tema="jessi"])::before { --dA: inherit; --dB: inherit; --dC: inherit; background:
     radial-gradient(ellipse 70% 55% at 12% 8%, color-mix(in oklab, var(--dA) 46%, transparent), transparent 70%),
     radial-gradient(ellipse 60% 55% at 88% 22%, color-mix(in oklab, var(--dB) 38%, transparent), transparent 72%),
-    radial-gradient(ellipse 75% 60% at 50% 100%, color-mix(in oklab, var(--dC) 34%, transparent), transparent 72%),
-    linear-gradient(165deg, color-mix(in oklab, var(--dA) 16%, #0b0b0f), #09090c 55%, color-mix(in oklab, var(--dC) 14%, #09090c)) fixed;
-  transition: --dA 7s steps(70), --dB 7s steps(70), --dC 7s steps(70);
+    radial-gradient(ellipse 75% 60% at 50% 100%, color-mix(in oklab, var(--dC) 34%, transparent), transparent 72%);
 }
 html:is([data-tema="dyn"], [data-tema="jessi"]) .tema-knapp-prov { transition: --dA 7s steps(70), --dB 7s steps(70), --dC 7s steps(70); }
 /* Jessis tema (Niklas 2026-12-25): Dynamisk i lila. Lila glas och accent; färger som betyder något (sol, batteri, pris) är som vanligt. */
@@ -647,11 +653,12 @@ html[data-tema="jessi"] {
   --meny-glas: rgba(28,16,46,.78); --text: #f1eaf9; --dov: #b9a8cf; --ljus: #9482ad; --meny-text: #ab9ac3; --meny-hover: #e6dcf3; --rubrik: #ddcff0;
   --gron: #c9a6ff; --accent: #c9a6ff;
   --normal: #6b5b8a;
-  background:
+  background: linear-gradient(165deg, #2a1650, #1c0f36 55%, #24123f) fixed;
+}
+html[data-tema="jessi"]::before { background:
     radial-gradient(ellipse 70% 60% at 12% 8%, color-mix(in oklab, var(--dA) 62%, transparent), transparent 72%),
     radial-gradient(ellipse 62% 60% at 90% 24%, color-mix(in oklab, var(--dB) 52%, transparent), transparent 74%),
-    radial-gradient(ellipse 80% 62% at 50% 102%, color-mix(in oklab, var(--dC) 46%, transparent), transparent 74%),
-    linear-gradient(165deg, #2a1650, #1c0f36 55%, #24123f) fixed;
+    radial-gradient(ellipse 80% 62% at 50% 102%, color-mix(in oklab, var(--dC) 46%, transparent), transparent 74%);
 }
 html:is([data-tema="dyn"], [data-tema="jessi"]) :is(.kort, .meny, .rull, .kp, .svep-panel) { -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
 @media (prefers-reduced-motion: reduce) { html:is([data-tema="dyn"], [data-tema="jessi"]), html:is([data-tema="dyn"], [data-tema="jessi"]) .tema-knapp-prov { transition: none; } }
@@ -2035,6 +2042,7 @@ body.papper-uppe { overflow: hidden; }
 html[data-mode="mobile"] .pp { padding: 16px; }
 @page { size: A4; margin: 12mm; }
 @media print {
+  html::before { content: none; }
   html, body.papper-uppe { background: #fff !important; overflow: visible !important; height: auto !important; min-height: 0 !important; }
   body.papper-uppe > :not(#papper) { display: none !important; }
   .papper-uppe #papper { position: static; overflow: visible; padding: 0; background: #fff; } .pp-rad { display: none; }

@@ -51,10 +51,10 @@
   }
 
   /* Gråskala ur en bild/video. Kastar SecurityError om källan är "smutsig" (annan domän utan CORS). */
-  function grabb(ctx, kalla) {
+  function grabb(ctx, kalla, ut) {                              // ut: minne att skriva i, annars ett nytt
     var b = ctx.canvas.width, h = ctx.canvas.height;
     ctx.drawImage(kalla, 0, 0, b, h);
-    var d = ctx.getImageData(0, 0, b, h).data, g = new Float32Array(b * h);
+    var d = ctx.getImageData(0, 0, b, h).data, g = ut || new Float32Array(b * h);
     for (var i = 0, j = 0; j < g.length; i += 4, j++) g[j] = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
     return g;
   }
@@ -117,8 +117,9 @@
     kvar.unshift(ny); minne.length = 0; kvar.slice(0, 2).forEach(function (m) { minne.push(m); });
   }
   function medel(g) { var s = 0; for (var i = 0; i < g.length; i += 97) s += g[i]; return s / Math.ceil(g.length / 97); }
+  var suddT = new Float32Array(MW * MH);                        // mellanbilden återanvänds, det här körs tio gånger i sekunden per kamera
   function sudda(g) {                                           // medel av 3×3 tar bort bruset i nattläget
-    var t = new Float32Array(g.length), u = new Float32Array(g.length), x, y, i;
+    var t = suddT, u = new Float32Array(g.length), x, y, i;
     for (y = 0; y < MH; y++) for (x = 0; x < MW; x++) { i = y * MW + x; t[i] = (g[x ? i - 1 : i] + g[i] + g[x < MW - 1 ? i + 1 : i]) / 3; }
     for (y = 0; y < MH; y++) for (x = 0; x < MW; x++) { i = y * MW + x; u[i] = (t[y ? i - MW : i] + t[i] + t[y < MH - 1 ? i + MW : i]) / 3; }
     return u;
@@ -397,6 +398,7 @@
     var ctx = duk(), bak = null, senastAnalys = 0, senastSparad = 0, senastRorelse = 0, raf = 0, stopp = false, kanEj = false;
     var spanare = null, mctx = null, syns = 'ser', markerar = false, drar = null;   // det markerade
     var minne = lasMinne(id), senastMinne = Date.now(), besked = '', beskedTimer = 0;
+    var mbild = new Float32Array(MW * MH);               // samma minne för varje bild, spana() sparar den aldrig
     var utkik = null, liten = false, rent = false, auto = false;               // Bunny tracker: håller utkik medan kaninen är i den andra hagen
     if (opt.par) mctx = duk(MW, MH);
 
@@ -539,7 +541,7 @@
       if (video.readyState < 2 || video.paused || !video.videoWidth) return;
       var g;
       if (spanare) {
-        try { g = grabb(mctx, video); } catch (e) { spanare = null; kanEj = true; visa(); return; }
+        try { g = grabb(mctx, video, mbild); } catch (e) { spanare = null; kanEj = true; visa(); return; }
         if (medel(g) < 5) return;                               // svart bild vid återanslutning
         var s = spanare.steg(g);
         if (nu - senastMinne > 60000 && s.lage === 'ser') minnas();
@@ -550,7 +552,7 @@
         return;
       }
       if (opt.par) {
-        try { g = grabb(mctx, video); } catch (e) { kanEj = true; visa(); return; }
+        try { g = grabb(mctx, video, mbild); } catch (e) { kanEj = true; visa(); return; }
         if (medel(g) < 5) return;
         if (!utkik) { utkik = spana(g, null, minne); utkik.sattAuto(auto); } else utkik.steg(g);
         if (liten) return;

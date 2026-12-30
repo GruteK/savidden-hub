@@ -691,7 +691,8 @@
 
   /** Flyttar kort som hamnar under ett annat rakt nedåt (bara de som krockar). */
   function knuffa(v, pos, fast) {
-    var lista = Object.keys(pos).map(function (id) { return pos[id]; });
+    var lista = Object.keys(pos).map(function (id) { return pos[id]; }), hojd = {};
+    lista.forEach(function (p) { hojd[p.id] = hojdRutor(v, p); });   // ändras inte här, bara platserna
     for (var varv = 0; varv < 60; varv++) {
       var flytt = false;
       lista.sort(function (a, b) { return a.y - b.y || (a.id === fast ? -1 : b.id === fast ? 1 : 0); });
@@ -699,8 +700,7 @@
         for (var j = 0; j < lista.length; j++) {
           var a = lista[i], b = lista[j];
           if (a === b || b.id === fast) continue;
-          var ra = rutor(v, a), rb = rutor(v, b);
-          if (overlapp(ra, rb) && (rb.y >= ra.y || a.id === fast)) { b.y = ra.y + ra.h; flytt = true; }
+          if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + hojd[b.id] && b.y < a.y + hojd[a.id] && (b.y >= a.y || a.id === fast)) { b.y = a.y + hojd[a.id]; flytt = true; }
         }
       }
       if (!flytt) break;
@@ -876,15 +876,22 @@
   }
   /** Raden där kortet ska ligga för att hamna närmast höjden T när korten ligger tätt. Bara kanterna på de andra korten är möjliga. */
   function tatRad(v, start, id, x, T) {
-    var bast = null, y0 = start[id].y, ys = [0];
-    Object.keys(start).forEach(function (n) { if (n !== id) { var r = rutor(v, start[n]); ys.push(r.y, r.y + r.h); } });
-    ys.filter(function (y, i) { return ys.indexOf(y) === i; }).forEach(function (y) {
-      var pos = kopia(start), lista;
-      pos[id].x = x; pos[id].y = y;
-      knuffa(v, pos, id);
-      lista = Object.keys(pos).map(function (n) { pos[n].ey = pos[n].y; return pos[n]; });
-      var d = Math.abs(tataLagen(v, lista).kort[id].t - T);
-      if (!bast || d < bast.d - 0.5 || (d < bast.d + 0.5 && Math.abs(y - y0) < Math.abs(bast.y - y0))) bast = { d: d, y: y };
+    var bast = null, y0 = start[id].y, nyckel = x + JSON.stringify(v.auto), minne = v.tatMinne;
+    // Var kortet hamnar för varje möjlig rad beror inte på fingrets höjd. Räknas om när draget är nytt, kolumnen byts eller ett kort får en ny höjd.
+    if (!minne || minne.start !== start || minne.nyckel !== nyckel) {
+      var ys = [0];
+      Object.keys(start).forEach(function (n) { if (n !== id) { var r = rutor(v, start[n]); ys.push(r.y, r.y + r.h); } });
+      minne = v.tatMinne = { start: start, nyckel: nyckel, rader: ys.filter(function (y, i) { return ys.indexOf(y) === i; }).map(function (y) {
+        var pos = kopia(start), lista;
+        pos[id].x = x; pos[id].y = y;
+        knuffa(v, pos, id);
+        lista = Object.keys(pos).map(function (n) { pos[n].ey = pos[n].y; return pos[n]; });
+        return { y: y, t: tataLagen(v, lista).kort[id].t };
+      }) };
+    }
+    minne.rader.forEach(function (r) {
+      var d = Math.abs(r.t - T);
+      if (!bast || d < bast.d - 0.5 || (d < bast.d + 0.5 && Math.abs(r.y - y0) < Math.abs(bast.y - y0))) bast = { d: d, y: r.y };
     });
     return bast.y;
   }
@@ -1026,7 +1033,7 @@
         });
         spara(v.vy, v.kol, s);
       }
-      akt = null; v.drar = false;
+      akt = null; v.drar = false; v.tatMinne = null;
       if (m && !avbrutet) { if (RAM) RAM.stang(); stapla(v, id, m.id); return; }
       layout(v.vy);
       if (RAM) RAM.klart();
