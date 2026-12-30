@@ -68,7 +68,7 @@
   function ritaSok() {
     var host = kort('rsok');
     if (!host) return;
-    doljStor();
+    doljStor(true);
     var valda = ord().map(lc);
     var rad = el('div', 'rc-sokrad');
     var inp = el('input', 'rc-falt'); inp.type = 'search'; inp.placeholder = 'Skriv vad du har, t.ex. kyckling, ris, broccoli'; inp.value = sok.text;
@@ -157,7 +157,10 @@
   /* ---------- Större under musen (Niklas 2026-12-30: "se mer av bilderna ... lite extra info") ---------- */
   /* En enda ruta i body, så att kortets kant aldrig klipper den. Den tar inte emot musen: klick och rullning går till det lilla kortet
    * under, och nästa recept tar över när musen når dit. Bara med mus, aldrig vid tryck på platta och telefon. */
-  var stor = null, storKort = null, storTimer = null, vilaTimer = null, ritaSen = false;
+  /* Rörelsen (Niklas 2026-12-30: "mer avancerat och lite långsammare"): rutan börjar exakt som det lilla kortet och växer ur det, bilden
+   * glider från kortets beskärning till hela bilden, och raderna tonar in en i taget. Samma väg tillbaka. Varje recept har en egen ruta,
+   * så att det förra kan krympa medan nästa växer. */
+  var STOR_MS = 620, rutor = [], lyssnar = false, storKort = null, storTimer = null, vilaTimer = null, ritaSen = false;
   function hemma(r) {
     var hem = (r.matchar || []).map(function (w) { return lc(w).replace(/[rn]+$/, '') || lc(w); });
     return function (i) { return hem.some(function (w) { return lc(i).indexOf(w) !== -1; }); };
@@ -166,7 +169,7 @@
     k.addEventListener('pointerenter', function (e) {
       if (e.pointerType !== 'mouse' || e.buttons) return;
       clearTimeout(storTimer); clearTimeout(vilaTimer);
-      storTimer = setTimeout(function () { if (k.isConnected) visaStor(k, r); }, storKort ? 60 : 180);
+      storTimer = setTimeout(function () { if (k.isConnected) visaStor(k, r); }, storKort ? 130 : 220);
     });
     k.addEventListener('pointerleave', function () {
       clearTimeout(storTimer);
@@ -174,20 +177,66 @@
       storTimer = setTimeout(doljStor, 90);
     });
   }
-  function doljStor() {
+  /** Krymper tillbaka rutan. genast: utan rörelse, när kortet inte ligger kvar på sin plats eller hela receptet öppnas. */
+  function doljStor(genast) {
     clearTimeout(storTimer);
-    if (stor) stor.hidden = true;
+    rutor.slice().forEach(function (o) { if (genast === true) slapp(o); else krymp(o); });
     storKort = null;
-    if (ritaSen) { clearTimeout(vilaTimer); vilaTimer = setTimeout(function () { if (!storKort && ritaSen) rita(); }, 400); }
+    if (ritaSen) { clearTimeout(vilaTimer); vilaTimer = setTimeout(function () { if (!storKort && ritaSen) rita(); }, 700); }
+  }
+  function slapp(o) { o.e.remove(); rutor = rutor.filter(function (x) { return x !== o; }); }
+  function krymp(o) {
+    if (o.stangs) return;
+    o.stangs = true;
+    o.text.animate([{ opacity: 0 }], { duration: 200, fill: 'forwards', easing: 'ease-out' });
+    o.rorelser.forEach(function (a) { a.updatePlaybackRate(-1.35); a.play(); });
+  }
+  function vaxIgen(o) {
+    o.stangs = false;
+    o.text.animate([{ opacity: 1 }], { duration: 260, fill: 'forwards', easing: 'ease-out' });
+    o.rorelser.forEach(function (a) { a.updatePlaybackRate(1); a.play(); });
+  }
+  /** a = kortets plats, x y w h = rutans plats. Allt räknas i rutans egna mått, där det lilla kortet är lika brett som rutan. */
+  function vax(o, k, a, x, y, w, h) {
+    var e = o.e, tid = { duration: STOR_MS, easing: 'cubic-bezier(.45, .05, .15, 1)', fill: 'both' };
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      o.rorelser = [e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease', fill: 'both' })];
+    } else {
+      var s = a.width / w, b = e.querySelector('.rc-stor-bild'), bh = b ? b.offsetHeight : 0;
+      var lb = k.querySelector('.rc-kort-bild'), lh = lb.offsetHeight / s, d = bh - lh;
+      // Skuggan ligger utanför rutan, därför slutar urklippet på minus 90
+      o.rorelser = [e.animate([
+        { transform: 'translate(' + (a.left - x) + 'px,' + (a.top - y) + 'px) scale(' + s + ')', clipPath: 'inset(0px 0px ' + Math.max(0, h - a.height / s) + 'px 0px round ' + 14 / s + 'px)' },
+        { transform: 'none', clipPath: 'inset(-90px -90px -90px -90px round 18px)' }], tid)];
+      if (b) o.rorelser.push(b.animate(d > 0
+        ? [{ transform: 'translateY(' + -d / 2 + 'px)', clipPath: 'inset(' + d / 2 + 'px 0px)' }, { transform: 'none', clipPath: 'inset(0px 0px)' }]
+        : [{ transform: 'scale(' + lh / bh + ')', clipPath: 'inset(0px 0px)' }, { transform: 'none', clipPath: 'inset(0px 0px)' }], tid));
+      o.rorelser.push(o.text.animate([{ transform: 'translateY(' + -d + 'px)' }, { transform: 'none' }], tid));
+      // Det lilla kortets egen text ligger kvar först och tonar bort, så att rutan inte är tom medan den växer
+      var gl = k.querySelector('.rc-kort-text').cloneNode(true);
+      gl.classList.add('rc-stor-forst'); gl.style.width = a.width + 'px'; gl.style.top = lh + 'px'; gl.style.transform = 'scale(' + 1 / s + ')';
+      e.appendChild(gl);
+      o.rorelser.push(gl.animate([{ opacity: 1 }, { opacity: 0, offset: .4 }, { opacity: 0 }], { duration: STOR_MS, fill: 'both' }));
+      var rader = [];
+      [].forEach.call(o.text.children, function (c) { if (c.tagName === 'UL') rader.push.apply(rader, c.children); else rader.push(c); });
+      rader.forEach(function (c, i) {
+        c.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 260 + i * 45, easing: 'cubic-bezier(.2, .7, .3, 1)', fill: 'backwards' });
+      });
+    }
+    o.rorelser[0].onfinish = function () { if (o.stangs) slapp(o); };
   }
   function visaStor(k, r) {
-    if (!stor) {
-      stor = el('div', 'rc-stor'); stor.setAttribute('aria-hidden', 'true');
-      document.body.appendChild(stor);
-      document.addEventListener('scroll', function (e) { if (storKort && e.target.contains(storKort)) doljStor(); }, { capture: true, passive: true });
+    if (!lyssnar) {
+      lyssnar = true;
+      document.addEventListener('scroll', function (e) { if (rutor.some(function (o) { return e.target.contains(o.k); })) doljStor(true); }, { capture: true, passive: true });
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && storKort) doljStor(); });
-      window.addEventListener('hashchange', doljStor);
+      window.addEventListener('hashchange', function () { doljStor(true); });
     }
+    storKort = k;
+    var fanns = null;
+    rutor.forEach(function (o) { if (o.k === k) fanns = o; else krymp(o); });
+    if (fanns) { if (fanns.stangs) vaxIgen(fanns); return; }
+    var ruta = el('div', 'rc-stor'); ruta.setAttribute('aria-hidden', 'true');
     var delar = [], liten = k.querySelector('.rc-kort-bild img');
     if (liten) {
       var b = bild(r.bild, 'rc-stor-bild'), nw = liten.naturalWidth, nh = liten.naturalHeight;
@@ -210,17 +259,15 @@
     }
     tx.appendChild(el('div', 'rc-meta', (steg ? steg + ' steg · ' : '') + 'Klicka för hela receptet'));
     delar.push(tx);
-    stor.replaceChildren.apply(stor, delar);
-    stor.hidden = false;
-    // Mitt över kortet, men alltid helt inne i fönstret. Växer från kortets mitt och storlek.
-    var a = k.getBoundingClientRect(), w = stor.offsetWidth, h = stor.offsetHeight, bw = document.documentElement.clientWidth, bh = window.innerHeight;
-    var cx = a.left + a.width / 2, cy = a.top + a.height / 2;
-    var x = Math.max(10, Math.min(bw - w - 10, cx - w / 2)), y = Math.max(10, Math.min(bh - h - 10, cy - h / 2));
-    stor.style.left = x + 'px'; stor.style.top = y + 'px';
-    stor.style.transformOrigin = (cx - x) + 'px ' + (cy - y) + 'px';
-    stor.style.setProperty('--fran', (a.width / w).toFixed(3));
-    if (storKort !== k) { stor.style.animation = 'none'; void stor.offsetWidth; stor.style.animation = ''; }
-    storKort = k;
+    ruta.append.apply(ruta, delar);
+    document.body.appendChild(ruta);
+    // Mitt över kortet, men alltid helt inne i fönstret
+    var a = k.getBoundingClientRect(), w = ruta.offsetWidth, h = ruta.offsetHeight, bw = document.documentElement.clientWidth, bh = window.innerHeight;
+    var x = Math.max(10, Math.min(bw - w - 10, a.left + a.width / 2 - w / 2)), y = Math.max(10, Math.min(bh - h - 10, a.top + a.height / 2 - h / 2));
+    ruta.style.left = x + 'px'; ruta.style.top = y + 'px';
+    var o = { k: k, e: ruta, text: tx, rorelser: [], stangs: false };
+    rutor.push(o);
+    vax(o, k, a, x, y, w, h);
   }
   function ritaSparade() {
     var host = kort('rsparade');
@@ -238,7 +285,7 @@
     var listHost = el('div', 'rc-lista');
     host.replaceChildren(topp, listHost);
     function ritaLista() {
-      doljStor();
+      doljStor(true);
       listHost.replaceChildren();
       if (fel) listHost.appendChild(el('p', 'rc-fel', fel));
       if (!lista) { listHost.appendChild(el('p', 'muted small', 'Hämtar recepten …')); return; }
@@ -302,7 +349,7 @@
   /* ---------- Receptrutan ---------- */
   var dlg = null;
   function oppna(r, arTraff) {
-    doljStor();
+    doljStor(true);
     if (!dlg) {
       dlg = el('dialog', 'rc-dlg');
       dlg.setAttribute('aria-label', 'Recept');

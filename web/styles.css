@@ -1294,10 +1294,9 @@ html[data-tema="jessi"] :is(.rc-dlg, .rc-stor) { background: rgba(28,16,46,.95);
 .vx-matare-box .vx-matare-tal { position: static; margin-top: -62px; }
 .vx-matare-box .vx-matare-skala { width: 240px; max-width: 100%; margin-top: 4px; }
 /* Receptet större under musen (Niklas 2026-12-30), recept.js visaStor. Tar inte emot musen, så att kortet under får klicket. */
-.rc-stor { position: fixed; z-index: 40; width: min(420px, 94vw); max-height: calc(100vh - 20px); overflow: hidden; pointer-events: none; color: var(--text); border: 1px solid rgb(var(--ka, var(--ink)) / .32); border-radius: 18px; box-shadow: 0 26px 60px rgba(0,0,0,.6); animation: rc-stor .2s cubic-bezier(.2, .8, .3, 1); }
-.rc-stor[hidden] { display: none; }
-@keyframes rc-stor { from { opacity: 0; transform: scale(var(--fran, .5)); } }
-.rc-stor-bild { width: 100%; max-height: 48vh; overflow: hidden; background: rgb(var(--ink) / .06); }
+.rc-stor { position: fixed; z-index: 40; width: min(420px, 94vw); max-height: calc(100vh - 20px); overflow: hidden; pointer-events: none; color: var(--text); border: 1px solid rgb(var(--ka, var(--ink)) / .32); border-radius: 18px; box-shadow: 0 26px 60px rgba(0,0,0,.6); transform-origin: 0 0; }
+.rc-stor-forst { position: absolute; left: 0; transform-origin: 0 0; box-sizing: border-box; }
+.rc-stor-bild { transform-origin: 50% 0; width: 100%; max-height: 48vh; overflow: hidden; background: rgb(var(--ink) / .06); }
 .rc-stor-bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .rc-stor-text { padding: 13px 16px 14px; display: flex; flex-direction: column; gap: 6px; }
 .rc-stor-namn { font: 500 19px/1.25 Inter, sans-serif; color: var(--stark); }
@@ -1306,7 +1305,6 @@ html[data-tema="jessi"] :is(.rc-dlg, .rc-stor) { background: rgba(28,16,46,.95);
 .rc-stor-ingr li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rc-stor-ingr .har { font-weight: 600; color: var(--cheap-ink); }
 .rc-stor-ingr .mer { color: var(--dov); }
-@media (prefers-reduced-motion: reduce) { .rc-stor { animation: none; } }
 .rc-krav { font: 600 11.5px Inter, sans-serif; color: var(--exp-ink); }
 .rc-kort.rc-saknar { opacity: .72; }
 /* Receptrutan öppnas mjukt (Niklas 2026-12-19): växer fram med lätt fjädring, raderna glider in en i taget */
