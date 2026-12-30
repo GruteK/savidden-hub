@@ -35,7 +35,7 @@
   var NF = {};
   function rakna(elem, fran) {
     if (!elem || lugn.matches) return;
-    var text = elem.textContent, m = /-?\d[\d\s\u00a0\u202f]*(?:,\d+)?/.exec(text);
+    var text = elem.textContent, m = /-?\d(?:[\d\s\u00a0\u202f]*\d)?(?:,\d+)?/.exec(text);
     if (!m) return;
     var raw = m[0], dec = raw.indexOf(',') >= 0 ? raw.split(',')[1].length : 0;
     var mal = parseFloat(raw.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'));
