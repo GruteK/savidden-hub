@@ -18,7 +18,7 @@ function themeDefaults(id) {
   var g = { drawerCols: 4, drawerRows: 6, homeCols: 4, homeRows: 5 };
   return id === 'grafit' || id === 'skiffer'
     ? { themeId: id, accent: null, transparency: 0, blurDp: 0, fadeTop: false, fadeTopStrength: 40, fadeBottom: false, fadeBottomStrength: 70, textScale: 1, iconScale: 1, grid: g }
-    : { themeId: id === 'jessi' ? 'jessi' : 'glas', accent: null, transparency: 70, blurDp: 20, fadeTop: true, fadeTopStrength: 40, fadeBottom: true, fadeBottomStrength: 70, textScale: 1, iconScale: 1, grid: g };
+    : { themeId: id === 'jessi' || id === 'jessi2' ? id : 'glas', accent: null, transparency: 70, blurDp: 20, fadeTop: true, fadeTopStrength: 40, fadeBottom: true, fadeBottomStrength: 70, textScale: 1, iconScale: 1, grid: g };
 }
 /* Kopian är redan med i det som skickades hit: inget hämtas och inget sparas. */
 function api(action) { return action === 'adminFile' && VISAD && VISAD.backup ? Promise.resolve({ data: { prefs: VISAD.backup.prefs } }) : Promise.reject(new Error('Bara visning')); }
