@@ -1178,6 +1178,11 @@
       if (!hadeKontroll || omladdad) return;
       omladdad = true; location.reload();
     });
+    // Samma sak när sw.js har hämtat en nyare version ur repot, medan GitHub Pages står still
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      if (!e.data || !e.data.reserv || omladdad) return;
+      omladdad = true; location.reload();
+    });
     navigator.serviceWorker.register('sw.js').then(function (r) { r.update(); }).catch(function () {});
   }
   if (!CFG.apiUrl || CFG.apiUrl.indexOf('SÄTT') === 0) {

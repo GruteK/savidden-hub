@@ -10,9 +10,12 @@ android {
         applicationId 'se.grutek.savidden'
         minSdk 30
         targetSdk 35
-        versionCode((findProperty('provKod') ?: '10') as int)   // höj för varje version, annars vägrar Android uppdatera
+        versionCode((findProperty('provKod') ?: '11') as int)   // höj för varje version, annars vägrar Android uppdatera
         versionName "1.$versionCode"
         buildConfigField 'String', 'BAS', "\"${prov ? prov + '/savidden-hub/' : 'https://grutek.github.io/savidden-hub/'}\""
+        // Samma filer direkt ur repot, när GitHub Pages står still (Skal.reserv)
+        buildConfigField 'String', 'REPO', "\"${prov ? prov + '/repo/' : 'https://raw.githubusercontent.com/GruteK/savidden-hub/'}\""
+        buildConfigField 'String', 'COMMITS', "\"${prov ? prov + '/commits?' : 'https://api.github.com/repos/GruteK/savidden-hub/commits?sha=main&path=web/sw.js&per_page=1&'}\""
         buildConfigField 'String', 'API', "\"${prov ? prov + '/api' : 'https://script.google.com/macros/s/AKfycbwJoIuH3Q32aQP6DGPucxxz2ViX4Yui18nTqiOOaPOZIso9iizkOOxlfh-BJnA_eUd8AA/exec'}\""
         manifestPlaceholders = [klartext: prov ? 'true' : 'false']
     }
