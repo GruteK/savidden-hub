@@ -257,7 +257,14 @@ function apiMobil_(session, params) {
     logJob_('mobil', 'OK', 'Savidden-appen uppdateras nu (' + session.user + ')');
     return { configured: true, mobil: saviddenMarkera_(nuMobil), nya: parVy_() };
   }
+  if (gor === 'betaTid') {   // Beta på alla i fem timmar, eller tillbaka till standard direkt (Kanal.js)
+    var tidMobil = params.pa === true ? kanalStart_() : kanalSlut_();
+    hjalpByggen_(tidMobil); enheterSpara_(tidMobil);
+    logJob_('mobil', 'OK', (params.pa === true ? 'Beta på alla enheter i fem timmar' : 'Alla enheter till sin standard') + ' (' + session.user + ')');
+    return { configured: true, mobil: saviddenMarkera_(tidMobil), nya: parVy_() };
+  }
   if (!Object.prototype.hasOwnProperty.call(MOBIL_OPS_, gor)) throw httpError_(400, 'Okänd åtgärd');
+  if (gor === 'enhet' && params.channel !== undefined && kanalStandard_(String(params.device || ''), params.channel)) gor = 'las';
   var def = MOBIL_OPS_[gor], extra = {};
   def[1].forEach(function (k) { if (params[k] !== undefined) extra[k] = params[k]; });
   var svar = mobilHook_(def[0], extra);

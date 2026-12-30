@@ -30,6 +30,7 @@ function jobGithubUpdate() {
   }
   // Här och inte i jobTick: hubben kan ha kvar de två äldre triggrarna, och då körs jobTick aldrig
   if (!result) { try { fbKollaVidByte_(); } catch (e) { logJob_('firebase', 'FEL', e.message); } }
+  if (!result) { try { kanalKolla_(); } catch (e) { logJob_('mobil', 'FEL', e.message); } }
   // Ekonomins automatiska kontroll körs med den kod som redan är installerad (se EkoData.js)
   if (!result) { try { ekoAutoKorning_(); } catch (e) { logJob_('ekonomi', 'FEL', 'Automatisk kontroll: ' + e.message); } }
   // Färdiga APK-byggen till Drive, där telefonen och plattan hämtar uppdateringar (se Launcher.js)
