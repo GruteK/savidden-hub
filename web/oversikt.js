@@ -231,6 +231,7 @@
     var varde = kr0(Math.abs(b.kvar)), under = (over ? 'över' : 'kvar') + ' av rörliga ' + kr0(b.budget) + ' i ' +
       new Date(b.manad + '-15').toLocaleDateString('sv-SE', { month: 'long' });
     var andel = b.budget ? b.utfall / b.budget : 0, borde = b.dagar ? b.dagarGatt / b.dagar : 0;
+    HubTema.krans(h, andel);
     var rader = [];
     if (b.kvarPerDag != null && !over && b.dagar > b.dagarGatt) radObj(rader, 'ins-bra', 'Per dag', kr0(b.kvarPerDag) + ' kvar att använda per dag', (b.dagar - b.dagarGatt) + ' dagar kvar av månaden');
     if (takt != null && b.budget) {
@@ -279,6 +280,7 @@
     var delar = [{ namn: 'Tibber', v: r.elKr, text: kr0(r.elKr), cls: 'f1' }];
     if (r.natKr != null) delar.push({ namn: 'Vattenfall', v: r.natKr, text: kr0(r.natKr), cls: 'f0' });
     var andel = r.kr ? r.hittillsKr / r.kr : 0, borde = e.helaDagar / e.dagar;
+    HubTema.krans(h, andel);
     if (visning(h, { varde: varde, under: under, rader: rader, delar: delar, matare: { andel: Math.min(1, andel), borde: borde } })) return;
     h.replaceChildren();
     stort(h, varde, under);

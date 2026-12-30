@@ -59,6 +59,28 @@
     return m ? parseFloat(m[0].replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')) : null;
   }
 
+  /* Toningarna till staplarna i de nya korten (kortny.css). Färgerna är variabler, så de följer temat. */
+  function toningar() {
+    var svg = s('svg', { width: 0, height: 0, 'aria-hidden': 'true' }), defs = s('defs');
+    [['grid', 'var(--grid)'], ['cheap', 'var(--cheap)'], ['normal', 'var(--normal)'], ['exp', 'var(--exp)'], ['solar', 'var(--solar)'], ['warn', 'var(--warn)'], ['good', 'var(--good)'],
+      ['prognos', 'var(--dov)'], ['nu', 'color-mix(in srgb, rgb(var(--ka, 255 255 255)) 45%, #fff)', .55], ['yta', 'rgb(var(--ka, 255 255 255))', 0, .3]].forEach(function (f) {
+      var g = s('linearGradient', { id: 'kg-' + f[0], x1: 0, y1: 0, x2: 0, y2: 1 });
+      function stopp(vid, farg, tathet) { var e = s('stop', { offset: vid }); e.style.stopColor = farg; e.style.stopOpacity = tathet; g.appendChild(e); }
+      if (f[3]) stopp(0, f[1], f[3]);
+      else { stopp(0, 'color-mix(in srgb, ' + f[1] + ' 45%, #fff)', 1); stopp(.035, 'color-mix(in srgb, ' + f[1] + ' 60%, #fff)', 1); stopp(.04, f[1], 1); }
+      stopp(1, f[1], f[2] == null ? .22 : f[2]);
+      defs.appendChild(g);
+    });
+    svg.style.position = 'absolute';
+    svg.appendChild(defs); document.body.appendChild(svg);
+  }
+  if (document.body) toningar(); else document.addEventListener('DOMContentLoaded', toningar);
+  /** Staplarna före nu tonas ner i de nya korten. Inte när nu är sist, då är allt historik. */
+  function gatt(items) {
+    var nu = items.findIndex(function (it) { return /\bcur\b/.test(it.cls || ''); });
+    return nu > 0 && nu < items.length - 1 ? nu : 0;
+  }
+
   function niceMax(v) {
     if (!(v > 0)) return 1;
     var p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p;
@@ -105,10 +127,10 @@
     var span = (max - min) || 1, n = items.length;
     if (!n) { host.replaceChildren(); return; }
     if (form === 'staplar') {
-      var bw = W / n;
+      var bw = W / n, fore = gatt(items);
       items.forEach(function (it, i) {
         var h = Math.max(1, ((it.v || 0) - Math.min(0, min)) / span * (H - 2));
-        var r = s('rect', { x: i * bw + bw * 0.12, y: H - h, width: Math.max(1, bw * 0.76), height: h, rx: Math.min(2, bw * 0.2), class: 'bar ' + (it.cls || 'buy') });
+        var r = s('rect', { x: i * bw + bw * 0.12, y: H - h, width: Math.max(1, bw * 0.76), height: h, rx: Math.min(2, bw * 0.2), class: 'bar ' + (it.cls || 'buy') + (i < fore ? ' gatt' : '') });
         if (it.title) r.appendChild(s('title', {}, it.title));
         sken(svg, r, it);
         svg.appendChild(r);
@@ -186,13 +208,14 @@
     }
     var px = function (i) { return L + i * bw + bw / 2; };
     var py = function (v) { return T + plotH - Math.max(0, (v || 0)) / nice * plotH; };
+    var fore = gatt(items);
     items.forEach(function (it, i) {
       var x = L + i * bw;
       if (it.sep) svg.appendChild(s('line', { x1: x, x2: x, y1: T, y2: T + plotH, class: 'day-sep' }));
       if (it.label) svg.appendChild(s('text', { x: px(i), y: H - 8, 'text-anchor': 'middle', class: 'axis' }, it.label));
       if (form === 'staplar') {
         var h = Math.max(0, (it.v || 0) / nice * plotH);
-        var r = s('rect', { x: x + bw * 0.1, y: T + plotH - h, width: Math.max(1, bw * 0.8), height: h, class: 'bar ' + (it.cls || '') });
+        var r = s('rect', { x: x + bw * 0.1, y: T + plotH - h, width: Math.max(1, bw * 0.8), height: h, class: 'bar ' + (it.cls || '') + (i < fore ? ' gatt' : '') });
         r.appendChild(s('title', {}, it.title || ''));
         sken(svg, r, it);
         svg.appendChild(r);

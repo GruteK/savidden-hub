@@ -1,0 +1,151 @@
+/* Savidden Hub – de nya korten i Skiffer och Jessis tema+ (Niklas 2026-12-30: "Designa om alla kort i hubben också efter nya temat").
+   Samma formspråk som widgetarna i GK Launcher: en krans av streck runt ikonen, smala siffror (Barlow Condensed), mjuka ljusfläckar i kortet,
+   rader som egna små kort och mätare av streck.
+   REGEL: allt här står under html[data-kort]. tema.js sätter data-kort bara i Skiffer och Jessis tema+, och tar bort det när Nya kort är avstängt
+   bland temana. Övriga teman och Jessis tema behåller de gamla korten ("gamla kort måste kunna vara kvar också").
+   REGEL: inga eviga rörelser här. Färger som betyder något (sol, batteri, pris, bra och dåligt) ändras inte. */
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/barlow-condensed-latin-400.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 500 600; font-display: swap; src: url(fonts/barlow-condensed-latin-500.woff2) format("woff2"); }
+
+/* --ka accenten, --kb det andra ljuset, --ky kortets yta, --kr raderna i kortet */
+html[data-kort] { --ka: 160 198 220; --kb: 111 138 165; --ky: linear-gradient(170deg, #25313d, #1d2731 60%, #1a232c); --kr: rgb(160 198 220 / .055); --kr2: rgb(160 198 220 / .13); --smal: "Barlow Condensed", Inter, sans-serif; }
+html[data-kort][data-tema="jessi"] { --ka: 201 166 255; --kb: 255 133 219; --ky: linear-gradient(170deg, rgb(62 38 100 / .72), rgb(38 22 64 / .72) 60%, rgb(33 18 56 / .76)); --kr: rgb(201 166 255 / .075); --kr2: rgb(201 166 255 / .17); }
+
+/* ---------- Kortet ---------- */
+html[data-kort] .kort { border-color: rgb(var(--ka) / .17); border-radius: 20px;
+  background: radial-gradient(ellipse 65% 170px at 16% 0, rgb(var(--ka) / .13), transparent), radial-gradient(ellipse 60% 210px at 88% 100%, rgb(var(--kb) / .13), transparent), var(--ky);
+  box-shadow: 0 10px 26px rgb(0 0 0 / .28), inset 0 1px 0 rgb(255 255 255 / .05); }
+html[data-kort] .kort:nth-child(even) { background: radial-gradient(ellipse 60% 190px at 78% 0, rgb(var(--ka) / .12), transparent), radial-gradient(ellipse 65% 190px at 20% 100%, rgb(var(--kb) / .13), transparent), var(--ky); }
+html[data-kort] .kort:is(.flyttas, .andras) { box-shadow: 0 26px 60px rgb(0 0 0 / .6), 0 0 0 1px rgb(var(--ka) / .5); }
+html[data-kort] .stapel > .stapel-scen, html[data-kort] .stapla-mal { border-radius: 20px; }
+
+/* Huvudet: kransen runt ikonen, rubriken och det lilla under. Lika högt som förut, så att allas utlagda kort får plats. */
+html[data-kort] .kort-huv { display: grid; grid-template: "ik rub min kugg" auto "ik info min kugg" auto / auto minmax(0, 1fr) auto auto; align-content: center; gap: 0 8px; padding: 4px 12px 0 16px; }
+html[data-kort] .kort-huv > :is(.kort-ik, .kort-ny) { grid-area: ik; }
+html[data-kort] .kort-min { grid-area: min; } html[data-kort] .kort-kugg { grid-area: kugg; }
+html[data-kort] .kort-huv > :is(.kort-ik, .kort-ny) { position: relative; width: 40px; height: 40px; margin-right: 4px; place-items: center; align-self: center; color: rgb(var(--ka)); }
+html[data-kort] .kort-ny.klar { color: var(--neon); } html[data-kort] .kort-ny.fel { color: var(--bad); }
+html[data-kort] :is(.kort-ik, .kort-ny)::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: rgb(var(--ka) / .5);
+  -webkit-mask: repeating-conic-gradient(#000 0 4deg, transparent 4.6deg 9.4deg, #000 10deg), radial-gradient(closest-side, transparent 78%, #000 81%); -webkit-mask-composite: source-in;
+  mask: repeating-conic-gradient(#000 0 4deg, transparent 4.6deg 9.4deg, #000 10deg) intersect, radial-gradient(closest-side, transparent 78%, #000 81%); }
+/* Kort med en andel (budgeten, batteriet, tända lampor) tänder så stor del av kransen: --krans 0–1, sätts med HubTema.krans */
+html[data-kort] .kort[data-krans] :is(.kort-ik, .kort-ny)::before { background: conic-gradient(rgb(var(--ka)) calc(var(--krans) * 360deg - 14deg), #fff calc(var(--krans) * 360deg), rgb(var(--ka) / .24) 0); }
+html[data-kort] .kort-ny::after { inset: -2px; }
+html[data-kort] .kort-rub { grid-area: rub; align-self: end; font: 400 20px/1.15 var(--smal); letter-spacing: .35px; text-transform: none; color: var(--stark); }
+html[data-kort] .kort-info { grid-area: info; align-self: start; font-size: 11px; line-height: 1.3; color: rgb(var(--ka) / .85); }
+html[data-kort] .kort-info :is(small, .small) { font-size: inherit; color: inherit; }
+html[data-kort] .kort-rub:has(+ .kort-info:empty) { grid-row: 1 / 3; align-self: center; }
+/* Små kort: hela rubriken får plats, och knapparna kommer fram ovanpå när musen är över kortet */
+@media (hover: hover) {
+  html[data-kort]:not(.appen) .kort[data-storlek="liten"] .kort-huv { position: relative; column-gap: 6px; grid-template-columns: auto minmax(0, 1fr); padding: 4px 10px 0 12px; }
+  html[data-kort]:not(.appen) .kort[data-storlek="liten"] .kort-huv > :is(.kort-ik, .kort-ny) { width: 34px; height: 34px; }
+  html[data-kort]:not(.appen) .kort[data-storlek="liten"] .kort-rub { font-size: 17px; line-height: 1.05; white-space: normal; }
+  html[data-kort]:not(.appen) .kort[data-storlek="liten"] :is(.kort-min, .kort-kugg) { position: absolute; top: 9px; right: 8px; width: 28px; height: 28px; border-radius: 50%; opacity: 0; background: var(--yta2); color: var(--stark); }
+  html[data-kort]:not(.appen) .kort[data-storlek="liten"] .kort-min { right: 40px; }
+  html[data-kort]:not(.appen) .kort[data-storlek="liten"]:is(:hover, :focus-within) :is(.kort-min, .kort-kugg) { opacity: 1; }
+}
+/* På telefonen syns det lilla bara när kortet säger det (appens egna kort) */
+html[data-kort][data-mode="mobile"] .kort:not(.ap-kort) .kort-rub, html[data-kort] .kort-rub:has(+ .kort-info[hidden]) { grid-row: 1 / 3; align-self: center; }
+html[data-kort] .kort-inne { padding-top: 2px; }
+
+/* ---------- Tal ---------- */
+html[data-kort] .kpi-v { font: 400 calc(42px * var(--ts, 1))/.9 var(--smal); letter-spacing: 0; }
+html[data-kort][data-mode="tablet"] .kpi-v { font-size: calc(56px * var(--ts, 1)); }
+html[data-kort][data-mode="mobile"] .kpi-v { font-size: calc(34px * var(--ts, 1)); }
+html[data-kort] :is(.card .value, .smh-ruta-tal, .smh-info-del b, .vx-matare-tal b, .vx-ring-mitt b, .smh-tre-del b, .smh-brand-status, .kv dd.big, .ap-bricka b, .ap-tal, .ap-tre b) { font-family: var(--smal); font-weight: 500; letter-spacing: .1px; }
+html[data-kort] .card .value { font-size: 1.95em; line-height: 1; }
+html[data-kort] .smh-ruta-tal { font-size: calc(26px * var(--ts, 1)); line-height: .93; }
+html[data-kort] .smh-info-del b, html[data-kort] .smh-brand-status, html[data-kort] .vx-matare-tal b { font-size: calc(26px * var(--ts, 1)); }
+html[data-kort] .vx-ring-mitt b { font-size: calc(23px * var(--ts, 1)); }
+html[data-kort] .smh-tre-del b { font-size: calc(28px * var(--ts, 1)); line-height: .95; }
+html[data-kort] .ap-tre b { font-size: 23px; line-height: 1; } html[data-kort] .ap-bricka b { font-size: 24px; line-height: 1; } html[data-kort] .ap-tal { font-weight: 400; font-size: 70px; line-height: .83; }
+html[data-kort] .kv dd.big { font-size: 1.75em; line-height: .85; }
+html[data-kort] .card { border-left: 0; background: linear-gradient(transparent, rgb(var(--ka) / .35), transparent) left / 1px 100% no-repeat; }
+html[data-kort] .nt-rad .card:first-child { background: none; }
+html[data-kort] .card .label, html[data-kort] #today-vrm > .small:first-child { font: 500 11.5px Inter, sans-serif; letter-spacing: .1px; text-transform: none; color: rgb(var(--ka) / .9); }
+
+/* ---------- Rubriker inne i kortet: en linje som tonar ut, som Idag och I morgon i launchern ---------- */
+html[data-kort] .kort-inne :is(.ins-rub, .adm-grupp, .smh-grupp-rub) { display: flex; align-items: center; gap: 12px; font: 400 17px/1.2 var(--smal); letter-spacing: .3px; text-transform: none; color: var(--rubrik); }
+html[data-kort] .kort-inne :is(.ins-rub, .adm-grupp:not(.mk-avd *), .smh-grupp-rub)::after { content: ""; flex: 1; min-width: 12px; height: 1px; background: linear-gradient(90deg, rgb(var(--ka) / .5), transparent); }
+html[data-kort] .kort-inne .smh-grupp-rub { gap: 8px; font-size: 16px; line-height: 1.05; }
+html[data-kort] .kort th { font: 500 11.5px Inter, sans-serif; letter-spacing: .1px; text-transform: none; color: rgb(var(--ka) / .9); }
+
+/* ---------- Rader som egna små kort, med ett streck i radens färg ---------- */
+html[data-kort] .kort .insikt-lista { gap: 7px; }
+html[data-kort] .kort .insikt-lista li { position: relative; padding: 9px 12px 9px 20px; border: 1px solid rgb(var(--ka) / .14); border-radius: 12px; background: var(--kr); }
+html[data-kort] .kort .insikt-lista li:first-child { border-color: rgb(var(--ka) / .38); background: radial-gradient(ellipse 60% 130% at 45% 100%, rgb(var(--ka) / .16), transparent), var(--kr); }
+html[data-kort] .kort .insikt-lista li::before { content: ""; position: absolute; left: 8px; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: rgb(var(--ka) / .45); }
+html[data-kort] .kort .insikt-lista .ins-bra::before { background: var(--cheap); }
+html[data-kort] .kort .insikt-lista .ins-varning::before { background: var(--exp); }
+html[data-kort] .kort .insikt-lista .ins-tag { margin: 0; padding: 0; background: none; font: 400 1.2em/1.17 var(--smal); letter-spacing: .3px; text-transform: none; color: rgb(var(--ka)); }
+html[data-kort] .kort .insikt-lista .ins-bra .ins-tag { color: var(--cheap-ink); }
+html[data-kort] .kort .insikt-lista .ins-varning .ins-tag { color: var(--exp-ink); }
+html[data-kort] .kort :is(.smh-rad, .dg-rad, td, th) { border-color: rgb(var(--ka) / .13); }
+
+/* ---------- Mätare av streck ---------- */
+html[data-kort] .kort :is(.eko-matare, .vx-topp-bar, .smh-stapel, .smh-matare, .smh-batt, .meter, .eb-bar, .ap-streck) { border-radius: 0; background: repeating-linear-gradient(90deg, rgb(var(--ka) / .17) 0 3px, transparent 3px 6px); }
+html[data-kort] .kort :is(.eko-matare-fyll, .vx-topp-fyll, .smh-stapel-fyll, .smh-matare-fyll, .smh-batt-fyll, .meter > div, .eb-bar i, .ap-streck i, .mix) { border-radius: 0;
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 6px); mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 6px); }
+/* Ljusare mot slutet, som en glöd längst fram */
+html[data-kort] .kort :is(.eko-matare-fyll, .vx-topp-fyll, .smh-batt-fyll, .meter > div, .eb-bar i, .ap-streck i) { background-image: linear-gradient(90deg, rgb(0 0 0 / .42), transparent 55%, transparent calc(100% - 16px), rgb(255 255 255 / .75)); }
+html[data-kort] .kort .smh-stapel-fyll { background: linear-gradient(90deg, rgb(0 0 0 / .42), transparent 55%, transparent calc(100% - 16px), rgb(255 255 255 / .75)) var(--battery); }
+html[data-kort] .kort .smh-stapel-fyll.aktiv { background-color: var(--solar); }
+html[data-kort] .kort :is(.vx-topp-bar, .smh-stapel, .ap-streck) { height: 10px; }
+html[data-kort] .kort .eko-matare-takt { width: 2px; opacity: 1; box-shadow: 0 0 8px rgb(255 255 255 / .7); }
+/* Mätaren i halvcirkel: hela bilden ses genom streck som går ut från mitten */
+html[data-kort] .kort .vx-matare { -webkit-mask: repeating-conic-gradient(from -90deg at 50% 87.5%, #000 0 2deg, transparent 2.3deg 4.2deg, #000 4.5deg); mask: repeating-conic-gradient(from -90deg at 50% 87.5%, #000 0 2deg, transparent 2.3deg 4.2deg, #000 4.5deg); }
+html[data-kort] .kort .vx-ring-svg { -webkit-mask: repeating-conic-gradient(#000 0 3.4deg, transparent 3.8deg 5.6deg, #000 6deg); mask: repeating-conic-gradient(#000 0 3.4deg, transparent 3.8deg 5.6deg, #000 6deg); }
+html[data-kort] .kort .vx-snitt { display: none; }
+
+/* ---------- Diagram: staplar som tonar ner mot botten med en ljus kant överst, linjer som lyser. Toningarna (#kg-…) ligger i diagram.js. ---------- */
+html[data-kort] .kort :is(.chart, .spark) .bar { opacity: 1; rx: 2px; fill: url(#kg-grid) var(--grid); }
+html[data-kort] .kort :is(.chart, .spark) :is(.bar.lv-cheap, .bar.battery) { fill: url(#kg-cheap) var(--cheap); }
+html[data-kort] .kort :is(.chart, .spark) .bar.lv-normal { fill: url(#kg-normal) var(--normal); }
+html[data-kort] .kort :is(.chart, .spark) .bar.lv-exp { fill: url(#kg-exp) var(--exp); }
+html[data-kort] .kort :is(.chart, .spark) .bar.solar { fill: url(#kg-solar) var(--solar); }
+html[data-kort] .kort .chart .bar.now { fill: url(#kg-warn) var(--warn); }
+html[data-kort] .kort .chart .bar.best { fill: url(#kg-good) var(--good); }
+html[data-kort] .kort .chart .bar.forecast { fill: url(#kg-prognos) var(--dov); opacity: .6; }
+html[data-kort] .kort .spark .bar.dim { fill: rgb(var(--ka) / .14); }
+html[data-kort] .kort :is(.chart, .spark) .bar.cur { fill: url(#kg-nu) var(--stark); stroke: none; filter: none; }
+html[data-kort] .kort :is(.chart, .spark) .bar.gatt { opacity: .5; }
+html[data-kort] .kort .bar-sken { fill: rgb(var(--ka) / .8); stroke: rgb(var(--ka) / .8); }
+html[data-kort] .kort :is(.chart, .spark) .linje { stroke: rgb(var(--ka)); filter: drop-shadow(0 0 5px rgb(var(--ka) / .55)); }
+html[data-kort] .kort :is(.chart, .spark) .yta { fill: url(#kg-yta) rgb(var(--ka)); opacity: 1; }
+html[data-kort] .kort .chart .grid { stroke: rgb(var(--ka) / .1); }
+html[data-kort] .kort .legend span::before { border-radius: 50%; }
+
+/* ---------- Rutor och knappar i korten ---------- */
+html[data-kort] .kort .hj-enhet { background: #222d38; margin-inline: -20px; padding-inline: 20px; } html[data-kort][data-tema="jessi"] .kort .hj-enhet { background: #362158; }
+html[data-kort] .kort :is(.smh-lampa, .smh-ruta, .smh-stor, .smh-liten, .smh-tre-del, .smh-brand, .smh-brand-ruta, .ap-bricka):not(.pa, .larm, .varning, .kar-ram *) { background: var(--kr); border-color: rgb(var(--ka) / .14); }
+/* Påslagen lampa: ikonens fält i färg till vänster, och skenet därifrån in över rutan */
+html[data-kort] .kort .smh-lampa { position: relative; overflow: hidden; padding-left: 58px; }
+html[data-kort] .kort .smh-lampa > .smh-ik { position: absolute; left: 0; top: 0; bottom: 0; width: 46px; height: auto; border-radius: 0; background: rgb(var(--ka) / .08); }
+html[data-kort] .kort .smh-lampa.pa { border-color: color-mix(in oklab, var(--solar) 70%, transparent); background: linear-gradient(90deg, color-mix(in oklab, var(--solar) 34%, transparent), transparent 75%), var(--kr); box-shadow: none; }
+html[data-kort] .kort .smh-lampa.pa > .smh-ik { background: var(--solar); }
+html[data-kort] .kort :is(.knapp, .rc-knapp) { border-radius: 999px; border-color: rgb(var(--ka) / .28); background: rgb(var(--ka) / .09); }
+html[data-kort] .kort :is(.knapp, .rc-knapp):hover:not(:disabled) { border-color: rgb(var(--ka) / .7); background: rgb(var(--ka) / .17); }
+html[data-kort] .kort :is(.knapp.prim, .rc-prim) { background: rgb(var(--ka)); border-color: rgb(var(--ka)); color: #14202a; box-shadow: 0 0 14px rgb(var(--ka) / .35); }
+html[data-kort] .kort :is(.knapp.prim, .rc-prim):hover:not(:disabled) { background: #fff; border-color: #fff; }
+html[data-kort] .kort .knapp.fara { border-color: rgb(224 145 138 / .5); background: rgb(224 145 138 / .07); }
+html[data-kort] .kort .chip { padding: 6px 13px; }
+html[data-kort] .kort :is(.seg button.active, .filter button.aktiv) { color: var(--stark); background: var(--kr2); }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  html[data-kort]:not(.appen) :is(.kort-ik, .kort-ny)::before { transition: transform .9s cubic-bezier(.2,.8,.2,1); }
+  html[data-kort]:not(.appen) .kort:hover :is(.kort-ik, .kort-ny)::before { transform: rotate(60deg); }
+}
+
+/* ---------- Savidden-appen och mobilen ---------- */
+html[data-kort][data-mode="mobile"] .kort-huv { padding-left: 12px; }
+html[data-kort][data-mode="mobile"] .kort-huv > :is(.kort-ik, .kort-ny) { width: 36px; height: 36px; }
+html[data-kort][data-mode="mobile"] .kort[data-storlek="liten"] .kort-huv { column-gap: 3px; padding: 4px 6px 0 10px; }
+html[data-kort][data-mode="mobile"] .kort[data-storlek="liten"] .kort-huv > :is(.kort-ik, .kort-ny) { width: 30px; height: 30px; }
+html[data-kort][data-mode="mobile"] .kort[data-storlek="liten"] :is(.kort-ik, .kort-ny) svg { width: 14px; height: 14px; }
+html[data-kort][data-mode="mobile"] .kort[data-storlek="liten"] .kort-rub { font-size: 16px; line-height: 1.05; white-space: normal; }
+html[data-kort][data-mode="mobile"] .kort[data-storlek="liten"] :is(.kort-min, .kort-kugg) { width: 20px; }
+html[data-kort] .kort .ap-stapel i { background-image: linear-gradient(rgb(255 255 255 / .55) 2px, transparent 2px 25%, rgb(20 24 34 / .72)); }
+html[data-kort].appen .kort :is(.chart, .spark) .linje { filter: none; }
+
+/* Importknappen drogs ut till en bred lysande remsa */
+html[data-kort] #eo-import-knapp { align-self: flex-start; }

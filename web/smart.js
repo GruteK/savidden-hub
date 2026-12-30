@@ -971,6 +971,7 @@
     var lista = enheter();
     var lampor = lista.filter(function (d) { return typ(d) === 'lampa'; });
     var tanda = lampor.filter(function (d) { return d.online && pa(d); });
+    if (lampor.length) HubTema.krans(h, tanda.length / lampor.length);
     var off = lista.filter(function (d) { return !d.online; });
     var alt = valdVy(h);
     if (alt === 'stora reglage' || alt === 'små reglage') {
