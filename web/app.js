@@ -481,6 +481,7 @@
       vrmCards = [sourceCard('src-battery', 'Batteri', v && v.batterySoc != null ? Math.round(v.batterySoc) + ' %' : '–',
         v ? 'Sol ' + kw(v.pvPower) + ' · last ' + kw(load) + (dc != null ? ' · DC ' + nf(0).format(dc) + ' W' : '') : '', v && v.batterySoc != null ? meter(v.batterySoc) : null)];
     }
+    if (v && v.batterySoc != null) HubTema.krans(solKort, v.batterySoc / 100);
     if (!solVisning(v, todayRow, load, bat, dc, grid)) { $('vrm-cards').classList.add('nt-rad'); fill('vrm-cards', vrmCards); }
     var best = window_(slots, 3, true), worst = window_(slots, 3, false);
     barChart('now-price-chart', priceItems(slots, null), { fmt: function (x) { return nf(0).format(x); }, stor: function (x) { return nf(0).format(x) + ' öre'; }, nyckel: 'nu', title: 'Elpris öre per kWh' });

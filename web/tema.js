@@ -58,6 +58,17 @@
     if (new URL(l.href).origin === location.origin && tomMall(l)) hamtaMall(l, 0);
   });
 
+  /* Nya kort (kortny.css, Niklas 2026-12-30): ett nytt utseende på korten i Skiffer och Jessis tema+. Går att stänga av bland temana, då är de gamla korten kvar.
+   * data-kort på html styr. GK Admin har egna kort och laddar inte stilmallen, så där sätts det inte. */
+  var KORT = 'hub:tema:kort', KORTTEMAN = ['skiffer', 'jessi2'];
+  function kortPa() { return las(KORT) !== '0'; }
+  function satsKort(t) {
+    var ny = kortPa() && KORTTEMAN.indexOf(t) >= 0 && !rot.dataset.ljusKort;
+    if (rot.hasAttribute('data-kort') === ny) return;
+    rot.toggleAttribute('data-kort', ny);
+    if (window.HubKort) HubKort.omrita();   // raderna är olika höga
+  }
+
   function jessis(t) { return t === 'jessi' || t === 'jessi2'; }
   function rorlig(t) { return t === 'dyn' || jessis(t); }
   /* Linjen finns överallt: hubben, GK Admin och Savidden-appen (Niklas 2026-12-30). Jessis tema har den bara i hubben på webben, som förut. I appen går den att stänga av på varje enhet med Rörligt ljus bland temana. */
@@ -151,6 +162,7 @@
   function anvand(t) {
     rot.setAttribute('data-tema', jessis(t) ? 'jessi' : t);
     rot.toggleAttribute('data-ny', t === 'jessi2');
+    satsKort(t);
     var m = document.querySelector('meta[name="theme-color"]');
     if (m) m.setAttribute('content', t === 'ljus' ? '#f2f3f5' : jessis(t) ? '#1a1029' : t === 'grafit' ? '#2f3032' : t === 'skiffer' ? '#18212a' : '#0f0f0f');
     if (rorlig(t)) startaDyn(); else stoppaDyn();
@@ -163,6 +175,10 @@
       b.classList.toggle('aktiv', p); b.setAttribute('aria-checked', String(p));
     });
     document.querySelectorAll('.tema-ljus-val').forEach(function (e) { e.hidden = LJUSTEMAN.indexOf(t) < 0; });
+    document.querySelectorAll('.tema-kort-val').forEach(function (e) {
+      e.hidden = KORTTEMAN.indexOf(t) < 0 || !!rot.dataset.ljusKort;
+      e.setAttribute('aria-checked', String(kortPa())); e.lastChild.textContent = kortPa() ? 'På' : 'Av';
+    });
     document.querySelectorAll('.tema-farger').forEach(function (e) { e.hidden = t !== 'dyn'; });
     document.querySelectorAll('.tema-knapp-namn').forEach(function (e) {
       e.textContent = TEMAN.filter(function (x) { return x.id === t; })[0].namn;
@@ -223,7 +239,7 @@
     markeraFolj();
   }
   function markeraFolj() {
-    document.querySelectorAll('.tema-folj:not(.tema-ljus-val)').forEach(function (b) {
+    document.querySelectorAll('.tema-folj:not(.tema-ljus-val, .tema-kort-val)').forEach(function (b) {
       b.setAttribute('aria-checked', String(foljer()));
       b.lastChild.textContent = foljer() ? 'På' : 'Av';
     });
@@ -281,6 +297,11 @@
     rad.appendChild(aterst);
     fb.appendChild(rad);
     box.appendChild(fb);
+    var nk = el('button', radKlass + ' tema-folj tema-kort-val');
+    nk.type = 'button'; nk.setAttribute('role', 'switch'); nk.title = 'Stäng av för att ha kvar de gamla korten i det här temat. Gäller bara den här enheten.';
+    nk.append(el('span', '', 'Nya kort'), el('span', 'tema-folj-lage'));
+    nk.addEventListener('click', function (e) { e.stopPropagation(); spara(KORT, kortPa() ? '0' : '1'); satsKort(tema()); markera(tema()); });
+    box.appendChild(nk);
     if (iAppen) {
       var lj = el('button', radKlass + ' tema-folj tema-ljus-val'), satt = function () { lj.setAttribute('aria-checked', String(ljusPa())); lj.lastChild.textContent = ljusPa() ? 'På' : 'Av'; };
       lj.type = 'button'; lj.setAttribute('role', 'switch');
@@ -322,7 +343,7 @@
   if (lugn.addEventListener) lugn.addEventListener('change', function () { if (rorlig(tema())) startaDyn(); if (glimrar(tema())) startaGlim(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', toppmeny); else toppmeny();
   // Andra flikar/fönster byter med
-  window.addEventListener('storage', function (e) { if (e.key === NYCKEL || e.key === FNYCKEL) anvand(tema()); else if (e.key === EGEN) markeraFolj(); else if (e.key === VANTAR && e.newValue) skicka(); });
+  window.addEventListener('storage', function (e) { if (e.key === NYCKEL || e.key === FNYCKEL || e.key === KORT) anvand(tema()); else if (e.key === EGEN) markeraFolj(); else if (e.key === VANTAR && e.newValue) skicka(); });
 
   window.HubTema = {
     tema: tema,
@@ -330,6 +351,12 @@
     /* Sidorna som når hubben: fn = sidans api, sedan temat ur me och sync */
     start: function (fn) { if (!forhandsvisning()) { api = fn; skicka(); } },
     kolla: kolla,
+    /* Kransen runt ikonen i de nya korten: e = något i kortet, andel 0–1 */
+    krans: function (e, andel) {
+      var k = e && e.closest('.kort');
+      if (!k || !isFinite(andel)) return;
+      k.dataset.krans = '1'; k.style.setProperty('--krans', Math.max(.04, Math.min(1, andel)));
+    },
     /* Svepmenyn: rubrik + väljare */
     svepDel: function () {
       var d = el('div', 'svep-tema');
