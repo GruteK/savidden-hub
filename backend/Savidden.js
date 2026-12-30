@@ -7,6 +7,8 @@
  * Knappen Uppdatera nu i Mobilkontroll (sv:nu:<id>, i en kvart) lägger in den direkt, även med skärmen tänd.
  */
 var SAVIDDEN_APP_ = 'se.grutek.savidden', SAVIDDEN_SIDA_ = 'https://grutek.github.io/savidden-hub/app/';
+// Samma filer direkt ur repot, när GitHub Pages står still (Niklas 2026-12-30). Appens signatur kontrolleras på enheten som vanligt.
+var SAVIDDEN_REPO_ = 'https://raw.githubusercontent.com/GruteK/savidden-hub/main/web/app/';
 var SAVIDDEN_HJALP_ = 20;   // första Fjärrhjälp som kan lägga in appen på en enhet som saknar den
 
 /** Larm och elpriser till appens notiser och ruta. Alla inloggade ser båda på Översikt. Ägaren får även Ronnys olästa felrapporter. */
@@ -81,14 +83,19 @@ function saviddenVersion_() {
   var cache = CacheService.getScriptCache(), text = cacheText_('sv:ny');
   if (text === null) {
     text = '';
-    try {
-      var r = UrlFetchApp.fetch(SAVIDDEN_SIDA_ + 'version.json', { muteHttpExceptions: true });
-      if (r.getResponseCode() === 200) text = r.getContentText();
-    } catch (x) { /* nytt försök om tio minuter */ }
+    var bast = null;
+    [SAVIDDEN_SIDA_, SAVIDDEN_REPO_].forEach(function (bas) {
+      try {
+        var r = UrlFetchApp.fetch(bas + 'version.json', { muteHttpExceptions: true });
+        var v = r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : {};
+        if (v.kod > (bast ? bast.kod : 0) && /^[0-9a-f]{64}$/.test(v.sha256)) bast = { kod: Number(v.kod), sha256: v.sha256, url: bas + 'Savidden-' + Number(v.kod) + '.apk' };
+      } catch (x) { /* den andra adressen, eller nytt försök om tio minuter */ }
+    });
+    if (bast) text = JSON.stringify(bast);
     cache.put('sv:ny', text, 600);
     delaText_('sv:ny', text);
   }
-  try { var v = JSON.parse(text); return v.kod > 0 && /^[0-9a-f]{64}$/.test(v.sha256) ? { kod: Number(v.kod), sha256: v.sha256 } : null; } catch (x) { return null; }
+  try { var ny = JSON.parse(text); return ny.kod > 0 && ny.url ? ny : null; } catch (x) { return null; }
 }
 
 /**
@@ -114,7 +121,7 @@ function hjalpSavidden_(id, e, req, las) {
     if (direkt) cache.remove('sv:nu:' + id);
     hjalpAndra_('SAVIDDEN_UT', {}, function (u) { u[id] = { k: v.kod, n: rad.k === v.kod ? rad.n + 1 : 1, i: har ? 1 : 0, t: Date.now() }; });
     logJob_('fjärrhjälp', 'OK', 'Savidden 1.' + v.kod + ' till ' + id + (direkt ? ' direkt' : ''));
-    return { direkt: direkt, kod: v.kod, url: SAVIDDEN_SIDA_ + 'Savidden-' + v.kod + '.apk', sha256: v.sha256 };
+    return { direkt: direkt, kod: v.kod, url: v.url, sha256: v.sha256 };
   } catch (x) {
     if (!cache.get('sv:f')) { cache.put('sv:f', '1', 3600); logJob_('fjärrhjälp', 'FEL', 'Savidden: ' + x.message); }
     return null;

@@ -38,6 +38,17 @@ public class SkalTest {
         assertNull(Skal.filnamn("a%2e%2e"));
     }
 
+    @Test public void reservenUrRepot() throws Exception {
+        String sha = "7b6258a69ff0ca515faa20086464baf721a2b0e2";
+        assertEquals(sha, Skal.commit("[{\"sha\":\"" + sha + "\",\"commit\":{}}]"));
+        assertNull(Skal.commit("[]"));
+        assertNull(Skal.commit("[{\"sha\":\"../x\"}]"));
+        assertEquals(271, Skal.sparat("v271-1a2b3c"));
+        assertEquals(0, Skal.sparat(""));
+        assertEquals(271, Skal.nummer("var CACHE = 'savidden-shell-v271';"));
+        assertEquals(0, Skal.nummer("<html>"));
+    }
+
     @Test public void elpris() throws Exception {
         LocalDate idag = LocalDate.of(2026, 12, 27);
         JSONObject o = new JSONObject();

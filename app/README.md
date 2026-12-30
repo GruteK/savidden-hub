@@ -9,6 +9,9 @@ Webbappen finns kvar för datorn och är oförändrad där.
   i webbläsarnamnet. Raden längst ner, elpriset, lamporna, Välj kort och Admin går alltså att ändra utan att appen installeras om.
 * **Snabb start (`Skal.java`).** Hubbens filer ligger i telefonen. Listan är `SHELL` i `web/sw.js`, så en ny fil i hubben kommer med av sig själv. En ny version
   hämtas i bakgrunden och gäller först när alla filer är på plats.
+* **När GitHub Pages står still (från 1.11).** Då hämtar appen hubbens filer direkt ur repot (`Skal.reserv`), när en nyare version har legat på main i en kvart.
+  Sidan behåller sin adress, så inloggning och kort påverkas inte. Webbläsaren gör likadant (`kollaRepot` i `web/sw.js`). Backend letar efter
+  appens APK på båda ställena (`saviddenVersion_`). En fil som inte står i `SHELL` hämtas alltid från Pages.
 * **Kort.** Valda kort sparas i appens egen lagring. Datorns kort och knappen Layout påverkar inte appen, och tvärtom.
 * **Baslayout och inställningar.** Sidan Savidden-appen under Mobilkontroll (`web/saviddensida.js`). Ägaren ställer i ordning korten i förhandsvisningen, väljer raden
   längst ner, startsida, logga och maskiner, och skickar ut allt till alla eller bara till nya installationer (`backend/Layout.js`, `appSkicka`, `appNy`, `appAngra`).
