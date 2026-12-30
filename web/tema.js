@@ -59,11 +59,11 @@
   });
 
   /* Nya kort (kortny.css, Niklas 2026-12-30): ett nytt utseende på korten i Skiffer och Jessis tema+. Går att stänga av bland temana, då är de gamla korten kvar.
-   * data-kort på html styr. GK Admin har egna kort och laddar inte stilmallen, så där sätts det inte. */
+   * data-kort på html styr. GK Admin har en egen kortny.css med samma utseende (Niklas 2026-12-31: temat ska fungera över alla avdelningar). */
   var KORT = 'hub:tema:kort', KORTTEMAN = ['skiffer', 'jessi2'];
   function kortPa() { return las(KORT) !== '0'; }
   function satsKort(t) {
-    var ny = kortPa() && KORTTEMAN.indexOf(t) >= 0 && !rot.dataset.ljusKort;
+    var ny = kortPa() && KORTTEMAN.indexOf(t) >= 0;
     if (rot.hasAttribute('data-kort') === ny) return;
     rot.toggleAttribute('data-kort', ny);
     if (window.HubKort) HubKort.omrita();   // raderna är olika höga
@@ -297,13 +297,11 @@
     rad.appendChild(aterst);
     fb.appendChild(rad);
     box.appendChild(fb);
-    if (!rot.dataset.ljusKort) {   // inte i GK Admin, som har egna kort
-      var nk = el('button', radKlass + ' tema-folj tema-kort-val');
-      nk.type = 'button'; nk.setAttribute('role', 'switch'); nk.title = 'Stäng av för att ha kvar de gamla korten i det här temat. Gäller bara den här enheten.';
-      nk.append(el('span', '', 'Nya kort'), el('span', 'tema-folj-lage'));
-      nk.addEventListener('click', function (e) { e.stopPropagation(); spara(KORT, kortPa() ? '0' : '1'); satsKort(tema()); markera(tema()); });
-      box.appendChild(nk);
-    }
+    var nk = el('button', radKlass + ' tema-folj tema-kort-val');
+    nk.type = 'button'; nk.setAttribute('role', 'switch'); nk.title = 'Stäng av för att ha kvar de gamla korten i det här temat. Gäller bara den här enheten.';
+    nk.append(el('span', '', 'Nya kort'), el('span', 'tema-folj-lage'));
+    nk.addEventListener('click', function (e) { e.stopPropagation(); spara(KORT, kortPa() ? '0' : '1'); satsKort(tema()); markera(tema()); });
+    box.appendChild(nk);
     if (iAppen) {
       var lj = el('button', radKlass + ' tema-folj tema-ljus-val'), satt = function () { lj.setAttribute('aria-checked', String(ljusPa())); lj.lastChild.textContent = ljusPa() ? 'På' : 'Av'; };
       lj.type = 'button'; lj.setAttribute('role', 'switch');
