@@ -1,0 +1,34 @@
+/* Bollarna, lampor och stickproppar som runda knappar (bollar.js). Inga skuggor, ingen oskärpa och inga ständiga rörelser: samma i appen och på datorn. */
+.bo { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 16px 8px; }
+.bo-en { --bf: var(--solar); position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+.bo-en.uttag { --bf: var(--battery); }
+.bo-boll { all: unset; box-sizing: border-box; position: relative; display: block; width: 100%; max-width: 124px; aspect-ratio: 1; border-radius: 50%; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  transform: scale(.9); transition: transform .38s cubic-bezier(.3, 1.6, .5, 1); }
+.bo-en.pa .bo-boll { transform: none; }
+.bo-boll:active { transform: scale(.87); } .bo-en.pa .bo-boll:active { transform: scale(.965); }
+.bo-boll:disabled { cursor: default; }
+.bo-boll:focus-visible, .bo-en:has(> .bo-reglage:focus-visible) .bo-boll { outline: 2px solid var(--gron); outline-offset: 2px; }
+.bo-mitt { position: absolute; inset: 15%; border-radius: 50%; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: linear-gradient(rgb(var(--ink) / .1), rgb(var(--ink) / .03)); border: 1px solid rgb(var(--ink) / .14); transition: border-color .4s; }
+.bo-en.pa .bo-mitt { border-color: color-mix(in oklab, var(--bf) 60%, transparent); }
+.bo-sken { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle, color-mix(in oklab, var(--bf) 62%, transparent), color-mix(in oklab, var(--bf) 12%, transparent) 75%); }
+.bo-ik { position: relative; line-height: 0; color: var(--dov); transition: color .4s; } .bo-ik svg { width: 24px; height: 24px; }
+.bo-en.pa .bo-ik { color: color-mix(in oklab, var(--bf) 60%, #fff); }
+.bo-varde { position: relative; font: 600 14px/1.1 Inter, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--dov); transition: transform .2s; }
+.bo-en.pa .bo-varde { color: var(--stark); } .bo-en.drar .bo-varde { transform: scale(1.22); }
+.bo-en.fraga .bo-varde { font-size: 11px; } .bo-en.fraga { --bf: var(--exp); }
+.bo-krans { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.bo-streck, .bo-tanda { fill: none; stroke-width: 1.9; stroke-linecap: round; }
+.bo-streck { stroke: rgb(var(--ink) / .16); } .bo-tanda { stroke: var(--bf); }
+.bo-punkt { fill: var(--dov); } .bo-glod { fill: var(--bf); opacity: 0; }
+.bo-en.pa .bo-punkt { fill: #fff; } .bo-en.pa .bo-glod { opacity: .4; } .bo-en.drar .bo-glod { opacity: .6; }
+.bo-namn { margin-top: -6px; position: relative; max-width: 100%; font: 600 13.5px/1.25 Inter, sans-serif; color: var(--stark); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.bo-under { font-size: 12px; line-height: 1.3; color: var(--dov); } .bo-under:empty { display: none; }
+.bo-en.borta { opacity: .5; } .bo-en.vantar .bo-krans { opacity: .65; }
+.bo-reglage { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+html[data-kort] :is(.bo-varde, .bo-namn) { font-family: var(--smal); font-weight: 500; letter-spacing: .2px; }
+html[data-kort] .bo-varde { font-size: 17px; } html[data-kort] .bo-namn { font-size: 16px; line-height: 1.15; } html[data-kort] .bo-en.fraga .bo-varde { font-size: 14px; }
+html[data-kort] .bo-streck { stroke: rgb(var(--ka) / .22); } html[data-kort] .bo-mitt { background: linear-gradient(rgb(var(--ka) / .17), rgb(var(--ka) / .04)); border-color: rgb(var(--ka) / .22); }
+html[data-tema="ljus"] .bo-en.pa .bo-ik { color: color-mix(in oklab, var(--bf) 45%, #000); } html[data-tema="ljus"] .bo-en.pa .bo-punkt { stroke: var(--bf); stroke-width: 2; }
+@media (min-width: 900px) { .bo { grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 18px 12px; } }
+@media (prefers-reduced-motion: reduce) { .bo-boll, .bo-mitt, .bo-ik, .bo-varde { transition: none; } }

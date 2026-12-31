@@ -293,6 +293,14 @@
     });
     return g;
   }
+  /** Bollar (bollar.js): samma lampor och stickproppar som reglagen. Rutan från förra gången ligger kvar i kortet, så att kransen kan röra sig. */
+  function gamlaBollar(h) { var b = valdVy(h) === 'bollar' && data ? h.querySelector(':scope > .bo') : null; window.HubBollar.byt(h, b ? [b] : []); return b; }
+  function bollar(h, nu, lista) {
+    var l = lista.filter(function (d) { var t = typ(d); return t === 'lampa' || t === 'uttag'; });
+    if (!l.length) { if (nu) nu.remove(); h.appendChild(el('p', 'muted', 'Inga lampor eller stickproppar.')); return; }
+    var b = window.HubBollar.rita(nu, l, APP);
+    if (!nu) h.appendChild(b);
+  }
   /** Lista: en rad per enhet med läge, effekt och förbrukning. */
   function enhetsLista(lista, smal) {
     var t = el('table', 'smh-tabell' + (smal ? ' smal' : '')), hr = el('tr');
@@ -638,7 +646,7 @@
     var aktiv = document.activeElement;
     if (aktiv && aktiv.classList && aktiv.classList.contains('smh-reglage') && h.contains(aktiv)) return;
     if (drag && h.contains(drag.r)) { drag.ritaSen = true; return; }
-    h.replaceChildren();
+    var boll = gamlaBollar(h);
     if (!data) { h.appendChild(el('p', 'muted', fel || 'Hämtar enheterna…')); return; }
     var lista = medLuft(enheter().filter(function (d) { return typ(d) !== 'brand' && typ(d) !== 'kamera'; }));
     var huv = el('div', 'smh-enh-huv');
@@ -657,13 +665,14 @@
       seg.appendChild(b);
     });
     huv.appendChild(seg);
-    h.appendChild(huv);
+    h.insertBefore(huv, boll);
     if (filter !== 'alla' && !lista.some(function (d) { return typ(d) === filter; })) filter = 'alla';
     var visa = lista.filter(function (d) { return filter === 'alla' || typ(d) === filter; });
     var maxW = Math.max.apply(null, [1].concat(lista.map(function (d) { return wNu(d) || 0; })));
     var alt = valdVy(h);
-    if (alt === 'stora reglage' || alt === 'små reglage' || alt === 'lista') {
-      h.appendChild(alt === 'lista' ? enhetsLista(visa, h.clientWidth < 640) : reglage(visa, alt === 'stora reglage'));
+    if (alt === 'bollar' || alt === 'stora reglage' || alt === 'små reglage' || alt === 'lista') {
+      if (alt === 'bollar') bollar(h, boll, visa);
+      else h.appendChild(alt === 'lista' ? enhetsLista(visa, h.clientWidth < 640) : reglage(visa, alt === 'stora reglage'));
       h.appendChild(el('p', 'muted small', (!agareNu ? 'Bara ägaren kan slå på och av. ' : '') + 'Byt visning i kugghjulet. Uppdaterat ' + klock(data.t) + '.'));
       feltext(h);
       return;
@@ -975,7 +984,7 @@
   /* ---------- Översiktens kort (följer samma styrval) ---------- */
   function ritaOversikt() {
     var h = kort('now', 'smart'); if (!h) return;
-    h.replaceChildren();
+    var boll = gamlaBollar(h);
     if (!data) { h.appendChild(el('p', 'muted', fel || 'Hämtar enheterna…')); return; }
     var lista = enheter();
     var lampor = lista.filter(function (d) { return typ(d) === 'lampa'; });
@@ -983,10 +992,10 @@
     if (lampor.length) HubTema.krans(h, tanda.length / lampor.length);
     var off = lista.filter(function (d) { return !d.online; });
     var alt = valdVy(h);
-    if (alt === 'stora reglage' || alt === 'små reglage') {
+    if (alt === 'bollar' || alt === 'stora reglage' || alt === 'små reglage') {
       var val = lista.filter(function (d) { return styrbar(d); });
       if (!val.length) val = lista.filter(function (d) { var t = typ(d); return (t === 'lampa' || t === 'uttag') && d.online; });
-      h.appendChild(reglage(val, alt === 'stora reglage'));
+      if (alt === 'bollar') bollar(h, boll, val); else h.appendChild(reglage(val, alt === 'stora reglage'));
       feltext(h); return;
     }
     if (alt === 'lista') { h.appendChild(enhetsLista(lista.filter(function (d) { return typ(d) !== 'brand'; }), h.clientWidth < 640)); feltext(h); return; }
