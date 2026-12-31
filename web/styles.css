@@ -86,22 +86,6 @@ html[data-tema="jessi"] :is(.seg button.active, .filter button.aktiv) { color: v
 .dolda .temagrupp { margin-right: 8px; }
 @keyframes iv-in { from { opacity: 0; transform: translateX(16px); } }
 .synk { font: 500 11px Inter, sans-serif; color: var(--dov); margin-right: 8px; white-space: nowrap; }
-/* Pågående APK-bygge (Niklas 2026-12-20): tunn förloppslinje längs menyns underkant + liten etikett under,
-   bara ägaren, web/app.js. Ligger utanför menyns flöde så att flikarna aldrig trängs. */
-.bygge { position: absolute; left: 24px; right: 0; bottom: -1px; height: 3px; color: var(--meny-text); text-decoration: none; cursor: pointer; }
-.bygge-spar { position: absolute; inset: 0; border-radius: 2px; background: rgb(var(--ink) / .08); overflow: hidden; }
-.bygge-txt { position: absolute; top: 7px; right: 22px; padding: 4px 10px; border-radius: 999px; background: var(--meny); border: 1px solid var(--meny-kant); box-shadow: var(--skugga); font: 600 10px/1 Inter, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; white-space: nowrap; }
-.bygge:hover .bygge-txt { color: var(--stark); }
-html[data-mode="tablet"] .bygge-txt { top: auto; bottom: 58px; }
-.bygge-spar i, .bygge-linje i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit; background: var(--accent); transition: width 1s linear; }
-.bygge.ko .bygge-spar i, .bygge-linje.ko i { width: 30% !important; animation: bygge-ko 1.4s ease-in-out infinite; }
-.bygge.klar .bygge-spar i, .bygge-linje.klar i { background: var(--good); }
-.bygge.fel .bygge-spar i, .bygge-linje.fel i { background: var(--bad); }
-.bygge.fel .bygge-txt { color: var(--bad); }
-@keyframes bygge-ko { from { left: -30%; } to { left: 100%; } }
-.bygge-linje { display: none; position: fixed; z-index: 70; top: 0; left: 0; right: 0; height: 3px; background: rgb(var(--ink) / .08); overflow: hidden; }
-html[data-mode="mobile"] .bygge-linje:not([hidden]) { display: block; }
-@media (prefers-reduced-motion: reduce) { .bygge-spar i, .bygge-linje i { transition: none; } .bygge.ko .bygge-spar i, .bygge-linje.ko i { animation: none; width: 100% !important; opacity: .5; } }
 /* Avdelning */
 .avdgrupp { position: relative; display: flex; align-items: center; height: 100%; }
 .rull { position: absolute; top: calc(100% + 1px); right: -12px; min-width: 230px; padding: 8px; background: var(--meny); border: 1px solid var(--meny-kant); border-top: 0; border-radius: 0 0 16px 16px; box-shadow: 0 18px 44px rgba(0,0,0,.75); display: none; flex-direction: column; }
@@ -1547,19 +1531,16 @@ html[data-tema="grafit"] .mk-osaker { color: #000; }
 #launcher-bygg, #app-bygg, #mk-spar { display: contents; }
 .bygg-stapel { position: relative; grid-column: 1 / -1; height: 4px; margin-top: 7px; border-radius: 2px; background: rgb(var(--ink) / .1); overflow: hidden; }
 .bygg-stapel i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit; background: var(--accent); transition: width 1s linear; }
-.bygg-stapel.ko i { width: 30% !important; animation: bygge-ko 1.4s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .bygg-stapel i { transition: none; } .bygg-stapel.ko i { animation: none; width: 100% !important; opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .bygg-stapel i { transition: none; } }
 /* Byggets förlopp i Skiffer och Jessis tema+ (Niklas 2026-12-30): samma ljus som i ramarna, isblått till vitt respektive lila till rosa, med en lysande spets.
-   Under huvudmenyn, överst i appen och i kortet Bygge och backend. Klart och misslyckat är grönt och rött som i de andra temana. Ljuset står still, bara bredden rör sig. */
+   I kortet Bygge och backend. Klart och misslyckat är grönt och rött som i de andra temana. Ljuset står still, bara bredden rör sig. */
 html[data-tema="skiffer"] { --bygg-ton: linear-gradient(90deg, rgb(115 153 181 / .45), #a0c6dc 65%, #fff); --bygg-sken: 160 198 220; --bygg-topp: #fff; }
 html[data-tema="jessi"][data-ny] { --bygg-ton: linear-gradient(90deg, rgb(139 82 255 / .6), #a874ff 40%, #ff85db 85%, #ffe4f3); --bygg-sken: 255 133 219; --bygg-topp: #ffe4f3; }
-html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) :is(.bygge:not(.klar, .fel) .bygge-spar, .bygge-linje:not(.klar, .fel), .bygg-stapel) {
+html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) .bygg-stapel {
   & i { background: var(--bygg-ton); box-shadow: 0 0 9px rgb(var(--bygg-sken) / .5); }
   & i::after { content: ""; position: absolute; right: 0; top: 50%; width: 7px; height: 7px; margin: -3.5px -2px 0 0; border-radius: 50%; background: var(--bygg-topp); box-shadow: 0 0 10px 3px rgb(var(--bygg-sken) / .75); }
 }
-html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) :is(.bygge:not(.ko) .bygge-spar, .bygge-linje:not(.ko), .bygg-stapel:not(.ko)) { overflow: visible; }
-html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) .ko:is(.bygge, .bygge-linje, .bygg-stapel) i::after { display: none; }
-html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) .bygge:not(.klar, .fel) .bygge-txt { border-color: rgb(var(--bygg-sken) / .45); }
+html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) .bygg-stapel { overflow: visible; }
 /* Ringen medan sidan hämtar innehåll (Niklas 2026-12-30), laddar.js. Till vänster om menyn och loggan, i det tomma utrymmet, så inget flyttar sig.
    I appen och på smala skärmar en liten rund bricka överst i mitten. En krans av streck, som på de nya korten, där ett ljus med svans går runt, och en tunn båge
    innanför åt andra hållet. När allt har kommit tänds hela kransen och blinkar till. Bara transform och opacity rör sig, och bara medan den syns.

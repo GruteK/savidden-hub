@@ -1,5 +1,5 @@
 /**
- * Pågående bygge av Savidden-appen (Niklas 2026-12-30): egen rad i kortet Bygge och backend, och i byggindikatorn i menyn.
+ * Pågående bygge av Savidden-appen (Niklas 2026-12-30): egen rad i kortet Bygge och backend.
  * Appen byggs inte av GitHub Actions utan för hand (app/README.md), så läget läses ur ändringsförslaget på GitHub, som är öppet för alla:
  *   utkast = byggs, öppet = byggd, sammanslaget = läggs ut, tills app/version.json på sidan har numret. Titeln ska innehålla "app 1.N".
  * Bara ägaren. GitHub tillåter 60 frågor i timmen utan inloggning, därför var tredje minut i vila och ett svar som delas mellan flikarna.
@@ -27,23 +27,26 @@
     });
     return b;
   }
-  /** Läget nu, eller null när inget byggs: { kod, steg: 'bygger' | 'byggd' | 'ut' | 'fel' | 'klar', varde, text, url, meny }. meny = ska synas i menyn. */
+  /* Appen har inget eget mått på hur långt den har kommit, så procenten uppskattas ur tiden: bygget är 0–75 %, utläggningen 75–99 %.
+     Den saktar in mot slutet i stället för att stå still, och blir aldrig 100 % förrän appen ligger ute. */
+  function andel(ms, vanligt) { return 1 - Math.exp(-2 * Math.max(0, ms) / vanligt); }
+  /** Läget nu, eller null när inget byggs: { kod, steg: 'bygger' | 'byggd' | 'ut' | 'fel' | 'klar', varde, text, url, pct }. pct finns för bygger och ut. */
   function lage() {
     var p = S.pr, nu = Date.now();
     if (!pa || !p || !S.live) return null;
     var ut = { kod: p.kod, url: p.url };
     if (S.live >= p.kod) {
       if (sett !== p.kod || nu - S.klar > 2 * MIN) return null;
-      return Object.assign(ut, { steg: 'klar', varde: '1.' + p.kod + ' klar', text: 'utlagd, enheterna kan hämta den', meny: true });
+      return Object.assign(ut, { steg: 'klar', varde: '1.' + p.kod + ' klar', text: 'utlagd, enheterna kan hämta den' });
     }
     if (p.ute) {
       var k = S.kor && S.kor.t >= p.ute - MIN ? S.kor : null, lange = nu - p.ute;
-      if (k && k.s === 'completed' && k.c !== 'success' && k.c !== 'cancelled') return Object.assign(ut, { steg: 'fel', varde: 'Lades inte ut', text: '1.' + p.kod + ' är byggd, men publiceringen på GitHub misslyckades', url: k.url, meny: lange < 120 * MIN });
-      return Object.assign(ut, { steg: 'ut', varde: 'Läggs ut 1.' + p.kod, text: (k && k.s === 'queued' ? 'byggd, i kö hos GitHub' : 'byggd, på väg ut') + ' · ' + langd(lange), meny: lange < 120 * MIN });
+      if (k && k.s === 'completed' && k.c !== 'success' && k.c !== 'cancelled') return Object.assign(ut, { steg: 'fel', varde: 'Lades inte ut', text: '1.' + p.kod + ' är byggd, men publiceringen på GitHub misslyckades', url: k.url });
+      return Object.assign(ut, { steg: 'ut', pct: 75 + 24 * andel(lange, 3 * MIN), varde: 'Läggs ut 1.' + p.kod, text: (k && k.s === 'queued' ? 'byggd, i kö hos GitHub' : 'byggd, på väg ut') + ' · ' + langd(lange) });
     }
     var gatt = nu - p.start;
-    if (!p.utkast) return Object.assign(ut, { steg: 'byggd', varde: '1.' + p.kod + ' byggd', text: 'väntar på att läggas ut', meny: gatt < 120 * MIN });
-    return Object.assign(ut, { steg: 'bygger', varde: 'Bygger 1.' + p.kod, text: gatt < 60 * MIN ? langd(gatt) + ' gått' : 'påbörjat ' + new Date(p.start).toLocaleString('sv-SE').slice(0, 16) + ', inte klart än', meny: gatt < 60 * MIN });
+    if (!p.utkast) return Object.assign(ut, { steg: 'byggd', varde: '1.' + p.kod + ' byggd', text: 'väntar på att läggas ut' });
+    return Object.assign(ut, { steg: 'bygger', pct: 75 * andel(gatt, 5 * MIN), varde: 'Bygger 1.' + p.kod, text: gatt < 60 * MIN ? langd(gatt) + ' gått' : 'påbörjat ' + new Date(p.start).toLocaleString('sv-SE').slice(0, 16) + ', inte klart än' });
   }
   function langd(ms) { var s = Math.max(0, Math.round(ms / 1000)); return s < 3600 ? Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2) : Math.floor(s / 3600) + ' tim ' + Math.floor(s % 3600 / 60) + ' min'; }
   function vila() {
