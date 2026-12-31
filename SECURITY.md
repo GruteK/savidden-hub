@@ -167,3 +167,7 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
       Med den går det att läsa beställningen och berätta läget, inte att beställa. Högst 500 frågor i timmen.
     - En beställning gäller en gång och högst ett dygn framåt. Nedräkningen på tio minuter går att ångra på datorn och i hubben.
     - Klartecknet från Claude (`klart-<id>.json` i samma mapp) gör ingenting utan en beställning från ägaren.
+14. **Strömsparläge och väckning av byggdatorn** (samma fil). Bara ägaren. Den väcks bara ur ett strömsparläge som är beställt i hubben, aldrig när den är
+   avstängd. Claude får väcka den när ägaren ber om det, med en fil i `data/dator` i ägarens Drive. Väckningssignalen skickas av Fjärrhjälp (från 1.25) på våra egna enheter över
+   wifi, aldrig av Ronnys platta. Den kräver inget signerat uppdrag, eftersom den bara kan väcka datorn, inte logga in eller köra något. Hubben sparar datorns
+   nätverksadress (MAC), som bara vakten kan lämna. Datorns pinkod finns ingenstans.

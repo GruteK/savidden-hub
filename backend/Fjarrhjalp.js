@@ -110,6 +110,8 @@ function hjalpSvara_(req, id, e, cache, nu) {
   if (adb) { ut[adb === 'av' ? 'stang' : 'vack'] = true; cache.remove('hj:v:' + id); }
   var prov = cacheText_('hj:pr:' + id);
   if (prov) { ut.prov = Number(prov); cache.remove('hj:pr:' + id); }
+  var wol = datorWol_(e, req, las, nu);   // väck byggdatorn, bara när Niklas har tryckt (Dator.js), från 1.25
+  if (wol) { ut.wol = wol; ut.nasta = Math.min(ut.nasta, 15); }
   var ny = hjalpNy_(e, req, Number((req.appar || {})[HJALP_APP_]) || 0, las, nu);
   // Aldrig medan någon hjälper till. Att enheten bara är öppnad i Fjärrhjälp (hj:a) räknas inte: då dröjde b314 i tio minuter (Niklas 2026-12-27).
   var hjalps = cacheText_('hj:u:' + id) || req.styr === 'hjalp' || req.styr === 'dator';

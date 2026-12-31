@@ -90,6 +90,8 @@ APK:n som `web/hjalp/Fjarrhjalp-<versionCode>.apk` med `kod` och `sha256` i `web
 Låt den förra versionens fil ligga kvar: en öppen hubbsida eller ett uppdrag i kön kan fortfarande peka på den, och samma namn
 för två versioner ger fel kontrollsumma (hände 2026-12-27).
 
+13. Från 1.25 kan enheten väcka byggdatorn ur strömsparläge (`Vack.java`) när Niklas trycker Väck datorn i hubben (`datorWol_` i `backend/Dator.js`).
+
 ## Det appen inte kan
 
 - Backa en app till en äldre version. Android nekar det utan avinstallation. Gör i stället en ny version med den gamla koden.

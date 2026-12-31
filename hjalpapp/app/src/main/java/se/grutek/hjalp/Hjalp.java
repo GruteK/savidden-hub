@@ -316,6 +316,7 @@ public class Hjalp extends Service {
                 if (vanta > 0 && r.optBoolean("halsa") && prov == 0 && hjalpSenast == 0 && !Remsa.dator() && Halsa.dags(this)) { Halsa.kor(this, adb); adb.stang(); }
                 if (r.optBoolean("stang")) { adb.stangAv(hjalpSenast > 0); kollaRingen(); }   // Stäng av i Mobilkontroll
                 if (r.optBoolean("vack")) vackLaunchern();
+                if (r.has("wol")) Vack.dator(this, r.getJSONObject("wol").optString("mac"));   // Väck datorn i Mobilkontroll
                 if (!r.optBoolean("snabb") || !Lokal.wifi(this)) snabb.av();
                 else if (r.has("snabbIn")) snabb.pa(r.getJSONObject("snabbIn"));
                 if (r.has("push")) Push.satt(this, r.getJSONObject("push"));
