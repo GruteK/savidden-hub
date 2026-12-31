@@ -1040,6 +1040,14 @@
     return card('Senaste bygget', text, [run && run.updated ? new Date(run.updated).toLocaleString('sv-SE') : '', drive].filter(Boolean).join(' · ') || null,
       run && run.conclusion && run.conclusion !== 'success' ? 'bad' : null);
   }
+  /* Stapeln går alltid från 0 till 100 %, den pendlar aldrig (Niklas 2026-12-31) */
+  function nyStapel(namn) {
+    var s = el('div', 'bygg-stapel');
+    s.setAttribute('role', 'progressbar'); s.setAttribute('aria-label', namn); s.setAttribute('aria-valuemin', '0'); s.setAttribute('aria-valuemax', '100');
+    s.appendChild(el('i'));
+    return s;
+  }
+  function byggeStapel(s, pct) { s.firstChild.style.width = pct + '%'; s.setAttribute('aria-valuenow', String(Math.floor(pct))); }
   /* Raden Senaste bygget medan ett bygge pågår (Niklas 2026-12-27): samma uppgifter som byggnotisen i Windows. Ritas varje sekund av byggeRita. */
   function byggeKort() {
     var b = launcherSvar, d = bygge.data, r = d && d.run, kort = $('launcher-bygg').firstElementChild;
@@ -1051,17 +1059,14 @@
     }
     launcherBygger = true; $('launcher-build').disabled = true;
     if (!kort.classList.contains('bygger')) {
-      var ny = el('div', 'card bygger'), stapel = el('div', 'bygg-stapel');
-      stapel.setAttribute('role', 'progressbar'); stapel.setAttribute('aria-label', 'Bygget'); stapel.setAttribute('aria-valuemin', '0'); stapel.setAttribute('aria-valuemax', '100');
-      stapel.appendChild(el('i'));
+      var ny = el('div', 'card bygger'), stapel = nyStapel('Bygget');
       ny.append(el('div', 'label', 'Senaste bygget'), el('div', 'value'), el('div', 'sub'), stapel);
       byggeOppnas(ny); kort.replaceWith(ny); kort = ny;
     }
     var l = byggeLage(d), dator = d.var === 'dator' ? 'på din dator' : d.var === 'moln' ? 'i GitHubs moln' : '', s = kort.lastChild;
-    kort.children[1].textContent = 'Bygger #' + r.number + (l.ko ? '' : ' · ' + Math.floor(l.pct) + ' %');
-    kort.children[2].textContent = l.ko ? 'i kö, startar när datorn är ledig och på' : [minSek(l.gatt) + ' gått, ' + (l.gatt < l.est ? 'cirka ' + minSek(l.est - l.gatt) + ' kvar' : 'snart klart'), dator].filter(Boolean).join(' · ');
-    s.classList.toggle('ko', l.ko); s.firstChild.style.width = l.pct + '%';
-    if (l.ko) s.removeAttribute('aria-valuenow'); else s.setAttribute('aria-valuenow', String(Math.floor(l.pct)));
+    kort.children[1].textContent = (l.ko ? 'I kö #' : 'Bygger #') + r.number + ' · ' + Math.floor(l.pct) + ' %';
+    kort.children[2].textContent = l.ko ? 'startar när datorn är ledig och på' : [minSek(l.gatt) + ' gått, ' + (l.gatt < l.est ? 'cirka ' + minSek(l.est - l.gatt) + ' kvar' : 'snart klart'), dator].filter(Boolean).join(' · ');
+    byggeStapel(s, l.pct);
   }
   /* Savidden-appen byggs för sig (Niklas 2026-12-30): egen rad bara medan något händer, se appbygge.js */
   function appKort(l) {
@@ -1069,13 +1074,14 @@
     if (!l) { if (kort) host.replaceChildren(); return; }
     if (!kort) {
       kort = el('div', 'card bygger');
-      kort.append(el('div', 'label', 'Savidden-appen'), el('div', 'value'), el('div', 'sub'), el('div', 'bygg-stapel'));
-      kort.lastChild.appendChild(el('i'));
+      kort.append(el('div', 'label', 'Savidden-appen'), el('div', 'value'), el('div', 'sub'), nyStapel('Savidden-appen'));
       host.appendChild(kort);
     }
-    kort.children[1].textContent = l.varde; kort.children[1].className = 'value' + (l.steg === 'fel' ? ' bad' : l.steg === 'klar' ? ' mk-klar' : '');
+    var gar = /^(bygger|ut)$/.test(l.steg);
+    kort.children[1].textContent = l.varde + (gar ? ' · ' + Math.floor(l.pct) + ' %' : ''); kort.children[1].className = 'value' + (l.steg === 'fel' ? ' bad' : l.steg === 'klar' ? ' mk-klar' : '');
     kort.children[2].textContent = l.text;
-    kort.lastChild.hidden = !/^(bygger|ut)$/.test(l.steg); kort.lastChild.classList.toggle('ko', !kort.lastChild.hidden);
+    kort.lastChild.hidden = !gar;
+    if (gar) byggeStapel(kort.lastChild, l.pct);
   }
   function minSek(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function loadLauncher() {
@@ -1109,71 +1115,24 @@
     api('launcherBuild').then(function (b) { renderLauncher(b); setTimeout(byggeHamta, 3000); }).catch(function (e) { $('launcher-note').textContent = e.message; btn.disabled = false; });
   });
 
-  /* ---------- Pågående APK-bygge i menyn (Niklas 2026-12-20) ----------
+  /* ---------- Pågående APK-bygge, visas i kortet Bygge och backend ----------
    * Bara ägaren. Frågar hubben (som frågar launcherns backend) var 60:e sekund när sidan syns, var 15:e under bygget.
    * Förloppet uppskattas från hur lång tid de senaste lyckade byggena tog (est, sekunder) och rör sig varje sekund.
-   * Klart syns i 2 minuter, misslyckat i 10, sedan försvinner indikatorn.
+   * Stapeln vid menyn och linjen överst i appen är borttagna (Niklas 2026-12-31), kortet räcker.
    */
-  var bygge = { data: null, hamtad: 0, timer: null, tick: null, sett: {} };
-  function byggeTid(s) {
-    s = Math.max(0, Math.round(s));
-    return s < 60 ? s + ' s' : Math.round(s / 60) + ' min';
-  }
+  var bygge = { data: null, hamtad: 0, timer: null, tick: null };
   /* Hur långt bygget har kommit, uppskattat från de senaste byggena. Som i byggnotisen stannar det på 97 % tills det är klart. */
   function byggeLage(d) {
     var r = d.run, start = Date.parse(r.started || '') || 0, est = d.est || 360, gatt = Math.max(0, (Date.now() - start) / 1000);
     if (/^(queued|waiting|pending)$/.test(r.status) || !start) return { ko: true, pct: 0, gatt: 0, est: est };
     return { ko: false, pct: Math.min(97, gatt / est * 100), gatt: gatt, est: est };
   }
-  function byggeRita() {
-    byggeKort(); andringRita();
-    var app = window.HubAppBygge.lage(), appMeny = app && app.meny ? app : null;
-    appKort(app);
-    var a = $('bygge'), linje = $('bygge-linje'), d = bygge.data, r = d && d.run;
-    var visa = false, kl = '', pct = 0, txt = '', tips = '';
-    if (agareNu && r) {
-      var nu = Date.now(), lage = byggeLage(d), upd = Date.parse(r.updated || '') || 0;
-      if (r.status !== 'completed') {
-        bygge.sett[r.number] = true;
-        visa = true;
-        if (lage.ko) {
-          kl = 'ko'; txt = 'APK i kö';
-        } else {
-          var gatt = lage.gatt, est = lage.est;
-          pct = lage.pct;
-          txt = 'APK ' + Math.floor(pct) + ' %' + (gatt < est ? ' · ~' + byggeTid(est - gatt) : '');
-          tips = 'Har byggt i ' + byggeTid(gatt) + (gatt < est ? ', ungefär ' + byggeTid(est - gatt) + ' kvar' : ', snart klar');
-        }
-        if (d.step && d.step.name) tips += (tips ? '\n' : '') + 'Steg ' + (d.step.done + 1) + ' av ' + d.step.total + ': ' + d.step.name;
-      } else if (r.conclusion === 'success' && nu - upd < 120000 && bygge.sett[r.number]) {
-        visa = true; kl = 'klar'; pct = 100; txt = 'APK klar';
-        tips = 'Bygget är klart. APK:n läggs i Drive-mappen, sedan hittar telefonen den själv.';
-      } else if (r.conclusion && r.conclusion !== 'success' && r.conclusion !== 'cancelled' && nu - upd < 600000) {
-        visa = true; kl = 'fel'; pct = 100; txt = 'APK misslyckades';
-        tips = 'Bygget misslyckades. Tryck för att se loggen på GitHub.';
-      }
-      tips = 'Bygg APK #' + r.number + (r.title ? ': ' + r.title : '') + (tips ? '\n' + tips : '');
-    }
-    // Savidden-appen: ensam i indikatorn, eller efter launcherns text när båda byggs. Hur långt den har kommit går inte att veta, så linjen vandrar.
-    var url = r && r.url;
-    if (appMeny) {
-      var appTips = 'Savidden-appen: ' + appMeny.varde + '\n' + appMeny.text, appTxt = 'Savidden ' + { bygger: 'byggs', byggd: 'byggd', ut: 'läggs ut', fel: 'misslyckades', klar: 'klar' }[appMeny.steg];
-      if (visa) { txt += ' · ' + appTxt; tips += '\n' + appTips; }
-      else { visa = true; url = appMeny.url; txt = appTxt; tips = appTips; pct = 100; kl = { fel: 'fel', klar: 'klar', byggd: 'klar' }[appMeny.steg] || 'ko'; }
-    }
-    a.hidden = !visa; linje.hidden = !visa;
-    if (!visa) return;
-    a.className = 'bygge' + (kl ? ' ' + kl : ''); linje.className = 'bygge-linje' + (kl ? ' ' + kl : '');
-    $('bygge-txt').textContent = txt;
-    a.title = tips; linje.title = tips;
-    if (url && /^https:\/\/github\.com\//.test(url)) a.href = url; else a.removeAttribute('href');
-    $('bygge-fyll').style.width = pct + '%'; linje.firstChild.style.width = pct + '%';
-  }
-  /* Räknar upp tiden varje sekund så länge något byggs eller visas */
+  function byggeRita() { byggeKort(); andringRita(); appKort(window.HubAppBygge.lage()); }
+  /* Räknar upp tiden varje sekund så länge något byggs */
   function byggeTakt() {
     var r = bygge.data && bygge.data.run;
     byggeRita();
-    clearInterval(bygge.tick); bygge.tick = r && r.status !== 'completed' || !$('bygge').hidden || $('app-bygg').firstChild ? setInterval(byggeRita, 1000) : null;
+    clearInterval(bygge.tick); bygge.tick = r && r.status !== 'completed' || $('app-bygg').firstChild ? setInterval(byggeRita, 1000) : null;
   }
   function byggeHamta() {
     clearTimeout(bygge.timer); bygge.timer = null;
