@@ -92,7 +92,7 @@ function apiLauncherBuild_(session) {
 function apiLauncherBygge_(session) {
   var ut = launcherBygge_(session);
   // Den beställda nedstängningen av datorn (Dator.js) cachas inte med resten: den ska synas direkt. null = ingen beställd.
-  try { ut.av = datorAvLage_(); } catch (e) { console.error('Dator: ' + e.message); }
+  try { ut.av = datorAvLage_(); ut.pc = datorPc_(); } catch (e) { console.error('Dator: ' + e.message); }
   return ut;
 }
 

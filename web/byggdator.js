@@ -2,7 +2,8 @@
  * Byggdatorn sist i kortet Enheter i Mobilkontroll (Niklas 2026-12-30): går det att bygga just nu? Bara ägaren.
  * Inga egna anrop: läget (d.dator) följer med i svaret till byggindikatorn i menyn (launcherBygge), som app.js hämtar varje minut.
  *   d.dator = { runner: { online, busy } | null, egen, reserv, error: null | 'ratt' | 'nyckel' | 'grans' | felkod, ko: [{ nr, sort: 'bygg' | 'prov', titel, status, sedan }] | null }, se runnerStatus_ i launcherns Code.gs.
- *   d.av = den beställda nedstängningen { sort: 'tid' | 'ko' | 'claude', tid, skapad, lage, text, sedd, slut }, null = ingen, saknas = äldre backend. Se backend/Dator.js.
+ *   d.av = den beställda nedstängningen { sort: 'tid' | 'ko' | 'claude', hur: 'av' | 'vila', tid, skapad, lage, text, sedd, slut }, null = ingen, saknas = äldre backend. Se backend/Dator.js.
+ *   d.pc = { vila, vack: går att väcka, sedd: när datorn senast frågade hubben, vackt: null | { tid, av: enheten som skickade signalen, klar } }, saknas = äldre backend.
  */
 (function () {
   'use strict';
@@ -13,7 +14,8 @@
     ['ko', 'När byggkön är klar', 'Alla byggen som väntar eller pågår görs färdigt först.'],
     ['tid', 'Vid ett klockslag', 'Ett bygge som pågår då görs färdigt först.']
   ];
-  var marke = '', senast, api = null, ruta = null;
+  var VACK_MS = 4 * 60000;   // Fjärrhjälp frågar hubben senast var tredje minut om väckningen via Firebase inte går fram
+  var marke = '', senast, api = null, ruta = null, vantar = 0;
 
   /** d = svaret från launcherBygge, undefined = inte hämtat än, null = gick inte att hämta. Ger { ord, klass, text } eller null = ingen rad. */
   function lage(d, nu) {
@@ -64,13 +66,23 @@
 
   /* ---------- Nedstängning ---------- */
   function klocka(ms) { return new Date(ms).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }); }
+  function sover(d) { var a = d && d.av; return !!a && a.slut && a.lage === 'sover' && !(d.pc && d.pc.sedd > a.sedd + 60000); }
+  /** Texten om väckningen: { rubrik, text, klass, pagar } eller null. */
+  function vackText(d, nu) {
+    var v = d && d.pc && d.pc.vackt;
+    if (!v) return null;
+    if (v.klar) return nu - v.klar < 5 * 60000 ? { rubrik: 'Datorn är vaken', text: 'Den hålls vaken tills du väljer strömsparläge igen, högst ett dygn.', klass: 'good' } : null;
+    if (nu - v.tid < VACK_MS) return { rubrik: 'Väcker datorn…', text: v.av ? 'Signalen skickas av ' + v.av + '.' : 'Söker en enhet hemma som kan skicka signalen.', klass: '', pagar: true };
+    return { rubrik: 'Datorn vaknade inte', text: v.av ? 'Den svarade inte på signalen. Är den i strömsparläge?' : 'Ingen enhet hemma på wifi har svarat.', klass: 'warn' };
+  }
   /** Texten om den beställda nedstängningen: { rubrik, text, klass, slut } eller null. */
   function avText(a, nu) {
     if (!a) return null;
     if (a.slut) return a.lage === 'avbruten' || a.lage === 'prov klart' ? null
+      : a.lage === 'sover' ? { rubrik: 'I strömsparläge' + (a.sedd ? ' sedan ' + klocka(a.sedd) : ''), text: '', klass: 'muted', slut: true }
       : a.lage === 'stänger av' ? { rubrik: 'Stängdes av' + (a.sedd ? ' ' + klocka(a.sedd) : ''), text: '', klass: 'muted', slut: true }
-        : { rubrik: 'Datorn stängdes inte av', text: a.text, klass: 'warn', slut: true };
-    var r = a.sort === 'tid' ? 'Stängs av ' + klocka(a.tid) : a.sort === 'ko' ? 'Stängs av när byggkön är klar' : 'Stängs av när Claude är klar';
+        : { rubrik: a.hur === 'vila' ? 'Datorn gick inte i strömsparläge' : 'Datorn stängdes inte av', text: a.text, klass: 'warn', slut: true };
+    var r = (a.hur === 'vila' ? 'Strömsparläge ' : 'Stängs av ') + (a.sort === 'tid' ? klocka(a.tid) : a.sort === 'ko' ? 'när byggkön är klar' : 'när Claude är klar');
     if (!a.lage) return nu - a.skapad > SVAR_MS ? { rubrik: r, text: 'Datorn har inte tagit emot det än. Är den på?', klass: 'warn' } : { rubrik: r, text: 'Skickas till datorn…', klass: '' };
     if (nu - a.sedd > 5 * 60000) return { rubrik: r, text: 'Datorn har inte svarat sedan ' + klocka(a.sedd) + '.', klass: 'warn' };
     return { rubrik: r, text: a.text, klass: a.lage === 'nedräkning' ? 'warn' : '' };
@@ -86,16 +98,31 @@
     return api('datorAv', params).then(function (av) { senast = Object.assign({}, senast, { av: av }); rita(senast); });
   }
 
+  /** Väcker datorn och följer hur det går, i högst fyra minuter. */
+  function vack() {
+    return api('datorAv', { gor: 'vack' }).then(function (pc) { senast = Object.assign({}, senast, { pc: pc }); rita(senast); folj(); });
+  }
+  function folj() {
+    clearTimeout(vantar);
+    var v = vackText(senast, Date.now());
+    if (!v || !v.pagar) return;
+    vantar = setTimeout(function () {
+      if (document.hidden) return folj();
+      api('datorAv', { gor: 'pc' }).then(function (pc) { senast = Object.assign({}, senast, { pc: pc }); rita(senast); }, function () { /* nästa försök */ }).then(folj);
+    }, 8000);
+  }
+
   function byggRuta() {
     var d = nod('dialog', 'rc-dlg mk-dlg ba-dlg bd-dlg', []), x = nod('button', 'kp-stang', '×'), form = nod('form', 'mk-dlg-kropp', []), utanfor = false;
-    var tid = nod('input', '', []), not = nod('p', 'muted small', ''), ok = nod('button', 'knapp prim', 'Stäng av datorn'), kor = false;
+    var tid = nod('input', '', []), not = nod('p', 'muted small', ''), ok = nod('button', 'knapp prim', 'Stäng av datorn'), kor = false, hur = 'av';
+    var rubrik = nod('strong', '', ''), fraga = nod('span', 'muted small', ''), info = nod('p', 'muted small', '');
     x.type = 'button'; x.setAttribute('aria-label', 'Stäng'); x.addEventListener('click', function () { d.close(); });
     tid.type = 'time'; tid.setAttribute('aria-label', 'Klockslag'); tid.value = '23:00';
     ok.type = 'submit'; not.setAttribute('role', 'status');
     function vald() { var v = form.querySelector('input[name="bd-val"]:checked'); return v ? v.value : ''; }
     function text() {
       var t = nasta(tid.value, Date.now());
-      not.textContent = vald() === 'tid' && !isNaN(t) ? 'Stängs av ' + (new Date(t).getDate() === new Date().getDate() ? 'i dag ' : 'i morgon ') + klocka(t) + '.' : '';
+      not.textContent = vald() === 'tid' && !isNaN(t) ? (hur === 'vila' ? 'Strömsparläge ' : 'Stängs av ') + (new Date(t).getDate() === new Date().getDate() ? 'i dag ' : 'i morgon ') + klocka(t) + '.' : '';
       ok.disabled = kor || !vald() || vald() === 'tid' && isNaN(t);
     }
     VAL.forEach(function (v) {
@@ -104,34 +131,47 @@
     });
     tid.addEventListener('focus', function () { form.querySelector('[value="tid"]').checked = true; text(); });
     form.addEventListener('input', text);
-    form.append(nod('p', 'muted small', 'Tio minuter innan visas en nedräkning på datorn med knappen Ångra. Du kan också ångra här.'), nod('div', 'adm-knappar', [not, ok]));
+    form.append(info, nod('div', 'adm-knappar', [not, ok]));
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       if (kor || !vald()) return;
       kor = true; text();
-      skicka({ gor: 'satt', sort: vald(), tid: vald() === 'tid' ? nasta(tid.value, Date.now()) : 0 })
+      skicka({ gor: 'satt', sort: vald(), hur: hur, tid: vald() === 'tid' ? nasta(tid.value, Date.now()) : 0 })
         .then(function () { kor = false; d.close(); }, function (f) { kor = false; text(); not.textContent = f.message; });
     });
-    d.setAttribute('aria-label', 'Stäng av datorn');
-    d.append(nod('div', 'mk-dlg-topp', [nod('div', 'mk-vem', [nod('strong', '', 'Stäng av datorn'), nod('span', 'muted small', 'När ska den stängas av?')]), x]), form);
+    d.append(nod('div', 'mk-dlg-topp', [nod('div', 'mk-vem', [rubrik, fraga]), x]), form);
     // Ett tryck utanför stänger, men inte ett drag som börjar inne i popupen
     d.addEventListener('pointerdown', function (e) { utanfor = e.target === d; });
     d.addEventListener('pointercancel', function () { utanfor = false; });
     d.addEventListener('click', function (e) { var ut = utanfor && e.detail > 0; utanfor = false; if (ut) d.close(); });
     document.body.appendChild(d);
-    return { dlg: d, oppna: function () { form.reset(); tid.value = tid.value || '23:00'; text(); d.showModal(); } };
+    return { dlg: d, oppna: function (h) { hur = h; var vila = h === 'vila';
+      rubrik.textContent = vila ? 'Strömsparläge' : 'Stäng av datorn'; fraga.textContent = vila ? 'När ska datorn gå i strömsparläge?' : 'När ska den stängas av?'; ok.textContent = vila ? 'Välj strömsparläge' : 'Stäng av datorn';
+      info.textContent = (vila && senast.pc.vack ? 'Datorn går att väcka härifrån. ' : '') + 'Tio minuter innan visas en nedräkning på datorn med knappen Ångra. Du kan också ångra här.';
+      d.setAttribute('aria-label', rubrik.textContent); form.reset(); tid.value = tid.value || '23:00'; text(); d.showModal(); } };
   }
 
   function avDel(d, nu) {
     if (!api || !d || d.av === undefined) return null;   // backend är äldre än knappen
-    var a = avText(d.av, nu), delar = [];
+    var av = d.dator && d.dator.runner && !d.dator.runner.online, v = vackText(d, nu), a = v || d.av && d.av.lage === 'sover' && !sover(d) ? null : avText(d.av, nu), delar = [];
+    if (d.av && !d.av.slut) { a = avText(d.av, nu); v = null; }   // en ny beställning är viktigare än hur väckningen gick
+    if (v) a = { rubrik: v.rubrik, text: v.text, klass: v.klass, slut: true };
     if (a) delar.push(nod('span', 'mk-vem', [nod('strong', a.klass, a.rubrik), a.text ? nod('span', 'muted small', a.text) : '']));
     if (a && !a.slut) {
       delar.push(knapp('Ångra', '', function () {
         var k = this; k.disabled = true; k.textContent = 'Ångrar…';
         skicka({ gor: 'avbryt' }).catch(function (f) { k.disabled = false; k.textContent = 'Ångra'; k.title = f.message; k.after(nod('span', 'warn small', f.message)); });
       }));
-    } else if (!(d.dator && d.dator.runner && !d.dator.runner.online)) delar.push(knapp('Stäng av…', '', function () { if (!ruta) ruta = byggRuta(); ruta.oppna(); }));
+    } else if (av || sover(d)) {
+      if (d.pc && d.pc.vack && !(v && (v.pagar || v.klass === 'good'))) delar.push(knapp('Väck datorn', '', function () {
+        var k = this; k.disabled = true; k.textContent = 'Väcker…';
+        vack().catch(function (f) { k.disabled = false; k.textContent = 'Väck datorn'; k.after(nod('span', 'warn small', f.message)); });
+      }));
+    } else if (!(v && v.pagar)) {
+      var oppna = function (hur) { return function () { if (!ruta) ruta = byggRuta(); ruta.oppna(hur); }; };
+      if (d.pc && d.pc.vila) delar.push(knapp('Strömsparläge…', '', oppna('vila')));
+      delar.push(knapp('Stäng av…', '', oppna('av')));
+    }
     return delar.length ? nod('div', 'bd-av', delar) : null;
   }
 
@@ -160,6 +200,6 @@
     ].concat(under.length ? [nod('div', 'bd-under', under)] : [])));
   }
 
-  window.HubByggdator = { rita: rita, lage: lage, nasta: nasta, avText: avText, start: function (a) { api = a; }, glom: function () { if (ruta && ruta.dlg.open) ruta.dlg.close(); rita(); } };
+  window.HubByggdator = { rita: rita, lage: lage, nasta: nasta, avText: avText, start: function (a) { api = a; }, glom: function () { clearTimeout(vantar); if (ruta && ruta.dlg.open) ruta.dlg.close(); rita(); } };
   rita();
 })();
