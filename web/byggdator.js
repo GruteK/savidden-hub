@@ -3,7 +3,7 @@
  * Inga egna anrop: läget (d.dator) följer med i svaret till byggindikatorn i menyn (launcherBygge), som app.js hämtar varje minut.
  *   d.dator = { runner: { online, busy } | null, egen, reserv, error: null | 'ratt' | 'nyckel' | 'grans' | felkod, ko: [{ nr, sort: 'bygg' | 'prov', titel, status, sedan }] | null }, se runnerStatus_ i launcherns Code.gs.
  *   d.av = den beställda nedstängningen { sort: 'tid' | 'ko' | 'claude', hur: 'av' | 'vila', tid, skapad, lage, text, sedd, slut }, null = ingen, saknas = äldre backend. Se backend/Dator.js.
- *   d.pc = { vila, vack: går att väcka, sedd: när datorn senast frågade hubben, vackt: null | { tid, av: enheten som skickade signalen, klar } }, saknas = äldre backend.
+ *   d.pc = { vila, vack: går att väcka (bara ur strömsparläge), sover: sedan när, 0 = nej, vackt: null | { tid, av: enheten som skickade signalen, klar } }, saknas = äldre backend.
  */
 (function () {
   'use strict';
@@ -66,7 +66,7 @@
 
   /* ---------- Nedstängning ---------- */
   function klocka(ms) { return new Date(ms).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }); }
-  function sover(d) { var a = d && d.av; return !!a && a.slut && a.lage === 'sover' && !(d.pc && d.pc.sedd > a.sedd + 60000); }
+  function sover(d) { return !!(d && d.pc && d.pc.sover); }
   /** Texten om väckningen: { rubrik, text, klass, pagar } eller null. */
   function vackText(d, nu) {
     var v = d && d.pc && d.pc.vackt;
@@ -79,7 +79,7 @@
   function avText(a, nu) {
     if (!a) return null;
     if (a.slut) return a.lage === 'avbruten' || a.lage === 'prov klart' ? null
-      : a.lage === 'sover' ? { rubrik: 'I strömsparläge' + (a.sedd ? ' sedan ' + klocka(a.sedd) : ''), text: '', klass: 'muted', slut: true }
+      : a.lage === 'sover' ? { rubrik: 'I strömsparläge' + (a.sedd ? ' sedan ' + (nu - a.sedd > 20 * 3600000 ? new Date(a.sedd).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' }) + ' ' : '') + klocka(a.sedd) : ''), text: '', klass: 'muted', slut: true }
       : a.lage === 'stänger av' ? { rubrik: 'Stängdes av' + (a.sedd ? ' ' + klocka(a.sedd) : ''), text: '', klass: 'muted', slut: true }
         : { rubrik: a.hur === 'vila' ? 'Datorn gick inte i strömsparläge' : 'Datorn stängdes inte av', text: a.text, klass: 'warn', slut: true };
     var r = (a.hur === 'vila' ? 'Strömsparläge ' : 'Stängs av ') + (a.sort === 'tid' ? klocka(a.tid) : a.sort === 'ko' ? 'när byggkön är klar' : 'när Claude är klar');
@@ -153,7 +153,7 @@
 
   function avDel(d, nu) {
     if (!api || !d || d.av === undefined) return null;   // backend är äldre än knappen
-    var av = d.dator && d.dator.runner && !d.dator.runner.online, v = vackText(d, nu), a = v || d.av && d.av.lage === 'sover' && !sover(d) ? null : avText(d.av, nu), delar = [];
+    var av = d.dator && d.dator.runner && !d.dator.runner.online, v = vackText(d, nu), a = v ? null : avText(d.av || (sover(d) ? { slut: true, lage: 'sover', sedd: d.pc.sover } : null), nu), delar = [];
     if (d.av && !d.av.slut) { a = avText(d.av, nu); v = null; }   // en ny beställning är viktigare än hur väckningen gick
     if (v) a = { rubrik: v.rubrik, text: v.text, klass: v.klass, slut: true };
     if (a) delar.push(nod('span', 'mk-vem', [nod('strong', a.klass, a.rubrik), a.text ? nod('span', 'muted small', a.text) : '']));

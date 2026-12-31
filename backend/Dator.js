@@ -16,8 +16,11 @@
  *
  * Strömsparläge och väckning (Niklas 2026-12-31): beställningen kan också försätta datorn i strömsparläge (hur: 'vila'). Det kräver att vakten
  * är minst version 2, för en äldre hade stängt av i stället. Knappen Väck datorn: hubben når inte hemmanätet, så någon av våra egna enheter som
- * är hemma får datorns nätverksadress i svaret till Fjärrhjälp och skickar väckningssignalen (datorWol_). Bara Niklas väcker, aldrig ett bygge.
+ * är hemma får datorns nätverksadress i svaret till Fjärrhjälp och skickar väckningssignalen (datorWol_). Niklas väcker den med knappen, eller
+ * ber Claude göra det för ett bygge (Niklas 2026-12-31). Ett bygge väcker aldrig datorn av sig själv.
+ * Den väcks bara ur ett strömsparläge som är beställt i hubben, aldrig när den är avstängd (Niklas 2026-12-31: "bara väcka från strömsparläge").
  * Signalen kan bara väcka datorn, inte logga in eller köra något.
+ * data/dator/vack-<vad som helst>.json  Claude lägger filen här när Niklas har bett om det. Hubben tittar bara när datorn sover, och tar bort filen.
  * Script Properties: DATOR_PC { v, mac } från vakten, DATOR_VACK { tid, av: enheten som fick uppdraget, klar: när datorn svarade }.
  */
 var DATOR_SORTER_ = Object.freeze(['tid', 'ko', 'claude']);
@@ -47,34 +50,59 @@ function datorAktiv_(p) { return p.id && p.sort && !p.slut && Date.now() - p.ska
 /** Beställningen med datorns eget svar, eller null när ingen finns. Hur den slutade visas en timme. */
 function datorAvLage_() {
   var p = hjalpLas_('DATOR_AV', {});
+  if (p.vaknat) return null;
   if (p.slut && p.sort && Date.now() - p.slutTid < 3600000) return { sort: p.sort, hur: p.hur || 'av', tid: p.tid, skapad: p.skapad, lage: p.slut, text: p.slutText || '', sedd: p.slutTid, slut: true };
   if (!datorAktiv_(p)) return null;
   var d = JSON.parse(CacheService.getScriptCache().get('dator:lage') || 'null'), har = d && d.id === p.id;
   return { sort: p.sort, hur: p.hur || 'av', tid: p.tid, skapad: p.skapad, lage: har ? d.lage : null, text: har ? d.text : '', sedd: har ? d.tid : 0, slut: false };
 }
 
-/** Vad datorn klarar och om den väcks just nu: { vila, vack, sedd, vackt: null | { tid, av, klar } }. */
+/** Sover datorn, så vitt hubben vet? vaknat sätts när vakten hörs av igen (datorSedd_). */
+function datorSover_(p) { return p.slut === 'sover' && !p.vaknat; }
+
+/** Vad datorn klarar och om den väcks just nu: { vila, vack, sover: sedan när, 0 = nej, vackt: null | { tid, av, klar } }. */
 function datorPc_() {
   var pc = hjalpLas_('DATOR_PC', {}), v = hjalpLas_('DATOR_VACK', {}), p = hjalpLas_('DATOR_AV', {});
-  return { vila: pc.v >= 2, vack: !!pc.mac && p.slut !== 'stänger av', sedd: Number(CacheService.getScriptCache().get('dator:sedd')) || 0,
+  return { vila: pc.v >= 2, vack: !!pc.mac && datorSover_(p), sover: datorSover_(p) ? p.slutTid : 0,
     vackt: v.tid && Date.now() - v.tid < 2 * DATOR_VACK_MS_ ? { tid: v.tid, av: v.av || '', klar: v.klar || 0 } : null };
 }
 
 /** Knappen Väck datorn. Våra enheter väcks via Firebase så att de frågar hubben nu, annars tar det upp till tre minuter. */
-function datorVack_() {
+function datorVack_(vem) {
   if (!hjalpLas_('DATOR_PC', {}).mac) throw httpError_(400, 'Datorn har inte lämnat sin nätverksadress än. Den behöver vara på en gång först.');
+  if (!datorSover_(hjalpLas_('DATOR_AV', {}))) throw httpError_(400, 'Datorn går bara att väcka ur strömsparläge');
   var alla = hjalpLas_('HJALP_ENHETER', {}), vara = Object.keys(alla).filter(function (id) { return alla[id].grupp === 'vara' && alla[id].status === 'godkand' && !alla[id].av; });
   if (!vara.length) throw httpError_(400, 'Ingen enhet hemma kan skicka väckningen');
   hjalpAndra_('DATOR_VACK', {}, function (v) { v.tid = Date.now(); delete v.av; delete v.klar; });
   vara.forEach(function (id) { fbVack_(id, true); });
-  logJob_('dator', 'OK', 'Väckning beställd');
+  logJob_('dator', 'OK', 'Väckning beställd' + (vem ? ' av ' + vem : ''));
   return datorPc_();
+}
+
+/** Har Claude bett om en väckning? Mappen läses högst varannan minut, bara när datorn sover, och en fil äldre än en halvtimme gäller inte. */
+function datorVackFil_(nu) {
+  var cache = CacheService.getScriptCache();
+  if (cache.get('dator:vackkoll')) return false;
+  cache.put('dator:vackkoll', '1', 110);
+  try {
+    var it = dataFolder_('dator').searchFiles("title contains 'vack-' and trashed = false"), ja = false;
+    while (it.hasNext()) {
+      var f = it.next();
+      if (!/^vack-[\w-]*\.json$/.test(f.getName())) continue;
+      if (nu - f.getDateCreated().getTime() < 30 * 60000) ja = true;
+      f.setTrashed(true);
+    }
+    return ja;
+  } catch (e) { console.error('Dator: ' + e.message); return false; }
 }
 
 /** Delen av svaret till Fjärrhjälp när datorn ska väckas: { mac } eller null. las = hjalpLasAlla_. Hubben ser inte vilket wifi enheten är på, så alla våra försöker. */
 function datorWol_(e, req, las, nu) {
   var v = las('DATOR_VACK', {}), pc = las('DATOR_PC', {});
-  if (!v.tid || v.klar || nu - v.tid > DATOR_VACK_MS_ || !pc.mac || e.grupp !== 'vara' || !req.wifi || !(Number((req.appar || {})[HJALP_APP_]) >= DATOR_VACK_APP_)) return null;
+  if (!pc.mac || e.grupp !== 'vara' || !req.wifi || !(Number((req.appar || {})[HJALP_APP_]) >= DATOR_VACK_APP_)) return null;
+  var pagar = v.tid && !v.klar && nu - v.tid <= DATOR_VACK_MS_;
+  if (!pagar && datorSover_(las('DATOR_AV', {})) && datorVackFil_(nu)) { datorVack_('Claude'); v = hjalpLas_('DATOR_VACK', {}); pagar = true; }
+  if (!pagar) return null;
   if (!v.av) hjalpAndra_('DATOR_VACK', {}, function (o) { if (o.tid === v.tid && !o.av) o.av = hjalpText_(e.namn || e.modell || 'en enhet', 60); });
   return { mac: pc.mac };
 }
@@ -122,7 +150,9 @@ function datorVaktOk_(hemlig) {
 
 /** Datorn är vaken och frågar: minns vad den klarar och om det var vi som väckte den. Svarar om den ska hållas vaken. */
 function datorSedd_(r, nu) {
-  CacheService.getScriptCache().put('dator:sedd', String(nu), 21600);
+  // Den hinner fråga en sista gång innan den somnar
+  var a = hjalpLas_('DATOR_AV', {});
+  if (datorSover_(a) && nu - a.slutTid > 60000) hjalpAndra_('DATOR_AV', {}, function (o) { if (o.id === a.id) o.vaknat = nu; });
   var pc = hjalpLas_('DATOR_PC', {}), mac = String(r.mac || '').toUpperCase(), ver = Math.floor(Number(r.v)) || 1;
   if (!/^([0-9A-F]{2}-){5}[0-9A-F]{2}$/.test(mac)) mac = pc.mac || '';
   if (pc.v !== ver || (pc.mac || '') !== mac) PropertiesService.getScriptProperties().setProperty('DATOR_PC', JSON.stringify({ v: ver, mac: mac }));
