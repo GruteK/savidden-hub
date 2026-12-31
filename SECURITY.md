@@ -171,3 +171,5 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
    avstängd. Claude får väcka den när ägaren ber om det, med en fil i `data/dator` i ägarens Drive. Väckningssignalen skickas av Fjärrhjälp (från 1.25) på våra egna enheter över
    wifi, aldrig av Ronnys platta. Den kräver inget signerat uppdrag, eftersom den bara kan väcka datorn, inte logga in eller köra något. Hubben sparar datorns
    nätverksadress (MAC), som bara vakten kan lämna. Datorns pinkod finns ingenstans.
+15. **Installera nu i kortet Enheter** (`backend/Fjarrhjalp.js`, hjalpTvinga_). Bara ägaren. Enheten får sitt nästa bygge av GK Launcher även med skärmen tänd. Inget signerat uppdrag
+   krävs, som för de automatiska uppdateringarna: Fjärrhjälp godtar bara ett nyare bygge med vår signatur. Kanal och spärr gäller, trycket gäller i en kvart, och Ronnys platta ingår inte.
