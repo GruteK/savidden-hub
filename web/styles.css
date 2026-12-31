@@ -1500,10 +1500,22 @@ html[data-tema="jessi"] :is(.rc-dlg, .rc-stor) { background: rgba(28,16,46,.95);
 [data-vald="kort"] .mk-enhetsrad .bd-under { flex: 1 1 auto; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--kant); }
 .bd-dlg .mk-dlg-kropp { display: flex; flex-direction: column; gap: 10px; } .bd-dlg p { margin: 0; }
 .bd-val { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--meny-kant); border-radius: 12px; cursor: pointer; }
-.bd-dlg .bd-val .mk-vem { flex: 1 1 0; } @media (max-width: 480px) { .bd-val:has([type="time"]) { flex-wrap: wrap; } .bd-val:has([type="time"]) .mk-vem { flex-basis: calc(100% - 40px); } .bd-val [type="time"] { margin-left: 30px; } }
+.bd-dlg .bd-val .mk-vem { flex: 1 1 0; } @media (max-width: 480px) { .bd-val:has(.tv) { flex-wrap: wrap; } .bd-val:has(.tv) .mk-vem { flex-basis: calc(100% - 40px); } .bd-val .tv { margin-left: 30px; } }
 .bd-val:has(input:checked) { border-color: var(--accent); background: rgb(var(--ink) / .05); }
 .bd-val [type="radio"] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
-.bd-val [type="time"] { flex: none; font: inherit; padding: 8px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); }
+/* Klockslag i egen design (tidval.js) */
+.tv { flex: none; display: inline-flex; align-items: center; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); }
+.tv:focus-within { border-color: var(--accent); }
+.tv > input { box-sizing: content-box; width: 3.2em; margin: 0; padding: 8px 0 8px 12px; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums; }
+.tv > button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--accent); cursor: pointer; }
+.tv-lista { position: fixed; inset: auto; margin: 0; padding: 6px; border: 1px solid var(--accent); border-radius: 14px; background: linear-gradient(var(--meny), var(--meny)), var(--bg); color: var(--text); box-shadow: 0 14px 34px rgb(0 0 0 / .45); }
+.tv-lista:popover-open { display: flex; gap: 6px; }
+.tv-spalt { position: relative; width: 62px; height: 232px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 2px; }
+.tv-spalt::-webkit-scrollbar { display: none; }
+.tv-spalt button { flex: none; height: 38px; padding: 0; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
+.tv-spalt button:hover { background: rgb(var(--ink) / .08); }
+.tv-spalt button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tv-spalt button[aria-selected="true"] { background: var(--accent); color: var(--bg); font-weight: 600; }
 .bd-dlg .adm-knappar p { flex: 1; }
 #mk-dator .mk-bild { height: 56px; } #mk-dator .mk-bild img { width: 60px; height: auto; }
 .mk-bild img { display: block; height: 76px; width: auto; max-width: 60px; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .35)); }
