@@ -4,14 +4,14 @@
  * Den gamla är en kopia av det som syntes på skärmen, för korten flyttar mellan flikarna när den nya ritas.
  * Rörelsen börjar innan den nya fliken ritas: grafikkretsen sköter den, så den går vidare medan sidan räknar.
  *
- * Datorn: linjen drar över sidan och den nya fliken kommer fram bakom den (View Transitions, saknas det byts fliken direkt som förut).
+ * Datorn: linjen går från menyn och nedåt, eftersom det är där man klickar (Niklas 2026-12-31), och den nya fliken kommer fram bakom den (View Transitions, saknas det byts fliken direkt som förut).
  *
  * Bara transform och opacity rör sig i appen, och inget ligger kvar när bytet är klart. Valet finns bland temana (HubTema.flikbyte). */
 (function () {
   'use strict';
   var app = !!window.HubAppen, rot = document.documentElement, main = document.getElementById('app');
   var GLAPP = 28, TID = 440, MJUK = 'cubic-bezier(.25,.75,.25,1)', LJUSBREDD = 300;
-  var nu = null, svep = null;
+  var nu = null, svep = null, vantar = null;
 
   function pa() { return window.HubTema.flikbyte() && !main.hidden && !document.hidden && !!main.animate; }
   function el(cls, barn) { var e = document.createElement('div'); e.className = cls; [].concat(barn || []).forEach(function (b) { e.append(b); }); return e; }
@@ -234,19 +234,25 @@
   /* ---------- Datorn ---------- */
   function paDatorn(fran, till, gor) {
     if (nu) nu.skipTransition();
-    var l = null, bak = plats(till) < plats(fran);
-    rot.classList.add('fb-dator'); rot.classList.toggle('fb-bak', bak);
+    // Ligger menyn längst ner (surfplatteläget) går linjen uppåt därifrån. Ljuspunkten sitter under knappen man bytte till.
+    var l = null, m = document.getElementById('side').getBoundingClientRect(), upp = m.top > innerHeight / 2;
+    var b = document.querySelector('#side button[data-view="' + flikAv(till) + '"]'), k = b && b.getBoundingClientRect();
+    rot.classList.add('fb-dator'); rot.classList.toggle('fb-upp', upp);
+    rot.style.setProperty('--fb-meny', Math.round(Math.max(0, upp ? innerHeight - m.top : m.bottom)) + 'px');
+    rot.style.setProperty('--fb-x', Math.round(k && k.width ? Math.max(20, Math.min(innerWidth - 20, k.left + k.width / 2)) : innerWidth / 2) + 'px');
+    vantar = { till: till, gor: gor };
     var t = nu = document.startViewTransition(function () {
       // Kortens egen intoning hade gjort sidan tom bakom linjen. Klassen ligger kvar tills fliken göms, annars börjar intoningen då.
       document.querySelectorAll('main > .view').forEach(function (v) { v.classList.toggle('fb-stilla', v.dataset.view === till); });
-      gor(); l = ljus().rot; document.body.append(l); });
+      if (vantar && vantar.gor === gor) { vantar = null; gor(); }
+      l = ljus().rot; document.body.append(l); });
     function hoppa() { t.skipTransition(); }
     window.addEventListener('pointerdown', hoppa, true); window.addEventListener('wheel', hoppa, { passive: true });
     t.ready.catch(function () { /* hoppades över */ });
     function slut() {
       if (l) l.remove();
       window.removeEventListener('pointerdown', hoppa, true); window.removeEventListener('wheel', hoppa);
-      if (nu === t) { nu = null; rot.classList.remove('fb-dator', 'fb-bak'); }
+      if (nu === t) { nu = null; rot.classList.remove('fb-dator', 'fb-upp'); rot.style.removeProperty('--fb-meny'); rot.style.removeProperty('--fb-x'); }
     }
     t.finished.then(slut, slut);
   }
@@ -256,6 +262,8 @@
     pa: pa,
     /** Byter flik med rörelsen. gor = det vanliga bytet. */
     byt: function (fran, till, gor) {
+      // Datorn byter en bildruta efter klicket. Hinner man klicka igen innan dess görs det första bytet nu, annars hade det kommit sist.
+      if (vantar) { var v = vantar; vantar = null; fran = v.till; v.gor(); }
       if (fran === till || !pa() || !app && !document.startViewTransition) { if (app) klar(); gor(); return; }
       (app ? iAppen : paDatorn)(fran, till, gor);
     }
