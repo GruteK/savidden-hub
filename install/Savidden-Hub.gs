@@ -1666,7 +1666,7 @@ function feedRateLimit_(grupp, max) {
 /** Blocken i svaret → delen de hör till (MOBIL_DELAR_ i Mobil.js). cards och alerts filtreras rad för rad. */
 var FEED_DEL_ = Object.freeze({ price: 'el', today: 'el', yesterday: 'el', month: 'el', tibber: 'el', history: 'el', prognos: 'el', hours: 'el',
   victron: 'sol', vrm: 'sol', sol: 'sol', budget: 'ekonomi', ronny: 'ronny', matlista: 'ronny', paket: 'paket', luft: 'luft',
-  nyheter: 'nyheter', kalender: 'kalender' });
+  nyheter: 'nyheter', kalender: 'kalender', fodda: 'kalender' });
 
 /** Tar bort allt som enheten inte får. Block som inte är med i FEED_DEL_ skickas inte, så nya block är stängda tills de fått en del. */
 function feedFiltrera_(out, delar) {
@@ -1694,7 +1694,7 @@ function feedSummary_(params, delar) {
   }
   var include = Array.isArray(params.include) ? params.include : [];
   var opts = {};
-  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny', 'nedis', 'paket', 'sol', 'luft', 'nyheter', 'matlista', 'kalender'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
+  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny', 'nedis', 'paket', 'sol', 'luft', 'nyheter', 'matlista', 'kalender', 'fodda'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
   // Det som inte får skickas hämtas inte ens.
   if (delar) Object.keys(opts).forEach(function (k) {
     if (k === 'nedis' ? delar.indexOf('hemmet') < 0 && delar.indexOf('kameror') < 0 : FEED_DEL_[k] && delar.indexOf(FEED_DEL_[k]) < 0) opts[k] = false;
@@ -1811,6 +1811,10 @@ function feedBuildV1_(opts, delar) {
   // Kalendern som telefonen inte får via sin egen synk (Kalender.js): ur KALENDER_ICS, cache 10 min, eller från en telefon som delar den.
   if (opts.kalender) {
     try { out.kalender = feedKalender_(); } catch (e) { out.kalender = null; out.errors = Object.assign(out.errors || {}, { kalender: { code: 'unavailable', message: 'Kalendern svarar inte' } }); }
+  }
+  // Familjens födelsedagar till Din dag (Ronny.js), cache 6 h. Bara den telefon som frågar får dem.
+  if (opts.fodda) {
+    try { out.fodda = feedFodda_(); } catch (e) { out.fodda = null; out.errors = Object.assign(out.errors || {}, { fodda: { code: 'unavailable', message: 'Födelsedagarna svarar inte' } }); }
   }
   // Plattans flik Sol (Sol.js): bara solcellsinstallationen, aldrig gårdens el.
   if (opts.sol) {
@@ -7559,6 +7563,25 @@ function feedRonny_() {
       klar: klar.slice(0, 5),
       vecka: Object.keys(dagar).map(function (k) { return { d: k, sek: Math.round(dagar[k]) }; })
     };
+  });
+}
+
+/**
+ * Födelsedagar ur familjens konton på Ronnys sida, till Din dag på Niklas telefon (Niklas 2026-12-31). Läser bara namn och födelsedag i
+ * fliken Anvandare; ingenting skrivs dit. Repot är öppet: skriv aldrig namn eller datum här. ar är null när året inte kan stämma.
+ */
+function feedFodda_() {
+  return cached_('feed:fodda1', 21600, function () {
+    var id = ronnyArkId_(), sh = id && SpreadsheetApp.openById(id).getSheetByName('Anvandare');
+    if (!sh || sh.getLastRow() < 2) return [];
+    var n = sh.getLastRow() - 1, rubr = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String), kn = rubr.indexOf('namn') + 1, kf = rubr.indexOf('fodd') + 1;
+    if (!kn || !kf) return [];
+    var namn = sh.getRange(2, kn, n, 1).getValues(), fodd = sh.getRange(2, kf, n, 1).getValues(), nu = new Date().getFullYear();
+    return namn.map(function (r, i) {
+      var f = fodd[i][0], s = f instanceof Date ? Utilities.formatDate(f, 'Europe/Stockholm', 'yyyy-MM-dd') : String(f || '');
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s), ar = m && Number(m[1]);
+      return m && r[0] ? { namn: String(r[0]).slice(0, 40), man: Number(m[2]), d: Number(m[3]), ar: ar > 1900 && ar < nu - 5 ? ar : null } : null;
+    }).filter(Boolean);
   });
 }
 
