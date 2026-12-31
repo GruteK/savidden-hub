@@ -714,25 +714,25 @@
     if (drag && h.contains(drag.r)) { drag.ritaSen = true; return; }
     var lista = enheter().filter(function (d) { return typ(d) === 'kamera'; });
     var alt = valdVy(h), kar = data && lista.length && window.HubKarusell && (alt === 'karusell' || (!alt && hem === 'kameror'));
-    var kanin = lista.length ? kaninRuta() : null;
+    var kanin = lista.length ? kaninRuta() : null;                 // först överallt (Niklas 2026-12-31: "som startkamera på alla ställen")
     var info = agareNu ? 'Stillbilden skickas av plattan eller telefonen när kamerakortet syns där. Visa bild ger livebilden.' : (serKameror ? 'Visa bild ger livebilden.' : 'Bara Niklas och Jessi kan se bilderna.');
     if (kar) {
       if (!karusell) karusell = karuseller[hem] = HubKarusell.skapa('Kameror hemma', function () { /* inget att hämta */ });
       // Karusellen ligger kvar i sidan när värdena uppdateras, så att den inte tappar fokus eller hoppar
       if (karusell.el.parentNode !== h) h.replaceChildren(karusell.el);
       else while (karusell.el.nextSibling) karusell.el.nextSibling.remove();
-      karusell.uppdatera(lista.map(function (d) { return { id: d.id, namn: d.name, el: ruta(d, 1) }; }).concat(kanin ? [{ id: 'kanintracker', namn: 'Bunny tracker', el: kanin }] : []));
+      karusell.uppdatera((kanin ? [{ id: 'kanintracker', namn: 'Bunny tracker', el: kanin }] : []).concat(lista.map(function (d) { return { id: d.id, namn: d.name, el: ruta(d, 1) }; })));
       h.appendChild(el('p', 'muted small', info)); feltext(h);
       return;
     }
     h.replaceChildren();
     if (!data) { h.appendChild(el('p', 'muted', fel || 'Hämtar kamerorna…')); return; }
     if (!lista.length) { h.appendChild(el('p', 'muted', 'Inga kameror att visa. Välj vilka som syns under Inställningar.')); feltext(h); return; }
-    if (alt === 'lista') { h.appendChild(enhetsLista(lista, true)); if (kanin) h.appendChild(kanin.querySelector('button')); feltext(h); return; }
+    if (alt === 'lista') { if (kanin) h.appendChild(kanin.querySelector('button')); h.appendChild(enhetsLista(lista, true)); feltext(h); return; }
     var g = el('div', 'smh-rutor' + (hem === 'kameror' ? ' breda' : ''));
+    if (kanin) g.appendChild(kanin);
     lista.forEach(function (d) { g.appendChild(ruta(d, 1)); });
     sorterbar(g, h);
-    if (kanin) g.appendChild(kanin);
     h.appendChild(g);
     h.appendChild(el('p', 'muted small', info));
     feltext(h);
