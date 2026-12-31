@@ -300,7 +300,7 @@ Launchern skickar när något ändrats och minst var tolfte timme. Efter två dy
 
 Niklas egna kalendrar (2026-12-31) skickas med samma action: `{ enhet, gor: "egna", kalendrar: [{ namn, min, jessi, handelser }] }` ersätter det som
 fanns, tom lista tar bort allt. Högst 500 händelser sammanlagt. `min` = visas i Niklas Bujjo, `jessi` = delad till Jessis. De ligger i en egen fil och
-kommer aldrig med i `kalender` i flödet eller i kortet Dagen.
+kommer aldrig med i `kalender` i flödet eller i kortet Dagen. Hubbens kort Din dag (åtgärden `dinDag`) läser dem med samma regler som Bujjo.
 
 ## Delade listor: action `delat` (2026-12-29)
 

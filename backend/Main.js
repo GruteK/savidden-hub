@@ -137,6 +137,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   hubbDagar: function (params, session) { return apiHubbDagar_(params, session); },
   // Kortet Dagen på Jessis grejer (Dagen.js, Niklas 2026-12-29): kalendern i dag och i morgon. Bara läsning, bara Niklas och Jessi.
   hubbDagen: function (params, session) { return apiHubbDagen_(session); },
+  // Kortet Din dag på Översikt (Dagen.js, Niklas 2026-12-31): kalendern med restider, var och en sin egen. gor 'val' sparar egna restider och arbetstid.
+  dinDag: function (params, session) { return apiDinDag_(params, session); },
   // Den interaktiva bujon (Bujon.js, Niklas 2026-12-29): var och en ser och ändrar bara sin egen bok.
   hubbBujo: function (params, session) { return apiHubbBujo_(params, session); },
   hubbBujoWidget: function (params, session) { return apiHubbBujoWidget_(params, session); },

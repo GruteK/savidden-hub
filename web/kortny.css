@@ -167,3 +167,9 @@ html[data-kort].appen .kort :is(.chart, .spark) .linje { filter: none; }
 
 /* Importknappen drogs ut till en bred lysande remsa */
 html[data-kort] #eo-import-knapp { align-self: flex-start; }
+
+/* Din dag: smala siffror som i launchern, och ringen av streck */
+html[data-kort] :is(.dd-tal, .dd-ak, .dd-fakta b, .dd-kl) { font-family: var(--smal); font-weight: 500; letter-spacing: .2px; } html[data-kort] .dd-tal { font-size: 2.9em; line-height: .9; } html[data-kort] .dd-ak { font-size: 1.8em; } html[data-kort] .dd-fakta b { font-size: 1.7em; line-height: 1.05; } html[data-kort] .dd-kl { font-size: 1.2em; line-height: 1.1; }
+html[data-kort] .dd-ring text { font: 500 25px var(--smal); } html[data-kort] .dd-ring circle { stroke-width: 9; stroke-linecap: butt; } html[data-kort] .dd-ring { -webkit-mask: repeating-conic-gradient(#000 0 4deg, transparent 4.6deg 9.4deg, #000 10deg), radial-gradient(circle, #000 34%, transparent 35%); mask: repeating-conic-gradient(#000 0 4deg, transparent 4.6deg 9.4deg, #000 10deg), radial-gradient(circle, #000 34%, transparent 35%); }
+html[data-kort] .dd-sek h3 { font: 400 18px var(--smal); letter-spacing: .3px; } html[data-kort] .dd-fest b { font: 500 1.45em/1.15 var(--smal); }
+html[data-kort] :is(.dd-sek, .dd-fakta > div) { border-color: rgb(var(--ka) / .16); background: var(--kr); }
