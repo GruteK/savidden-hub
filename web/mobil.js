@@ -197,19 +197,20 @@
     return r;
   }
   function rulla(host) {
-    var nr = 0, nu = performance.now();
+    var nr = 0, nu = performance.now(), spel = [];   // rörelserna startar sist: att läsa offsetParent mellan dem lade ut sidan på nytt varje gång
     host.querySelectorAll('[data-rull]').forEach(function (e) {
       var n = e.dataset.rull, forr = RULL[n], text = e.textContent;
       if (forr && forr.text === text) {
         // Två svar kom tätt och ritade om mitt i rörelsen: den fortsätter där den var
-        if (forr.fran && nu - forr.start < forr.vanta + RULL_MS) spela(e, forr, nu - forr.start);
+        if (forr.fran && nu - forr.start < forr.vanta + RULL_MS) spel.push([e, forr, nu - forr.start]);
         return;
       }
       var ny = RULL[n] = { text: text, kopia: e.cloneNode(true) };
       if (!forr || lugn.matches || document.hidden || !e.animate || !e.offsetParent) return;
       ny.fran = forr.kopia; ny.start = nu; ny.vanta = Math.min(nr++ * 35, 420);
-      spela(e, ny, 0);
+      spel.push([e, ny, 0]);
     });
+    spel.forEach(function (x) { spela(x[0], x[1], x[2]); });
   }
   var RULL_MS = 480;
   function spela(e, r, vid) {

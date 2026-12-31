@@ -24,8 +24,8 @@
   var lugn = window.HubAppen ? { matches: true } : window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
   /** Animera bara när innehållet faktiskt ändrats (inte vid varje omritning eller synk). */
-  function nyttInnehall(host, items, t) {
-    var sig = t + ':' + items.length + ':' + items.reduce(function (a, i) { return a + (i.v || 0); }, 0).toFixed(3) + ':' + Math.round(host.clientWidth / 40) + ':' + Math.round(host.clientHeight / 40);
+  function nyttInnehall(host, items, t, matt) {
+    var sig = t + ':' + items.length + ':' + items.reduce(function (a, i) { return a + (i.v || 0); }, 0).toFixed(3) + ':' + Math.round((matt ? matt.w : host.clientWidth) / 40) + ':' + Math.round((matt ? matt.h : host.clientHeight) / 40);
     var ny = host.dataset.sig !== sig;
     host.dataset.sig = sig;
     return ny && !lugn.matches;
@@ -118,9 +118,30 @@
     ['x', 'y', 'width', 'height', 'rx'].forEach(function (k) { if (stapel.hasAttribute(k)) a[k] = stapel.getAttribute(k); });
     svg.appendChild(s('rect', a));
   }
+  /* När en hel flik ritas (app.js renderAll) väntar allt som måste veta sin storlek till sist. Då mäts alla rutor på en gång. Annars tvingar varje
+     diagram fram en ny utläggning av sidan, för att det förra just har ritats. */
+  var ko = null;
+  function samla(pa) {
+    if (pa) { ko = ko || []; return; }
+    var l = ko; ko = null;
+    if (!l || !l.length) return;
+    l = l.filter(function (x) { return x.nr === x.host._ritnr && x.host.isConnected; });   // ritades rutan om under tiden gäller det sista
+    l.forEach(function (x) { x.matt = { w: x.host.clientWidth, h: x.host.clientHeight }; });
+    l.forEach(function (x) { try { x.fn(x.matt); } catch (e) { setTimeout(function () { throw e; }); } });   // ett fel i ett diagram stoppar inte resten
+  }
+  var ritnr = 0;
+  /** Sant om fn väntar till samla(false). */
+  function senare(host, fn) {
+    host._ritnr = ++ritnr;
+    if (!ko) return false;
+    ko.push({ host: host, nr: ritnr, fn: fn });
+    return true;
+  }
+
   /** Liten kurva eller små staplar utan axlar, fyller sin ruta. */
-  function spark(host, items, form) {
-    var W = Math.max(60, host.clientWidth || 200), H = Math.max(24, host.clientHeight || 48);
+  function spark(host, items, form, matt) {
+    if (!matt && senare(host, function (m) { spark(host, items, form, m); })) return;
+    var W = Math.max(60, (matt ? matt.w : host.clientWidth) || 200), H = Math.max(24, (matt ? matt.h : host.clientHeight) || 48);
     var svg = s('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, class: 'spark', 'aria-hidden': 'true' });
     var vals = items.map(function (i) { return i.v || 0; });
     var max = Math.max.apply(null, vals.concat([0])) || 1, min = Math.min.apply(null, vals.concat([0]));
@@ -145,7 +166,7 @@
         if (/\bcur\b/.test(it.cls || '')) svg.appendChild(s('circle', { cx: px(i), cy: py(it.v), r: 3.5, class: 'punkt nu' }));
       });
     }
-    if (nyttInnehall(host, items, 'spark-' + form)) animera(svg);
+    if (nyttInnehall(host, items, 'spark-' + form, matt)) animera(svg);
     host.replaceChildren(svg);
   }
 
@@ -194,9 +215,10 @@
   }
 
   /** Staplar, linje eller yta med axlar. */
-  function diagram(host, items, opts, form, kort) {
-    var W = Math.max(240, host.clientWidth || 1000), H = host.classList.contains('tall') ? 300 : 220;
-    if (host.classList.contains('fyll') && kort && !kort.classList.contains('folj')) H = Math.max(110, host.clientHeight || H);
+  function diagram(host, items, opts, form, kort, matt) {
+    if (!matt && senare(host, function (m) { diagram(host, items, opts, form, kort, m); })) return;
+    var W = Math.max(240, (matt ? matt.w : host.clientWidth) || 1000), H = host.classList.contains('tall') ? 300 : 220;
+    if (host.classList.contains('fyll') && kort && !kort.classList.contains('folj')) H = Math.max(110, (matt ? matt.h : host.clientHeight) || H);
     var L = 44, R = 8, T = 10, B = 28;
     var svg = s('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, role: 'img', 'aria-label': opts.title || '' });
     var max = Math.max.apply(null, items.map(function (i) { return i.v || 0; })) || 1;
@@ -247,7 +269,7 @@
         svg.appendChild(hit);
       });
     }
-    if (nyttInnehall(host, items, form)) animera(svg);
+    if (nyttInnehall(host, items, form, matt)) animera(svg);
     host.replaceChildren(svg);
     if (opts.sikte && form !== 'staplar') sikte(host, svg, items, { L: L, T: T, bw: bw, W: W, H: H, plotH: plotH, px: px, py: py });
   }
@@ -412,6 +434,7 @@
     opts = opts || {};
     var kort = host.closest('.kort');
     host._sen = null;
+    host._ritnr = ++ritnr;   // en väntande ritning i samma ruta gäller inte längre
     if (kort && dolt(kort)) {
       host._sen = [items, opts];
       if (sena.indexOf(host) < 0) sena.push(host);
@@ -442,5 +465,5 @@
     else diagram(host, items, opts, t === 'linje' || t === 'yta' ? t : 'staplar', kort);
   }
 
-  window.HubDiagram = { vaxla: vaxla, stoppaVaxla: stoppaVaxla, insikt: insikt, topplista: topplista, rita: rita, sena: ritaSena, spark: spark, typ: typ, niceMax: niceMax, rakna: rakna, tal: tal, animera: animera, lugn: function () { return lugn.matches; } };
+  window.HubDiagram = { vaxla: vaxla, stoppaVaxla: stoppaVaxla, insikt: insikt, topplista: topplista, rita: rita, samla: samla, sena: ritaSena, spark: spark, typ: typ, niceMax: niceMax, rakna: rakna, tal: tal, animera: animera, lugn: function () { return lugn.matches; } };
 })();
