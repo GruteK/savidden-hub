@@ -757,6 +757,7 @@
       // Korten läggs ut först så att diagrammen vet sin storlek, sedan igen när innehållet finns (kort som följer innehållet)
       if (window.HubKort) HubKort.layout(state.view);
       HubKort.vila(true);
+      HubDiagram.samla(true);
       // Översikten kan ha kort från alla flikar: varje del ritas och hämtas när något av dess kort visas
       if (HubKort.syns('el')) {
         renderNow(); renderPrices();
@@ -787,10 +788,11 @@
       if (window.HubDinDag) window.HubDinDag.render(core);
       if (window.HubInsikt) window.HubInsikt.render(core);
       $('history-range').hidden = state.view !== 'elanalys' && !HISTORIKKORT.some(function (id) { return HubKort.visad('elanalys', id); });
+      HubDiagram.samla(false);
       HubKort.vila(false);
       if (window.HubKort) HubKort.layout(state.view);
       $('ts-nu').textContent = (window.HubKort ? HubKort.textSidaNu(state.view) : 100) + ' %';
-    } finally { ritar = false; HubKort.vila(false); }
+    } finally { ritar = false; HubDiagram.samla(false); HubKort.vila(false); }
     laddaAgarflikar();
   }
   // Korten som följer valet 7 dagar, 30 dagar eller 12 månader i sidhuvudet
