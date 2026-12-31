@@ -25,7 +25,7 @@
     rot.append(rad, scen);
     // kort.js flyttar kort när man drar i en .stapel-rad; den här raden hör till karusellen
     rad.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-    var poster = [], n = 0, pos = 0, mal = 0, raf = 0, drag = null, svepte = 0, vantar = null, sig = '';
+    var poster = [], n = 0, pos = 0, mal = 0, raf = 0, drag = null, svepte = 0, vantar = null, sig = '', rord = false;
 
     function pil(d, text, p) {
       var b = el('button', 'stapel-pil'); b.type = 'button'; b.title = text; b.setAttribute('aria-label', text);
@@ -73,7 +73,7 @@
       if (vantar) { var v = vantar; vantar = null; uppdatera(v); }
     }
     function glid(till) {
-      var fore = nu();
+      var fore = nu(); rord = true;
       cancelAnimationFrame(raf); raf = 0; mal = till; markera();
       if (nu() !== fore || drag) bytt(poster[nu()].id);
       var fran = pos, langd = Math.abs(till - fran);
@@ -156,10 +156,10 @@
     }, { passive: false });
     new ResizeObserver(function () { if (!raf && !(drag && drag.tag)) rita(); }).observe(scen);
 
-    /** lista: [{ id, namn, el }]. Samma bild ligger kvar i mitten när innehållet byts. */
+    /** lista: [{ id, namn, el }]. Den första är framme från början. Har man bläddrat ligger samma bild kvar när innehållet byts. */
     function uppdatera(lista) {
       if (raf || (drag && drag.tag)) { vantar = lista; return; }
-      var kvar = poster.length ? poster[nu()].id : null, nySig = lista.map(function (p) { return p.id + '|' + p.namn; }).join('\n');
+      var kvar = rord && poster.length ? poster[nu()].id : null, nySig = lista.map(function (p) { return p.id + '|' + p.namn; }).join('\n');
       n = lista.length;
       poster = lista.map(function (p, i) {
         var ram = poster[i] ? poster[i].ram : el('div', 'kar-ram');
