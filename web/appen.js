@@ -48,7 +48,7 @@
   function tillFlik(v) {
     if (!pahubben()) { location.href = './#' + v; return; }
     if (v === 'now') document.getElementById('logga').click(); else location.hash = v;
-    window.scrollTo(0, 0);
+    if (v === vy || !window.HubFlikbyte.pa()) window.scrollTo(0, 0);   // med flikbytet rullas sidan upp när den nya fliken visas
   }
 
   /* ---------- Appens egna val ---------- */
@@ -104,6 +104,7 @@
     ritad = nyckel;
     rad.replaceChildren.apply(rad, [grepp].concat([['now', 'hem', 'Översikt']].concat(poster.map(function (f) { return f === 'jessi' ? [f, 'jessi', agare ? 'Niklas' : jessi ? 'Jessis' : FLIKAR.jessi[1]] : [f].concat(FLIKAR[f]); })).map(function (p) {
       var b = knapp('ap-flik', [ikon(p[1]), el('span', null, p[2])], function () { tillFlik(p[0]); });
+      b.dataset.flik = p[0];
       var nu = eko ? p[0] === 'ekonomi' : (UNDER[vy] || vy) === p[0];
       if (nu) b.setAttribute('aria-current', 'page');
       return b;

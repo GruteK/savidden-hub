@@ -2192,3 +2192,39 @@ html[data-mode="mobile"] .jg-topp > .seg button { padding-inline: 6px; } html[da
 .dd-mrad { display: flex; justify-content: space-between; gap: 14px; } .dd-mrad span { overflow-wrap: anywhere; min-width: 0; } .dd-mrad b { white-space: nowrap; font-weight: 600; }
 .dd-arbete { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .dd-arbete input { padding: 9px 11px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--yta); color: var(--text); font: 600 15px Inter, sans-serif; color-scheme: dark; } html[data-tema="ljus"] .dd-arbete input { color-scheme: light; }
 @media (max-width: 480px) { .dd-kp { padding: 16px 14px; } .kp-bg:has(> .dd-kp) { padding: 5vh 10px 20px; } .dd-sek { padding: 12px; } }
+
+
+/* ---------- Flikbytet med ljus (flikbyte.js, Niklas 2026-12-31): GK Launchers skärmbyte i Skiffer och Jessis tema+ ----------
+   Isblått i Skiffer. I Jessis tema är skenet rosa och går över i lila mot ändarna. Bara transform och opacity rör sig i appen. */
+html { --fb-f: #a0c6dc; --fb-y: #7399b5; --fb-k: #d6e6ee; }
+html[data-tema="jessi"] { --fb-f: #ff85db; --fb-y: #a874ff; --fb-k: #ffc8ef; }
+.fb-ljus { position: fixed; z-index: 59; left: 0; top: 0; bottom: 0; width: 300px; pointer-events: none; will-change: transform, opacity; }
+html.appen .fb-ljus { bottom: var(--ap-rad); }
+.fb-ljus > * { position: absolute; }
+.fb-sken { inset: 0; background: radial-gradient(ellipse 50% 62% at 50% 50%, color-mix(in srgb, var(--fb-f) 34%, transparent), color-mix(in srgb, var(--fb-y) 13%, transparent) 35%, transparent); }
+.fb-linje { left: 50%; top: 0; bottom: 0; width: 9px; margin-left: -4.5px; -webkit-mask-image: linear-gradient(transparent, rgb(0 0 0 / .7) 22%, #000 50%, rgb(0 0 0 / .7) 78%, transparent); mask-image: linear-gradient(transparent, rgb(0 0 0 / .7) 22%, #000 50%, rgb(0 0 0 / .7) 78%, transparent);
+  background: linear-gradient(var(--fb-y), var(--fb-k) 40%, var(--fb-k) 60%, var(--fb-y)) 50% 0 / 1.6px 100% no-repeat, linear-gradient(90deg, transparent, color-mix(in srgb, var(--fb-f) 45%, transparent) 50%, transparent); }
+.fb-punkt { left: 50%; top: 0; width: 52px; height: 52px; margin: -26px 0 0 -26px; background: radial-gradient(circle, #fff 2.2px, color-mix(in srgb, var(--fb-k) 75%, transparent) 3.2px, color-mix(in srgb, var(--fb-f) 30%, transparent) 30%, transparent 70%); will-change: transform; }
+/* Fliken man sveper till, innan den är ritad */
+.fb-namn { position: fixed; z-index: 1; inset: 0 0 var(--ap-rad); display: grid; place-content: center start; justify-items: center; gap: 12px; padding: 0 44px; color: var(--stark); font: 600 22px Inter, sans-serif; opacity: 0; pointer-events: none; will-change: transform, opacity; }
+.fb-namn.bak { justify-content: end; }
+.fb-namn .ap-ik svg { width: 46px; height: 46px; stroke-width: 1.3; }
+html.appen[data-byt] main { touch-action: pan-y pinch-zoom; }
+html.fb-byter { overflow-x: hidden; }
+main.fb-ror { position: relative; overflow: visible; will-change: transform; }
+.fb-kopia { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.fb-kopia * { animation: none !important; transition: none !important; }
+/* Datorn: den nya fliken kommer fram bakom linjen, som drar över fönstret */
+.view.fb-stilla > :is(.kort, .stapel) { animation: none; }
+html.fb-dator .fb-ljus { view-transition-name: fb-ljus; }
+html.fb-dator .fb-punkt { transform: translateY(50vh); }
+html.fb-dator::view-transition-image-pair(root) { isolation: auto; }
+html.fb-dator::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+html.fb-dator::view-transition-new(root) { mix-blend-mode: normal; animation: fb-fram .52s cubic-bezier(.4,.1,.3,1) both; }
+html.fb-dator.fb-bak::view-transition-new(root) { animation-name: fb-bak; }
+html.fb-dator::view-transition-group(fb-ljus) { animation: fb-drar .52s cubic-bezier(.4,.1,.3,1) both; }
+html.fb-dator.fb-bak::view-transition-group(fb-ljus) { animation-direction: reverse; animation-timing-function: cubic-bezier(.7,0,.6,.9); }
+html.fb-dator::view-transition-new(fb-ljus) { animation: none; }
+@keyframes fb-fram { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+@keyframes fb-bak { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes fb-drar { from { transform: translateX(calc(100vw - 150px)); opacity: 0; } 12%, 80% { opacity: 1; } to { transform: translateX(-150px); opacity: 0; } }

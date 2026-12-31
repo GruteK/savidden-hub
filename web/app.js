@@ -835,7 +835,13 @@
       return b;
     }));
   }
+  /** Bytet med ljus i Skiffer och Jessis tema+ (flikbyte.js). Övriga teman byter direkt. */
   function visaFlik(vy) {
+    vy = GAMLA_FLIKAR[vy] || vy;
+    if (!document.querySelector('#side button[data-view="' + flikFor(vy) + '"]')) return;
+    window.HubFlikbyte.byt(state.view, vy, function () { visaDirekt(vy); });
+  }
+  function visaDirekt(vy) {
     vy = GAMLA_FLIKAR[vy] || vy;
     var flik = flikFor(vy), b = document.querySelector('#side button[data-view="' + flik + '"]');
     if (!b) return;
@@ -864,7 +870,7 @@
   $('logga').addEventListener('click', function () { visaFlik('now'); });
   (function () {
     var start = decodeURIComponent(location.hash.slice(1));
-    if (start && start !== 'now' && /^[a-z]+$/.test(start)) visaFlik(start);
+    if (start && start !== 'now' && /^[a-z]+$/.test(start)) visaDirekt(start);
   })();
   window.addEventListener('hashchange', function () {
     var vy = location.hash.slice(1) || 'now';
@@ -957,8 +963,8 @@
       if (HubLayout.person(String(me.user || '').toLowerCase())) { window.HubJessi.glom(); byte = true; }
       if (!agare && window.HubOppnaData) window.HubOppnaData.glom(true);   // avdelningen Experiment är bara ägarens
       var flik = document.querySelector('#side button[data-view="' + flikFor(state.view) + '"]');
-      if (!agare && flik && flik.hidden) visaFlik('now');
-      else if (!agare && document.querySelector('main .view[data-view="' + state.view + '"][data-agare]')) visaFlik(flikFor(state.view));
+      if (!agare && flik && flik.hidden) visaDirekt('now');
+      else if (!agare && document.querySelector('main .view[data-view="' + state.view + '"][data-agare]')) visaDirekt(flikFor(state.view));
       if (byte) renderAll();
       HubTema.start(api);   // även efter en ny inloggning
       HubTema.kolla(me.tema);
