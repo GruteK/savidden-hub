@@ -284,6 +284,12 @@ function doPost(e) {
       feedRateLimit_('tema', 300);
       return json_({ ok: true, data: feedTema_(req.params, temat) });
     }
+    if (action === 'musik') {
+      // Telefonen styr plattans musik direkt över wifi (Musik.js, Niklas 2026-12-31). Här byts bara adress och nyckel. Delen lappar = familjens egna enheter.
+      var spelare = requireFeedKey_(req.feedKey, 'lappar');
+      feedRateLimit_('musik', 300);
+      return json_({ ok: true, data: feedMusik_(req.params, spelare) });
+    }
     if (action === 'kalenderDela') {
       // Jessis jobbkalender och Niklas egna kalendrar från hans telefon (Kalender.js, Niklas 2026-12-30 och 31). Skriver bara data/delat/kalender.json och kalenderegna.json.
       var delarKal = requireFeedKey_(req.feedKey, 'kalender');
