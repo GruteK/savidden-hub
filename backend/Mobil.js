@@ -257,6 +257,11 @@ function apiMobil_(session, params) {
     logJob_('mobil', 'OK', 'Savidden-appen uppdateras nu (' + session.user + ')');
     return { configured: true, mobil: saviddenMarkera_(nuMobil), nya: parVy_() };
   }
+  if (gor === 'tvinga') {   // knappen Installera nu i kortet Enheter (hjalpTvingaNu_)
+    var tv = hjalpTvingaNu_(String(params.device || ''));
+    logJob_('mobil', 'OK', 'installera b' + tv.kod + ' nu (' + session.user + ')');
+    return { configured: true, mobil: saviddenMarkera_(tv.mobil), nya: parVy_(), hjalp: hjalpVy_().enheter };
+  }
   if (gor === 'betaTid') {   // Beta på alla i fem timmar, eller tillbaka till standard direkt (Kanal.js)
     var tidMobil = params.pa === true ? kanalStart_() : kanalSlut_();
     hjalpByggen_(tidMobil); enheterSpara_(tidMobil);

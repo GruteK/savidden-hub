@@ -10398,6 +10398,11 @@ function apiMobil_(session, params) {
     logJob_('mobil', 'OK', 'Savidden-appen uppdateras nu (' + session.user + ')');
     return { configured: true, mobil: saviddenMarkera_(nuMobil), nya: parVy_() };
   }
+  if (gor === 'tvinga') {   // knappen Installera nu i kortet Enheter (hjalpTvingaNu_)
+    var tv = hjalpTvingaNu_(String(params.device || ''));
+    logJob_('mobil', 'OK', 'installera b' + tv.kod + ' nu (' + session.user + ')');
+    return { configured: true, mobil: saviddenMarkera_(tv.mobil), nya: parVy_(), hjalp: hjalpVy_().enheter };
+  }
   if (gor === 'betaTid') {   // Beta på alla i fem timmar, eller tillbaka till standard direkt (Kanal.js)
     var tidMobil = params.pa === true ? kanalStart_() : kanalSlut_();
     hjalpByggen_(tidMobil); enheterSpara_(tidMobil);
@@ -10726,7 +10731,7 @@ function fjarrhjalp_(req) {
   }
   feedRateLimit_('hjalp:' + id, 1500);
   // Allt appens fråga läser ur cachen, i ett anrop i stället för upp till nio
-  return medForhamtat_(['hj:a:', 'hj:fb:', 'hj:v:', 'hj:pr:', 'hj:u:', 'sv:p:', 'sv:nu:'].map(function (k) { return k + id; }).concat('hj:ny', 'hj:gv', 'sv:ny'), function () {
+  return medForhamtat_(['hj:a:', 'hj:fb:', 'hj:v:', 'hj:pr:', 'hj:u:', 'sv:p:', 'sv:nu:', 'hj:i:'].map(function (k) { return k + id; }).concat('hj:ny', 'hj:gv', 'sv:ny'), function () {
     return hjalpSvara_(req, id, e, cache, nu);
   });
 }
@@ -10771,7 +10776,8 @@ function hjalpSvara_(req, id, e, cache, nu) {
   // Aldrig medan någon hjälper till. Att enheten bara är öppnad i Fjärrhjälp (hj:a) räknas inte: då dröjde b314 i tio minuter (Niklas 2026-12-27).
   var hjalps = cacheText_('hj:u:' + id) || req.styr === 'hjalp' || req.styr === 'dator';
   if (ny && !jobb && req.wifi && !hjalps) ut.ny = ny;
-  if (!jobb && !ut.ny && !hjalps) { var gk = hjalpLauncher_(id, e, req, las, nu); if (gk) ut.launcher = gk; }
+  if (!jobb && !ut.ny) { var tv = hjalpTvinga_(id, e, req, nu); if (tv) ut.launcher = tv; }   // Installera nu, även mitt i en hjälp: ägaren har tryckt själv
+  if (!jobb && !ut.ny && !ut.launcher && !hjalps) { var gk = hjalpLauncher_(id, e, req, las, nu); if (gk) ut.launcher = gk; }
   if (!jobb && !ut.ny) { var rh = hjalpRonny_(id, e, req, las, nu); if (rh && (rh.direkt || !hjalps)) ut.ronnyhub = rh; }
   if (!jobb && !ut.ny && !ut.launcher && !hjalps) { var sv = hjalpSavidden_(id, e, req, las); if (sv) ut.savidden = sv; }   // hubbens egen app (Savidden.js)
   if (jobb) { ut.p = jobb.p; ut.s = jobb.s; cache.put('hj:h:' + id + ':' + jobb.n, '1', 3600); }
@@ -10932,7 +10938,47 @@ function hjalpBeta_(id, e, har, las, app) {
   return { kod: v.ny, url: lank.url, sha256: lank.sha256 };
 }
 
+/**
+ * Knappen Installera nu i kortet Enheter (Niklas 2026-12-31): enhetens nästa bygge läggs in nästa gång den frågar, även med skärmen tänd, oavsett dag
+ * och batteri. Ägarens konto bestämmer kanalen och spärren gäller. Trycket gäller i en kvart och skickas ut en gång.
+ * hj:i:<id> = { k: bygge, t: trycket, ut: när enheten fick det }. Fjärrhjälp lyder "direkt" från 1.16.
+ */
+var HJALP_TVINGA_ = 16, HJALP_TVINGA_MS_ = 900000;
+
+function hjalpTvingaNu_(device) {
+  var m = mobilHook_('mobil').mobil, p = (m.phones || []).filter(function (x) { return x.id === device; })[0], enheter = hjalpLas_('HJALP_ENHETER', {});
+  if (!p) throw httpError_(404, 'Enheten finns inte kvar');
+  if (p.sekundar) throw httpError_(400, 'Installera från ägarens konto på enheten');
+  var modell = String(p.model || '').trim().toLowerCase(), ids = Object.keys(enheter).filter(function (id) {
+    var e = enheter[id];
+    return modell && e.status === 'godkand' && !e.av && (e.grupp === 'vara' || e.grupp === 'ovriga') && String(e.modell || '').trim().toLowerCase() === modell;
+  });
+  if (!ids.length) throw httpError_(400, 'Fjärrhjälp är inte igång på enheten');
+  if (ids.length > 1) throw httpError_(400, 'Flera enheter av samma modell har Fjärrhjälp');
+  var kod = p.channel === 'stabil' ? Number(m.stable) || 0 : (m.versions || []).reduce(function (s, b) { return Math.max(s, Number(b.versionCode) || 0); }, 0);
+  var tak = (p.update || m.policy || {}).maxVersionCode;
+  if (!kod || kod <= (Number(p.versionCode) || 0)) throw httpError_(400, 'Det finns inget nyare bygge till enheten');
+  if (tak && kod > tak) throw httpError_(400, 'Enheten är låst till högst b' + tak);
+  CacheService.getScriptCache().put('hj:i:' + ids[0], JSON.stringify({ k: kod, t: Date.now() }), HJALP_TVINGA_MS_ / 1000);
+  fbVack_(ids[0], true);
+  return { mobil: m, kod: kod };
+}
+
+function hjalpTvinga_(id, e, req, nu) {
+  var text = cacheText_('hj:i:' + id), v = text && JSON.parse(text), har = Number((req.appar || {})[HJALP_GK_]) || 0, app = Number((req.appar || {})[HJALP_APP_]) || 0;
+  if (!v || v.ut || !har || har >= v.k || app < HJALP_TVINGA_ || e.grupp === 'ronny' || !req.wifi || !req.behorig) return null;
+  try {
+    var lank = launcherApk_(v.k, app);
+    if (!lank) return null;
+    v.ut = nu;
+    CacheService.getScriptCache().put('hj:i:' + id, JSON.stringify(v), HJALP_TVINGA_MS_ / 1000);
+    logJob_('fjärrhjälp', 'OK', 'launcher b' + v.k + ' tvingad till ' + id);
+    return { kod: v.k, url: lank.url, sha256: lank.sha256, direkt: true };
+  } catch (x) { logJob_('fjärrhjälp', 'FEL', 'tvingad launcher: ' + x.message); return null; }   // trycket ligger kvar till nästa fråga
+}
+
 function hjalpLauncher_(id, e, req, las, nu) {
+  if (cacheText_('hj:i:' + id)) return null;   // Installera nu är på väg, samma bygge ska inte skickas två gånger
   var har = Number((req.appar || {})[HJALP_GK_]) || 0, app = Number((req.appar || {})[HJALP_APP_]) || 0;
   if (!har || app < 15 || e.grupp !== 'vara' && e.grupp !== 'ovriga' || req.skarm !== false || !req.wifi || !req.behorig || !(req.laddar || Number(req.batteri) >= 30)) return null;
   var ut = las('HJALP_NU', {}), direkt = ut.k > har && ut.t > nu && !((ut.d || {})[id] >= 3);
@@ -10995,14 +11041,16 @@ function hjalpSvar_(id, n) {
 
 function hjalpVy_() {
   var las = hjalpLasAlla_(), alla = las('HJALP_ENHETER', {}), ko = las('HJALP_KO', []), appar = las('APPAR_LAGE', {}), nu = Date.now(), nycklar = [];
-  Object.keys(alla).forEach(function (id) { nycklar.push('hj:s:' + id, 'hj:y:' + id); });
+  Object.keys(alla).forEach(function (id) { nycklar.push('hj:s:' + id, 'hj:y:' + id, 'hj:i:' + id); });
   var cachat = nycklar.length ? CacheService.getScriptCache().getAll(nycklar) : {};
   return {
     vag: fbVag_(las.alla), nyckel: las('HJALP_NYCKEL', null), nya: las('RAPPORT_LAGE', {}).nya || 0,
     enheter: Object.keys(alla).map(function (id) {
       var e = alla[id], s = null;
       try { s = JSON.parse(cachat['hj:s:' + id] || 'null'); } catch (x) { /* visas som okänt */ }
-      return { id: id, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', kanal: e.kanal || 'stabil', normal: e.normal || null, modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, rh: e.rh || 0, kand: e.kand || {}, lage: s, styr: cachat['hj:y:' + id] ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
+      var inst = null;
+      try { inst = JSON.parse(cachat['hj:i:' + id] || 'null'); } catch (x) { /* inget på väg */ }
+      return { id: id, inst: inst, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', kanal: e.kanal || 'stabil', normal: e.normal || null, modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, rh: e.rh || 0, kand: e.kand || {}, lage: s, styr: cachat['hj:y:' + id] ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
         ko: ko.filter(function (j) { return j.id === id && j.t > nu; }).map(function (j) { return { n: j.n, typ: j.typ, t: j.t }; }),
         applista: Object.keys(appar).filter(function (k) { return k.split('.')[0] === id; }).sort().map(function (k) { return appar[k].d; }).join() };
     })

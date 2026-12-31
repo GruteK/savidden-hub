@@ -46,6 +46,7 @@
   /* Medan någon skriver eller väljer ritas enheterna inte om. */
   function skriver() {
     var a = document.activeElement;
+    if (document.querySelector('#mk-enheter .mk-ja')) return true;   // frågan i Installera nu får inte ritas bort
     return !!a && /^(INPUT|SELECT)$/.test(a.tagName) && ($('mk-enheter').contains(a) || !!ruta && ruta.dlg.contains(a));
   }
   /* Sparade uppgifter går att läsa men inte ändra: ett tryck kunde annars skicka gamla värden. Låset släpper när svaret kommit. */
@@ -135,6 +136,7 @@
     if (svar && svar.nya) NYA = svar.nya;
     if (svar && svar.ronnyhub) RONNYHUB = svar.ronnyhub;
     if (svar && svar.mobil) D = svar.mobil;
+    if (svar && svar.hjalp) { HJ = svar.hjalp; HJT = 0; }
     if (svar && svar.modeller) NAMN = svar.modeller;
     byggen();
     if (svar && svar.mobil) spara();
@@ -606,6 +608,26 @@
   }
   /* Äldre byggen kan bara 30 minuter. */
   function adbTider(p) { return [[30, '30 minuter'], [120, '2 timmar'], [480, '8 timmar']].slice(0, p.versionCode >= 295 ? 3 : 1); }
+  /* Installera nu på raden (Niklas 2026-12-31): Fjärrhjälp lägger in enhetens nästa bygge direkt, även med skärmen tänd. Knappen finns bara när ett
+     bygge väntar. e.inst = trycket i hubben: { k: bygge, t: när, ut: när enheten fick det }. Försvinner efter en kvart. */
+  var HJALP_TVINGA = 16;
+  function tvingaRad(p, n) {
+    var e = hjalpEnhet(p), appar = harAppar(e);
+    if (!n.mal || p.sekundar || p.franko || !e || e === 'flera' || e.status !== 'godkand' || e.av || e.grupp === 'ronny' || !(appar['se.grutek.hjalp'] >= HJALP_TVINGA)) return null;
+    var i = e.inst && e.inst.k === n.mal ? e.inst : null, utan = e.lage && e.lage.wifi === false, sen = i && i.ut && Date.now() - i.ut > 300000, text = '', cls = 'muted';
+    if (i && !i.ut) text = utan ? 'b' + n.mal + ' väntar på att enheten får wifi' : 'b' + n.mal + ' läggs in när enheten svarar, oftast inom 3 min';
+    else if (i && !sen) text = 'b' + n.mal + ' installeras …';
+    else if (i) { text = 'Enheten har inte svarat att b' + n.mal + ' är inne'; cls = 'warn'; }
+    else if (utan) text = 'Enheten har inget wifi just nu';
+    return nod('div', 'mk-tvinga', [
+      text ? C.el('span', cls + ' small', text) : null,
+      i && !sen ? null : knapp(i ? 'Försök igen' : 'Installera b' + n.mal + ' nu', null, function () {
+        bekrafta(this, 'Ja, installera b' + n.mal + ' nu', 'Även om ' + p.name + ' används. Launchern startas om.', function () {
+          gor({ gor: 'tvinga', device: p.id }, 'Skickat till ' + p.name + '. Bygget läggs in när enheten svarar, oftast inom tre minuter.');
+        });
+      })
+    ]);
+  }
   function begard(p) { return 'Begärd för ' + p.name + '. ' + (vacker(p) ? 'Det tar några minuter. Tänd skärmen på enheten om det ska gå fort.' : 'Gå till hemskärmen på enheten om det ska gå fort.'); }
   /* Koppla från frågar på plats, och svaret ligger inte där knappen låg, så att ett dubbeltryck inte räcker. */
   function franGrupp(p) {
@@ -829,7 +851,7 @@
       ]);
       b.type = 'button'; b.setAttribute('aria-haspopup', 'dialog');
       b.addEventListener('click', function () { oppnaRuta(p.id); });
-      delar.push(rullRad(nod('div', 'mk-enhetsrad' + (r ? ' ring-' + r[0] : ''), [b, adbKnapp(p)]), p.id));
+      delar.push(rullRad(nod('div', 'mk-enhetsrad' + (r ? ' ring-' + r[0] : ''), [b, adbKnapp(p), tvingaRad(p, n)]), p.id));
     });
     C.fill('mk-enheter', delar.concat(ronny)); rulla($('mk-enheter'));
   }

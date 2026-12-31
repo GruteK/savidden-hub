@@ -1437,6 +1437,10 @@ html[data-tema="jessi"] :is(.rc-dlg, .rc-stor) { background: rgba(28,16,46,.95);
 .mk-adb-lage { font-size: 12px; font-weight: 600; color: var(--stark); white-space: nowrap; }
 .mk-adb.vantar, .mk-adb.stoppas { border-color: var(--warn); } .mk-adb.vantar .mk-adb-lage, .mk-adb.stoppas .mk-adb-lage { color: var(--warn); }
 .mk-adb.pa { border-color: var(--warn); } .mk-adb.pa .mk-adb-lage { color: var(--warn); }
+/* Installera nu: egen rad under enheten, bara när ett bygge väntar (Niklas 2026-12-31) */
+.mk-enhetsrad:has(.mk-tvinga) .mk-telefon { border-bottom-color: transparent; }
+.mk-tvinga { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; padding: 0 30px 14px 12px; border-bottom: 1px solid var(--kant); }
+.mk-tvinga .warn { color: var(--warn); }
 /* Orange: ADB är på. Röd: någon styr enheten. Samma röda som ringen på enhetens skärm (Ram.java). */
 .mk-enhetsrad:is(.ring-adb, .ring-styrs) { border-radius: 14px; margin: 8px 0; box-shadow: 0 0 0 2px var(--ring); }
 .mk-enhetsrad:is(.ring-adb, .ring-styrs) .mk-telefon { border-bottom-color: transparent; padding-left: 12px; }
@@ -1656,6 +1660,8 @@ html[data-tema="ljus"] #launcher-cards .value.mk-klar, html[data-tema="ljus"] .m
 [data-vald="kort"] .mk-enhetsrad:is(.ring-adb, .ring-styrs) { border-color: var(--ring); box-shadow: inset 0 0 0 1px var(--ring); }
 [data-vald="kort"] .mk-enhetsrad:is(.ring-adb, .ring-styrs):hover { border-color: var(--ring); box-shadow: inset 0 0 0 1px var(--ring), var(--lyft, 0 10px 22px rgba(0, 0, 0, .32)); }
 [data-vald="kort"] .mk-enhetsrad .mk-telefon { flex-flow: column; align-items: stretch; gap: 10px; min-width: 0; padding: 12px; border: 0; border-radius: inherit; }
+[data-vald="kort"] .mk-enhetsrad:has(.mk-tvinga) { flex-direction: column; } [data-vald="kort"] .mk-enhetsrad:has(.mk-tvinga) .mk-telefon { flex-grow: 1; }
+[data-vald="kort"] .mk-tvinga { flex-direction: column; align-items: stretch; text-align: center; padding: 0 12px 12px; border: 0; } [data-vald="kort"] .mk-tvinga .knapp { justify-content: center; text-align: center; }
 [data-vald="kort"] .mk-telefon::after { display: none; }
 [data-vald="kort"] .mk-telefon .mk-bild { align-self: flex-start; justify-content: flex-start; width: auto; height: 56px; }
 [data-vald="kort"] .mk-telefon .mk-bild img { width: auto; height: 56px; max-width: 60px; }
