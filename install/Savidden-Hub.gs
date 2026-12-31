@@ -9839,6 +9839,9 @@ function feedMatlista_() {
  * Andra vägen (Niklas 2026-12-30): kalendern är delad till Niklas, och hans telefon synkar alla pass. Hans launcher skickar den
  * kalendern hit (action "kalenderDela"), och de andra enheterna får den precis som den lästa ur iCal-adressen. Finns samma kalender
  * på båda vägarna gäller iCal. Händelserna ligger bara i data/delat/kalender.json i Drive och loggas aldrig.
+ *
+ * Niklas egna kalendrar (Niklas 2026-12-31) ligger för sig, i data/delat/kalenderegna.json, och når bara Bujjo: hans egen, och Jessis för de
+ * kalendrar han själv valt att dela. De får aldrig komma med i feedKalender_, som alla familjens enheter läser.
  */
 
 var KALENDER_DAGAR_ = 32;
@@ -10033,17 +10036,55 @@ function feedKalenderDela_(params, enhet) {
     props.deleteProperty('KALENDER_DELAD');
     return { antal: 0 };
   }
+  if (params.gor === 'egna') return kalenderEgnaSpara_(params, id);
   var namn = kalRen_(params.namn, 60);
   if (params.gor !== 'spara' || !namn || !Array.isArray(params.handelser)) throw httpError_(400, 'Ogiltig kalender');
-  var lista = params.handelser.slice(0, KALENDER_MAX_).map(function (h) {
+  var lista = kalHandelserIn_(params.handelser, KALENDER_MAX_);
+  delatAndra_('kalender', id, function (o) { o.kalender = { namn: namn, t: Date.now(), dold: params.egenBujjo === false || undefined, handelser: lista }; });
+  if (!prop_('KALENDER_DELAD')) props.setProperty('KALENDER_DELAD', '1');
+  return { antal: lista.length };
+}
+
+function kalHandelserIn_(lista, max) {
+  return lista.slice(0, max).map(function (h) {
     h = h && typeof h === 'object' ? h : {};
     var b = Number(h.b), e = Number(h.e);
     if (!(b > 0 && e >= b && e < 1e14)) throw httpError_(400, 'Ogiltig händelse');
     return { b: b, e: e, h: h.h === true, titel: kalRen_(h.titel, 120), plats: kalRen_(h.plats, 120) };
   });
-  delatAndra_('kalender', id, function (o) { o.kalender = { namn: namn, t: Date.now(), dold: params.egenBujjo === false || undefined, handelser: lista }; });
-  if (!prop_('KALENDER_DELAD')) props.setProperty('KALENDER_DELAD', '1');
-  return { antal: lista.length };
+}
+
+/* ---------- Niklas egna kalendrar, bara till Bujjo ---------- */
+
+var KALENDER_EGNA_MAX_ = 500;   // händelser sammanlagt
+
+/** gor 'egna': { kalendrar: [{ namn, min: i Niklas Bujjo, jessi: delad till Jessis, handelser }] } ersätter det som fanns. Tom lista tar bort allt. */
+function kalenderEgnaSpara_(params, id) {
+  if (!Array.isArray(params.kalendrar) || params.kalendrar.length > 30) throw httpError_(400, 'Ogiltig kalender');
+  var kvar = KALENDER_EGNA_MAX_, props = PropertiesService.getScriptProperties();
+  var kal = params.kalendrar.map(function (k) {
+    k = k && typeof k === 'object' ? k : {};
+    if (!Array.isArray(k.handelser)) throw httpError_(400, 'Ogiltig kalender');
+    var ut = { namn: kalRen_(k.namn, 60), min: k.min === true, jessi: k.jessi === true, handelser: kalHandelserIn_(k.handelser, kvar) };
+    kvar -= ut.handelser.length;
+    return ut;
+  }).filter(function (k) { return k.min || k.jessi; });
+  if (kal.length || prop_('KALENDER_EGNA')) delatAndra_('kalenderegna', id, function (o) { o.kalendrar = kal; });
+  if (kal.length) props.setProperty('KALENDER_EGNA', '1'); else props.deleteProperty('KALENDER_EGNA');
+  return { antal: KALENDER_EGNA_MAX_ - kvar };
+}
+
+/** Det av Niklas egna kalendrar som får stå i boken hos jag ('niklas' | 'jessi'). Hos Jessi står det vems det är. */
+function kalenderEgna_(jag) {
+  if (!prop_('KALENDER_EGNA')) return [];
+  var l;
+  try { l = delatLas_('kalenderegna').kalendrar || []; } catch (e) { console.error('kalender: de egna kunde inte läsas'); return []; }
+  return l.filter(function (k) { return jag === 'niklas' ? k.min === true : jag === 'jessi' && k.jessi === true; }).map(function (k) {
+    return { namn: k.namn, handelser: k.handelser.map(function (h) {
+      var titel = h.titel || k.namn || 'Upptaget';
+      return { b: h.b, e: h.e, h: h.h, titel: jag === 'niklas' ? titel : 'Niklas: ' + titel };
+    }) };
+  });
 }
 
 function kalRen_(v, max) { return String(v == null ? '' : v).replace(/[\u0000-\u001f\s]+/g, ' ').trim().slice(0, max); }
@@ -12849,7 +12890,7 @@ function doPost(e) {
       return json_({ ok: true, data: feedTema_(req.params, temat) });
     }
     if (action === 'kalenderDela') {
-      // Jessis jobbkalender från Niklas telefon (Kalender.js, Niklas 2026-12-30). Skriver bara data/delat/kalender.json.
+      // Jessis jobbkalender och Niklas egna kalendrar från hans telefon (Kalender.js, Niklas 2026-12-30 och 31). Skriver bara data/delat/kalender.json och kalenderegna.json.
       var delarKal = requireFeedKey_(req.feedKey, 'kalender');
       feedRateLimit_('kalenderdela', 120);
       return json_({ ok: true, data: feedKalenderDela_(req.params, delarKal) });
@@ -14354,7 +14395,16 @@ function bujonSpara_(vem, fil, fn) {
 /** Händelserna ur den vanliga kalendern: [{ d: dagen, kl, titel }]. En händelse över flera dagar blir en rad per dag.
  * Arbetspassen (Niklas 2026-12-30: "så arbetstiderna läggs in automatiskt") står bara på dagen de börjar, med sluttiden i texten, även nattpass. */
 function bujonKalender_(jag) {
-  var k = feedKalender_(true), ut = [];
+  var k = feedKalender_(true), ut = [], sedda = {};
+  function dagar(h, titel) {
+    var tz = h.h ? 'UTC' : KALENDER_TZ_, fran = Utilities.formatDate(new Date(h.b), tz, 'yyyy-MM-dd'), till = Utilities.formatDate(new Date(Math.max(h.b, h.e - 1)), tz, 'yyyy-MM-dd');
+    for (var t = Date.parse(fran + 'T12:00:00Z'), n = 0; n < 32; n++, t += 864e5) {
+      var d = new Date(t).toISOString().slice(0, 10);
+      if (d > till) break;
+      var rad = { d: d, kl: h.h || n ? '' : Utilities.formatDate(new Date(h.b), tz, 'HH.mm'), titel: titel }, nyckel = rad.d + '|' + rad.kl + '|' + titel;
+      if (!sedda[nyckel]) { sedda[nyckel] = 1; ut.push(rad); }   // samma händelse kan ligga i två kalendrar
+    }
+  }
   ((k && k.kalendrar) || []).forEach(function (kal) {
     var jobb = kalJobb_(kal);
     if (jobb && kal.dold && jobb.toLowerCase() !== jag) return;
@@ -14364,15 +14414,11 @@ function bujonKalender_(jag) {
         ut.push({ d: kl(h.b, 'yyyy-MM-dd'), kl: kl(h.b, 'HH.mm'), titel: kalTitel_(kal, h, jag) + ' till ' + kl(h.e, 'HH.mm') });
         return;
       }
-      var tz = h.h ? 'UTC' : KALENDER_TZ_, fran = Utilities.formatDate(new Date(h.b), tz, 'yyyy-MM-dd'), till = Utilities.formatDate(new Date(Math.max(h.b, h.e - 1)), tz, 'yyyy-MM-dd');
-      for (var t = Date.parse(fran + 'T12:00:00Z'), n = 0; n < 32; n++, t += 864e5) {
-        var d = new Date(t).toISOString().slice(0, 10);
-        if (d > till) break;
-        ut.push({ d: d, kl: h.h || n ? '' : Utilities.formatDate(new Date(h.b), tz, 'HH.mm'), titel: kalTitel_(kal, h, jag) });
-      }
+      dagar(h, kalTitel_(kal, h, jag));
     });
   });
-  return ut.slice(0, 400);
+  kalenderEgna_(jag).forEach(function (kal) { kal.handelser.forEach(function (h) { dagar(h, h.titel); }); });
+  return ut.slice(0, 1200);
 }
 
 /* ---------- Widgeten Bujjo i GK Launcher ----------

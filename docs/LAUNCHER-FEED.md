@@ -298,6 +298,10 @@ Kalendern kan också komma från en telefon som synkar den (2026-12-30): action 
 `{ enhet, gor: "spara", namn, egenBujjo, handelser: [{ b, e, h, titel, plats }] }` ersätter det som delats förut, `{ enhet, gor: "bort" }` tar bort det.
 Launchern skickar när något ändrats och minst var tolfte timme. Efter två dygns tystnad sätts `fel`. Finns samma namn i iCal gäller den.
 
+Niklas egna kalendrar (2026-12-31) skickas med samma action: `{ enhet, gor: "egna", kalendrar: [{ namn, min, jessi, handelser }] }` ersätter det som
+fanns, tom lista tar bort allt. Högst 500 händelser sammanlagt. `min` = visas i Niklas Bujjo, `jessi` = delad till Jessis. De ligger i en egen fil och
+kommer aldrig med i `kalender` i flödet eller i kortet Dagen.
+
 ## Delade listor: action `delat` (2026-12-29)
 
 Vägen för sådant som familjens launchers delar med varandra (Delat.js, launcherns sync/Delat.kt). Varje ämne har ett nummer som höjs vid
