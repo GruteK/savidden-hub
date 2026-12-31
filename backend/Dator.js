@@ -60,11 +60,11 @@ function datorAvLage_() {
 /** Sover datorn, så vitt hubben vet? vaknat sätts när vakten hörs av igen (datorSedd_). */
 function datorSover_(p) { return p.slut === 'sover' && !p.vaknat; }
 
-/** Vad datorn klarar och om den väcks just nu: { vila, vack, sover: sedan när, 0 = nej, vackt: null | { tid, av, klar } }. */
+/** Vad datorn klarar och om den väcks just nu: { vila, vack, sover: sedan när, 0 = nej, vackt: null | { tid, av, nej: vad som hindrade en enhet, klar } }. */
 function datorPc_() {
   var pc = hjalpLas_('DATOR_PC', {}), v = hjalpLas_('DATOR_VACK', {}), p = hjalpLas_('DATOR_AV', {});
   return { vila: pc.v >= 2, vack: !!pc.mac && datorSover_(p), sover: datorSover_(p) ? p.slutTid : 0,
-    vackt: v.tid && Date.now() - v.tid < 2 * DATOR_VACK_MS_ ? { tid: v.tid, av: v.av || '', klar: v.klar || 0 } : null };
+    vackt: v.tid && Date.now() - v.tid < 2 * DATOR_VACK_MS_ ? { tid: v.tid, av: v.av || '', nej: v.nej || '', klar: v.klar || 0 } : null };
 }
 
 /** Knappen Väck datorn. Våra enheter väcks via Firebase så att de frågar hubben nu, annars tar det upp till tre minuter. */
@@ -73,7 +73,7 @@ function datorVack_(vem) {
   if (!datorSover_(hjalpLas_('DATOR_AV', {}))) throw httpError_(400, 'Datorn går bara att väcka ur strömsparläge');
   var alla = hjalpLas_('HJALP_ENHETER', {}), vara = Object.keys(alla).filter(function (id) { return alla[id].grupp === 'vara' && alla[id].status === 'godkand' && !alla[id].av; });
   if (!vara.length) throw httpError_(400, 'Ingen enhet hemma kan skicka väckningen');
-  hjalpAndra_('DATOR_VACK', {}, function (v) { v.tid = Date.now(); delete v.av; delete v.klar; });
+  hjalpAndra_('DATOR_VACK', {}, function (v) { v.tid = Date.now(); delete v.av; delete v.klar; delete v.sett; delete v.nej; });
   vara.forEach(function (id) { fbVack_(id, true); });
   logJob_('dator', 'OK', 'Väckning beställd' + (vem ? ' av ' + vem : ''));
   return datorPc_();
@@ -99,12 +99,26 @@ function datorVackFil_(nu) {
 /** Delen av svaret till Fjärrhjälp när datorn ska väckas: { mac } eller null. las = hjalpLasAlla_. Hubben ser inte vilket wifi enheten är på, så alla våra försöker. */
 function datorWol_(e, req, las, nu) {
   var v = las('DATOR_VACK', {}), pc = las('DATOR_PC', {});
-  if (!pc.mac || e.grupp !== 'vara' || !req.wifi || !(Number((req.appar || {})[HJALP_APP_]) >= DATOR_VACK_APP_)) return null;
+  if (!pc.mac || e.grupp !== 'vara') return null;
+  var app = Number((req.appar || {})[HJALP_APP_]) || 0, hinder = !req.wifi ? 'är inte på wifi' : !(app >= DATOR_VACK_APP_) ? 'har Fjärrhjälp 1.' + app + ', 1.' + DATOR_VACK_APP_ + ' behövs' : '';
   var pagar = v.tid && !v.klar && nu - v.tid <= DATOR_VACK_MS_;
-  if (!pagar && datorSover_(las('DATOR_AV', {})) && datorVackFil_(nu)) { datorVack_('Claude'); v = hjalpLas_('DATOR_VACK', {}); pagar = true; }
+  if (!pagar && !hinder && datorSover_(las('DATOR_AV', {})) && datorVackFil_(nu)) { datorVack_('Claude'); v = hjalpLas_('DATOR_VACK', {}); pagar = true; }
   if (!pagar) return null;
-  if (!v.av) hjalpAndra_('DATOR_VACK', {}, function (o) { if (o.tid === v.tid && !o.av) o.av = hjalpText_(e.namn || e.modell || 'en enhet', 60); });
-  return { mac: pc.mac };
+  datorVackSvar_(v, hjalpText_(e.namn || e.modell || 'En enhet', 60), hinder);
+  return hinder ? null : { mac: pc.mac };
+}
+
+/** Sparar och loggar en gång per väckning vilken enhet som hämtade signalen, eller vad som hindrade den. Utan det gick det inte att se varför datorn sov vidare (2026-12-31). */
+function datorVackSvar_(v, namn, hinder) {
+  var rad = namn + ' ' + (hinder || 'hämtade signalen'), ny = false;
+  if ((v.sett || []).indexOf(rad) >= 0) return;
+  hjalpAndra_('DATOR_VACK', {}, function (o) {
+    if (o.tid !== v.tid || (o.sett || []).indexOf(rad) >= 0) return;
+    ny = true;
+    o.sett = (o.sett || []).concat(rad).slice(-8);
+    if (hinder) o.nej = rad; else if (!o.av) o.av = namn;
+  });
+  if (ny) logJob_('dator', hinder ? 'INFO' : 'OK', 'Väckning: ' + rad);
 }
 
 /** Action "datorAv". params: { gor: 'las' | 'satt' | 'avbryt', sort, hur: 'av' | 'vila', tid: ms }. Svarar som datorAvLage_. gor 'pc' och 'vack' svarar som datorPc_. */
