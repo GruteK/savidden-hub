@@ -87,11 +87,13 @@
     if (nu - a.sedd > 5 * 60000) return { rubrik: r, text: 'Datorn har inte svarat sedan ' + klocka(a.sedd) + '.', klass: 'warn' };
     return { rubrik: r, text: a.text, klass: a.lage === 'nedräkning' ? 'warn' : '' };
   }
-  /** Nästa gång klockan är hh:mm, i millisekunder. NaN när tiden inte är ifylld. */
+  /** Nästa gång klockan är hh:mm, i millisekunder. NaN när tiden inte är ifylld. Den här minuten och nästa betyder strax, inte i morgon
+   * (Niklas 2026-12-31 valde 11:46 när klockan var 11:45): hubben vill ha minst en minut, så det blir då en och en halv minut fram. */
   function nasta(hhmm, nu) {
     var m = /^(\d\d):(\d\d)/.exec(hhmm || ''); if (!m) return NaN;
     var t = new Date(nu); t.setHours(+m[1], +m[2], 0, 0);
-    if (t.getTime() < nu + 60000) t.setDate(t.getDate() + 1);
+    if (t.getTime() > nu - 60000 && t.getTime() < nu + 90000) return nu + 90000;
+    if (t.getTime() < nu) t.setDate(t.getDate() + 1);
     return t.getTime();
   }
   function skicka(params) {
@@ -122,6 +124,7 @@
     function vald() { var v = form.querySelector('input[name="bd-val"]:checked'); return v ? v.value : ''; }
     function text() {
       var t = nasta(tid.value, Date.now());
+      not.className = 'small ' + (vald() === 'tid' && new Date(t).getDate() !== new Date().getDate() ? 'warn' : 'muted');
       not.textContent = vald() === 'tid' && !isNaN(t) ? (hur === 'vila' ? 'Strömsparläge ' : 'Stängs av ') + (new Date(t).getDate() === new Date().getDate() ? 'i dag ' : 'i morgon ') + klocka(t) + '.' : '';
       ok.disabled = kor || !vald() || vald() === 'tid' && isNaN(t);
     }
@@ -135,6 +138,9 @@
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       if (kor || !vald()) return;
+      var forr = not.textContent;
+      text();
+      if (/i morgon/.test(not.textContent) && !/i morgon/.test(forr)) return;   // tiden hann passera medan rutan var öppen: visa det först
       kor = true; text();
       skicka({ gor: 'satt', sort: vald(), hur: hur, tid: vald() === 'tid' ? nasta(tid.value, Date.now()) : 0 })
         .then(function () { kor = false; d.close(); }, function (f) { kor = false; text(); not.textContent = f.message; });
