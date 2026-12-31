@@ -90,7 +90,7 @@
   /** Nästa gång klockan är hh:mm, i millisekunder. NaN när tiden inte är ifylld. Den här minuten och nästa betyder strax, inte i morgon
    * (Niklas 2026-12-31 valde 11:46 när klockan var 11:45): hubben vill ha minst en minut, så det blir då en och en halv minut fram. */
   function nasta(hhmm, nu) {
-    var m = /^(\d\d):(\d\d)/.exec(hhmm || ''); if (!m) return NaN;
+    var m = /^(\d\d):(\d\d)$/.exec(window.HubTid.las(hhmm)); if (!m) return NaN;
     var t = new Date(nu); t.setHours(+m[1], +m[2], 0, 0);
     if (t.getTime() > nu - 60000 && t.getTime() < nu + 90000) return nu + 90000;
     if (t.getTime() < nu) t.setDate(t.getDate() + 1);
@@ -116,10 +116,9 @@
 
   function byggRuta() {
     var d = nod('dialog', 'rc-dlg mk-dlg ba-dlg bd-dlg', []), x = nod('button', 'kp-stang', '×'), form = nod('form', 'mk-dlg-kropp', []), utanfor = false;
-    var tid = nod('input', '', []), not = nod('p', 'muted small', ''), ok = nod('button', 'knapp prim', 'Stäng av datorn'), kor = false, hur = 'av';
+    var tv = window.HubTid.bygg('Klockslag', '23:00'), tid = tv.input, not = nod('p', 'muted small', ''), ok = nod('button', 'knapp prim', 'Stäng av datorn'), kor = false, hur = 'av';
     var rubrik = nod('strong', '', ''), fraga = nod('span', 'muted small', ''), info = nod('p', 'muted small', '');
     x.type = 'button'; x.setAttribute('aria-label', 'Stäng'); x.addEventListener('click', function () { d.close(); });
-    tid.type = 'time'; tid.setAttribute('aria-label', 'Klockslag'); tid.value = '23:00';
     ok.type = 'submit'; not.setAttribute('role', 'status');
     function vald() { var v = form.querySelector('input[name="bd-val"]:checked'); return v ? v.value : ''; }
     function text() {
@@ -130,9 +129,9 @@
     }
     VAL.forEach(function (v) {
       var r = nod('input', '', []); r.type = 'radio'; r.name = 'bd-val'; r.value = v[0];
-      form.append(nod('label', 'bd-val', [r, nod('span', 'mk-vem', [nod('strong', '', v[1]), nod('span', 'muted small', v[2])])].concat(v[0] === 'tid' ? [tid] : [])));
+      form.append(nod('label', 'bd-val', [r, nod('span', 'mk-vem', [nod('strong', '', v[1]), nod('span', 'muted small', v[2])])].concat(v[0] === 'tid' ? [tv.falt] : [])));
     });
-    tid.addEventListener('focus', function () { form.querySelector('[value="tid"]').checked = true; text(); });
+    tv.falt.addEventListener('focusin', function () { form.querySelector('[value="tid"]').checked = true; text(); });
     form.addEventListener('input', text);
     form.append(info, nod('div', 'adm-knappar', [not, ok]));
     form.addEventListener('submit', function (e) {
@@ -154,7 +153,7 @@
     return { dlg: d, oppna: function (h) { hur = h; var vila = h === 'vila';
       rubrik.textContent = vila ? 'Strömsparläge' : 'Stäng av datorn'; fraga.textContent = vila ? 'När ska datorn gå i strömsparläge?' : 'När ska den stängas av?'; ok.textContent = vila ? 'Välj strömsparläge' : 'Stäng av datorn';
       info.textContent = (vila && senast.pc.vack ? 'Datorn går att väcka härifrån. ' : '') + 'Tio minuter innan visas en nedräkning på datorn med knappen Ångra. Du kan också ångra här.';
-      d.setAttribute('aria-label', rubrik.textContent); form.reset(); tid.value = tid.value || '23:00'; text(); d.showModal(); } };
+      d.setAttribute('aria-label', rubrik.textContent); tid.defaultValue = window.HubTid.las(tid.value) || '23:00'; form.reset(); text(); d.showModal(); } };
   }
 
   function avDel(d, nu) {
