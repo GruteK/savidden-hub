@@ -69,6 +69,11 @@
     if (window.HubKort) HubKort.omrita();   // raderna är olika höga
   }
 
+  /* Flikbytet med ljus (flikbyte.js, Niklas 2026-12-31): hör till samma teman och går att stänga av på varje enhet. data-byt på html släpper fram svepen i appen. */
+  var BYTE = 'hub:tema:flikbyte';
+  function bytePa() { return las(BYTE) !== '0'; }
+  function flikbyte() { return bytePa() && KORTTEMAN.indexOf(tema()) >= 0 && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+
   function jessis(t) { return t === 'jessi' || t === 'jessi2'; }
   function rorlig(t) { return t === 'dyn' || jessis(t); }
   /* Linjen finns överallt: hubben, GK Admin och Savidden-appen (Niklas 2026-12-30). Jessis tema har den bara i hubben på webben, som förut. I appen går den att stänga av på varje enhet med Rörligt ljus bland temana. */
@@ -179,6 +184,11 @@
       e.hidden = KORTTEMAN.indexOf(t) < 0;
       e.setAttribute('aria-checked', String(kortPa())); e.lastChild.textContent = kortPa() ? 'På' : 'Av';
     });
+    rot.toggleAttribute('data-byt', flikbyte());
+    document.querySelectorAll('.tema-byte-val').forEach(function (e) {
+      e.hidden = KORTTEMAN.indexOf(t) < 0;
+      e.setAttribute('aria-checked', String(bytePa())); e.lastChild.textContent = bytePa() ? 'På' : 'Av';
+    });
     document.querySelectorAll('.tema-farger').forEach(function (e) { e.hidden = t !== 'dyn'; });
     document.querySelectorAll('.tema-knapp-namn').forEach(function (e) {
       e.textContent = TEMAN.filter(function (x) { return x.id === t; })[0].namn;
@@ -239,7 +249,7 @@
     markeraFolj();
   }
   function markeraFolj() {
-    document.querySelectorAll('.tema-folj:not(.tema-ljus-val, .tema-kort-val)').forEach(function (b) {
+    document.querySelectorAll('.tema-folj:not(.tema-ljus-val, .tema-kort-val, .tema-byte-val)').forEach(function (b) {
       b.setAttribute('aria-checked', String(foljer()));
       b.lastChild.textContent = foljer() ? 'På' : 'Av';
     });
@@ -302,6 +312,13 @@
     nk.append(el('span', '', 'Nya kort'), el('span', 'tema-folj-lage'));
     nk.addEventListener('click', function (e) { e.stopPropagation(); spara(KORT, kortPa() ? '0' : '1'); satsKort(tema()); markera(tema()); });
     box.appendChild(nk);
+    if (window.HubFlikbyte) {   // bara hubben har flikbytet, inte Ekonomi och GK Admin
+      var by = el('button', radKlass + ' tema-folj tema-byte-val');
+      by.type = 'button'; by.setAttribute('role', 'switch'); by.title = 'En ljuslinje när man byter flik. Gäller bara den här enheten.';
+      by.append(el('span', '', 'Ljus vid flikbyte'), el('span', 'tema-folj-lage'));
+      by.addEventListener('click', function (e) { e.stopPropagation(); spara(BYTE, bytePa() ? '0' : '1'); markera(tema()); });
+      box.appendChild(by);
+    }
     if (iAppen) {
       var lj = el('button', radKlass + ' tema-folj tema-ljus-val'), satt = function () { lj.setAttribute('aria-checked', String(ljusPa())); lj.lastChild.textContent = ljusPa() ? 'På' : 'Av'; };
       lj.type = 'button'; lj.setAttribute('role', 'switch');
@@ -351,6 +368,7 @@
     /* Sidorna som når hubben: fn = sidans api, sedan temat ur me och sync */
     start: function (fn) { if (!forhandsvisning()) { api = fn; skicka(); } },
     kolla: kolla,
+    flikbyte: flikbyte,
     /* Kransen runt ikonen i de nya korten: e = något i kortet, andel 0–1 */
     krans: function (e, andel) {
       var k = e && e.closest('.kort');
