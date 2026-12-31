@@ -9,7 +9,7 @@
  * kalendern hit (action "kalenderDela"), och de andra enheterna får den precis som den lästa ur iCal-adressen. Finns samma kalender
  * på båda vägarna gäller iCal. Händelserna ligger bara i data/delat/kalender.json i Drive och loggas aldrig.
  *
- * Niklas egna kalendrar (Niklas 2026-12-31) ligger för sig, i data/delat/kalenderegna.json, och når bara Bujjo: hans egen, och Jessis för de
+ * Niklas egna kalendrar (Niklas 2026-12-31) ligger för sig, i data/delat/kalenderegna.json, och når bara Bujjo och kortet Din dag: hans egna, och Jessis för de
  * kalendrar han själv valt att dela. De får aldrig komma med i feedKalender_, som alla familjens enheter läser.
  */
 

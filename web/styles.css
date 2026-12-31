@@ -2153,3 +2153,42 @@ html[data-mode="mobile"] .jg-topp > .seg button { padding-inline: 6px; } html[da
 @media (max-width: 340px) { html[data-mode="mobile"] .jg-topp > .seg { display: grid; grid-template-columns: 1fr 1fr; border-radius: 16px; } html[data-mode="mobile"] .jg-topp > * { min-width: 0; max-width: 100%; } html[data-mode="mobile"] .jg-halvar .jg-datum { flex-basis: 100%; } }
 .jg-dag { flex-wrap: wrap; } .jg-dag label { flex: 1 1 130px; } .jg-dela { color: var(--stark); } .jg-delhuvud { margin: 6px 0 0; font-size: 12px; font-weight: 650; opacity: .75; }
 .jg-ny .jg-delval { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: var(--jl); cursor: pointer; } .jg-ny .jg-delval input { flex: none; width: auto; margin: 0; } html[data-mode="mobile"] .jg-ny .jg-delval input { width: 24px; height: 24px; } html[data-mode="mobile"] .jg-delhuvud { font-size: 14px; }
+/* Nytt lyser, gammalt blir grått (Niklas 2026-12-31). Skenet är ett eget element som bara tonar, och bara när raden är ny. */
+.dg-ny { position: relative; isolation: isolate; border-top-color: transparent; }
+.dg-ny::before { content: ""; position: absolute; z-index: -1; inset: 1px -10px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 24%, transparent), color-mix(in srgb, var(--accent) 7%, transparent)); }
+.dg-ny + .dg-rad { border-top-color: transparent; }
+.dg-ny .dg-ik { color: var(--accent); } .dg-ny .dg-txt b { color: var(--stark); }
+.dg-gammal .dg-txt b { font-weight: 500; } .dg-gammal .dg-txt b, .dg-gammal .dg-txt small, .dg-gammal .dg-ik { color: var(--dov); } .dg-gammal .dg-ik { opacity: .7; }
+@media (prefers-reduced-motion: no-preference) { .dg-ny::before { animation: dg-tand 1.6s ease-out 2; } }
+@keyframes dg-tand { 0% { opacity: .25; } 45% { opacity: 1; } 75% { opacity: .55; } }
+
+/* Kortet Din dag (dindag.js) */
+.dd { position: relative; display: flex; flex-direction: column; gap: 12px; }
+.dd-sken { position: absolute; inset: 0 0 auto; width: 100%; pointer-events: none; z-index: 3; }
+.dd-topp { display: flex; align-items: center; gap: 14px; }
+.dd-ring { flex: none; width: 68px; height: 68px; } .dd-ring circle { fill: none; stroke-width: 5; } .dd-ring-bak { stroke: rgb(var(--ink) / .1); } .dd-ring-fram { stroke: var(--accent); stroke-linecap: round; } .dd-ring text { fill: var(--stark); font: 600 21px Inter, sans-serif; }
+.dd-hj { display: grid; gap: 3px; min-width: 0; } .dd-hj-rad { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.dd-tal { font-size: 2.2em; line-height: 1; font-weight: 600; color: var(--stark); font-variant-numeric: tabular-nums; } .dd-efter { color: var(--dov); font-size: 1.15em; align-self: flex-end; }
+.dd-under { color: var(--dov); overflow-wrap: anywhere; line-height: 1.35; }
+.dd-chip { padding: 4px 11px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--stark); font-size: .86em; font-weight: 600; white-space: nowrap; } .dd-chip.dd-varnar { background: color-mix(in srgb, var(--exp) 26%, transparent); }
+.dd-text { margin: 0; line-height: 1.5; }
+.dd-fest, .dd-tips { display: flex; align-items: center; gap: 12px; } .dd-fest { padding: 11px 13px; border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.dd-fest .dd-txt { flex: 1; } .dd-fest b { font-size: 1.2em; } .dd-rod { color: var(--roda); white-space: nowrap; }
+.dd-ik { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); } .dd-ik svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.dd-varnar .dd-ik { color: var(--exp); background: color-mix(in srgb, var(--exp) 18%, transparent); }
+.dd-txt { display: grid; gap: 2px; min-width: 0; } .dd-txt b { font-weight: 600; line-height: 1.35; } .dd-txt small { color: var(--dov); line-height: 1.4; } .dd-txt b, .dd-txt small { overflow-wrap: anywhere; }
+.dd-hela { align-self: flex-start; }
+.dd-kp { position: relative; } .dd-kp .kp-huv > div { display: grid; gap: 2px; }
+.dd-sek { display: flex; flex-direction: column; gap: 10px; padding: 13px 14px; border: 1px solid var(--meny-kant); border-radius: 14px; background: rgb(var(--ink) / .03); } .dd-sek h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0; font: 600 14px Inter, sans-serif; color: var(--rubrik); } .dd-sek h3 small { font-weight: 400; color: var(--dov); }
+.dd-resa { display: grid; gap: 7px; } .dd-resa + .dd-resa { border-top: 1px solid var(--meny-kant); padding-top: 10px; } .dd-res-topp { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; } .dd-res-topp > .dd-txt { flex: 1 1 8em; } .dd-ak { font-size: 1.5em; font-weight: 600; white-space: nowrap; color: var(--stark); } .dd-ak.dd-varnar { color: var(--exp); }
+.dd-knappar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.dd-stegare { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .dd-stegare > span { color: var(--dov); margin-right: 4px; } .dd-stegare > b { min-width: 50px; text-align: center; font-weight: 600; }
+.dd-steg { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font-size: 20px; cursor: pointer; color: var(--stark); background: color-mix(in srgb, var(--accent) 16%, transparent); } .dd-steg:hover { background: color-mix(in srgb, var(--accent) 30%, transparent); } .dd-steg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dd-bild { display: block; width: 100%; height: 84px; } .dd-dov { fill: rgb(var(--ink) / .2); } .dd-bra { fill: var(--cheap); } .dd-plan { fill: var(--exp); } .dd-axel { display: flex; justify-content: space-between; font-size: 11px; color: var(--dov); }
+.dd-forkl { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 12px; color: var(--dov); } .dd-forkl span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--cheap); } .dd-forkl .dd-f-plan::before { background: var(--exp); }
+.dd-fakta { display: flex; flex-wrap: wrap; gap: 10px; } .dd-fakta > div { flex: 1 1 auto; display: grid; gap: 2px; padding: 11px 14px; border: 1px solid var(--meny-kant); border-radius: 14px; } .dd-fakta small { color: var(--dov); } .dd-fakta b { font-size: 1.4em; color: var(--stark); white-space: nowrap; }
+.dd-gang { list-style: none; margin: 0; padding: 0; } .dd-gang li { position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 28px; padding: 5px 0; } .dd-gang li::before { content: ""; position: absolute; left: 56px; top: 11px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); } .dd-gang li.resa::before { background: none; box-shadow: inset 0 0 0 2px var(--accent); } .dd-gang li:not(:last-child)::after { content: ""; position: absolute; left: 60px; top: 25px; bottom: -8px; width: 1px; background: rgb(var(--ink) / .16); } .dd-gang .varit { color: var(--dov); } .dd-gang .varit::before { opacity: .4; }
+.dd-kl { font-variant-numeric: tabular-nums; font-weight: 600; }
+.dd-mrad { display: flex; justify-content: space-between; gap: 14px; } .dd-mrad span { overflow-wrap: anywhere; min-width: 0; } .dd-mrad b { white-space: nowrap; font-weight: 600; }
+.dd-arbete { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .dd-arbete input { padding: 9px 11px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--yta); color: var(--text); font: 600 15px Inter, sans-serif; color-scheme: dark; } html[data-tema="ljus"] .dd-arbete input { color-scheme: light; }
+@media (max-width: 480px) { .dd-kp { padding: 16px 14px; } .kp-bg:has(> .dd-kp) { padding: 5vh 10px 20px; } .dd-sek { padding: 12px; } }
