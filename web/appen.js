@@ -134,11 +134,11 @@
 
   /* ---------- Appens egna kort ---------- */
   /* Vanliga kort i kortmotorn (Niklas 2026-12-27): ikon, kugghjul, dölja, flytta, stapla och välja till Översikt som alla andra.
-     kort.js ropar på egnaKort innan den bygger fliken. [id, rubrik, ikon, bara ägaren] */
+     kort.js ropar på egnaKort innan den bygger fliken. [id, rubrik, ikon, bara ägaren, val under Visning i kugghjulet] */
   var EGNA = {
     now: [['ap-nu', 'Just nu', 'klocka']],
     el: [['ap-pris', 'Elpriset just nu', 'blixt'], ['ap-tid', 'Bästa tid att köra', 'klocka'], ['ap-dygn', 'I dag och i morgon', 'diagram']],
-    smart: [['ap-lampor', 'Lampor', 'lampa'], ['ap-kameror', 'Kameror', 'kamera', true], ['ap-uttag', 'Stickproppar', 'uttag'], ['ap-forbruk', 'Förbrukning', 'diagram']],
+    smart: [['ap-lampor', 'Lampor', 'lampa', false, 'Rader|Bollar'], ['ap-kameror', 'Kameror', 'kamera', true], ['ap-uttag', 'Stickproppar', 'uttag', false, 'Rader|Bollar'], ['ap-forbruk', 'Förbrukning', 'diagram']],
     kameror: [['ap-varning', 'Vädervarningar', 'varning'], ['ap-vader', 'Väderprognos', 'sol']]
   };
   function egnaKort(flik, sek) {
@@ -146,6 +146,7 @@
       var k = el('article', 'kort ap-kort', [el('h2', null, [x[1], el('small', 'dov')]), el('div', 'ap-kropp')]);
       k.dataset.id = x[0]; k.dataset.ikon = x[2]; k.dataset.w = 2; k.dataset.h = 'a';
       if (x[3]) k.dataset.agare = '';
+      if (x[4]) k.dataset.layouter = x[4];
       sek.prepend(k);
     });
   }
@@ -156,7 +157,8 @@
     if (k.hasAttribute('data-dold') !== !barn) k.toggleAttribute('data-dold', !barn);
     var i = k.querySelector('.kort-info'); i.hidden = !info; i.firstChild.textContent = info || '';
     var kropp = k.querySelector('.ap-kropp');
-    kropp.replaceChildren.apply(kropp, [].concat(barn || []).filter(Boolean));
+    barn = [].concat(barn || []).filter(Boolean);
+    if (window.HubBollar) window.HubBollar.byt(kropp, barn); else kropp.replaceChildren.apply(kropp, barn);   // bollarna ska ligga kvar
   }
   /** Ligger något av flikens egna kort framme, på fliken eller valt till Översikt? */
   function framme(flik) { return vy === flik || EGNA[flik].some(function (x) { return window.HubKort.visad(flik, x[0]); }); }
@@ -288,6 +290,12 @@
     }
     return r;
   }
+  /** Lampor och stickproppar som rader, eller som bollar när det är valt i kortets kugghjul (Niklas 2026-12-31). */
+  function enhetsdel(id, lista) {
+    var k = document.querySelector('.ap-kort[data-id$="' + id + '"]');
+    if (!k || k.dataset.vald !== 'bollar' || !window.HubBollar) return el('div', 'ap-enheter', lista.map(enhetsrad));
+    return window.HubBollar.rita(k.querySelector('.bo'), lista, SM);
+  }
   var drar = '', slacker = false;
   function slackAlla(lista) {
     if (slacker) return;
@@ -309,7 +317,7 @@
     fyll('ap-lampor', !lampor.length ? '' : tanda.length ? tanda.length + (tanda.length === 1 ? ' tänd' : ' tända') : 'alla släckta', lampor.length || fel ? [
       fel ? el('p', 'ap-fel', fel) : null,
       slackbara.length > 1 ? knapp('knapp ap-bred', slacker ? 'Släcker …' : 'Släck alla lampor', function () { slackAlla(slackbara); }) : null,
-      el('div', 'ap-enheter', lampor.map(enhetsrad)),
+      enhetsdel('ap-lampor', lampor),
       agare ? null : el('p', 'dov small', 'Bara Niklas kan tända och släcka härifrån.')
     ] : null);
     function kaninKnapp() {                                        // först bland kamerorna, med båda hagarnas stillbilder
@@ -326,7 +334,7 @@
       k.dataset.vaxer = 'kam:' + d.id;
       return k;
     }))) : null);
-    fyll('ap-uttag', '', uttag.length ? el('div', 'ap-enheter', uttag.map(enhetsrad)) : null);
+    fyll('ap-uttag', '', uttag.length ? enhetsdel('ap-uttag', uttag) : null);
     if (!idag.length) fyll('ap-forbruk', '', null);
     else {
       var mest = idag[0].todayKwh, pris = C.currentSlot(C.prices());
