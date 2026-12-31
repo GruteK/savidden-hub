@@ -86,6 +86,8 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
   enhetens egen nyckel, så `FEED_KEY` räcker inte. Svaret har inga platser, nycklar eller id:n.
 - Lapparna mellan Niklas och Jessi (2026-12-29, action `lappar`) ligger bara i `data/delat/lappar.json` i Drive. Texterna loggas aldrig
   och går aldrig med i en push, som bara säger att något ändrats. Enheten uppger själv vem som skrev, så det är ingen inloggning.
+- Musikstyrningen mellan telefon och platta (2026-12-31, action `musik`) går direkt över wifi, aldrig genom hubben. `data/delat/musik.json` har plattans
+  adress på hemmets nät och en slumpad nyckel. Med den går det bara att styra musiken, och bara från samma nät. Allt mellan enheterna krypteras med AES-GCM.
 - Den interaktiva bujon (2026-12-29, action `hubbBujo`, backend/Bujon.js) kräver inloggning. Varje inloggning har sin egen bok, och
   hubbens ägare kan inte läsa någon annans genom hubben. Filerna ligger i ägarens Drive. Bara det som uttryckligen delas syns för den
   andra av Niklas och Jessi. Widgeten Bujjo i launchern kopplas med en kod (gäller i tio minuter, även för flera enheter) från sidan Bujjo och får en egen nyckel till

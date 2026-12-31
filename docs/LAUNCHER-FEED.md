@@ -369,3 +369,9 @@ En ny del läggs även sist i `MOBIL_NYA_` (Mobil.js). Då slås den på av sig 
 
 Familjens födelsedagar ur kontona på Ronnys sida, till Din dag. Frågas bara från ägarens telefon.
 `fodda: [{ namn, man, d, ar }]`, `ar` är null när året saknas eller inte kan stämma. Cache 6 h. Inga namn eller datum får stå i repot.
+
+## Styra musiken på en annan enhet: action `musik` (2026-12-31)
+
+`{action:"musik", feedKey, params:{enhet, gor, namn, adress, port, nyckel}}`, delen `lappar` (familjens egna enheter). `gor` = `las`, `satt`
+(enheten går att styra på `adress`:`port` i hemmets nät, `nyckel` = 64 hexsiffror som enheten själv slumpat) eller `bort`. Svarar med
+`{v, enheter:[{id, namn, adress, port, nyckel}]}`, utan den som frågar. Själva styrningen går direkt mellan enheterna över wifi, krypterad med nyckeln.
