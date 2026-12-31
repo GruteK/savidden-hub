@@ -364,3 +364,8 @@ En enhet som kopplats så har en egen `feedKey`. Den fungerar som FEED_KEY men b
 Feed.js, `MOBIL_DELAR_` i Mobil.js). I `summary` saknas bortvalda block helt, även ur `cards`, `alerts` och `errors`.
 En ny del läggs även sist i `MOBIL_NYA_` (Mobil.js). Då slås den på av sig själv på ägarens enheter med eget urval nästa gång Mobilkontroll öppnas.
 Övriga actions svarar 403 när delen inte är vald. `v: 1` krävs. En indragen nyckel ger 401.
+
+## include "fodda" (2026-12-31)
+
+Familjens födelsedagar ur kontona på Ronnys sida, till Din dag. Frågas bara från ägarens telefon.
+`fodda: [{ namn, man, d, ar }]`, `ar` är null när året saknas eller inte kan stämma. Cache 6 h. Inga namn eller datum får stå i repot.

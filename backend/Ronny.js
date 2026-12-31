@@ -85,6 +85,25 @@ function feedRonny_() {
 }
 
 /**
+ * Födelsedagar ur familjens konton på Ronnys sida, till Din dag på Niklas telefon (Niklas 2026-12-31). Läser bara namn och födelsedag i
+ * fliken Anvandare; ingenting skrivs dit. Repot är öppet: skriv aldrig namn eller datum här. ar är null när året inte kan stämma.
+ */
+function feedFodda_() {
+  return cached_('feed:fodda1', 21600, function () {
+    var id = ronnyArkId_(), sh = id && SpreadsheetApp.openById(id).getSheetByName('Anvandare');
+    if (!sh || sh.getLastRow() < 2) return [];
+    var n = sh.getLastRow() - 1, rubr = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String), kn = rubr.indexOf('namn') + 1, kf = rubr.indexOf('fodd') + 1;
+    if (!kn || !kf) return [];
+    var namn = sh.getRange(2, kn, n, 1).getValues(), fodd = sh.getRange(2, kf, n, 1).getValues(), nu = new Date().getFullYear();
+    return namn.map(function (r, i) {
+      var f = fodd[i][0], s = f instanceof Date ? Utilities.formatDate(f, 'Europe/Stockholm', 'yyyy-MM-dd') : String(f || '');
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s), ar = m && Number(m[1]);
+      return m && r[0] ? { namn: String(r[0]).slice(0, 40), man: Number(m[2]), d: Number(m[3]), ar: ar > 1900 && ar < nu - 5 ? ar : null } : null;
+    }).filter(Boolean);
+  });
+}
+
+/**
  * Vad familjen har gjort för Ronny senaste veckan (Niklas 2026-12-17, Översiktens insiktskort).
  * Läser BARA flikarna Innehall, Meddelanden, Besok och Anvandare i Ronnyhubs ark; ingenting skrivs dit.
  * Meddelandenas text och ljud skickas aldrig vidare, bara vem och när.
