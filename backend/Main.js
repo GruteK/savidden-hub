@@ -283,7 +283,7 @@ function doPost(e) {
       return json_({ ok: true, data: feedTema_(req.params, temat) });
     }
     if (action === 'kalenderDela') {
-      // Jessis jobbkalender från Niklas telefon (Kalender.js, Niklas 2026-12-30). Skriver bara data/delat/kalender.json.
+      // Jessis jobbkalender och Niklas egna kalendrar från hans telefon (Kalender.js, Niklas 2026-12-30 och 31). Skriver bara data/delat/kalender.json och kalenderegna.json.
       var delarKal = requireFeedKey_(req.feedKey, 'kalender');
       feedRateLimit_('kalenderdela', 120);
       return json_({ ok: true, data: feedKalenderDela_(req.params, delarKal) });
