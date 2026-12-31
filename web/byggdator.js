@@ -3,7 +3,7 @@
  * Inga egna anrop: läget (d.dator) följer med i svaret till byggindikatorn i menyn (launcherBygge), som app.js hämtar varje minut.
  *   d.dator = { runner: { online, busy } | null, egen, reserv, error: null | 'ratt' | 'nyckel' | 'grans' | felkod, ko: [{ nr, sort: 'bygg' | 'prov', titel, status, sedan }] | null }, se runnerStatus_ i launcherns Code.gs.
  *   d.av = den beställda nedstängningen { sort: 'tid' | 'ko' | 'claude', hur: 'av' | 'vila', tid, skapad, lage, text, sedd, slut }, null = ingen, saknas = äldre backend. Se backend/Dator.js.
- *   d.pc = { vila, vack: går att väcka (bara ur strömsparläge), sover: sedan när, 0 = nej, vackt: null | { tid, av: enheten som skickade signalen, klar } }, saknas = äldre backend.
+ *   d.pc = { vila, vack: går att väcka (bara ur strömsparläge), sover: sedan när, 0 = nej, vackt: null | { tid, av: enheten som skickade signalen, nej: vad som hindrade en annan, klar } }, saknas = äldre backend.
  */
 (function () {
   'use strict';
@@ -72,8 +72,8 @@
     var v = d && d.pc && d.pc.vackt;
     if (!v) return null;
     if (v.klar) return nu - v.klar < 5 * 60000 ? { rubrik: 'Datorn är vaken', text: 'Den hålls vaken tills du väljer strömsparläge igen, högst ett dygn.', klass: 'good' } : null;
-    if (nu - v.tid < VACK_MS) return { rubrik: 'Väcker datorn…', text: v.av ? 'Signalen skickas av ' + v.av + '.' : 'Söker en enhet hemma som kan skicka signalen.', klass: '', pagar: true };
-    return { rubrik: 'Datorn vaknade inte', text: v.av ? 'Den svarade inte på signalen. Är den i strömsparläge?' : 'Ingen enhet hemma på wifi har svarat.', klass: 'warn' };
+    if (nu - v.tid < VACK_MS) return { rubrik: 'Väcker datorn…', text: v.av ? 'Signalen skickas av ' + v.av + '.' : v.nej ? 'Söker en enhet hemma. ' + v.nej + '.' : 'Söker en enhet hemma som kan skicka signalen.', klass: '', pagar: true };
+    return { rubrik: 'Datorn vaknade inte', text: v.av ? 'Den svarade inte på signalen. Är den i strömsparläge?' : v.nej ? 'Ingen enhet kunde skicka signalen. ' + v.nej + '.' : 'Ingen enhet hemma på wifi har svarat.', klass: 'warn' };
   }
   /** Texten om den beställda nedstängningen: { rubrik, text, klass, slut } eller null. */
   function avText(a, nu) {
