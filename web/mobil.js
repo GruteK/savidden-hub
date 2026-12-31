@@ -606,6 +606,17 @@
     });
     return nod('div', 'mk-adb ' + (annan ? 'pa' : lage), [C.el('span', 'mk-rubrik', pa ? 'ADB på' : 'ADB'), C.el('span', 'mk-adb-lage', text), s]);
   }
+  /* Stabil eller Beta bredvid ADB (Niklas 2026-12-31), samma val som Standardversion i popupen. Medan Beta på alla löper gäller valet efteråt.
+     På ett delat konto bestämmer ägarens konto, så där finns ingen lista. */
+  function kanalKnapp(p) {
+    if (p.sekundar || p.franko) return null;
+    var nu = (p.standard || p.channel) === 'stabil' ? 'stabil' : 'beta';
+    var s = valj([['stabil', 'Stabil, bara godkända byggen'], ['beta', 'Beta, varje nytt bygge']], nu, function (v) {
+      gor({ gor: 'enhet', device: p.id, channel: v }, D.betaTill ? 'Sparat. Gäller när Beta-tiden är slut.' : p.name + ' får ' + (v === 'stabil' ? 'bara stabila byggen. Är bygget på enheten nyare ligger det kvar tills stabil kommer ikapp.' : 'varje nytt bygge, när skärmen är släckt.'));
+    }, 'Stabil eller Beta på ' + p.name);
+    s.title = 'Stabil eller Beta';
+    return nod('div', 'mk-adb', [C.el('span', 'mk-rubrik', D.betaTill ? 'Efter ' + C.hhmm(D.betaTill) : 'Version'), C.el('span', 'mk-adb-lage', nu === 'stabil' ? 'Stabil' : 'Beta'), s]);
+  }
   /* Äldre byggen kan bara 30 minuter. */
   function adbTider(p) { return [[30, '30 minuter'], [120, '2 timmar'], [480, '8 timmar']].slice(0, p.versionCode >= 295 ? 3 : 1); }
   /* Installera nu på raden (Niklas 2026-12-31): Fjärrhjälp lägger in enhetens nästa bygge direkt, även med skärmen tänd. Knappen finns bara när ett
@@ -851,7 +862,7 @@
       ]);
       b.type = 'button'; b.setAttribute('aria-haspopup', 'dialog');
       b.addEventListener('click', function () { oppnaRuta(p.id); });
-      delar.push(rullRad(nod('div', 'mk-enhetsrad' + (r ? ' ring-' + r[0] : ''), [b, adbKnapp(p), tvingaRad(p, n)]), p.id));
+      delar.push(rullRad(nod('div', 'mk-enhetsrad' + (r ? ' ring-' + r[0] : ''), [b, nod('div', 'mk-listor', [kanalKnapp(p), adbKnapp(p)]), tvingaRad(p, n)]), p.id));
     });
     C.fill('mk-enheter', delar.concat(ronny)); rulla($('mk-enheter'));
   }

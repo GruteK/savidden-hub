@@ -1429,8 +1429,9 @@ html[data-tema="jessi"] :is(.rc-dlg, .rc-stor) { background: rgba(28,16,46,.95);
 .mk-utan::after { display: none; }
 .mk-enhetsrad .mk-utan { padding-right: 0; }
 .mk-enhetsrad .mk-utan .mk-vem { padding-right: 0; }
-.mk-enhetsrad .mk-telefon { padding-right: 116px; }
-.mk-adb { position: absolute; right: 30px; top: 50%; transform: translateY(-50%); width: 78px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 5px 2px; font: inherit; background: var(--falt); border: 1px solid var(--meny-kant); border-radius: 12px; cursor: pointer; }
+.mk-enhetsrad .mk-telefon { padding-right: var(--listor, 116px); } .mk-enhetsrad:has(.mk-adb + .mk-adb) { --listor: 202px; --vem: 168px; }
+.mk-listor { position: absolute; right: 30px; top: 50%; transform: translateY(-50%); display: flex; gap: 8px; }
+.mk-adb { position: relative; box-sizing: border-box; flex: none; width: 78px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 5px 2px; font: inherit; background: var(--falt); border: 1px solid var(--meny-kant); border-radius: 12px; cursor: pointer; }
 .mk-adb select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font: 500 14px Inter, sans-serif; background: var(--yta); color: var(--text); }
 .mk-adb:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mk-adb-lage::after { content: ''; display: inline-block; width: 4px; height: 4px; margin: 0 0 3px 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
@@ -1623,8 +1624,8 @@ html[data-tema="ljus"] #launcher-cards .value.mk-klar, html[data-tema="ljus"] .m
   .mk-telefon .mk-data { flex: 1 1 100%; grid-template-columns: repeat(5, auto); justify-content: space-between; margin-right: -24px; gap: 8px; white-space: nowrap; }
   .mk-telefon::after { top: 52px; }
   .mk-enhetsrad .mk-telefon { padding-right: 34px; }
-  .mk-enhetsrad .mk-vem { padding-right: 82px; }
-  .mk-adb { top: 28px; transform: none; }
+  .mk-enhetsrad .mk-vem { padding-right: var(--vem, 82px); }
+  .mk-listor { top: 28px; transform: none; }
   /* Bygge och backend: en rad per uppgift med värdet till höger, och knapparna delar på bredden */
   .mk-bygg { width: 100%; gap: 8px; }
   .mk-bygg .knapp { flex: 1 1 0; justify-content: center; text-align: center; }
@@ -1654,6 +1655,11 @@ html[data-tema="ljus"] #launcher-cards .value.mk-klar, html[data-tema="ljus"] .m
   :is(.mk-ny, .mk-kopia) > .adm-knappar input { flex: 1 1 100%; }
   :is(.mk-ny, .mk-kopia) > .adm-knappar :is(select, .prim) { flex: 1 1 0; min-width: 0; justify-content: center; }
 }
+/* I den smalaste listan står Stabil/Beta och ADB under varandra, så att namnet får plats */
+@container mk-kort (max-width: 480px) {
+  .mk-listor { flex-direction: column; top: 14px; gap: 6px; }
+  .mk-enhetsrad:has(.mk-adb + .mk-adb) { --vem: 82px; --vemh: 102px; } .mk-enhetsrad .mk-vem { min-height: var(--vemh, 0); justify-content: center; }
+}
 /* Enheter som egna kort (Niklas 2026-12-30), väljs i kugghjulet: tre i bredd i ett halvbrett kort, under varandra när det är smalt.
    Samma innehåll som listan, bara utlagt på annat sätt, så mobil.js och byggdator.js vet inget om valet. */
 [data-vald="kort"] .mk-enhetsyta { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(170px, (100% - 20px) / 3)), 1fr)); gap: 10px; }
@@ -1677,17 +1683,21 @@ html[data-tema="ljus"] #launcher-cards .value.mk-klar, html[data-tema="ljus"] .m
 [data-vald="kort"] .mk-telefon::after { display: none; }
 [data-vald="kort"] .mk-telefon .mk-bild { align-self: flex-start; justify-content: flex-start; width: auto; height: 56px; }
 [data-vald="kort"] .mk-telefon .mk-bild img { width: auto; height: 56px; max-width: 60px; }
-[data-vald="kort"] .mk-enhetsrad .mk-vem { flex: none; padding-right: 0; }
+[data-vald="kort"] .mk-enhetsrad .mk-vem { flex: none; min-height: 0; padding-right: 0; }
 [data-vald="kort"] .mk-telefon .mk-data { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 8px; margin: auto 0 0; padding-top: 10px; border-top: 1px solid var(--kant); white-space: normal; }
-[data-vald="kort"] .mk-adb { top: 14px; right: 12px; transform: none; }
+[data-vald="kort"] .mk-listor { flex-direction: row; top: 14px; right: 12px; transform: none; gap: 6px; }
+/* Båda listorna ska få plats bredvid bilden även i det smalaste kortet */
+[data-vald="kort"] .mk-adb { width: 62px; } [data-vald="kort"] .mk-listor .mk-rubrik { font-size: 11px; white-space: nowrap; } [data-vald="kort"] .mk-adb-lage { font-size: 11.5px; }
+[data-vald="kort"] .mk-adb:is(.pa, .stoppas, .vantar) .mk-adb-lage::after { display: none; }
 /* Lika höga uppgifter, så att strecken hamnar i linje i alla kort på raden. Kopia sist får resten av raden. */
 [data-vald="kort"] .mk-telefon .mk-fakta { min-height: 4.5em; } [data-vald="kort"] .mk-telefon .mk-fakta:last-child { grid-column-end: -1; min-height: 0; }
 [data-vald="kort"] .mk-telefon .mk-fakta:nth-child(5) { grid-column-start: 1; }
+@container mk-ruta (max-width: 214px) { [data-vald="kort"] .mk-telefon .mk-bild img { max-width: 30px; } }
 @container mk-ruta (min-width: 270px) { [data-vald="kort"] .mk-telefon .mk-data { grid-template-columns: repeat(3, minmax(0, 1fr)); } [data-vald="kort"] .mk-telefon .mk-fakta:nth-child(5) { grid-column-start: 2; } }
 @container mk-ruta (min-width: 310px) {
   [data-vald="kort"] .mk-enhetsrad .mk-telefon { flex-flow: wrap; align-items: center; gap: 12px; }
   [data-vald="kort"] .mk-telefon .mk-bild { align-self: center; } [data-vald="kort"] .mk-telefon .mk-data { flex: 1 1 100%; }
-  [data-vald="kort"] .mk-enhetsrad .mk-vem { flex: 1 1 0; } [data-vald="kort"] .mk-enhetsrad:has(.mk-adb) .mk-vem { padding-right: 84px; }
+  [data-vald="kort"] .mk-enhetsrad .mk-vem { flex: 1 1 0; } [data-vald="kort"] .mk-enhetsrad:has(.mk-adb) .mk-vem { padding-right: 68px; } [data-vald="kort"] .mk-enhetsrad:has(.mk-adb + .mk-adb) .mk-vem { padding-right: 136px; }
 }
 .mk-kopior { padding: 0 0 8px 14px; }
 .mk-kopior .mk-kopia:last-child { border-bottom: 0; }
