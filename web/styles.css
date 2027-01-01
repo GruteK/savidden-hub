@@ -1285,6 +1285,17 @@ html[data-tema="jessi"] :is(.rc-dlg, .rc-stor) { background: rgba(28,16,46,.95);
 .vx-matare-box svg.vx-matare, .chart .vx-matare-box svg.vx-matare { width: 240px; max-width: 100%; height: auto; }
 .vx-matare-box .vx-matare-tal { position: static; margin-top: -62px; }
 .vx-matare-box .vx-matare-skala { width: 240px; max-width: 100%; margin-top: 4px; }
+/* Förbrukningen längst till höger i Smarta hem på Översikt, bara i breda kort (sidoForbrukning i smart.js) */
+.smh-forb { display: none; }
+.smh.med-forb { position: relative; padding-right: 340px; min-height: 128px; }
+.smh.med-forb > .smh-forb { position: absolute; inset: 0 0 0 auto; width: 310px; box-sizing: border-box; padding-left: 26px; border-left: 1px solid rgb(var(--ka, var(--ink)) / .16); display: flex; flex-direction: column; gap: 4px; }
+.med-forb .smh-rad-nu { display: none; }
+.smh-forb-topp { display: flex; align-items: baseline; gap: 9px; color: var(--dov); }
+.smh-forb-topp b { font: 600 calc(32px * var(--ts, 1))/1.1 Inter, sans-serif; font-variant-numeric: tabular-nums; color: var(--stark); }
+.smh-forb-under { color: var(--dov); }
+/* Raderna som inte får plats på höjden hamnar i en spalt utanför och klipps hela */
+.smh-forb-lista { list-style: none; margin: 10px 0 0; padding: 0; flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; flex-flow: column wrap; align-content: flex-start; gap: 11px 40px; }
+.smh-forb-lista li { width: 100%; }
 /* Receptet större under musen (Niklas 2026-12-30), recept.js visaStor. Tar inte emot musen, så att kortet under får klicket. */
 .rc-stor { position: fixed; z-index: 40; width: min(420px, 94vw); max-height: calc(100vh - 20px); overflow: hidden; pointer-events: none; color: var(--text); border: 1px solid rgb(var(--ka, var(--ink)) / .32); border-radius: 18px; box-shadow: 0 26px 60px rgba(0,0,0,.6); transform-origin: 0 0; }
 .rc-stor-forst { position: absolute; left: 0; transform-origin: 0 0; box-sizing: border-box; }
