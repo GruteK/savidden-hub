@@ -541,6 +541,16 @@
     var v = harAppar(e)['se.grutek.hjalp'], osaker = v && tyst(e);   // senast kända versionen i svart när enheten inte svarar (Niklas 2026-12-29)
     return fakta('Fjärrhjälp', osaker ? C.el('span', 'mk-osaker', '1.' + v) : v ? '1.' + v : '–', !v ? null : HJVER && HJVER.kod > v ? C.el('span', 'warn small', '1.' + HJVER.kod + ' väntar') : osaker ? C.el('span', 'muted small', 'senast känd') : HJVER ? C.el('span', 'good small', 'senaste') : null);
   }
+  /* Telefonappen Samtal på raden, som Fjärrhjälp (Niklas 2027-01-01). Bara där den går att välja, alltså aldrig på plattor. Versionen vet Fjärrhjälp. */
+  function samtalFakta(p, e) {
+    if (!p || p.sekundar || p.franko || p.telefon === undefined || !SAMTAL.kan(p)) return null;
+    var appar = harAppar(e), v = Number(appar[SAMTAL.paket]) || 0, kant = !!appar['se.grutek.hjalp'], osaker = v && tyst(e), sen = TELVER && TELVER.kod;
+    return fakta('Samtal', osaker ? C.el('span', 'mk-osaker', '1.' + v) : v ? '1.' + v : '–',
+      sen && p.telefon && sen > v ? C.el('span', 'warn small', '1.' + sen + ' väntar')
+      : !v ? kant ? C.el('span', 'muted small', 'inte installerad') : null
+      : osaker ? C.el('span', 'muted small', 'senast känd')
+      : !sen ? null : sen > v ? C.el('span', 'muted small', '1.' + sen + ' finns') : C.el('span', 'good small', 'senaste'));
+  }
   function hjalpRad(p) {
     var e = hjalpEnhet(p);
     if (!e || e === 'flera') return null;
@@ -859,14 +869,16 @@
     D.phones.forEach(function (p) {
       var n = nasta(p), r = ring(p), l = hordes(p).lage;   // batteriet från den som hördes av sist
       var kopia = D.backups.filter(function (x) { return x.deviceId === p.id; })[0];
+      var samtal = samtalFakta(p, hjalpEnhet(p));
       var b = nod('button', 'mk-grupp mk-telefon', [
         bild(p),
         nod('span', 'mk-vem', [nod('span', 'mk-namn', [C.el('strong', null, p.name), p.channel === 'stabil' ? C.el('span', 'mk-beta mk-stabil', 'Stabil') : C.el('span', 'mk-beta', 'Beta')]), modell(p) !== p.name ? C.el('span', 'muted small', modell(p)) : null, D.betaTill && p.standard === 'stabil' && p.channel !== 'stabil' ? C.el('span', 'muted small', 'Stabil igen ' + C.hhmm(D.betaTill)) : null, rull(avstamd(p), p.id + ':hord'), rull(hjalpRad(p), p.id + ':hjalp'), r ? C.el('span', 'small mk-ringtext ' + r[0], r[1]) : null,
           p.franko ? C.el('span', 'bad small', 'kopplas från') : null]),
-        nod('span', 'mk-data', [
+        nod('span', 'mk-data' + (samtal ? ' mk-sex' : ''), [
           fakta('Batteri', batteri(l ? { battery: l.batteri } : p), (l ? l.laddar : p.charging) ? C.el('span', 'good small', 'laddar') : null),
           fakta('Bygge', p.versionCode ? 'b' + p.versionCode : '–', n.mal ? C.el('span', 'warn small', 'b' + n.mal + ' väntar') : n.bra ? C.el('span', 'good small', 'senaste') : null),
           hjalpFakta(p),
+          samtal,
           fakta('Android', String(p.android || '–').replace(/\s*\(.*/, '')),
           fakta('Kopia', kopia ? sedan(kopia.created) : 'ingen')
         ])
@@ -1332,7 +1344,7 @@
   }
   /* iRad: batteriet står bland de andra uppgifterna, med rubrik (Vald enhet, Niklas 2026-12-27: allt i linje). */
   function enhetsdelar(r, iRad) {
-    var m = modell(r.bildAv), laddar = r.laddar ? C.el('span', 'good small', 'laddar') : null;
+    var samtal = samtalFakta(r.p, r.e), m = modell(r.bildAv), laddar = r.laddar ? C.el('span', 'good small', 'laddar') : null;
     return [
       nod('span', 'mk-ov-topp', [
         bild(r.bildAv),
@@ -1346,10 +1358,11 @@
         ]),
         iRad || r.batteri == null ? null : nod('span', 'mk-ov-batt mk-varde', [batteri({ battery: r.batteri }), laddar])
       ]),
-      nod('span', 'mk-ov-data', [
+      nod('span', 'mk-ov-data' + (samtal ? ' mk-sex' : ''), [
         iRad ? fakta('Batteri', batteri({ battery: r.batteri }), laddar) : null,
         r.hub ? fakta('Ronnys Hub', '1.0.' + r.hub) : fakta('Bygge', r.bygge ? 'b' + r.bygge : '–', r.nasta.mal ? C.el('span', 'warn small', 'b' + r.nasta.mal + ' väntar') : r.nasta.bra ? C.el('span', 'good small', 'senaste') : null),
         hjalpVersion(r.e),
+        samtal,
         fakta('Android', r.android),
         fakta('Kopia', r.p ? r.kopia ? sedan(r.kopia) : 'ingen' : '–')
       ])
@@ -1361,7 +1374,7 @@
     var kort = h.closest('.kort'), rader = kortAgare ? kortRader(K.hj || []) : [];
     var text = !kortAgare ? 'Bara ägaren ser enheterna.' : !K.telTid && !kortFel ? 'Hämtar enheterna …' : rader.length ? '' : kortFel || 'Ingen enhet är kopplad än.';   // utan launcherns lista saknas namnen
     var liten = kort.dataset.storlek === 'liten', vald = window.HubVisning.vald(h);
-    var marke = JSON.stringify([text, kortFel, liten, vald, rader.map(function (r) { return [r.namn, modell(r.bildAv), kortStatus(r), r.tyst, r.batteri, r.laddar, r.ring, r.obs, r.bygge, r.nasta, r.android, r.kanal, r.hub, r.kopia && sedan(r.kopia), hjalpVersion(r.e).innerHTML]; })]);
+    var marke = JSON.stringify([text, kortFel, liten, vald, rader.map(function (r) { return [r.namn, modell(r.bildAv), kortStatus(r), r.tyst, r.batteri, r.laddar, r.ring, r.obs, r.bygge, r.nasta, r.android, r.kanal, r.hub, r.kopia && sedan(r.kopia), hjalpVersion(r.e).innerHTML, (samtalFakta(r.p, r.e) || {}).innerHTML]; })]);
     if (h.dataset.marke === marke && h.firstChild || h.querySelector('.stapel.ror')) return;   // inget nytt, eller någon bläddrar just nu: låt fokus och animationer vara
     h.dataset.marke = marke;
     if (text) { if (window.HubDiagram) window.HubDiagram.stoppaVaxla(h); h.replaceChildren(C.el('p', 'muted', text)); return; }
@@ -1388,7 +1401,7 @@
   function taLauncher(s) {
     K.telTid = Date.now();
     if (s.modeller) K.namn = s.modeller;
-    K.tel = (s.mobil && s.mobil.phones || []).map(function (p) { return plocka(p, ['id', 'name', 'model', 'seen', 'battery', 'charging', 'sekundar', 'felsok', 'franko', 'versionCode', 'android', 'channel', 'update']); });
+    K.tel = (s.mobil && s.mobil.phones || []).map(function (p) { return plocka(p, ['id', 'name', 'model', 'seen', 'battery', 'charging', 'sekundar', 'felsok', 'franko', 'versionCode', 'telefon', 'android', 'channel', 'update']); });
     var d = s.mobil || {}, kopior = {};
     K.d = { stable: d.stable, policy: d.policy || {}, versions: (d.versions || []).slice(0, 12).map(function (v) { return plocka(v, ['versionCode', 'versionName']); }) };
     (d.backups || []).forEach(function (b) { if (!kopior[b.deviceId]) kopior[b.deviceId] = b.created; });   // nyaste först
