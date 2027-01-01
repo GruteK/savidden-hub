@@ -7,7 +7,8 @@
   var NS = 'http://www.w3.org/2000/svg', dag = null, hamtad = 0, fel = null, oppen = null;
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function s(tag, a, text) { var e = document.createElementNS(NS, tag); Object.keys(a || {}).forEach(function (k) { e.setAttribute(k, a[k]); }); if (text != null) e.textContent = text; return e; }
-  function kwh(v, dec) { return v == null ? '–' : v.toLocaleString('sv-SE', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + ' kWh'; }
+  /** Två decimaler under en kilowattimme: på vintern ger panelerna bara några wattimmar. */
+  function kwh(v, dec) { if (dec === 1 && v < .995) dec = 2; return v == null ? '–' : v.toLocaleString('sv-SE', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + ' kWh'; }
   function summa(l) { return l.reduce(function (a, b) { return a + (b || 0); }, 0); }
   function tva(i) { return (i < 10 ? '0' : '') + i + ':00'; }
   function timme(r) { return Number(r.from.slice(11, 13)); }   // from står i svensk tid
@@ -80,16 +81,15 @@
 
   var RUTOR = {
     nat: { namn: 'Elnätet', under: 'Vad solcellsinstallationen tar från nätet i dag', dag: true, rita: function () {
-      var hus = serie('gridToHouse'), bat = serie('gridToBattery'), sol = summa(serie('solarToGrid')), ut = summa(serie('batteryToGrid'));
+      var hus = serie('gridToHouse'), bat = serie('gridToBattery');
       return [diagram({ titel: 'Från nätet per timme', serier: [{ namn: 'Direktanvändning', cls: 'grid', v: hus }, { namn: 'Till batteriet', cls: 'battery', v: bat }] })]
-        .concat(rutor('Från nät', [['grid', 'Direktanvändning', kwh(summa(hus), 1)], ['battery', 'Till batteriet', kwh(summa(bat), 1)], ['grid', 'Totalt från nätet', kwh(summa(hus) + summa(bat), 1)]]),
-          rutor('Till nät', [['solar', 'Från solcellerna', kwh(sol, 1)], ['battery', 'Från batteriet', kwh(ut, 1)], ['grid', 'Totalt till nätet', kwh(sol + ut, 1)]]));
+        .concat(rutor('Från nät', [['grid', 'Direktanvändning', kwh(summa(hus), 1)], ['battery', 'Till batteriet', kwh(summa(bat), 1)], ['grid', 'Totalt från nätet', kwh(summa(hus) + summa(bat), 1)]]));
     } },
     sol: { namn: 'Solceller', under: 'Vad panelerna har gett i dag och vart det tog vägen', dag: true, prognos: true, rita: function (H, m) {
-      var hus = serie('solarToHouse'), bat = serie('solarToBattery'), nat = serie('solarToGrid'), tot = serie('solar'), kvar = rest(pf('sol'), tot), n = summa(tot), dec = n < 1 ? 2 : 1;
-      var ser = [{ namn: 'Direktanvändning', cls: 'solar', v: hus }, { namn: 'Till batteriet', cls: 'battery', v: bat }, { namn: 'Till nät', cls: 'grid', v: nat }];
+      var hus = serie('solarToHouse'), bat = serie('solarToBattery'), tot = serie('solar'), kvar = rest(pf('sol'), tot), n = summa(tot), dec = n < 1 ? 2 : 1;
+      var ser = [{ namn: 'Direktanvändning', cls: 'solar', v: hus }, { namn: 'Till batteriet', cls: 'battery', v: bat }];
       return [diagram({ titel: 'Solel per timme', serier: ser, prognos: kvar && { namn: 'Prognos', cls: 'solar', v: kvar } })]
-        .concat(kvar ? oversikt('Solenergin', 'solar', n, n + summa(kvar)) : [], rutor('Vart solelen tog vägen', [['solar', 'Direktanvändning', kwh(summa(hus), dec)], ['battery', 'Till batteriet', kwh(summa(bat), dec)], ['grid', 'Till nät', kwh(summa(nat), dec)]]), el('h3', 'so-rub', 'Solcellsladdaren'), H.laddare(m));
+        .concat(kvar ? oversikt('Solenergin', 'solar', n, n + summa(kvar)) : [], rutor('Vart solelen tog vägen', [['solar', 'Direktanvändning', kwh(summa(hus), dec)], ['battery', 'Till batteriet', kwh(summa(bat), dec)]]), el('h3', 'so-rub', 'Solcellsladdaren'), H.laddare(m));
     } },
     last: { namn: 'Egenförbrukning', under: 'Vad solcellsinstallationen driver, och var elen kommer ifrån', dag: true, prognos: true, rita: function () {
       var nat = serie('gridToHouse'), sol = serie('solarToHouse'), bat = serie('batteryToHouse'), tot = serie('house'), kvar = rest(pf('last'), tot), n = summa(tot);
@@ -98,7 +98,7 @@
         .concat(kvar ? oversikt('Förbrukningen', 'house', n, n + summa(kvar)) : rutor('Förbrukningen', [['house', 'Hittills i dag', kwh(n, 1)]]), rutor('Var energin kommer ifrån', [['solar', 'Solceller', andel(sol)], ['battery', 'Batteriet', andel(bat)], ['grid', 'Nätet', andel(nat)]]));
     } },
     bat: { namn: 'Batteri', under: 'Batteristatus och detaljer', dag: true, rita: function (H, m) {
-      var topp = el('div', 'so-battopp'), soc = serie('socAvg'), ladd = summa(serie('solarToBattery')) + summa(serie('gridToBattery')), ur = summa(serie('batteryToHouse')) + summa(serie('batteryToGrid')), h = el('div', 'so-summor tre');
+      var topp = el('div', 'so-battopp'), soc = serie('socAvg'), ladd = summa(serie('solarToBattery')) + summa(serie('gridToBattery')), ur = summa(serie('batteryToHouse')), h = el('div', 'so-summor tre');
       topp.append(el('b', null, m.ba.modell || 'Batterimätaren'), el('span', 'so-status', H.batText(m)), el('strong', null, H.soc(m)));
       [['Spänning', H.enhet(m.ba.v, 'V', 2)], ['Ström', H.enhet(m.ba.a, 'A', 1)], ['Effekt', H.watt(m.bat)]].forEach(function (x) { var d = el('div', 'so-summa battery'); d.append(el('span', null, x[0]), el('b', null, x[1])); h.appendChild(d); });
       return [topp, diagram({ titel: 'Batteriets laddning per timme', linje: { namn: 'Laddning, snitt', cls: 'battery', v: soc, max: 100, enhet: '%' } }), h].concat(rutor('I dag', [['battery', 'Laddat', kwh(ladd, 1)], ['battery', 'Urladdat', kwh(ur, 1)]]));
