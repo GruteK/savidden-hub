@@ -331,6 +331,7 @@ public class Hjalp extends Service {
                 if (vanta > 0 && r.has("launcher")) nyApp(Installera.LAUNCHERN, r.getJSONObject("launcher"));
                 if (vanta > 0 && r.has("ronnyhub")) nyApp("se.ronnyhub.launcher", r.getJSONObject("ronnyhub"));
                 if (vanta > 0 && r.has("savidden")) nyApp(Uppdrag.SAVIDDEN, r.getJSONObject("savidden"));
+                if (vanta > 0 && r.has("telefon")) nyApp(Uppdrag.TELEFON, r.getJSONObject("telefon"));
                 if (vanta > 0 && prov == 0 && r.has("andra") && (andra = andraKonton(sp, r.getJSONObject("andra"))) != null) vanta = 0;
             } catch (Exception e) {
                 Log.w(LOGG, "Hubben: " + e);

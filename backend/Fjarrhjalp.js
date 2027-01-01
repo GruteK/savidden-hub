@@ -41,7 +41,7 @@ function hjalpHalsa_(h) {
 /** Versionerna av våra egna appar, sparade så att hubben kan visa de senast kända när enheten har varit tyst i över sex timmar (Niklas 2026-12-29). */
 function hjalpKand_(appar) {
   var ut = {};
-  [HJALP_APP_, HJALP_GK_, SAVIDDEN_APP_].forEach(function (a) { var v = Number((appar || {})[a]) || 0; if (v > 0) ut[a] = v; });
+  [HJALP_APP_, HJALP_GK_, SAVIDDEN_APP_, HJALP_INLAGDA_.telefon.paket].forEach(function (a) { var v = Number((appar || {})[a]) || 0; if (v > 0) ut[a] = v; });
   return ut;
 }
 
@@ -71,7 +71,7 @@ function fjarrhjalp_(req) {
   }
   feedRateLimit_('hjalp:' + id, 1500);
   // Allt appens fråga läser ur cachen, i ett anrop i stället för upp till nio
-  return medForhamtat_(['hj:a:', 'hj:fb:', 'hj:v:', 'hj:pr:', 'hj:u:', 'sv:p:', 'sv:nu:', 'hj:i:'].map(function (k) { return k + id; }).concat('hj:ny', 'hj:gv', 'sv:ny'), function () {
+  return medForhamtat_(['hj:a:', 'hj:fb:', 'hj:v:', 'hj:pr:', 'hj:u:', 'sv:p:', 'sv:nu:', 'te:p:', 'te:nu:', 'hj:i:'].map(function (k) { return k + id; }).concat('hj:ny', 'hj:gv', 'sv:ny', 'te:ny'), function () {
     return hjalpSvara_(req, id, e, cache, nu);
   });
 }
@@ -120,6 +120,7 @@ function hjalpSvara_(req, id, e, cache, nu) {
   if (!jobb && !ut.ny && !ut.launcher && !hjalps) { var gk = hjalpLauncher_(id, e, req, las, nu); if (gk) ut.launcher = gk; }
   if (!jobb && !ut.ny) { var rh = hjalpRonny_(id, e, req, las, nu); if (rh && (rh.direkt || !hjalps)) ut.ronnyhub = rh; }
   if (!jobb && !ut.ny && !ut.launcher && !hjalps) { var sv = hjalpSavidden_(id, e, req, las); if (sv) ut.savidden = sv; }   // hubbens egen app (Savidden.js)
+  if (!jobb && !ut.ny && !ut.launcher && !ut.savidden && !hjalps) { var te = hjalpSavidden_(id, e, req, las, 'telefon'); if (te) ut.telefon = te; }   // telefonappen Samtal
   if (jobb) { ut.p = jobb.p; ut.s = jobb.s; cache.put('hj:h:' + id + ':' + jobb.n, '1', 3600); }
   return ut;
 }
@@ -244,7 +245,7 @@ function hjalpByggen_(m) {
   }
   var v = {
     ny: (m.versions || []).reduce(function (s, b) { return Math.max(s, Number(b.versionCode) || 0); }, 0), tak: (m.policy || {}).maxVersionCode || 0,
-    enheter: (m.phones || []).filter(function (p) { return !p.sekundar; }).map(function (p) { return { id: p.id, m: String(p.model || '').trim().toLowerCase(), beta: p.channel !== 'stabil', tak: p.update ? p.update.maxVersionCode || 0 : null }; })
+    enheter: (m.phones || []).filter(function (p) { return !p.sekundar; }).map(function (p) { return { id: p.id, namn: p.name || '', m: String(p.model || '').trim().toLowerCase(), beta: p.channel !== 'stabil', tak: p.update ? p.update.maxVersionCode || 0 : null }; })
   };
   cache.put('hj:gv', JSON.stringify(v), 300);
   delaText_('hj:gv', JSON.stringify(v));

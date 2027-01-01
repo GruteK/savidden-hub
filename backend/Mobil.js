@@ -247,14 +247,14 @@ function apiMobil_(session, params) {
     logJob_('mobil', 'OK', 'apk b' + apk.versionCode + ' (' + session.user + ')');
     return { apk: apk };
   }
-  if (gor === 'appen') {   // ska Androidappen Savidden ligga på enheten? (Savidden.js)
-    var medApp = saviddenSatt_(params.device, params.pa);
-    logJob_('mobil', 'OK', 'Savidden-appen ' + (params.pa === true ? 'på' : 'av') + ' (' + session.user + ')');
+  if (gor === 'appen') {   // ska Savidden eller Samtal ligga på enheten? (Savidden.js)
+    var medApp = saviddenSatt_(params.device, params.pa, params.app);
+    logJob_('mobil', 'OK', inlagdApp_(params.app).namn + '-appen ' + (params.pa === true ? 'på' : 'av') + ' (' + session.user + ')');
     return { configured: true, mobil: saviddenMarkera_(medApp), nya: parVy_() };
   }
   if (gor === 'appenNu') {   // knappen Uppdatera nu i rutan Savidden-appen
-    var nuMobil = saviddenNu_(String(params.device || ''));
-    logJob_('mobil', 'OK', 'Savidden-appen uppdateras nu (' + session.user + ')');
+    var nuMobil = saviddenNu_(String(params.device || ''), params.app);
+    logJob_('mobil', 'OK', inlagdApp_(params.app).namn + '-appen uppdateras nu (' + session.user + ')');
     return { configured: true, mobil: saviddenMarkera_(nuMobil), nya: parVy_() };
   }
   if (gor === 'tvinga') {   // knappen Installera nu i kortet Enheter (hjalpTvingaNu_)
