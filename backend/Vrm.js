@@ -96,11 +96,12 @@ function apiSolNu_() {
   var modell = vrmModeller_();
   return {
     vrm: vrmNow_(),
+    idag: vrmIdag_(),
     genW: ta('system', ['/Ac/Genset/L1/Power']),
     vaxel: {
       modell: modell.vaxel, lage: forst(ta('vebus', ['/State']), kod('S')), dcW: ta('vebus', ['/Dc/0/Power']),
-      inV: forst(ta('vebus', ['/Ac/ActiveIn/L1/V']), kod('IV1')), inHz: forst(ta('vebus', ['/Ac/ActiveIn/L1/F']), kod('IF1')),
-      utV: forst(ta('vebus', ['/Ac/Out/L1/V']), kod('OV1')), utW: ta('vebus', ['/Ac/Out/L1/P'])
+      inV: forst(ta('vebus', ['/Ac/ActiveIn/L1/V']), kod('IV1')), inA: forst(ta('vebus', ['/Ac/ActiveIn/L1/I']), kod('II1')), inHz: forst(ta('vebus', ['/Ac/ActiveIn/L1/F']), kod('IF1')),
+      utV: forst(ta('vebus', ['/Ac/Out/L1/V']), kod('OV1')), utA: forst(ta('vebus', ['/Ac/Out/L1/I']), kod('OI1')), utW: ta('vebus', ['/Ac/Out/L1/P'])
     },
     laddare: {
       modell: modell.laddare, lage: forst(ta('solarcharger', ['/State']), kod('ScS')), w: forst(ta('solarcharger', ['/Yield/Power']), kod('PVP')),
@@ -236,8 +237,28 @@ function vrmTimmar_(start, end) {
 function apiSolDag_() {
   var tz = 'Europe/Stockholm', nu = new Date(), dag = Utilities.formatDate(nu, tz, 'yyyy-MM-dd');
   var natt = Math.floor(new Date(dag + 'T00:00:00' + Utilities.formatDate(nu, tz, 'XXX')).getTime() / 1000);
-  var timmar = cached_('vrm:soldag:' + dag, 300, function () { return { at: new Date().toISOString(), rader: vrmTimmar_(natt, Math.floor(Date.now() / 1000)) }; });
-  return { dag: dag, at: timmar.at, rader: timmar.rader.filter(function (r) { return r.from.slice(0, 10) === dag; }), prognos: vrmPrognos_(dag, natt) };
+  var timmar = vrmDagensTimmar_(dag, natt);
+  return { dag: dag, at: timmar.at, rader: timmar.rader, prognos: vrmPrognos_(dag, natt) };
+}
+
+function vrmDagensTimmar_(dag, natt) {
+  return cached_('vrm:soldag:' + dag, 300, function () {
+    return { at: new Date().toISOString(), rader: vrmTimmar_(natt, Math.floor(Date.now() / 1000)).filter(function (r) { return r.from.slice(0, 10) === dag; }) };
+  });
+}
+
+/** Dagens summor hittills i kWh. Den sparade dagsstatistiken får dagens rad först när importen har gått. null om VRM inte svarar. */
+function vrmIdag_() {
+  try {
+    var nu = new Date(), dag = Utilities.formatDate(nu, 'Europe/Stockholm', 'yyyy-MM-dd');
+    var natt = Math.floor(new Date(dag + 'T00:00:00' + Utilities.formatDate(nu, 'Europe/Stockholm', 'XXX')).getTime() / 1000);
+    var rader = vrmDagensTimmar_(dag, natt).rader, ut = { date: dag };
+    if (!rader.length) return null;
+    ['solar', 'solarToHouse', 'solarToBattery', 'gridToHouse', 'gridToBattery', 'batteryToHouse'].forEach(function (k) {
+      ut[k] = num_(rader.reduce(function (a, r) { return a + (r[k] || 0); }, 0));
+    });
+    return ut;
+  } catch (err) { return null; }
 }
 
 /** VRM:s prognos för dygnet i kWh per timme: { sol: [24], last: [24] }. VRM svarar i Wh. */
