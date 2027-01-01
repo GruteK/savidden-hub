@@ -784,6 +784,7 @@
       if (window.HubReflektion) window.HubReflektion.render(core, pa, agareNu);
       if (window.HubSmart) window.HubSmart.render(core, pa, agareNu, kameror);
       if (window.HubLuft) window.HubLuft.render(core);
+      if (window.HubHogtalare) window.HubHogtalare.render(core, agareNu);
       if (window.HubSolceller && HubKort.syns('solceller')) window.HubSolceller.render(core);
       if (window.HubWebbkam) window.HubWebbkam.render(core, agareNu);
       if (window.HubNyheter) window.HubNyheter.render(core, pa);
