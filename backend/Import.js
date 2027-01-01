@@ -273,6 +273,7 @@ function refreshNow_() {
   var obj = { key: 'now', version: new Date().toISOString(), vrm: vrm, vrmError: vrmError, vrmErrorCode: vrmErrorCode };
   writeNow_(obj);
   try { checkAlerts_(obj); } catch (err) { console.error('Larmkontroll: ' + err.message); }
+  if (vrm) { try { elnatKolla_(); } catch (err) { console.error('Elnätet: ' + err.message); } }
   return obj;
 }
 
