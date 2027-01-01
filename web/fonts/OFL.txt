@@ -1,6 +1,9 @@
 Barlow Condensed: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
 Allison: Copyright 2020 The Allison Project Authors (https://github.com/googlefonts/allison)
+Manrope: Copyright 2018 The Manrope Project Authors (https://github.com/googlefonts/manrope)
+Nunito: Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
+The files typ-* and tal-* are modified versions (scaled, line height and digits changed) of these fonts and of Inter.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
