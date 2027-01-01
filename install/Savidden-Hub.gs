@@ -10226,6 +10226,36 @@ function nyheterBild_(it) {
   return bild || null;
 }
 
+/**
+ * Lästa nyheter följer personen (Niklas 2027-01-01: "synka det över kontot så att det även försvinner på plattan"). Niklas och Jessi har varsin
+ * lista, data/delat/lastNiklas.json och lastJessi.json: { v, ids: [artiklarnas id, senast läst sist] }. Bara de senaste 200 sparas, flödet
+ * har högst 40 åt gången.
+ */
+var NYHET_LAST_ = Object.freeze({ niklas: 'lastNiklas', jessi: 'lastJessi' }), NYHET_LAST_MAX_ = 200;
+
+function nyhetIds_(l) {
+  return (Array.isArray(l) ? l : []).filter(function (id) { return typeof id === 'string' && /^[a-z]{1,8}:[0-9a-f]{10}$/.test(id); }).slice(-NYHET_LAST_MAX_);
+}
+
+/**
+ * Action "nyhetLast" från launchern. params: { enhet, vem: 'niklas' | 'jessi', last: [id], olast: [id] }, olast = Ångra och Visa lästa igen.
+ * Utan id:n läses listan bara. Tål att skickas igen. Svarar med ämnets nummer och hela listan.
+ */
+function feedNyhetLast_(params, enhet) {
+  params = params && typeof params === 'object' ? params : {};
+  var vem = String(params.vem || ''), last = nyhetIds_(params.last), olast = nyhetIds_(params.olast), o;
+  if (LAPP_VEM_.indexOf(vem) < 0) throw httpError_(400, 'Okänd person');
+  if (!last.length && !olast.length) o = delatLas_(NYHET_LAST_[vem]);
+  else o = delatAndra_(NYHET_LAST_[vem], delatEnhetId_(params, enhet), function (o) {
+    var fore = o.ids || [], ny = fore.filter(function (id) { return olast.indexOf(id) < 0; });
+    last.forEach(function (id) { if (ny.indexOf(id) < 0) ny.push(id); });
+    ny = ny.slice(-NYHET_LAST_MAX_);
+    if (ny.join() === fore.join()) return false;
+    o.ids = ny;
+  }, true);
+  return { v: Number(o.v) || 0, ids: o.ids || [] };
+}
+
 /** Launcherns flöde (include "nyheter"). */
 function feedNyheter_() {
   if ((prop_('FEED_NYHETER') || '1') !== '1') return null;
@@ -13193,6 +13223,7 @@ function feedDatorvakt_(req) {
  *  - "lappar" kräver FEED_KEY och läser/skriver bara lapparna mellan Niklas och Jessi (Lappar.js).
  *  - "bujowidget" kräver FEED_KEY och dessutom widgetens egen nyckel till en enda bok (Bujon.js).
  *  - "kalenderDela" kräver FEED_KEY och skriver bara kalendern som en telefon delar med de andra (Kalender.js).
+ *  - "nyhetLast" kräver FEED_KEY och läser/skriver bara vilka nyheter Niklas eller Jessi har läst (Nyheter.js).
  *  - "inkop" kräver FEED_KEY och läser/skriver bara den gemensamma inköpslistan (Inkop.js).
  *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
  *  - "fjarrhjalp" är hjälpappens brevlåda (Fjarrhjalp.js). Uppdragen signeras i ägarens webbläsare, inte här.
@@ -13468,6 +13499,12 @@ function doPost(e) {
       var temat = requireFeedKey_(req.feedKey, 'lappar');
       feedRateLimit_('tema', 300);
       return json_({ ok: true, data: feedTema_(req.params, temat) });
+    }
+    if (action === 'nyhetLast') {
+      // Lästa nyheter följer personen mellan enheterna (Nyheter.js, Niklas 2027-01-01). Skriver bara data/delat/last<person>.json.
+      var laser = requireFeedKey_(req.feedKey, 'lappar');
+      feedRateLimit_('nyhetlast', 600);
+      return json_({ ok: true, data: feedNyhetLast_(req.params, laser) });
     }
     if (action === 'musik') {
       // Telefonen styr plattans musik direkt över wifi (Musik.js, Niklas 2026-12-31). Här byts bara adress och nyckel. Delen lappar = familjens egna enheter.
@@ -14391,7 +14428,8 @@ function fbKollaVidByte_() {
 
 // ===== Delat.js =====
 /**
- * Sådant som familjens launchers delar med varandra (Niklas 2026-12-29): lapparna (Lappar.js), inköpslistan (Inkop.js), temat (Tema.js), var musiken går att styra (Musik.js) och högtalarna (Hogtalare.js).
+ * Sådant som familjens launchers delar med varandra (Niklas 2026-12-29): lapparna (Lappar.js), inköpslistan (Inkop.js), temat (Tema.js), var musiken går att styra (Musik.js), högtalarna (Hogtalare.js)
+ * och vilka nyheter Niklas och Jessi har läst, ett ämne var så att bara den egna personens enheter väcks (Nyheter.js).
  *
  * Varje ämne är en fil i Drive, data/delat/<ämne>.json, med ett nummer (v) som höjs vid varje ändring. Launchern (sync/Delat.kt) frågar
  * efter numren med action "delat" och hämtar innehållet bara när numret är nytt. Enheter som följer ett ämne väcks dessutom med en push
@@ -14401,7 +14439,8 @@ function fbKollaVidByte_() {
  *
  * Script Property DELAT_ENHETER: { enhetens id: { a: [ämnen], f: push-adress, t: senast anmäld } }
  */
-var DELAT_AMNEN_ = Object.freeze({ lappar: 'lappar', inkop: 'inkop', tema: 'lappar', musik: 'lappar', hogtalare: 'lappar' });   // ämne -> delen i MOBIL_DELAR_ som krävs
+var DELAT_AMNEN_ = Object.freeze({ lappar: 'lappar', inkop: 'inkop', tema: 'lappar', musik: 'lappar', hogtalare: 'lappar',
+  lastNiklas: 'lappar', lastJessi: 'lappar' });   // ämne -> delen i MOBIL_DELAR_ som krävs
 var DELAT_LAUNCHER_ = 'se.grutek.launcher', DELAT_MAX_ = 12, DELAT_GLOM_MS_ = 60 * 86400000;
 
 /** Filens id ligger i cachen (partFile_ i Store.js), så att den inte letas upp på namn vid varje ändring. */
