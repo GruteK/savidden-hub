@@ -13258,7 +13258,7 @@ var KONTAKT_OVRIGT_ = ['calendarUrls', 'clientData', 'events', 'externalIds', 'g
 /** Delarna i kontaktVy_ och Googles fält för dem. */
 var KONTAKT_DELAR_ = { namn: 'names', smek: 'nicknames', tel: 'phoneNumbers', mejl: 'emailAddresses', adr: 'addresses', jobb: 'organizations', fodd: 'birthdays', lank: 'urls', ant: 'biographies', stj: 'memberships' };
 
-/** Action "hubbKontakter". params.gor: lage | start | klar | franka | las | en | spara | bort | logg | angra | koll | rensa. */
+/** Action "hubbKontakter". params.gor: lage | start | klar | franka | las | en | spara | bort | logg | angra | koll | rensa | listor | placera. */
 function apiHubbKontakter_(params, session) {
   requireOwner_(session);
   var gor = String(params.gor || '');
@@ -13266,19 +13266,22 @@ function apiHubbKontakter_(params, session) {
   if (gor === 'start') return kontaktStart_(session);
   if (gor === 'klar') return kontaktKlar_(params, session);
   if (gor === 'franka') return kontaktFranka_(session);
-  if (gor === 'las') return { kontakter: kontaktAlla_(), konto: kontaktKoppling_().e || '' };
+  if (gor === 'las') return { kontakter: kontaktAlla_(), konto: kontaktKoppling_().e || '', listor: kontaktListorForsok_() };
+  if (gor === 'listor') return { listor: kontaktListor_() };
+  if (gor === 'placera') return { listor: kontaktListorAndra_('', params.andrat) };
   if (gor === 'en') return { kontakt: kontaktVy_(kontaktHamta_(params.id)) };
   if (gor === 'logg') return kontaktLoggSvar_();
   // En ändring i taget: Google vill ha dem i följd, och loggen ska inte skrivas av två samtidigt
-  var lock = LockService.getUserLock();
+  var lock = LockService.getUserLock(), svar;
   if (!lock.tryLock(15000)) throw httpError_(503, 'Upptaget, försök igen');
   try {
     if (gor === 'spara') return params.id ? kontaktAndra_(params) : kontaktNy_(params);
     if (gor === 'bort') return kontaktBort_(params);
-    if (gor === 'angra') return kontaktAngra_(params);
+    if (gor === 'angra') svar = kontaktAngra_(params);
     if (gor === 'koll') return kontaktKoll_({ anda: !!params.anda });
     if (gor === 'rensa') return kontaktRensa_(params);
   } finally { lock.releaseLock(); }
+  if (svar) return kontaktListorFlytta_(svar);   // efter låset, listorna har samma
   throw httpError_(400, 'Okänd åtgärd för kontakterna');
 }
 
@@ -13417,7 +13420,7 @@ function kontaktVy_(p) {
   function lista(falt, fn) { return (p[falt] || []).map(function (x, i) { var o = fn(x); o.i = i; o.t = x.type || ''; return o; }); }
   var n = (p.names || [])[0] || {}, o = (p.organizations || [])[0] || {}, f = (p.birthdays || [])[0] || {}, bild = (p.photos || []).filter(function (x) { return !x.default && x.url; })[0];
   return {
-    id: String(p.resourceName).slice(7), e: (kontaktKalla_(p) || {}).etag || '',
+    id: String(p.resourceName).slice(7), h: kontaktHex_((kontaktKalla_(p) || {}).id), e: (kontaktKalla_(p) || {}).etag || '',
     namn: { f: n.givenName || '', m: n.middleName || '', e: n.familyName || '' }, smek: ((p.nicknames || [])[0] || {}).value || '',
     tel: lista('phoneNumbers', function (x) { return { v: x.value || '' }; }), mejl: lista('emailAddresses', function (x) { return { v: x.value || '' }; }),
     adr: lista('addresses', function (x) { return { g: x.streetAddress || (x.postalCode || x.city ? '' : x.formattedValue || ''), p: x.postalCode || '', o: x.city || '', l: x.country || '' }; }),
@@ -13639,7 +13642,7 @@ function kontaktAngra_(params) {
     var finns = null;
     if (Date.now() - rad.t > 600000) try { finns = kontaktHamta_(rad.k); } catch (e) { if (e.status !== 404) throw e; }
     if (finns && finns.resourceName !== 'people/' + rad.k) finns = null;   // hopslagen med en annan kontakt
-    svar = finns ? { kontakt: kontaktVy_(finns), fanns: true } : { kontakt: kontaktVy_(kontaktSkapaIgen_(rad.fore)) };
+    svar = finns ? { kontakt: kontaktVy_(finns), fanns: true } : { kontakt: kontaktVy_(kontaktSkapaIgen_(rad.fore)), gammalt: rad.k };
     if (rad.bild && !finns) try {
       var b = kontaktAnrop_('patch', kontaktRn_(svar.kontakt.id) + ':updateContactPhoto', { photoBytes: DriveApp.getFileById(rad.bild).getBlob().getDataAsString(), personFields: KONTAKT_FALT_.concat(['photos', 'metadata']).join(',') });
       if (b.person && kontaktKalla_(b.person)) svar.kontakt = kontaktVy_(b.person);
@@ -13751,6 +13754,81 @@ function kontaktRensa_(params) {
   return kontaktLoggSvar_();
 }
 
+/* ---------- Niklas listor (Niklas 2027-01-01: "att jag enkelt kan placera folk i mina egna listor") ----------
+ * Samma listor som i telefonappen Samtal: kategorierna Privat, Jobb, BRF och Bud, där en kontakt ligger i högst en, och egna listor. Övrigt är de som
+ * inte ligger i någon kategori. Googles egna grupper används inte. Ämnet listorNiklas i Delat.js: { v, listor: [{ id, namn }], med: { lista: [id] } }.
+ * id är Googles id för kontakten, hexadecimalt som i telefonen (RawContacts.SOURCE_ID). Inga namn eller nummer sparas här.
+ */
+var KONTAKT_KAT_ = ['privat', 'jobb', 'brf', 'bud'], KONTAKT_LISTOR_MAX_ = 40, KONTAKT_MED_MAX_ = 5000;
+
+function kontaktHex_(id) { return String(id || '').toLowerCase().replace(/^0+/, ''); }
+function kontaktListorSvar_(o) { return { v: Number(o.v) || 0, listor: o.listor || [], med: o.med || {} }; }
+function kontaktListor_() { return kontaktListorSvar_(delatLas_('listorNiklas')); }
+/** Går listorna inte att läsa visas kontakterna ändå. */
+function kontaktListorForsok_() { try { return kontaktListor_(); } catch (e) { return null; } }
+
+/** Action "kontaktListor" från launchern. params: { enhet, andrat }. Tål att skickas igen. */
+function feedKontaktListor_(params, enhet) {
+  params = params && typeof params === 'object' ? params : {};
+  return kontaktListorAndra_(delatEnhetId_(params, enhet), params.andrat);
+}
+
+/**
+ * andrat: { listor: [{ id, namn }] nya eller omdöpta, bort: [lista], till: { lista: [id] }, fran: { lista: [id] } }. Den som läggs i en kategori lämnar den
+ * förra. Något som inte ser rätt ut ger ett fel och ändrar inget, så att telefonen aldrig tror att det kom fram.
+ */
+function kontaktListorAndra_(enhet, andrat) {
+  var a = andrat && typeof andrat === 'object' ? andrat : {};
+  function fel() { throw httpError_(400, 'Listorna ser inte rätt ut'); }
+  function lista(id) { id = String(id || ''); if (!/^[\w-]{1,40}$/.test(id) || id === 'ovrigt' || id === '__proto__') fel(); return id; }
+  function ids(m) {
+    if (m == null) return [];
+    if (typeof m !== 'object' || Array.isArray(m)) fel();
+    return Object.keys(m).map(function (l) {
+      if (!Array.isArray(m[l]) || m[l].length > KONTAKT_MED_MAX_) fel();
+      return [lista(l), m[l].map(function (x) { var h = kontaktHex_(x); if (!/^[0-9a-f]{1,16}$/.test(h)) fel(); return h; })];
+    });
+  }
+  function rad(x) { return Array.isArray(x) ? x : x == null ? [] : fel(); }
+  var till = ids(a.till), fran = ids(a.fran), bort = rad(a.bort).map(lista);
+  var nya = rad(a.listor).map(function (x) {
+    var id = lista(x && x.id), namn = kontaktText_(x.namn, 60);
+    if (KONTAKT_KAT_.indexOf(id) >= 0 || !namn) fel();
+    return { id: id, namn: namn };
+  });
+  if (!till.length && !fran.length && !bort.length && !nya.length) return kontaktListor_();
+  return kontaktListorSvar_(delatAndra_('listorNiklas', enhet, function (o) {
+    var fore = JSON.stringify([o.listor || [], o.med || {}]), l = (o.listor || []).filter(function (x) { return bort.indexOf(x.id) < 0; }), med = o.med || {};
+    nya.forEach(function (x) { var f = l.filter(function (y) { return y.id === x.id; })[0]; if (f) f.namn = x.namn; else l.push(x); });
+    if (l.length > KONTAKT_LISTOR_MAX_) throw httpError_(400, 'Det blir för många listor');
+    function utan(id, bortIds) { var s = {}; bortIds.forEach(function (h) { s[h] = 1; }); med[id] = (med[id] || []).filter(function (h) { return !s[h]; }); }
+    bort.forEach(function (id) { if (KONTAKT_KAT_.indexOf(id) < 0) delete med[id]; });
+    fran.forEach(function (x) { if (med[x[0]]) utan(x[0], x[1]); });
+    till.forEach(function (x) {
+      var kat = KONTAKT_KAT_.indexOf(x[0]) >= 0;
+      if (!kat && !l.some(function (y) { return y.id === x[0]; })) return;   // listan har tagits bort på det andra stället
+      if (kat) KONTAKT_KAT_.forEach(function (k) { if (k !== x[0] && med[k]) utan(k, x[1]); });
+      var har = {}; (med[x[0]] || []).concat(x[1]).forEach(function (h) { har[h] = 1; });
+      med[x[0]] = Object.keys(har);
+    });
+    Object.keys(med).forEach(function (k) { if (!med[k].length) delete med[k]; });
+    if (JSON.stringify([l, med]) === fore) return false;
+    o.listor = l; o.med = med;
+  }, true));
+}
+
+/** En återställd kontakt har fått ett nytt id hos Google: den läggs i listorna den låg i. */
+function kontaktListorFlytta_(svar) {
+  var gammal = svar.gammalt;
+  delete svar.gammalt;
+  if (gammal && svar.kontakt) try {
+    var h = BigInt(String(gammal).slice(1)).toString(16), l = kontaktListor_(), till = {};
+    Object.keys(l.med).forEach(function (k) { if (l.med[k].indexOf(h) >= 0) till[k] = [svar.kontakt.h]; });
+    if (Object.keys(till).length) svar.listor = kontaktListorAndra_('', { till: till });
+  } catch (e) { console.error('Kontakter: listorna följde inte med'); }
+  return svar;
+}
+
 // ===== Main.js =====
 /**
  * Savidden Hub backend. Ett JSON-API som läser data. Ägaren kan dessutom ändra användare och nycklar (Admin.js).
@@ -13777,6 +13855,7 @@ function kontaktRensa_(params) {
  *  - "ronnyrapport" får hubben att läsa Ronnys felrapporter ur hans ark (Felrapport.js). Öppen, men tar inte emot eller lämnar ut något.
  *  - Automationsregler (Regler.js) styr bara via nedisSet_; att stänga av en stickpropp kräver ägarens kryss per regel.
  *  - "hubbKontakter" (Kontakter.js) ändrar bara ägarens egna Google-kontakter, och bara ägaren kommer åt den. Har ingen feednyckel.
+ *  - "kontaktListor" kräver FEED_KEY och läser/skriver bara vilka av Googles kontakt-id som ligger i Niklas listor (Kontakter.js).
  *  - Endast åtgärderna i OWNER_ACTIONS_ finns. Inget styr Victron eller Tibber.
  *  - Interna funktioner slutar på "_" så att de inte kan köras som publika funktioner.
  */
@@ -13932,6 +14011,8 @@ function doPost(e) {
       !(body.length <= 210000 && /^\{"action":"layout"/.test(body)) &&
       // En kontakt med långa anteckningar (Kontakter.js)
       !(body.length <= 60000 && /^\{"action":"hubbKontakter"/.test(body)) &&
+      // Alla listor första gången telefonen skickar dem
+      !(body.length <= 250000 && /^\{"action":"kontaktListor"/.test(body)) &&
       !(body.length <= 450000 && /^\{"action":"kameraBildUpp"/.test(body)) &&
       // Hjälpappens svar kan vara en skärmbild eller en logg
       !(body.length <= 700000 && /^\{"action":"fjarrhjalp"/.test(body))) throw httpError_(413, 'För stort anrop');
@@ -14058,6 +14139,12 @@ function doPost(e) {
       var laser = requireFeedKey_(req.feedKey, 'lappar');
       feedRateLimit_('nyhetlast', 600);
       return json_({ ok: true, data: feedNyhetLast_(req.params, laser) });
+    }
+    if (action === 'kontaktListor') {
+      // Niklas kontaktlistor i appen Samtal, genom launchern (Kontakter.js, Niklas 2027-01-01). Bara listornas namn och Googles id, aldrig namn eller nummer.
+      var listor = requireFeedKey_(req.feedKey, 'lappar');
+      feedRateLimit_('kontaktlistor', 300);
+      return json_({ ok: true, data: feedKontaktListor_(req.params, listor) });
     }
     if (action === 'musik') {
       // Telefonen styr plattans musik direkt över wifi (Musik.js, Niklas 2026-12-31). Här byts bara adress och nyckel. Delen lappar = familjens egna enheter.
@@ -14999,7 +15086,8 @@ function fbKollaVidByte_() {
  * Script Property DELAT_ENHETER: { enhetens id: { a: [ämnen], f: push-adress, t: senast anmäld } }
  */
 var DELAT_AMNEN_ = Object.freeze({ lappar: 'lappar', inkop: 'inkop', tema: 'lappar', musik: 'lappar', hogtalare: 'lappar', samtalval: 'lappar',
-  lastNiklas: 'lappar', lastJessi: 'lappar' });   // ämne -> delen i MOBIL_DELAR_ som krävs
+  lastNiklas: 'lappar', lastJessi: 'lappar', listorNiklas: 'lappar' });   // ämne -> delen i MOBIL_DELAR_ som krävs
+// listorNiklas: Niklas kontaktlistor i Samtal (Kontakter.js)
 var DELAT_LAUNCHER_ = 'se.grutek.launcher', DELAT_MAX_ = 12, DELAT_GLOM_MS_ = 60 * 86400000;
 
 /** Filens id ligger i cachen (partFile_ i Store.js), så att den inte letas upp på namn vid varje ändring. */
@@ -16024,4 +16112,3 @@ function feedSamtalval_(params, enhet) {
   } else d = delatLas_('samtalval');
   return { v: Number(d.v) || 0, kom: samvKom_(d).filter(function (k) { return k.e === id; }).map(function (k) { return { nr: k.nr, id: k.id, v: k.v }; }) };
 }
-

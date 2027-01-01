@@ -6,6 +6,7 @@
 (function () {
   'use strict';
   var C = null, lage = null, lista = null, hamtad = 0, fel = '', hamtar = false, sok = '', bara = false, v = null, not = '', notFel = false, upptagen = false, R = null, farska = {}, flik = 'alla', papper = null, papperFel = '', papperNot = '', tar = '', kopian = {};
+  var L = null, listFel = '', oppen = 'ovrigt', valda = {}, sokL = '', notL = '', angraL = null, sist = '', koL = Promise.resolve(), vantL = 0, hamtadL = 0;
   var GAMMAL = 10 * 60000, TROG = 15 * 60000;   // Googles lista kan visa det gamla en stund efter en ändring: då gäller det vi just fick tillbaka
   var DELAR = { namn: 'Namn', smek: 'Smeknamn', tel: 'Telefon', mejl: 'E-post', adr: 'Adress', jobb: 'Arbete', fodd: 'Födelsedag', lank: 'Webbplats', ant: 'Anteckning', stj: 'Favorit' };
   var ETIKETT = {
@@ -133,6 +134,7 @@
     api({ gor: 'las' }).then(function (d) {
       var nu = Date.now();
       lista = d.kontakter; hamtad = nu; fel = ''; lage = { kopplad: true, konto: d.konto };
+      if (d.listor && !vantL) { sattL(d.listor); hamtadL = nu; }
       Object.keys(farska).forEach(function (id) {
         var x = farska[id];
         if (nu - x.t > TROG) { delete farska[id]; return; }
@@ -208,10 +210,166 @@
     });
   }
 
+  /* ---------- Listorna (Niklas 2027-01-01) ---------- */
+  /* Samma listor som i telefonappen Samtal. En kontakt ligger i högst en av kategorierna, och i hur många egna listor som helst. Övrigt är de utan kategori.
+     L = serverns svar. Ett val syns direkt och skickas i tur och ordning. Går det inte fram hämtas listorna om, så att det som visas alltid är sant. */
+  var KAT = [['privat', 'Privat'], ['jobb', 'Jobb'], ['brf', 'BRF'], ['bud', 'Bud']];
+  function arKat(id) { return KAT.some(function (x) { return x[0] === id; }); }
+  function egna() { return L ? L.listor.map(function (x) { return [x.id, x.namn]; }) : []; }
+  function allaListor() { return KAT.concat(egna(), [['ovrigt', 'Övrigt']]); }
+  function listnamn(id) { return (allaListor().filter(function (x) { return x[0] === id; })[0] || [])[1] || ''; }
+  function sattL(l) {
+    L = l; L.i = {};
+    Object.keys(L.med).forEach(function (id) { var s = L.i[id] = {}; L.med[id].forEach(function (h) { s[h] = 1; }); });
+    if (!listnamn(oppen)) oppen = 'ovrigt';
+  }
+  function kategori(k) { return (KAT.filter(function (x) { return L.i[x[0]] && L.i[x[0]][k.h]; })[0] || ['ovrigt'])[0]; }
+  function ligger(k, id) { return id === 'ovrigt' ? kategori(k) === id : !!(L.i[id] && L.i[id][k.h]); }
+  function hamtaL() {
+    return api({ gor: 'listor' }).then(function (d) { listFel = ''; hamtadL = Date.now(); if (!vantL) sattL(d.listor); }, function (e) { listFel = text(e); }).then(function () { ritaListor(); if (v && v.id) ritaVemLista(); });
+  }
+  /** Samma regler som kontaktListorAndra_ i servern. */
+  function laggPa(a) {
+    var med = {}, l = L.listor.filter(function (x) { return (a.bort || []).indexOf(x.id) < 0; }).map(function (x) { return { id: x.id, namn: x.namn }; });
+    Object.keys(L.med).forEach(function (id) { if ((a.bort || []).indexOf(id) < 0) med[id] = L.med[id].slice(); });
+    (a.listor || []).forEach(function (x) { var f = l.filter(function (y) { return y.id === x.id; })[0]; if (f) f.namn = x.namn; else l.push(x); });
+    function utan(id, hs) { if (med[id]) med[id] = med[id].filter(function (h) { return hs.indexOf(h) < 0; }); }
+    Object.keys(a.fran || {}).forEach(function (id) { utan(id, a.fran[id]); });
+    Object.keys(a.till || {}).forEach(function (id) {
+      if (arKat(id)) KAT.forEach(function (x) { utan(x[0], a.till[id]); }); else utan(id, a.till[id]);
+      med[id] = (med[id] || []).concat(a.till[id]);
+    });
+    sattL({ v: L.v, listor: l, med: med });
+  }
+  function andraL(a) {
+    laggPa(a); vantL++; listFel = '';
+    koL = koL.then(function () { return api({ gor: 'placera', andrat: a }); }).then(function (d) { vantL--; if (!vantL) { sattL(d.listor); hamtadL = Date.now(); } }, function (e) {
+      vantL--; notL = ''; angraL = null;
+      return hamtaL().then(function () { listFel = 'Det sista sparades inte. ' + text(e); ritaListor(); });
+    }).then(function () { if (!vantL) { ritaChips(); ritaVemLista(); } });
+    ritaListor(); ritaVemLista();
+  }
+  function placera(ks, id, pa) {
+    ks = ks.filter(function (k) { return k.h && ligger(k, id) !== pa; });
+    if (!ks.length) return;
+    var a = { till: {}, fran: {} }, till = {}, fran = {};
+    function plus(o, l, h) { (o[l] = o[l] || []).push(h); }
+    ks.forEach(function (k) {
+      var fore = kategori(k);
+      if (id === 'ovrigt' || !pa) { plus(a.fran, id === 'ovrigt' ? fore : id, k.h); plus(till, id === 'ovrigt' ? fore : id, k.h); return; }
+      plus(a.till, id, k.h);
+      if (!arKat(id) || fore === 'ovrigt') plus(fran, id, k.h); else plus(till, fore, k.h);
+    });
+    notL = (ks.length === 1 ? heter(ks[0]) : ks.length + ' kontakter') + (pa ? ' ligger nu i ' : ' ligger inte längre i ') + listnamn(id) + '.';
+    angraL = { till: till, fran: fran };
+    valda = {}; sist = '';
+    andraL(a);
+  }
+  function valdaKontakter() { return lista.filter(function (k) { return valda[k.id]; }); }
+  function synligaL() {
+    if (!sokL) return lista.filter(function (k) { return ligger(k, oppen); });
+    var s = sok, b = bara, t; sok = sokL; bara = false; t = traffar(); sok = s; bara = b; return t;
+  }
+  function byggListor() {
+    var s = document.createElement('input');
+    s.type = 'search'; s.placeholder = 'Sök bland alla kontakter …'; s.setAttribute('aria-label', s.placeholder); s.autocomplete = 'off'; s.value = sokL;
+    s.addEventListener('input', function () { sokL = s.value.trim(); R.lrut.scrollTop = 0; ritaListor(); });
+    R.lsok = s; R.chips = nod('div', 'ko-chips'); R.lrut = nod('div', 'ko-rutor'); R.lrad = nod('div', 'ko-placera'); R.linf = nod('p', 'small muted');
+    R.chips.setAttribute('role', 'group'); R.chips.setAttribute('aria-label', 'Listor'); R.linf.setAttribute('role', 'status');
+    R.listor.replaceChildren(R.chips, nod('div', 'ko-sok', [nod('label', 'ko-sokf', [ikon('sok'), s]), R.lverk = nod('div', 'ko-lverk')]), R.linf, R.lrut, R.lrad);
+  }
+  function ritaChips() {
+    if (!R || !R.chips || !L) return;
+    R.chips.replaceChildren.apply(R.chips, allaListor().map(function (x) {
+      var id = x[0], n = lista.filter(function (k) { return ligger(k, id); }).length;
+      var b = knapp([x[1], nod('span', '', String(n))], 'ko-chip', function () { oppen = id; sokL = R.lsok.value = ''; valda = {}; sist = notL = ''; angraL = null; R.lrut.scrollTop = 0; ritaListor(); });
+      b.setAttribute('aria-pressed', String(!sokL && oppen === id));
+      b.addEventListener('dragover', function (e) { e.preventDefault(); b.classList.add('over'); });
+      b.addEventListener('dragleave', function () { b.classList.remove('over'); });
+      b.addEventListener('drop', function (e) { e.preventDefault(); b.classList.remove('over'); placera(valdaKontakter(), id, true); });
+      return b;
+    }).concat(knapp([ikon('ny'), 'Ny lista'], 'ko-ny', function () { namnge(null); })));
+  }
+  function ritaListor() {
+    if (!R || flik !== 'listor') return;
+    if (!L) {
+      R.lsok = R.chips = null;
+      R.listor.replaceChildren(nod('p', listFel ? 'small error' : 'muted', listFel || 'Hämtar listorna…'), listFel ? knapp('Försök igen', 'knapp', function () { listFel = ''; ritaListor(); hamtaL(); }) : ''); layout(); return;
+    }
+    if (!R.chips) byggListor();
+    ritaChips();
+    var l = synligaL(), egen = !sokL && egna().some(function (x) { return x[0] === oppen; }), kanda = {}, sorterade = Object.keys(L.med).some(function (id) { return L.med[id].length; });
+    lista.forEach(function (k) { kanda[k.h] = 1; });
+    Object.keys(valda).forEach(function (id) { if (!l.some(function (k) { return k.id === id; })) delete valda[id]; });
+    var okant = sorterade && !Object.keys(L.med).some(function (id) { return L.med[id].some(function (h) { return kanda[h]; }); });
+    R.linf.className = 'small ' + (listFel || okant ? 'error' : 'muted');
+    R.linf.replaceChildren(listFel || (okant ? 'Listorna innehåller kontakter, men ingen av dem finns hos Google-kontot här. Kontrollera att telefonen synkar samma konto.' : notL || (!L.v ? 'Det du har sorterat i Samtal på telefonen har inte kommit hit än.' : '')),
+      !listFel && notL && angraL ? knapp('Ångra', 'ko-lank', function () { var a = angraL; angraL = null; notL = 'Ångrat.'; andraL(a); }) : '');
+    R.linf.hidden = !R.linf.textContent;
+    R.lverk.replaceChildren(egen ? knapp('Byt namn', 'knapp', function () { namnge(oppen); }) : '', egen ? knapp('Ta bort listan…', 'knapp fara', function () {
+      var id = oppen; window.HubMobil.bekrafta(this, 'Ja, ta bort listan ' + listnamn(id), 'Kontakterna i den ligger kvar, också i sina kategorier.', function () { notL = listnamn(id) + ' är borttagen.'; angraL = null; valda = {}; andraL({ bort: [id] }); });
+    }) : '');
+    var y = R.lrut.scrollTop;
+    R.lrut.replaceChildren.apply(R.lrut, l.length ? l.map(function (k) {
+      var under = sokL ? [listnamn(kategori(k))].concat(egna().filter(function (x) { return ligger(k, x[0]); }).map(function (x) { return x[1]; })).join(', ') : (k.tel[0] || k.mejl[0] || {}).v || k.jobb.f;
+      var b = knapp([bild(k), nod('span', 'ko-vem', [nod('b', '', heter(k)), nod('span', '', under)])], 'ko-ruta', function (e) {
+        var i = l.indexOf(k), j = e.shiftKey && sist ? l.findIndex(function (x) { return x.id === sist; }) : -1, pa = !valda[k.id];
+        (j < 0 ? [k] : l.slice(Math.min(i, j), Math.max(i, j) + 1)).forEach(function (x) { if (j >= 0 || pa) valda[x.id] = 1; else delete valda[x.id]; });
+        sist = k.id; markera();
+      });
+      b.dataset.id = k.id; b.draggable = true;
+      b.addEventListener('dragstart', function (e) {
+        valda[k.id] = 1; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'x');
+        setTimeout(function () { if (R && R.chips) { R.chips.classList.add('tar'); markera(); } });   // ändras sidan i samma stund avbryter Chrome draget
+      });
+      b.addEventListener('dragend', function () { if (R && R.chips) R.chips.classList.remove('tar'); });
+      return b;
+    }) : [nod('p', 'muted small', sokL ? 'Ingen kontakt stämmer med "' + sokL + '".' : oppen === 'ovrigt' ? 'Alla kontakter ligger i en kategori.' : 'Listan är tom. Välj kontakter i Övrigt, eller sök, och lägg dem här.')]);
+    R.lrut.scrollTop = y;
+    markera();
+  }
+  /** Raden under rutorna: vart de valda ska. */
+  function markera() {
+    var n = Object.keys(valda).length, ar = !sokL && oppen !== 'ovrigt';
+    R.lrut.querySelectorAll('.ko-ruta').forEach(function (b) { b.setAttribute('aria-pressed', String(!!valda[b.dataset.id])); });
+    R.lrad.replaceChildren.apply(R.lrad, n ? [nod('strong', '', n + (n === 1 ? ' vald' : ' valda')), nod('span', 'muted small', 'Lägg i')].concat(
+      allaListor().filter(function (x) { return x[0] !== 'ovrigt' && (sokL || x[0] !== oppen); }).map(function (x) { return knapp(x[1], 'knapp', function () { placera(valdaKontakter(), x[0], true); }); }),
+      ar ? knapp('Ta ur ' + listnamn(oppen), 'knapp', function () { placera(valdaKontakter(), oppen, false); }) : sokL ? knapp('Övrigt', 'knapp', function () { placera(valdaKontakter(), 'ovrigt', true); }) : [],
+      knapp('Avmarkera', 'ko-lank', function () { valda = {}; sist = ''; markera(); }))
+      : [nod('span', 'muted small', 'Tryck på dem du vill placera, eller dra dem till en lista.'), R.lrut.querySelector('.ko-ruta') ? knapp('Markera alla', 'ko-lank', function () { synligaL().forEach(function (k) { valda[k.id] = 1; }); markera(); }) : '']);
+    layout();
+  }
+  function namnge(id) {
+    var d = nod('dialog', 'rc-dlg mk-dlg ba-dlg ko-dlg'), namn = id ? listnamn(id) : '', fel1 = nod('p', 'small error'), f = nod('form', '', [falt('Namn', namn, function (x) { namn = x; }), fel1, nod('div', 'ko-knappar', nod('button', 'knapp prim', id ? 'Byt namn' : 'Skapa listan'))]);
+    f.querySelector('input').maxLength = 60;
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); namn = namn.trim();
+      if (!namn || allaListor().some(function (x) { return x[0] !== id && x[1].toLowerCase() === namn.toLowerCase(); })) { fel1.textContent = namn ? 'Det finns redan en lista som heter så.' : 'Skriv ett namn.'; return; }
+      d.close();
+      // Är några valda läggs de i den nya listan direkt
+      var ny = id || crypto.randomUUID(), ks = id ? [] : valdaKontakter();
+      notL = id ? 'Listan heter nu ' + namn + '.' : namn + ' är skapad.'; angraL = null; andraL({ listor: [{ id: ny, namn: namn }] });
+      if (ks.length) placera(ks, ny, true); else if (!id) { oppen = ny; sokL = R.lsok.value = ''; ritaListor(); }
+    });
+    d.append(nod('div', 'mk-dlg-topp', [nod('strong', '', id ? 'Byt namn på listan' : 'Ny lista'), stang(d)]), nod('div', 'mk-dlg-kropp', f));
+    visaDlg(d); f.querySelector('input').focus();
+  }
+  /** Listorna på den öppna kontakten. Gäller direkt, utan Spara. */
+  function ritaVemLista() {
+    if (!R || !R.vemlista) return;
+    var k = L && v && v.id && lista.filter(function (x) { return x.id === v.id; })[0];
+    R.vemlista.hidden = !k;
+    if (!k) return;
+    R.vemlista.replaceChildren(nod('h3', '', 'Lista'), nod('div', 'ko-chips', KAT.concat([['ovrigt', 'Övrigt']], egna()).map(function (x) {
+      var pa = ligger(k, x[0]), b = knapp(x[1], 'ko-chip', function () { if (!arKat(x[0]) && x[0] !== 'ovrigt') placera([k], x[0], !pa); else if (!pa) placera([k], x[0], true); });
+      b.setAttribute('aria-pressed', String(pa)); return b;
+    })), listFel ? nod('p', 'small error', listFel) : '');
+  }
+
   /* ---------- Papperskorgen (Niklas 2027-01-01) ---------- */
   /* Borttagna kontakter ligger i Niklas egen Drive tills han rensar dem. Det som tas bort i telefonen hittas när servern jämför Google med sin kopia:
      en gång per dygn, och när fliken öppnas. */
-  function bytFlik(f) { flik = f; papperNot = ''; ritaFlikar(); if (f === 'papper') hamtaPapper(); ritaPapper(); layout(); }
+  function bytFlik(f) { flik = f; papperNot = ''; ritaFlikar(); if (f === 'papper') hamtaPapper(); if (f === 'listor') { valda = {}; notL = ''; angraL = null; if (!L || Date.now() - hamtadL > 20000) hamtaL(); } ritaPapper(); ritaListor(); layout(); }
   function hamtaPapper() {
     api({ gor: 'logg' }).then(function (d) { sattPapper(d); papperFel = ''; ritaFlikar(); ritaPapper(); jamforKopian(); }, function (e) { papperFel = text(e); ritaPapper(); });
   }
@@ -234,17 +392,17 @@
     if (tar) return;
     tar = x.id; papperFel = ''; papperNot = 'Återställer ' + x.namn + '…'; ritaPapper();
     api({ gor: 'angra', id: x.id }).then(function (s) {
-      tar = ''; satt(s.kontakt); sattPapper(s);
+      tar = ''; satt(s.kontakt); sattPapper(s); if (s.listor) sattL(s.listor);
       papperNot = s.fanns ? x.namn + ' fanns redan hos Google igen, så ingen ny skapades.' : x.namn + ' är tillbaka bland kontakterna, och i telefonen vid nästa synk.' + (s.utanBild || x.utanBild ? ' Bilden gick inte att få tillbaka.' : '');
       ritaLista(); ritaFlikar(); ritaPapper();
     }, function (e) { tar = ''; papperNot = ''; papperFel = text(e); ritaPapper(); });
   }
   function ritaFlikar() {
     if (!R) return;
-    R.flikar.replaceChildren.apply(R.flikar, [['alla', 'Kontakter'], ['papper', 'Papperskorg' + (papper && papper.length ? ' ' + papper.length : '')]].map(function (x) {
+    R.flikar.replaceChildren.apply(R.flikar, [['alla', 'Kontakter'], ['listor', 'Listor'], ['papper', 'Papperskorg' + (papper && papper.length ? ' ' + papper.length : '')]].map(function (x) {
       var b = knapp(x[1], flik === x[0] ? 'active' : '', function () { bytFlik(x[0]); }); b.setAttribute('aria-pressed', String(flik === x[0])); return b;
     }));
-    R.rot.hidden = flik !== 'alla'; R.papper.hidden = flik !== 'papper';
+    R.rot.hidden = flik !== 'alla'; R.listor.hidden = flik !== 'listor'; R.papper.hidden = flik !== 'papper';
   }
   function ritaPapper() {
     if (!R || flik !== 'papper') return;
@@ -295,6 +453,7 @@
         }
         info.textContent = (x.gor === 'bort' ? x.namn + ' är tillbaka.' : 'Ångrat.') + (s.utanBild ? ' Bilden gick inte att få tillbaka.' : '');
         if (s.borta) { taUr(s.borta); if (v && v.id === s.borta) v = null; }
+        if (s.listor) sattL(s.listor);
         if (s.kontakt) { satt(s.kontakt); if (v && v.id === s.kontakt.id) laggIhop(s.kontakt); }
         rita2(s.logg); sattPapper(s); not = ''; ritaVald(); ritaLista(); ritaFlikar(); ritaPapper();
       }, function (e) { kor = false; info.className = 'small error'; info.textContent = text(e); });
@@ -397,18 +556,19 @@
     if (!R) return;
     R.rot.classList.toggle('en', !!v);
     if (!v) {
-      R.form.replaceChildren(nod('div', 'ko-tom', [nod('p', 'muted', 'Välj en kontakt i listan, eller lägg till en ny.'), knapp([ikon('ny'), 'Ny kontakt'], 'knapp', function () { oppna(tom()); fokusNamn(); })]));
+      R.form.replaceChildren(nod('div', 'ko-tom', [nod('p', 'muted', 'Välj en kontakt i listan, eller lägg till en ny.'), knapp([ikon('ny'), 'Ny kontakt'], 'knapp', function () { oppna(tom()); fokusNamn(); })])); R.vemlista = null;
       ritaRad(); layout(); return;
     }
     var f = v.f, rub = nod('strong', '', v.id ? heter(f) : 'Ny kontakt'), stj = knapp(ikon('stj'), 'ko-stj', function () { f.stj = !f.stj; stj.setAttribute('aria-pressed', String(f.stj)); ritaRad(); }, 'Favorit');
     stj.setAttribute('aria-pressed', String(f.stj));
-    R.rubrik = rub;
+    R.rubrik = rub; R.vemlista = nod('section', 'ko-del ko-vemlista');
     R.form.replaceChildren(
       nod('div', 'ko-huv', [knapp(ikon('bak'), 'ko-bak', function () { byt(function () { v = null; not = ''; ritaVald(); ritaLista(); }); }, 'Tillbaka till listan'), bild(f, 'stor'), rub, stj,
         v.id ? knapp('Ta bort…', 'knapp fara', function () { window.HubMobil.bekrafta(this, 'Ja, ta bort ' + heter(v.bas), 'Den försvinner från telefonen också, men går att återställa från papperskorgen.', taBort); }) : null]),
       nod('section', 'ko-del ko-namn', [
         falt('Förnamn', f.namn.f, function (x) { f.namn.f = x; }), falt('Efternamn', f.namn.e, function (x) { f.namn.e = x; }),
         falt('Mellannamn', f.namn.m, function (x) { f.namn.m = x; }), falt('Smeknamn', f.smek, function (x) { f.smek = x; })]),
+      R.vemlista,
       nod('div', 'ko-delar', [
         enkel('tel', 'Lägg till nummer', 'tel'), enkel('mejl', 'Lägg till e-post', 'text', 'email'),
         grupp('adr', 'Lägg till adress', function (r) {
@@ -418,7 +578,7 @@
         nod('section', 'ko-del', [nod('h3', '', 'Arbete'), nod('div', 'ko-tva', [falt('Företag', f.jobb.f, function (x) { f.jobb.f = x; }, { ensam: true }), falt('Titel', f.jobb.b, function (x) { f.jobb.b = x; }, { ensam: true })])]),
         fodelsedag(), enkel('lank', 'Lägg till webbplats', 'text', 'url'),
         nod('section', 'ko-del ko-bred', [nod('h3', '', 'Anteckning'), falt('Anteckning', f.ant, function (x) { f.ant = x; }, { ensam: true, rader: 3 })])]));
-    ritaRad(); layout();
+    ritaVemLista(); ritaRad(); layout();
   }
   function fokusNamn() { var i = R && R.form.querySelector('.ko-namn input'); if (i) i.focus({ preventScroll: true }); }
 
@@ -450,15 +610,15 @@
     s.addEventListener('keydown', function (e) { if (e.key === 'Enter') { var f = R.lista.querySelector('.ko-rad'); if (f) f.click(); } });
     var st = knapp(ikon('stj'), 'ko-stj', function () { bara = !bara; st.setAttribute('aria-pressed', String(bara)); ritaLista(); }, 'Visa bara favoriter');
     st.setAttribute('aria-pressed', String(bara));
-    R = { rot: nod('div', 'ko-yta'), lista: nod('div', 'ko-lista'), antal: nod('span', 'muted small'), form: nod('div', 'ko-form'), rad: nod('div', 'ko-spara'), flikar: nod('div', 'seg ko-flikar'), papper: nod('div', 'ko-korg'), info: nod('p', 'small error') };
+    R = { rot: nod('div', 'ko-yta'), lista: nod('div', 'ko-lista'), antal: nod('span', 'muted small'), form: nod('div', 'ko-form'), rad: nod('div', 'ko-spara'), flikar: nod('div', 'seg ko-flikar'), papper: nod('div', 'ko-korg'), listor: nod('div', 'ko-listor'), info: nod('p', 'small error') };
     R.rad.setAttribute('role', 'status'); R.info.hidden = true;
     R.rot.append(
       nod('div', 'ko-vanster', [nod('div', 'ko-sok', [nod('label', 'ko-sokf', [ikon('sok'), s]), st, knapp([ikon('ny'), 'Ny'], 'knapp', function () { byt(function () { oppna(tom()); fokusNamn(); }); }, 'Ny kontakt')]),
         R.lista, nod('div', 'ko-fot', [R.antal, knapp('Ändringar', 'ko-lank', visaLogg), knapp('Hämta igen', 'ko-lank', hamta), knapp('Koppling', 'ko-lank', visaKoppling)])]),
       nod('div', 'ko-hoger', [R.form, R.rad]));
     R.flikar.setAttribute('role', 'group'); R.flikar.setAttribute('aria-label', 'Visa');
-    h.replaceChildren(R.info, R.flikar, R.rot, R.papper);
-    ritaFlikar(); ritaLista(); ritaVald(); if (flik === 'papper') ritaPapper();
+    h.replaceChildren(R.info, R.flikar, R.rot, R.listor, R.papper);
+    ritaFlikar(); ritaLista(); ritaVald(); if (flik === 'papper') ritaPapper(); ritaListor();
   }
   function visaKoppling() {
     var d = nod('dialog', 'rc-dlg mk-dlg ba-dlg ko-dlg');
@@ -510,13 +670,13 @@
     var h = host();
     if (!h) return;
     if (lista) {
-      if (!R || !h.contains(R.rot)) bygg(h); else ritaLista();
+      if (!R || !h.contains(R.rot)) bygg(h); else { ritaLista(); ritaListor(); ritaVemLista(); }
       R.info.hidden = !fel; R.info.textContent = fel; R.rot.classList.toggle('hamtar', hamtar);
       layout();
     } else if (lage && !lage.kopplad && !hamtar) vagledning(h);
     else { R = null; h.replaceChildren(nod('p', fel && !hamtar ? 'small error' : 'muted small', fel && !hamtar ? [fel + ' ', knapp('Försök igen', 'knapp', hamta)] : 'Hämtar kontakterna …')); layout(); }
   }
-  function glom() { lista = lage = v = R = null; hamtad = 0; fel = not = sok = ''; bara = upptagen = hamtar = false; farska = {}; flik = 'alla'; papper = null; papperFel = papperNot = tar = ''; kopian = {}; var h = document.querySelector('.ko'); if (h) h.replaceChildren(); document.querySelectorAll('.ko-dlg').forEach(function (d) { d.close(); }); }
+  function glom() { lista = lage = v = R = null; hamtad = 0; fel = not = sok = ''; bara = upptagen = hamtar = false; farska = {}; flik = 'alla'; papper = null; papperFel = papperNot = tar = ''; kopian = {}; L = angraL = null; valda = {}; oppen = 'ovrigt'; sokL = notL = listFel = sist = ''; hamtadL = 0; var h = document.querySelector('.ko'); if (h) h.replaceChildren(); document.querySelectorAll('.ko-dlg').forEach(function (d) { d.close(); }); }
 
   window.addEventListener('beforeunload', function (e) { if (andrade().length) e.preventDefault(); });
 
