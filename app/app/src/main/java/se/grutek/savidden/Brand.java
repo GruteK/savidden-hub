@@ -172,6 +172,7 @@ final class Brand {
             if (a != null) larma(c, a.optString("id"), a.optString("namn"), a.optLong("t"));
         }
         if (el != null) el(c, el.optString("rubrik"), el.optString("namn"), el.optLong("t"));
+        else kanaler(c).cancel("elvakt", 0);   // över, men beskedet kom aldrig fram
     }
 
     private static Notification info(Context c, String rubrik, String text) { return bygg(c, "brandinfo", rubrik, text).build(); }
