@@ -1,7 +1,13 @@
 /* Kontakter, underflik i Mobilkontroll (kontakter.js, Niklas 2027-01-01) */
 .ko { container: ko / inline-size; }
 .ko p { margin: 0 0 12px; max-width: 70ch; }
-.ko-yta { --ko-h: clamp(460px, calc(100dvh - 270px), 1000px); display: grid; grid-template-columns: minmax(250px, 330px) minmax(0, 1fr); gap: 0 26px; transition: opacity .2s; }
+.ko-flikar { width: fit-content; margin-bottom: 14px; }
+.ko :is(.ko-yta, .ko-korg)[hidden] { display: none; }
+.ko-papper { list-style: none; margin: 0; padding: 0; }
+.ko-papper li { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--kant); } .ko-papper li:last-child { border-bottom: 0; }
+.ko-papper .ko-vem { flex: 1 1 200px; } .ko-nar { display: grid; gap: 1px; font-size: 12px; color: var(--dov); text-align: right; }
+.ko-korg > p { margin: 0 0 6px; } .ko-korg > .fara { margin-top: 12px; } .ko-stopp { margin: 10px 0; }
+.ko-yta { --ko-h: clamp(460px, calc(100dvh - 318px), 1000px); display: grid; grid-template-columns: minmax(250px, 330px) minmax(0, 1fr); gap: 0 26px; transition: opacity .2s; }
 .ko-yta.hamtar { opacity: .7; }
 .ko-vanster { display: flex; flex-direction: column; min-width: 0; height: var(--ko-h); }
 /* Kortet klipper sitt innehåll, så sticky fungerar inte: kontakten rullar för sig, och det som ändras ligger alltid synligt under */
@@ -69,8 +75,9 @@ html[data-kort] .ko-huv > strong { font-family: "Barlow Condensed", Inter, sans-
 
 @container ko (max-width: 980px) { .ko-delar { grid-template-columns: 1fr; } }
 @container ko (max-width: 680px) {
-  .ko-yta { --ko-h: max(380px, calc(100dvh - 290px)); grid-template-columns: 1fr; } .ko-hoger { display: none; }
+  .ko-yta { --ko-h: max(380px, calc(100dvh - 340px)); grid-template-columns: 1fr; } .ko-hoger { display: none; }
   .ko-yta.en .ko-vanster { display: none; } .ko-yta.en .ko-hoger { display: flex; } .ko-bak { display: grid; margin-left: -8px; }
+  .ko-papper .ko-vem { flex-basis: calc(100% - 60px); } .ko-nar { flex: 1; padding-left: 50px; text-align: left; }
   .ko-huv { gap: 10px; } .ko-bild.stor { width: 46px; height: 46px; font-size: 16px; }
   .ko-post { grid-template-columns: 104px minmax(0, 1fr) 34px; } .ko-post.adr { grid-template-columns: minmax(0, 1fr) 34px; } .ko-post.adr .ko-adr { grid-row: 2; grid-column: 1 / -1; }
 }

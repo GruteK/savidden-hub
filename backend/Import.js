@@ -51,6 +51,7 @@ function jobImport() {
   try { rapportHamta_(); jobbBra_('felrapport', true); } catch (e) { jobbFel_('felrapport', e); }
   try { ekoMejlKvall_(); } catch (e) { logJob_('mejlimport', 'FEL', e.message); }
   try { ronnyNattkopia_(); } catch (e) { logJob_('ronnykopia', 'FEL', e.message); }
+  try { kontaktNatt_(); } catch (e) { logJob_('kontaktkopia', 'FEL', e.message); }
 }
 
 function jobRefreshNow() {
