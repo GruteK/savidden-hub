@@ -274,6 +274,7 @@ function refreshNow_() {
   writeNow_(obj);
   try { checkAlerts_(obj); } catch (err) { console.error('Larmkontroll: ' + err.message); }
   if (vrm) { try { elnatKolla_(); } catch (err) { console.error('Elnätet: ' + err.message); } }
+  if (vrm) { try { elvaktProv_(); } catch (err) { console.error('Elvakten: ' + err.message); } }
   return obj;
 }
 
