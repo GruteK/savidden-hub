@@ -115,7 +115,7 @@ För att launcherns befintliga widgets (Sol, Elpris, Energi, Eltips, analyser) s
 skrivas om har blocken **samma form som Tibbers och VRM:s egna svar**:
 
 - `vrm.diag`: `[{ "c": "bs", "r": 87.2, "f": "87.2 %" }]`, en allowlist av VRM-diagnostikkoder (bara mätvärden,
-  inga id eller inställningar), sparad av nu-triggern. `vrm.diagAt` = när.
+  inga id eller inställningar), sparad av nu-triggern. `vrm.diagAt` = när. `hubTemp` är temperaturen vid batteriet, från den enhet som skickar den (`vrmBatTemp_`).
 - `vrm.hours` / `vrm.days`: `{ "Pc": [[ms, kWh], …], "Pb", "Pg", "Gc", "Gb", "Bc", "Bg", "kwh" }` som VRM:s stats-records.
   `hours` = i dag per timme, `days` = från månadens början men minst 7 dagar bakåt.
 - `tibber.quarter` (kvartspriser) och `tibber.home`: som Tibbers GraphQL-hem
