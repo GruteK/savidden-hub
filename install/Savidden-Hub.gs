@@ -16090,16 +16090,16 @@ function apiSamtalval_(params, session) {
 }
 
 /**
- * Launchern (sync/SamtalSynk.kt) lämnar hur Samtal står: { kod, klar: sista numret Samtal har utfört, ratt: { kontakter, logg, ring }, val }.
+ * Launchern (sync/SamtalSynk.kt) lämnar hur Samtal står: { enhet, andrat: { kod, klar: sista numret Samtal har utfört, ratt: { kontakter, logg, ring }, val } }.
  * Svaret är ändringarna som väntar på den telefonen, { v, kom: [{ nr, id, v }] }. När Samtal har utfört dem kommer ett nytt läge.
  */
 function feedSamtalval_(params, enhet) {
   params = params && typeof params === 'object' ? params : {};
-  var id = delatEnhetId_(params, enhet), d;
-  if (params.val !== undefined) {
-    var val = (Array.isArray(params.val) ? params.val : []).slice(0, SAMV_MAX_VAL_).map(samvInst_).filter(Boolean), r = params.ratt || {};
+  var id = delatEnhetId_(params, enhet), d, l = params.andrat;   // det Samtal lämnade, oförändrat av launchern
+  if (l && typeof l === 'object') {
+    var val = (Array.isArray(l.val) ? l.val : []).slice(0, SAMV_MAX_VAL_).map(samvInst_).filter(Boolean), r = l.ratt || {};
     if (!val.length) throw httpError_(400, 'val saknas');
-    var ny = { kod: Math.round(Number(params.kod)) || 0, klar: Math.round(Number(params.klar)) || 0, ratt: { kontakter: r.kontakter === true, logg: r.logg === true, ring: r.ring === true }, val: val };
+    var ny = { kod: Math.round(Number(l.kod)) || 0, klar: Math.round(Number(l.klar)) || 0, ratt: { kontakter: r.kontakter === true, logg: r.logg === true, ring: r.ring === true }, val: val };
     d = delatAndra_('samtalval', id, function (o) {
       var alla = o.enheter = o.enheter || {}, har = alla[id], nu = Date.now();
       function bild(e) { return JSON.stringify([e.kod, e.klar, e.ratt, e.val]); }
@@ -16112,3 +16112,4 @@ function feedSamtalval_(params, enhet) {
   } else d = delatLas_('samtalval');
   return { v: Number(d.v) || 0, kom: samvKom_(d).filter(function (k) { return k.e === id; }).map(function (k) { return { nr: k.nr, id: k.id, v: k.v }; }) };
 }
+
