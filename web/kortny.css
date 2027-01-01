@@ -61,7 +61,7 @@ html[data-kort] .kort-inne { padding-top: 2px; }
 html[data-kort] .kpi-v { font: 400 calc(42px * var(--ts, 1))/.9 var(--smal); letter-spacing: 0; }
 html[data-kort][data-mode="tablet"] .kpi-v { font-size: calc(56px * var(--ts, 1)); }
 html[data-kort][data-mode="mobile"] .kpi-v { font-size: calc(34px * var(--ts, 1)); }
-html[data-kort] :is(.card .value, .smh-ruta-tal, .smh-info-del b, .vx-matare-tal b, .vx-ring-mitt b, .smh-tre-del b, .smh-brand-status, .kv dd.big, .ap-bricka b, .ap-tal, .ap-tre b) { font-family: var(--smal); font-weight: 500; letter-spacing: .1px; }
+html[data-kort] :is(.card .value, .smh-ruta-tal, .smh-info-del b, .vx-matare-tal b, .vx-ring-mitt b, .smh-tre-del b, .smh-forb-topp b, .smh-brand-status, .kv dd.big, .ap-bricka b, .ap-tal, .ap-tre b) { font-family: var(--smal); font-weight: 500; letter-spacing: .1px; }
 html[data-kort] .card .value { font-size: 1.95em; line-height: 1; }
 html[data-kort] .smh-ruta-tal { font-size: calc(26px * var(--ts, 1)); line-height: .93; }
 html[data-kort] .smh-info-del b, html[data-kort] .smh-brand-status, html[data-kort] .vx-matare-tal b { font-size: calc(26px * var(--ts, 1)); }

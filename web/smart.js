@@ -669,8 +669,9 @@
     if (filter !== 'alla' && !lista.some(function (d) { return typ(d) === filter; })) filter = 'alla';
     var visa = lista.filter(function (d) { return filter === 'alla' || typ(d) === filter; });
     var maxW = Math.max.apply(null, [1].concat(lista.map(function (d) { return wNu(d) || 0; })));
-    var alt = valdVy(h);
+    var alt = valdVy(h), matta = lista.filter(function (d) { return effekt(d) != null; }), forb = matta.length > 0 && alt !== 'nyckeltal';
     if (alt === 'bollar' || alt === 'stora reglage' || alt === 'små reglage' || alt === 'lista') {
+      sidoPlats(h, forb, alt === 'bollar' ? val.length : 0);
       if (alt === 'bollar') bollar(h, boll, visa);
       else h.appendChild(alt === 'lista' ? enhetsLista(visa, h.clientWidth < 640) : reglage(visa, alt === 'stora reglage'));
       h.appendChild(el('p', 'muted small', (!agareNu ? 'Bara ägaren kan slå på och av. ' : '') + 'Byt visning i kugghjulet. Uppdaterat ' + klock(data.t) + '.'));
@@ -981,6 +982,43 @@
     sok.focus();
   }
 
+  /* ---------- Förbrukningen längst till höger i kortet på Översikt (Niklas 2027-01-01) ----------
+     Syns bara när bollarna eller reglagen ändå får plats på bredden. Delen ligger utanför flödet och gör aldrig kortet högre:
+     enheterna visas så långt höjden räcker. */
+  var sidoVakt = null;
+  function sidoLage(h) { h.classList.toggle('med-forb', h.clientWidth >= Number(h.dataset.forb || 1e6)); }
+  /** Plats för delen, eller inte. Anropas före ritningen, så att innehållet vet hur brett det får bli. */
+  function sidoPlats(h, pa, antal) {
+    h.dataset.forb = pa ? Math.max(900, Math.min(1240, antal * 128 + 340)) : 1e6;
+    sidoLage(h);
+    if (!sidoVakt && window.ResizeObserver) sidoVakt = new ResizeObserver(function (l) { l.forEach(function (x) { sidoLage(x.target); }); });
+    if (sidoVakt) sidoVakt.observe(h);
+  }
+  function sidoForbrukning(h, matta) {
+    function summa(f) { return matta.reduce(function (s, d) { return s + (f(d) || 0); }, 0); }
+    function idag(d) { return d.todayKwh; }
+    var w = summa(wNu), r = el('aside', 'smh-forb'), topp = el('div', 'smh-forb-topp'), nu = el('b', null, tal(w, w < 10 ? 1 : 0) + ' W');
+    r._utanHojd = true; r.setAttribute('aria-label', 'Förbrukning');
+    topp.append(nu, el('span', null, 'drar just nu'));
+    r.appendChild(topp);
+    var t = [];
+    if (matta.some(function (d) { return typeof d.todayKwh === 'number'; })) t.push(kwh(summa(idag)) + ' idag');
+    if (matta.some(function (d) { return typeof d.monthKwh === 'number'; })) t.push(kwh(summa(function (d) { return d.monthKwh; })) + ' denna månad');
+    if (t.length) r.appendChild(el('div', 'smh-forb-under', t.join(' · ')));
+    var l = matta.filter(idag).sort(function (a, b) { return b.todayKwh - a.todayKwh; });
+    if (l.length) {
+      var ul = el('ul', 'smh-forb-lista');
+      l.forEach(function (d) {
+        var li = el('li'), rad = el('div', 'smh-stapel-topp'), bar = el('div', 'smh-stapel'), fyll = el('div', 'smh-stapel-fyll' + (wNu(d) ? ' aktiv' : ''));
+        rad.append(el('span', 'smh-namn', d.name), el('span', 'smh-varde', kwh(d.todayKwh)));
+        fyll.style.width = Math.max(1.5, d.todayKwh / l[0].todayKwh * 100) + '%';
+        bar.appendChild(fyll); li.append(rad, bar); ul.appendChild(li);
+      });
+      r.appendChild(ul);
+    }
+    h.appendChild(r);
+  }
+
   /* ---------- Översiktens kort (följer samma styrval) ---------- */
   function ritaOversikt() {
     var h = kort('now', 'smart'); if (!h) return;
@@ -991,14 +1029,17 @@
     var tanda = lampor.filter(function (d) { return d.online && pa(d); });
     if (lampor.length) HubTema.krans(h, tanda.length / lampor.length);
     var off = lista.filter(function (d) { return !d.online; });
-    var alt = valdVy(h);
+    var alt = valdVy(h), matta = lista.filter(function (d) { return effekt(d) != null; }), forb = matta.length > 0 && alt !== 'nyckeltal';
     if (alt === 'bollar' || alt === 'stora reglage' || alt === 'små reglage') {
       var val = lista.filter(function (d) { return styrbar(d); });
       if (!val.length) val = lista.filter(function (d) { var t = typ(d); return (t === 'lampa' || t === 'uttag') && d.online; });
+      sidoPlats(h, forb, alt === 'bollar' ? val.length : 0);
       if (alt === 'bollar') bollar(h, boll, val); else h.appendChild(reglage(val, alt === 'stora reglage'));
+      if (forb) sidoForbrukning(h, matta);
       feltext(h); return;
     }
-    if (alt === 'lista') { h.appendChild(enhetsLista(lista.filter(function (d) { return typ(d) !== 'brand'; }), h.clientWidth < 640)); feltext(h); return; }
+    sidoPlats(h, forb, 0);
+    if (alt === 'lista') { h.appendChild(enhetsLista(lista.filter(function (d) { return typ(d) !== 'brand'; }), h.clientWidth - (h.classList.contains('med-forb') ? 340 : 0) < 640)); if (forb) sidoForbrukning(h, matta); feltext(h); return; }
     if (alt === 'nyckeltal') {
       var wSum = lista.reduce(function (s2, d) { return s2 + (wNu(d) || 0); }, 0);
       var tre = el('div', 'smh-tre');
@@ -1029,11 +1070,10 @@
       h.appendChild(rut);
     }
     var lst = el('ul', 'smh-lista');
-    var matta = lista.filter(function (d) { return effekt(d) != null; });
     if (matta.length) {
       var w = matta.reduce(function (s, d) { return s + (wNu(d) || 0); }, 0);
       var idag = matta.reduce(function (s, d) { return s + (d.todayKwh || 0); }, 0);
-      var li = el('li', 'smh-rad'); li.appendChild(el('div', 'smh-namn', 'Mätta enheter drar nu'));
+      var li = el('li', 'smh-rad smh-rad-nu'); li.appendChild(el('div', 'smh-namn', 'Mätta enheter drar nu'));
       li.appendChild(el('span', 'smh-varde', tal(w, 0) + ' W' + (idag ? ' · ' + kwh(idag) + ' idag' : ''))); lst.appendChild(li);
     }
     var br = lista.filter(function (d) { return typ(d) === 'brand'; });
@@ -1051,6 +1091,7 @@
       var r = el('li', 'smh-rad offline'); r.appendChild(el('div', 'smh-namn', d.name)); r.appendChild(el('span', 'smh-varde', 'Offline')); lst.appendChild(r);
     });
     if (lst.children.length) h.appendChild(lst);
+    if (forb) sidoForbrukning(h, matta);
     feltext(h);
   }
 
