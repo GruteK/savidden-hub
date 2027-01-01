@@ -30,6 +30,8 @@ var ADMIN_KEYS_ = Object.freeze({
   // Hela innehållet i Firebases två filer (Brand.js). Radbrytningar försvinner i fältet, men filerna är giltiga ändå.
   FIREBASE_NYCKEL: { label: 'Firebase, tjänstkontots nyckelfil (brandlarmet i appen)', secret: true, re: /^\{(?=[\s\S]*"private_key")(?=[\s\S]*"client_email")(?=[\s\S]*"project_id")[\s\S]{500,4500}\}$/ },
   FIREBASE_APP: { label: 'Firebase, google-services.json (brandlarmet i appen)', secret: true, re: /^\{(?=[\s\S]*"mobilesdk_app_id")(?=[\s\S]*"se\.grutek\.savidden")[\s\S]{200,8000}\}$/ },
+  GOOGLE_KONTAKT_ID: { label: 'Google-kontakter, klient-id (Mobilkontroll, Kontakter)', re: /^\d+-[\w]+\.apps\.googleusercontent\.com$/ },
+  GOOGLE_KONTAKT_HEMLIG: { label: 'Google-kontakter, klienthemlighet', secret: true, re: /^[\w-]{20,100}$/ },
   NEDIS_KAMEROR: { label: 'Nedis-kameror som får visas (id, kommaseparerade)', re: /^[A-Za-z0-9]{6,40}(,[A-Za-z0-9]{6,40}){0,19}$/ }
 });
 

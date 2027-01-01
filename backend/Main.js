@@ -21,6 +21,7 @@
  *  - "datorvakt" är vakten på byggdatorn (Dator.js). Egen hemlighet, kan inte beställa något.
  *  - "ronnyrapport" får hubben att läsa Ronnys felrapporter ur hans ark (Felrapport.js). Öppen, men tar inte emot eller lämnar ut något.
  *  - Automationsregler (Regler.js) styr bara via nedisSet_; att stänga av en stickpropp kräver ägarens kryss per regel.
+ *  - "hubbKontakter" (Kontakter.js) ändrar bara ägarens egna Google-kontakter, och bara ägaren kommer åt den. Har ingen feednyckel.
  *  - Endast åtgärderna i OWNER_ACTIONS_ finns. Inget styr Victron eller Tibber.
  *  - Interna funktioner slutar på "_" så att de inte kan köras som publika funktioner.
  */
@@ -149,6 +150,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   // Den interaktiva bujon (Bujon.js, Niklas 2026-12-29): var och en ser och ändrar bara sin egen bok.
   hubbBujo: function (params, session) { return apiHubbBujo_(params, session); },
   hubbBujoWidget: function (params, session) { return apiHubbBujoWidget_(params, session); },
+  // Ägarens Google-kontakter (Kontakter.js, Niklas 2027-01-01): bara ägaren.
+  hubbKontakter: function (params, session) { return apiHubbKontakter_(params, session); },
   // Automation (Regler.js, Niklas 2026-12-18): bara ägaren. Reglerna styr bara via nedisSet_ (ikryssade enheter).
   reglerLista: function (params, session) { requireOwner_(session); return reglerLista_(); },
   reglerSpara: function (params, session) { requireOwner_(session); return reglerSpara_(params, session); },
@@ -170,6 +173,8 @@ function doPost(e) {
       !(body.length <= 60000 && /^\{"action":"overtid"/.test(body)) &&
       // Hela hubbens layout, alla flikar (Layout.js)
       !(body.length <= 210000 && /^\{"action":"layout"/.test(body)) &&
+      // En kontakt med långa anteckningar (Kontakter.js)
+      !(body.length <= 60000 && /^\{"action":"hubbKontakter"/.test(body)) &&
       !(body.length <= 450000 && /^\{"action":"kameraBildUpp"/.test(body)) &&
       // Hjälpappens svar kan vara en skärmbild eller en logg
       !(body.length <= 700000 && /^\{"action":"fjarrhjalp"/.test(body))) throw httpError_(413, 'För stort anrop');
