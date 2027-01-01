@@ -75,8 +75,8 @@
   function text(g, x, y, cls, t, ankare) { var e = s('text', { x: x, y: y, 'class': cls }, t); if (ankare) e.setAttribute('text-anchor', ankare); g.appendChild(e); return e; }
   function ikon(g, n, x, y, skala, cls) { g.appendChild(s('path', { d: IK[n], transform: 'translate(' + x + ' ' + y + ') scale(' + skala + ')', 'class': 'so-ik ' + cls })); }
   function ruta(svg, p, cls, n, namn, varde, under) {
-    var g = s('g', { 'class': 'so-nod' }), x = p[0], y = p[1];
-    g.appendChild(s('rect', { x: x, y: y, width: p[2], height: p[3], rx: 16, 'class': 'so-ruta' }));
+    var g = s('g', { 'class': 'so-nod ' + cls }), x = p[0], y = p[1];
+    g.appendChild(s('rect', { x: x, y: y, width: p[2], height: p[3], rx: 16, 'class': 'so-ruta' })); R(g, x + 4.5, y + 14, 3, p[3] - 28, 1.5, 'currentColor', 'so-kant');
     ikon(g, n, x + 12, y + 11, .8, cls);
     text(g, x + 38, y + 25.5, 'so-namn', namn);
     if (varde) text(g, x + 13, y + p[3] - 18, 'so-v', varde);
@@ -97,6 +97,10 @@
   function R(g, x, y, b, h, rx, fyll, cls) { var e = s('rect', { x: x, y: y, width: b, height: h, rx: rx, fill: fyll }); if (cls) e.setAttribute('class', cls); g.appendChild(e); return e; }
   function kortNamn(t) { return String(t || '').replace(/\s+rev.*$/i, '').replace(/^.*?(MultiPlus)/i, '$1'); }
 
+  function toningar(defs) {
+    tona(defs, 'so-bla', ['#4fa0e8', '#2e86d6', '#2270b8']); tona(defs, 'so-gra', ['#353e48', '#20272e']); tona(defs, 'so-horn', ['#3b424a', '#15191d'], true); tona(defs, 'so-rod', ['#d0443c', '#8c2420']); tona(defs, 'so-cell', ['#2c5f9e', '#12305a']);
+    tonaVagrat(defs, 'so-rund', [[0, 'rgba(255,255,255,.32)'], [.032, 'rgba(255,255,255,.32)'], [.033, 'rgba(255,255,255,.07)'], [.6, 'rgba(255,255,255,0)'], [.967, 'rgba(0,0,0,.05)'], [.968, 'rgba(0,0,0,.3)'], [1, 'rgba(0,0,0,.3)']]); tonaVagrat(defs, 'so-massing', [[0, '#8a6a35'], [.5, '#e3c688'], [1, '#9c7a40']]);
+  }
   /* ---------- Enheterna ---------- */
   // Ritade efter de riktiga (Niklas bilder 2027-01-01), samma teckningar och mått som i launcherns ui/VictronRit.kt. Inga bilder från Victron.
   // Måtten: växelriktaren 140 × 262, laddaren 196 × 156, Lynx 176 × 104, shunten 150 × 88, Cerbo 156 × 84.
@@ -115,53 +119,54 @@
   /** MultiPlus-II: högt blått skal, mörka hörnskydd, mörk fot och lamporna i två rader. */
   function ritaVaxel(svg, ror, p, m) {
     var e = enhetPa(svg, ror, p), g = knapp(e.g, 'vaxel', 'växelriktaren'), L = m.vx.lage, i, namn = kortNamn(m.vx.modell) || 'MultiPlus-II 12/3000/120', del = namn.split(' ');
-    R(g, 5, 6, 134, 256, 13, 'rgba(0,0,0,.28)'); R(g, 2, 2, 136, 250, 9, 'url(#so-bla)', 'so-skal'); R(g, 2, 2, 136, 226, 9, 'url(#so-rund)');
-    D(g, 'M0 24V9Q0 0 9 0H31L25 9Q23 12 19 12H15Q11 12 11 16L10 20ZM140 24V9Q140 0 131 0H109L115 9Q117 12 121 12H125Q129 12 129 16L130 20Z', 'url(#so-horn)');
+    R(g, 5, 6, 134, 256, 3, 'rgba(0,0,0,.28)'); R(g, 2, 2, 136, 250, 1.5, 'url(#so-bla)', 'so-skal'); R(g, 2, 2, 136, 218, 1, 'url(#so-rund)');
+    D(g, 'M0 26V3L3 0H32L25 11H11V20ZM140 26V3L137 0H108L115 11H129V20Z', 'url(#so-horn)');
     T(g, 17, 99, 19, del[0], { fet: 1 }); T(g, 17, 117, 11.5, del.slice(1).join(' ').split(/[\/-]/).slice(0, 3).join(' | '), { op: .85 }); R(g, 17, 127, 106, 3, 1, '#f08a24');
-    R(g, 14, 138, 66, 64, 5, 'rgba(4,22,48,.2)'); T(g, 18, 146, 7.5, 'Laddare', { op: .9 }); T(g, 52, 146, 7.5, 'Växel', { op: .9 });
+    R(g, 14, 138, 66, 64, 1, 'rgba(4,22,48,.2)'); T(g, 18, 146, 7.5, 'Laddare', { op: .9 }); T(g, 52, 146, 7.5, 'Växel', { op: .9 });
     var lag = finns(m.soc) && m.soc <= 30, gul = '#ffd34d', gron = '#4dff8f', rod = '#ff5a4d';
     var v = [[(m.nat || 0) > 5 || (m.gen || 0) > 5, gron], [L === 3, gul], [L === 4, gul], [L >= 5 && L <= 7, gul]], h = [[L === 9 || L === 10 || L === 244 || L !== 0 && L !== 2 && (m.vdc || 0) < -15, gron], [false, rod], [lag, rod], [L === 2, rod]];
     for (i = 0; i < 4; i++) { e.L(24, 158 + i * 12, v[i][0], v[i][1], i === 1); R(g, 31, 157 + i * 12, 13, 2, 1, 'rgba(255,255,255,.35)'); e.L(57, 158 + i * 12, h[i][0], h[i][1]); R(g, 64, 157 + i * 12, 11, 2, 1, 'rgba(255,255,255,.35)'); }
     g.appendChild(s('path', { d: 'M94 146h22v26H94zM94 172l22-26M98 138v8M105 138v8M112 138v8M98 172v9M105 172v9M112 172v9', 'class': 'so-schema' }));
     for (i = 0; i < 4; i++) R(g, 90, 188 + i * 5, i === 3 ? 22 : 34, 1.6, .8, 'rgba(255,255,255,.22)');
-    D(g, 'M0 222L8 218H132L140 222V246Q140 256 130 256H10Q0 256 0 246Z', 'url(#so-horn)'); R(g, 10, 219, 120, 1.4, .7, 'rgba(255,255,255,.16)');
+    D(g, 'M0 223L7 218H133L140 223V251L135 256H5L0 251Z', 'url(#so-horn)'); R(g, 10, 219, 120, 1.4, .7, 'rgba(255,255,255,.16)');
   }
   /** SmartSolar MPPT 150/100-Tr: mörka fästen på sidorna, blått skal med lucka, orange rand, tre lampor och plintarna nertill. */
   function ritaLaddare(svg, ror, p, m) {
     var e = enhetPa(svg, ror, p), g = knapp(e.g, 'laddare', 'solcellsladdaren'), L = m.la.lage, namn = String(m.la.modell || ''), i;
     var typ = (/mppt.*?(\d{2,3})\s*[\/|]\s*(\d{2,3})/i.exec(namn) || [0, 150, 100]), serie = (/(smart|blue)solar/i.exec(namn) || ['SmartSolar'])[0];
-    R(g, 6, 10, 186, 144, 12, 'rgba(0,0,0,.26)'); R(g, 0, 12, 24, 134, 3, 'url(#so-gra)'); R(g, 172, 12, 24, 134, 3, 'url(#so-gra)');
+    R(g, 6, 10, 186, 144, 3, 'rgba(0,0,0,.26)'); R(g, 0, 12, 24, 134, 1, 'url(#so-gra)'); R(g, 172, 12, 24, 134, 1, 'url(#so-gra)');
     [3.5, 187.5].forEach(function (x) { R(g, x, 40, 5, 12, 2.5, '#0a0d10'); R(g, x, 112, 5, 9, 2.5, '#0a0d10'); });
-    R(g, 10, 0, 176, 148, 14, 'url(#so-bla)', 'so-skal'); R(g, 10, 0, 176, 148, 14, 'url(#so-rund)'); R(g, 16, 2, 164, 24, 10, 'url(#so-glans)');
-    R(g, 70, 25, 54, 22, 4, 'url(#so-horn)'); O(g, 75, 36, 2, '#5b6672'); O(g, 119, 36, 2, '#5b6672'); O(g, 51, 32, 2, '#16385f'); O(g, 142, 32, 2, '#16385f');
+    var skal = s('path', { d: 'M15 0H181L186 5V143L181 148H15L10 143V5Z', fill: 'url(#so-bla)', 'class': 'so-skal' }); g.appendChild(skal); D(g, 'M15 0H181L186 5V143L181 148H15L10 143V5Z', 'url(#so-rund)'); D(g, 'M24 0H172L166 14H30Z', 'rgba(255,255,255,.13)');
+    R(g, 24, 0, 1, 148, 0, 'rgba(0,0,0,.2)'); R(g, 171, 0, 1, 148, 0, 'rgba(0,0,0,.2)');
+    R(g, 70, 25, 54, 22, 1, 'url(#so-horn)'); O(g, 75, 36, 2, '#5b6672'); O(g, 119, 36, 2, '#5b6672'); O(g, 51, 32, 2, '#16385f'); O(g, 142, 32, 2, '#16385f');
     T(g, 44, 62, 12.5, serie, { fet: 1 }); T(g, 44, 78, 16, 'MPPT ' + typ[1] + ' | ' + typ[2], { fet: 1 }); R(g, 43, 88, 108, 5, .8, '#f08a24');
     [['B', L === 3, '#4db8ff'], ['A', L === 4, '#ffd34d'], ['F', L === 5 || L === 6, '#4dff8f']].forEach(function (d, n) { e.L(23 + n * 13, 127, d[1], d[2], L === 3); T(g, 23 + n * 13, 115, 8.5, d[0], { ankare: 'middle', op: .9 }); });
-    R(g, 66, 110, 62, 42, 6, 'url(#so-horn)'); T(g, 81.5, 117, 5.5, 'BATTERI', { ankare: 'middle', op: .8 }); T(g, 112.5, 117, 5.5, 'SOL', { ankare: 'middle', op: .8 });
+    R(g, 66, 110, 62, 42, 1.5, 'url(#so-horn)'); T(g, 81.5, 117, 5.5, 'BATTERI', { ankare: 'middle', op: .8 }); T(g, 112.5, 117, 5.5, 'SOL', { ankare: 'middle', op: .8 });
     for (i = 0; i < 4; i++) { O(g, 76 + i * 14, 129, 5.4, '#2e6b45'); O(g, 76 + i * 14, 129, 3.9, '#8a949e'); R(g, 73 + i * 14, 128.4, 6, 1.2, .4, '#2b3138'); T(g, 76 + i * 14, 142, 8.5, i === 0 || i === 3 ? '+' : '−', { ankare: 'middle', op: .85 }); }
-    R(g, 146, 147, 24, 7, 2, '#14181c');
+    R(g, 146, 147, 24, 7, .5, '#14181c');
   }
   /** Lynx Distributor: här går likströmmen ihop. Den lämnar inga mätvärden till VRM och har därför inga siffror. */
   function ritaLynx(svg, ror, p, m) {
     var e = enhetPa(svg, ror, p), g = e.g;
-    R(g, 4, 6, 170, 97, 12, 'rgba(0,0,0,.26)'); R(g, 0, 12, 24, 21, 2.5, 'url(#so-rod)'); R(g, 0, 62, 24, 21, 2.5, 'url(#so-gra)');
-    R(g, 50, 74, 38, 29, 6, '#2270b8'); R(g, 112, 74, 36, 29, 6, '#2270b8'); R(g, 86, 76, 28, 23, 2, '#1b4f85');
-    D(g, 'M20 6L33 1H161L174 6L176 18V74L173 88L160 92H34L21 88L18 74V18Z', 'url(#so-bla)'); R(g, 18, 8, 17, 76, 3, 'rgba(0,0,0,.1)'); R(g, 159, 8, 17, 76, 3, 'rgba(0,0,0,.16)'); R(g, 35, 2, 124, 20, 3, 'url(#so-glans)');
+    R(g, 4, 6, 170, 97, 2, 'rgba(0,0,0,.26)'); R(g, 0, 12, 24, 21, .8, 'url(#so-rod)'); R(g, 0, 62, 24, 21, .8, 'url(#so-gra)');
+    D(g, 'M50 74H88V99L84 103H54L50 99ZM112 74H148V99L144 103H116L112 99Z', '#2270b8'); R(g, 86, 76, 28, 23, 2, '#1b4f85');
+    D(g, 'M20 6L33 1H161L174 6L176 18V74L173 88L160 92H34L21 88L18 74V18Z', 'url(#so-bla)'); D(g, 'M18 18L20 6L33 1V92L21 88L18 74Z', 'rgba(255,255,255,.1)'); D(g, 'M176 18L174 6L161 1V92L173 88L176 74Z', 'rgba(0,0,0,.2)'); D(g, 'M33 1H161V12H33Z', 'rgba(255,255,255,.14)');
     O(g, 26, 48, 2.6, '#0e2a48'); O(g, 168, 48, 2.6, '#0e2a48'); R(g, 38, 38, 118, 5, .6, '#f08a24'); [50, 68, 126, 144].forEach(function (x) { O(g, x, 50, 2, '#4a5560'); });
     e.L(97, 50, m.finns, '#4dff8f'); T(g, 42, 66, 14.5, 'Lynx Distributor', { fet: 1 }); T(g, 42, 81, 11, '1000 DC', { op: .85 });
   }
   /** SmartShunten, batterimätaren mellan batterierna och Lynx: mörk sockel, blått skal och två mässingsbultar. */
   function ritaShunt(svg, ror, p, m) {
     var e = enhetPa(svg, ror, p), g = knapp(e.g, 'bat', 'batterimätaren');
-    R(g, 0, 70, 150, 17, 3, 'url(#so-gra)'); [32, 106].forEach(function (x) { R(g, x + 2, 11, 23, 13, 2, '#a9a294'); R(g, x, 0, 28, 12, 3, 'url(#so-massing)'); });
-    R(g, 24, 20, 102, 67, 5, 'url(#so-bla)', 'so-skal'); R(g, 24, 20, 18, 67, 5, 'rgba(0,0,0,.1)'); R(g, 108, 20, 18, 67, 5, 'rgba(0,0,0,.1)'); R(g, 27, 21, 96, 14, 4, 'url(#so-glans)');
+    R(g, 0, 70, 150, 17, .8, 'url(#so-gra)'); [32, 106].forEach(function (x) { R(g, x + 2, 11, 23, 13, .5, '#a9a294'); R(g, x, 0, 28, 12, 1, 'url(#so-massing)'); });
+    R(g, 24, 20, 102, 67, 1, 'url(#so-bla)', 'so-skal'); R(g, 24, 20, 15, 67, .5, 'rgba(255,255,255,.1)'); R(g, 111, 20, 15, 67, .5, 'rgba(0,0,0,.2)'); R(g, 39, 20, 72, 9, 0, 'rgba(255,255,255,.14)');
     O(g, 80, 30, 3.4, '#1b2026'); e.L(91, 30, finns(m.soc), '#4db8ff'); T(g, 75, 47, 13, 'SmartShunt', { ankare: 'middle', fet: 1 }); R(g, 45, 56, 60, 4.5, .6, '#f08a24'); T(g, 75, 71, 10, '500A/50mV', { ankare: 'middle', op: .85 });
   }
   /** Cerbo GX, som läser av enheterna och skickar värdena till VRM. Utan skärm, för någon sådan finns inte. */
   function ritaCerbo(svg, ror, p, m) {
     var e = enhetPa(svg, ror, p), g = e.g, k;
-    R(g, 3, 10, 152, 72, 7, 'rgba(0,0,0,.26)'); [8, 61].forEach(function (y) { R(g, 0, y, 156, 15, 4, 'url(#so-gra)'); O(g, 5, y + 7.5, 2.2, '#0a0d10'); O(g, 151, y + 7.5, 2.2, '#0a0d10'); });
-    for (k = 0; k < 5; k++) { R(g, 24 + k * 23, 0, 16, 8, 1.5, '#2b3138'); R(g, 24 + k * 23, 76, 16, 7, 1.5, '#2b3138'); }
-    R(g, 12, 4, 132, 76, 6, 'url(#so-bla)', 'so-skal'); R(g, 15, 5, 126, 14, 5, 'url(#so-glans)'); T(g, 24, 32, 19, 'Cerbo GX', { fet: 1 }); R(g, 24, 47, 108, 5, .8, '#f08a24');
+    R(g, 3, 10, 152, 72, 2, 'rgba(0,0,0,.26)'); [8, 61].forEach(function (y) { R(g, 0, y, 156, 15, 1, 'url(#so-gra)'); O(g, 5, y + 7.5, 2.2, '#0a0d10'); O(g, 151, y + 7.5, 2.2, '#0a0d10'); });
+    for (k = 0; k < 5; k++) { R(g, 24 + k * 23, 0, 16, 8, .5, '#2b3138'); R(g, 24 + k * 23, 76, 16, 7, .5, '#2b3138'); }
+    R(g, 12, 4, 132, 76, 1, 'url(#so-bla)', 'so-skal'); R(g, 12, 4, 4, 76, .5, 'rgba(255,255,255,.22)'); R(g, 140, 4, 4, 76, .5, 'rgba(0,0,0,.22)'); R(g, 16, 4, 124, 11, 0, 'rgba(255,255,255,.14)'); T(g, 24, 32, 19, 'Cerbo GX', { fet: 1 }); R(g, 24, 47, 108, 5, .8, '#f08a24');
     e.L(128, 32, m.finns && !(m.t && Date.now() - m.t > TYST), '#4dff8f'); R(g, 24, 59, 62, 2, 1, 'rgba(255,255,255,.35)'); R(g, 24, 65, 40, 2, 1, 'rgba(255,255,255,.35)');
   }
   function lampa(g, ror, x, y, pa, farg, blinkar, p) {
@@ -184,8 +189,8 @@
     R(g, x + b / 2 - 4, ty + ph - 2, 8, 12, 0, '#5b6672'); R(g, x + b / 2 - 32, ty + ph + 8, 64, 4, 2, '#5b6672');
     for (n = 0; n < 6; n++) {
       var px = x + n % 3 * (pb + 4), py = ty + Math.floor(n / 3) * (hh + 4);
-      R(g, px, py, pb, hh, 3, '#aab6c2', 'so-ramen');
-      for (r = 0; r < 4; r++) for (k = 0; k < 3; k++) R(g, px + 2 + k * cb + .5, py + 2 + r * ch + .5, cb - 1, ch - 1, .8, 'url(#so-cell)');
+      R(g, px, py, pb, hh, .8, '#aab6c2', 'so-ramen');
+      for (r = 0; r < 4; r++) for (k = 0; k < 3; k++) R(g, px + 2 + k * cb + .5, py + 2 + r * ch + .5, cb - 1, ch - 1, 0, 'url(#so-cell)');
       R(g, px + 2, py + 2, pb - 4, hh - 4, 1, 'rgba(255,255,255,' + (kraft * .16).toFixed(2) + ')');
     }
     svg.appendChild(g);
@@ -205,12 +210,12 @@
     [0, 1].forEach(function (i) {
       var bx = x + 13 + i * (n + 10), by = y + 112, k;
       R(g, bx + n * .22 - 7, by - 9, 14, 11, 2, '#8a949e'); R(g, bx + n * .78 - 7, by - 9, 14, 11, 2, '#8a949e');
-      R(g, bx, by, n, 86, 8, 'url(#so-gra)', 'so-skal'); R(g, bx, by, n, 15, 7, '#3a444f');
+      R(g, bx, by, n, 86, 2, 'url(#so-gra)', 'so-skal'); R(g, bx, by, n, 15, 1.5, '#3a444f');
       text(g, bx + n * .22, by + 11.500, 'so-plint', '−', 'middle'); text(g, bx + n * .78, by + 11.500, 'so-plint', '+', 'middle');
       for (k = 0; k < 5; k++) {
         var tand = del * 5 - k, cy = by + 72 - k * 12.500;
-        R(g, bx + 9, cy, n - 18, 9.500, 2.500, 'rgba(255,255,255,.08)');
-        if (tand > .02) R(g, bx + 9, cy, (n - 18) * Math.min(1, tand), 9.500, 2.500, 'currentColor', lag ? 'so-cell lag' : 'so-cell');
+        R(g, bx + 9, cy, n - 18, 9.500, 1, 'rgba(255,255,255,.08)');
+        if (tand > .02) R(g, bx + 9, cy, (n - 18) * Math.min(1, tand), 9.500, 1, 'currentColor', lag ? 'so-cell lag' : 'so-cell');
       }
       if ((m.bat || 0) >= 10 && del < 1) {
         var e = el('i', 'so-pafyll'); plats(e, bx + 9, by + 72 - Math.floor(del * 5) * 12.500, n - 18, 9.500); ror.appendChild(e);
@@ -260,8 +265,7 @@
       var lapp = el('span', 'so-status' + (st[0] ? ' ' + st[0] : ''), st[1]);
       topp.replaceChildren(lapp, el('span', 'dov small', m.t ? 'Anläggningen rapporterade ' + HubKortInfo.nar(m.t) : m.fel || ''));
       var svg = s('svg', { viewBox: '0 0 ' + P.b + ' ' + P.h, 'class': 'so-bild', role: 'group', 'aria-label': 'Energiflödet i solcellsinstallationen' }), defs = s('defs'), bana = s('g'), strom = s('g'), ror = el('div', 'so-ror');
-      tona(defs, 'so-bla', ['#4fa0e8', '#2e86d6', '#2270b8']); tona(defs, 'so-gra', ['#353e48', '#20272e']); tona(defs, 'so-horn', ['#3b424a', '#15191d'], true); tona(defs, 'so-rod', ['#d0443c', '#8c2420']); tona(defs, 'so-glans', ['rgba(255,255,255,.28)', 'rgba(255,255,255,0)'], true); tona(defs, 'so-cell', ['#2c5f9e', '#12305a']);
-      tonaVagrat(defs, 'so-rund', [[0, 'rgba(255,255,255,.3)'], [.1, 'rgba(255,255,255,.06)'], [.82, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.26)']]); tonaVagrat(defs, 'so-massing', [[0, '#8a6a35'], [.5, '#e3c688'], [1, '#9c7a40']]);
+      toningar(defs);
       svg.append(defs, bana, strom);
       // Växelriktaren har en växelströmsingång: nätet, eller en generator om VRM rapporterar en som går
       var gen = m.gen > 5 && !(m.nat > 5), nat = gen ? m.gen : m.nat, sol = m.sol || 0, urladdar = (m.bat || 0) < -10;
@@ -303,47 +307,97 @@
   }
 
   /* ---------- De andra korten ---------- */
-  function lista(rader) {
-    var d = el('dl', 'kv');
-    rader.forEach(function (r) { if (r) d.append(el('dt', null, r[0]), el('dd', 'num' + (r[2] ? ' ' + r[2] : ''), r[1])); });
+  function kvar(sek) { var h = Math.floor(sek / 3600); return h >= 48 ? Math.round(h / 24) + ' dygn' : h ? h + ' h ' + Math.round(sek % 3600 / 60) + ' min' : Math.round(sek / 60) + ' min'; }
+  /* Korten i samma formspråk som launcherns nya kort (Niklas 2027-01-01: "alla kort i det nya flashiga temat"): mätare av streck där det sista
+     lyser, rutor med sken i sin färg och enheten själv ritad i sitt kort. I teman utan nya kort är samma delar lugna (solceller.css). */
+  /** Mätare av streck i tre fjärdedels varv. andel 0–1, text i mitten. */
+  function matare(andel, cls, stort, litet, namn) {
+    var v = s('svg', { viewBox: '0 0 200 184', 'class': 'so-mat ' + cls, role: 'img', 'aria-label': namn + ' ' + stort + ', ' + litet }), N = 54, n = finns(andel) ? Math.round(Math.max(0, Math.min(1, andel)) * N) : 0, i;
+    if (!n && andel > 0) n = 1;   // på vintern ger panelerna några watt, det ska synas
+    for (i = 0; i < N; i++) {
+      var a = (135 + 270 * i / (N - 1)) * Math.PI / 180, c = Math.cos(a), d = Math.sin(a), sist = i === n - 1, r0 = sist ? 70 : 76, st = s('path', { d: 'M' + (100 + c * r0).toFixed(1) + ' ' + (100 + d * r0).toFixed(1) + 'L' + (100 + c * 93).toFixed(1) + ' ' + (100 + d * 93).toFixed(1), 'class': i < n ? sist ? 'sist' : 'pa' : '' });
+      if (i < n && !sist) st.style.opacity = .4 + .6 * i / n;
+      v.appendChild(st);
+    }
+    var t = s('text', { x: 100, y: 112, 'text-anchor': 'middle', 'class': 'so-mat-v' }, stort); if (stort.length > 6) t.style.fontSize = '36px';
+    v.append(t, s('text', { x: 100, y: 136, 'text-anchor': 'middle', 'class': 'so-mat-u' }, litet));
+    return v;
+  }
+  /** Rutor med siffror: [namn, värde, färg]. null hoppas över. */
+  function brickor(l) {
+    var d = el('div', 'so-brickor');
+    l.forEach(function (x) { if (!x || x[1] === '–') return; var b = el('div', 'so-bricka ' + (x[2] || 'house')); b.append(el('span', null, x[0]), el('b', null, x[1])); d.appendChild(b); });
     return d;
   }
-  function kvar(sek) { var h = Math.floor(sek / 3600); return h >= 48 ? Math.round(h / 24) + ' dygn' : h ? h + ' h ' + Math.round(sek % 3600 / 60) + ' min' : Math.round(sek / 60) + ' min'; }
+  /** Lägena som en rad där det aktiva lyser: [namn, aktivt]. */
+  function steg(l, cls) { var d = el('div', 'so-steg ' + cls); l.forEach(function (x) { d.appendChild(el('span', x[1] ? 'pa' : '', x[0])); }); return d; }
+  /** En enhet för sig, med lampor som lyser. */
+  function bild(rita, b, h, m) {
+    var ut = el('div', 'so-fig'), svg = s('svg', { viewBox: '-4 -4 ' + (b + 8) + ' ' + (h + 8), 'class': 'so-bild', 'aria-hidden': 'true' }), defs = s('defs'), ror = el('div', 'so-ror');
+    toningar(defs); svg.appendChild(defs); rita(svg, ror, [0, 0, 1], m);
+    Array.prototype.forEach.call(svg.querySelectorAll('[role]'), function (g) { ['role', 'tabindex', 'aria-label', 'data-ruta'].forEach(function (a) { g.removeAttribute(a); }); g.classList.remove('so-tryck'); });
+    ut.style.aspectRatio = (b + 8) + ' / ' + (h + 8); ut.append(svg, ror);
+    var sk = function () { var W = ut.clientWidth, H = ut.clientHeight, k = Math.min(W / (b + 8), H / (h + 8));
+      if (k) ror.style.transform = 'translate(' + (W - b * k) / 2 + 'px,' + (H - h * k) / 2 + 'px) scale(' + k + ')'; };
+    new ResizeObserver(sk).observe(ut);
+    return ut;
+  }
+  function kortet(h, delar) { var d = el('div', 'so-kort'); d.append.apply(d, delar.filter(Boolean)); h.replaceChildren(d); }
+  /** Ritas bara om när något i kortet har ändrats, så att lamporna inte börjar om. */
+  function nytt(h, v) { var k = JSON.stringify(v); if (h._nyckel === k && h.firstChild) return false; h._nyckel = k; return true; }
   function ritaBat(h, m) {
-    var rad = el('div', 'so-batt'), v = el('div'), fig = el('div', 'so-celler' + (finns(m.soc) && m.soc <= 30 ? ' lag' : '')), i;
-    v.append(el('div', 'kpi-v', socText(m)), el('div', 'dov small', batText(m) + (finns(m.bat) && Math.abs(m.bat) >= 10 ? ' med ' + watt(Math.abs(m.bat)) : '')));
-    for (i = 0; i < 5; i++) { var c = el('i'), f = el('b'); f.style.height = Math.max(0, Math.min(1, (m.soc || 0) / 20 - i)) * 100 + '%'; c.appendChild(f); fig.appendChild(c); }
-    fig.setAttribute('role', 'img'); fig.setAttribute('aria-label', 'Batteriets laddning');
-    rad.append(v, fig);
-    h.replaceChildren(rad, lista([['Spänning', enhet(m.ba.v, 'V', 2)], ['Ström', enhet(m.ba.a, 'A', 1)], m.ba.kvarS > 0 && m.bat < -10 ? ['Räcker ungefär', kvar(m.ba.kvarS)] : null, finns(m.ba.temp) ? ['Temperatur', enhet(m.ba.temp, '°C')] : null]));
+    var lag = finns(m.soc) && m.soc <= 30;
     if (finns(m.soc)) HubTema.krans(h.closest('.kort'), m.soc / 100);
+    if (!nytt(h, [m.soc, m.bat, m.ba])) return;
+    kortet(h, [matare(finns(m.soc) ? m.soc / 100 : null, lag ? 'lag' : 'battery', socText(m), batText(m), 'Batteriet'),
+      brickor([[m.bat > 10 ? 'Laddar med' : m.bat < -10 ? 'Laddar ur med' : 'Effekt', finns(m.bat) ? watt(Math.abs(m.bat)) : '–', 'battery'], ['Spänning', enhet(m.ba.v, 'V', 2), 'battery'], ['Ström', enhet(m.ba.a, 'A', 1), 'battery'],
+        m.ba.kvarS > 0 && m.bat < -10 ? ['Räcker ungefär', kvar(m.ba.kvarS), lag ? 'lag' : 'battery'] : null, finns(m.ba.temp) ? ['Temperatur', enhet(m.ba.temp, '°C'), 'battery'] : null, ['Batterier', '2 × 150 Ah', 'battery']])]);
   }
   function ritaDag(h, m) {
     var r = idag() || {}, las = function (a, b) { return finns(r[a]) || finns(r[b]) ? (r[a] || 0) + (r[b] || 0) : null; }, now = C.now(), dc = data && data.vrm && data.vrm.dcTodayKwh;
     if (!finns(dc)) dc = now && now.vrm && now.vrm.dcTodayKwh;
     var sol = finns(m.la.idagKwh) ? m.la.idagKwh : r.solar, rut = el('div', 'so-summor');
-    var anv = finns(r.gridToHouse) || finns(r.solarToHouse) ? (r.gridToHouse || 0) + (r.solarToHouse || 0) + (r.batteryToHouse || 0) : null;
-    [['grid', 'Från nät', las('gridToHouse', 'gridToBattery'), 'nat'], ['solar', 'Solceller', sol, 'sol'], ['house', 'Egenförbrukning', anv, 'last'], ['battery', 'Från batteriet', r.batteryToHouse, 'bat'], finns(dc) ? ['house', 'Likström', dc] : null].forEach(function (x) {
-      if (!x) return;
-      var d = el(x[3] ? 'button' : 'div', 'so-summa ' + x[0]); if (x[3]) { d.type = 'button'; d.dataset.ruta = x[3]; } d.append(el('span', null, x[1]), el('b', null, finns(x[2]) ? tal(x[2], x[2] >= 100 ? 0 : x[2] < .995 ? 2 : 1) + ' kWh' : '–')); rut.appendChild(d);
+    var delar = [['solar', 'Solen', r.solarToHouse || 0], ['battery', 'Batteriet', r.batteryToHouse || 0], ['grid', 'Nätet', r.gridToHouse || 0]], anv = finns(r.gridToHouse) || finns(r.solarToHouse) ? summa(delar) : null;
+    var lista = [['grid', 'Från nät', las('gridToHouse', 'gridToBattery'), 'nat'], ['solar', 'Solceller', sol, 'sol'], ['house', 'Egenförbrukning', anv, 'last'], ['battery', 'Från batteriet', r.batteryToHouse, 'bat'], finns(dc) ? ['house', 'Likström', dc] : null].filter(Boolean);
+    if (!nytt(h, [lista, delar])) return;
+    var storst = Math.max.apply(null, lista.map(function (x) { return x[2] || 0; }).concat(.01));
+    lista.forEach(function (x) {
+      var d = el(x[3] ? 'button' : 'div', 'so-summa ' + x[0]), rad = el('i', 'so-rad'), f = el('i'); if (x[3]) { d.type = 'button'; d.dataset.ruta = x[3]; }
+      f.style.width = (x[2] > 0 ? Math.max(4, x[2] / storst * 100) : 0) + '%'; rad.appendChild(f);
+      d.append(el('span', null, x[1]), el('b', null, finns(x[2]) ? kwhText(x[2]) : '–'), rad); rut.appendChild(d);
     });
-    h.replaceChildren(rut);
+    var egen = anv > .005 ? (delar[0][2] + delar[1][2]) / anv : null, mix = null;
+    if (finns(egen)) {
+      mix = el('div', 'so-mix'); var topp = el('div', 'so-mix-topp'), band = el('div', 'so-mix-band'); topp.append(el('span', null, 'Egen el i förbrukningen'), el('b', null, Math.round(egen * 100) + ' %'));
+      delar.forEach(function (x) { if (x[2] <= 0) return; var b = el('i', x[0]); b.style.flexGrow = x[2]; b.title = x[1] + ' ' + kwhText(x[2]); band.appendChild(b); });
+      mix.append(topp, band);
+    }
+    h.replaceChildren.apply(h, [mix, rut].filter(Boolean));
     if (!h._tryck) { h._tryck = true; h.addEventListener('click', tryck); }
   }
-  function lageRad(L) { return ['Läge', finns(L) ? (LAGE[L] || 'Läge ' + L) + (FORKLARING[L] ? ', ' + FORKLARING[L] : '') : '–', L === 2 ? 'bad' : '']; }
-  function laddLista(m) {
-    var a = m.la;
-    return lista([['Modell', a.modell || 'MPPT 150/100'], lageRad(a.lage), ['Ger just nu', watt(m.sol), 'c-solar'], ['Panelernas spänning', enhet(a.pvV, 'V', 1)], ['Laddström', enhet(a.ut, 'A', 1)], ['Högst i dag', watt(a.toppW)], ['I dag', enhet(a.idagKwh, 'kWh', 2)], ['I går', enhet(a.igarKwh, 'kWh', 2)], ['Paneler', '6 × 180 W']]);
+  function summa(l) { return l.reduce(function (a, x) { return a + x[2]; }, 0); }
+  function kwhText(v) { return tal(v, v >= 100 ? 0 : v < .995 ? 2 : 1) + ' kWh'; }
+  function lageText(L) { return finns(L) ? LAGE[L] || 'Läge ' + L : '–'; }
+  function laddKort(m) {
+    var a = m.la, L = a.lage, d = el('div', 'so-kort enhet');
+    var hoger = el('div', 'so-hoger'); hoger.append(steg([['Bulk', L === 3], ['Absorption', L === 4], ['Float', L === 5 || L === 6]], 'solar'), el('p', 'dov small', finns(L) ? L === 2 ? 'Fel' + (a.fel ? ' ' + a.fel : '') : lageText(L) + (FORKLARING[L] ? ', ' + FORKLARING[L] : '') : 'Läget hämtas när sidan Solceller är öppen'),
+      brickor([['Panelernas spänning', enhet(a.pvV, 'V', 1), 'solar'], ['Laddström', enhet(a.ut, 'A', 1), 'solar'], ['Högst i dag', watt(a.toppW), 'solar'], ['I dag', enhet(a.idagKwh, 'kWh', 2), 'solar'], ['I går', enhet(a.igarKwh, 'kWh', 2), 'solar'], ['Paneler', '6 × 180 W', 'solar']]));
+    var v = el('div', 'so-vanster'); v.append(bild(ritaLaddare, 196, 156, m), matare(finns(m.sol) ? m.sol / SOL_TOPP : null, 'solar', watt(m.sol), 'av ' + tal(SOL_TOPP) + ' W', 'Solcellerna'));
+    d.append(v, hoger, el('p', 'dov small so-modellrad', a.modell || 'SmartSolar MPPT 150/100'));
+    return d;
   }
-  function vxLista(m) {
-    var a = m.vx;
-    return lista([['Modell', a.modell || 'MultiPlus-II 12/3000'], lageRad(a.lage), ['Lämnar', watt(finns(a.utW) ? a.utW : m.last)], ['Spänning ut', enhet(a.utV, 'V', 0)], ['Spänning in', enhet(a.inV, 'V', 0)], ['Frekvens in', enhet(a.inHz, 'Hz', 1)],
-      finns(a.dcW) ? [a.dcW >= 0 ? 'Till batteriet' : 'Från batteriet', watt(Math.abs(a.dcW))] : null]);
+  function vxKort(m) {
+    var a = m.vx, L = a.lage, ut = finns(a.utW) ? a.utW : m.last, d = el('div', 'so-kort enhet'), hoger = el('div', 'so-hoger'), v = el('div', 'so-vanster');
+    hoger.append(steg([['Från nätet', (m.nat || 0) > 5], ['Laddar', L >= 3 && L <= 7], ['Växelriktar', L === 9 || L === 10 || L === 244]], 'battery'), el('p', 'dov small' + (L === 2 ? ' bad' : ''), finns(L) ? lageText(L) + (FORKLARING[L] ? ', ' + FORKLARING[L] : '') : 'Läget hämtas när sidan Solceller är öppen'),
+      brickor([['Spänning ut', enhet(a.utV, 'V', 0), 'house'], ['Spänning in', enhet(a.inV, 'V', 0), 'grid'], ['Frekvens in', enhet(a.inHz, 'Hz', 1), 'grid'], ['Från nätet', watt(m.nat), 'grid'], finns(a.dcW) ? [a.dcW >= 0 ? 'Till batteriet' : 'Från batteriet', watt(Math.abs(a.dcW)), 'battery'] : null]));
+    v.append(bild(ritaVaxel, 140, 262, m), matare(finns(ut) ? ut / 2400 : null, 'house', watt(ut), 'av 2 400 W', 'Växelriktaren lämnar'));
+    d.append(v, hoger, el('p', 'dov small so-modellrad', a.modell || 'MultiPlus-II 12/3000/120-32'));
+    return d;
   }
-  function ritaLadd(h, m) { h.replaceChildren(laddLista(m)); }
-  function ritaVx(h, m) { h.replaceChildren(vxLista(m)); }
+  function ritaLadd(h, m) { if (nytt(h, [m.la, m.sol])) h.replaceChildren(laddKort(m)); }
+  function ritaVx(h, m) { if (nytt(h, [m.vx, m.last, m.nat, m.vdc, m.soc])) h.replaceChildren(vxKort(m)); }
   function socText(m) { return finns(m.soc) ? tal(m.soc, m.soc % 1 ? 1 : 0) + ' %' : '–'; }
-  var HJALP = { api: function (a) { return C.api(a); }, lage: lage, watt: watt, enhet: enhet, batText: batText, soc: socText, laddare: laddLista, vaxel: vxLista };
+  var HJALP = { api: function (a) { return C.api(a); }, lage: lage, watt: watt, enhet: enhet, batText: batText, soc: socText, laddare: laddKort, vaxel: vxKort };
 
   function rita() {
     if (!C) return;
