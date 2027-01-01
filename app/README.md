@@ -29,6 +29,8 @@ Webbappen finns kvar för datorn och är oförändrad där.
   `Koll` larmet i stället, inom ungefär en halvtimme. Knappen Prova brandlarmet går samma väg och visar hur lång tid det tog. Når hubben inte varnarna på en timme
   får telefonen veta det. Ett komplement till varnarna, aldrig en ersättning. Firebase-värdena ligger i hubbens Inställningar, Nycklar (`FIREBASE_NYCKEL` och
   `FIREBASE_APP`), så appen behöver inte byggas om när de byts.
+* **Elen till kaninerna och frysarna (från 1.12).** Går med brandlarmets push och anmälan (fältet `el`), bara för ägaren, på från början när brandlarmet är på.
+  Hubben avgör och skriver texten (`backend/Elvakt.js`).
 * **Lås.** Fingeravtryck eller skärmlås, avslaget från början.
 
 ## Vilka som får den

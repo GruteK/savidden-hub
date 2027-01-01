@@ -60,7 +60,7 @@ final class Brand {
         String id = sp.getString("brandId", "");
         if (id.isEmpty()) sp.edit().putString("brandId", id = UUID.randomUUID().toString().replace("-", "")).apply();
         if (sp.getString("token", "").isEmpty()) throw new IOException("Logga in i appen först");
-        JSONObject p = new JSONObject().put("id", id).put("pa", pa);
+        JSONObject p = new JSONObject().put("id", id).put("pa", pa).put("el", villEl(sp));
         if (pa && starta(c)) p.put("f", adress());
         JSONObject d = fraga(sp, p);
         JSONObject k = d.optJSONObject("konfig");
@@ -72,9 +72,12 @@ final class Brand {
         }
         if (prov) d = fraga(sp, p.put("prov", true));
         sp.edit().putLong("brandLast", d.optLong("senast")).putInt("brandAntal", d.optInt("antal")).putLong("brandAnmald", pa ? System.currentTimeMillis() : 0).apply();
-        if (pa) reserv(c, d.optJSONArray("larm")); else c.getSystemService(NotificationManager.class).cancel("utloggad", 0);
+        if (pa) reserv(c, d.optJSONArray("larm"), d.optJSONObject("el")); else c.getSystemService(NotificationManager.class).cancel("utloggad", 0);
         return prov ? "Provet är beställt och kommer när hubben läser varnarna nästa gång, oftast inom en minut. Släck skärmen och vänta. Det ringer som ett riktigt larm." : lage(c);
     }
+
+    /** Notisen när båda kaninkamerorna är borta (backend/Elvakt.js). Bara ägaren, på från början (Niklas 2027-01-01), och går med brandlarmets push. */
+    static boolean villEl(SharedPreferences sp) { return sp.getBoolean("agare", false) && sp.getBoolean("notisEl", true); }
 
     private static String adress() throws Exception { return Tasks.await(FirebaseMessaging.getInstance().getToken(), 30, TimeUnit.SECONDS); }
 
@@ -110,6 +113,12 @@ final class Brand {
         switch (String.valueOf(d.get("typ"))) {
             case "brand": larma(c, id, namn, t); break;
             case "over": over(c, id, namn); break;
+            case "el": el(c, String.valueOf(d.get("rubrik")), namn, t); break;
+            case "elover":
+                if (!villEl(Installningar.sp(c))) break;
+                kanaler(c).cancel("elvakt", 0);
+                kanaler(c).notify("elover", 0, elnotis(c, String.valueOf(d.get("rubrik")), namn, t));
+                break;
             case "prov": kanaler(c).notify("prov", 0, prov(c, System.currentTimeMillis() - t)); break;
             case "tyst": kanaler(c).notify("kontakt", 0, info(c, "Hubben når inte brandvarnarna", "Sedan " + tid(t) + ". Varnarna tjuter som vanligt hemma, men notisen i telefonen fungerar inte just nu.")); break;
             case "kontakt": kanaler(c).notify("kontakt", 0, info(c, "Hubben når brandvarnarna igen", "Brandlarmet i telefonen fungerar som vanligt.")); break;
@@ -141,16 +150,29 @@ final class Brand {
         kanaler(c).notify("over|" + id, 0, info(c, "Brandvarnaren larmar inte längre", namn + ", " + tid(System.currentTimeMillis()) + "."));
     }
 
+    /** Vanligt notisljud, inte alarmet: det kan vara bara wifi. Texten kommer från hubben. */
+    private static void el(Context c, String rubrik, String text, long t) {
+        if (!villEl(Installningar.sp(c)) || !nytt(c, "elvakt", t)) return;
+        kanaler(c).cancel("elover", 0);
+        kanaler(c).notify("elvakt", 0, elnotis(c, rubrik, text, t));
+    }
+
+    private static Notification elnotis(Context c, String rubrik, String text, long t) {
+        return bygg(c, "elvakt", rubrik, text).setSmallIcon(R.drawable.blixt).setContentIntent(Koll.oppna(c, "kameror")).setWhen(t).setShowWhen(true).build();
+    }
+
     private static Notification prov(Context c, long ms) {
         return bygg(c, "brand", "Prov av brandlarmet", "Det tog " + Math.max(1, Math.round(ms / 1000f)) + " sekunder från knappen till telefonen. Inget brinner.").setCategory(Notification.CATEGORY_ALARM).build();
     }
 
     /** Larm som pågår enligt hubben men aldrig kom fram som push. */
-    private static void reserv(Context c, JSONArray lista) {
+    private static void reserv(Context c, JSONArray lista, JSONObject el) {
         for (int i = 0; lista != null && i < lista.length(); i++) {
             JSONObject a = lista.optJSONObject(i);
             if (a != null) larma(c, a.optString("id"), a.optString("namn"), a.optLong("t"));
         }
+        if (el != null) el(c, el.optString("rubrik"), el.optString("namn"), el.optLong("t"));
+        else kanaler(c).cancel("elvakt", 0);   // över, men beskedet kom aldrig fram
     }
 
     private static Notification info(Context c, String rubrik, String text) { return bygg(c, "brandinfo", rubrik, text).build(); }
@@ -170,6 +192,7 @@ final class Brand {
         b.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         m.createNotificationChannel(b);
         m.createNotificationChannel(new NotificationChannel("brandinfo", "Brandlarmets skick", NotificationManager.IMPORTANCE_DEFAULT));
+        m.createNotificationChannel(new NotificationChannel("elvakt", "Elen till kaninerna och frysarna", NotificationManager.IMPORTANCE_HIGH));
         return m;
     }
 
