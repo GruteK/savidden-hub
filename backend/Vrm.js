@@ -112,9 +112,26 @@ function apiSolNu_() {
     batteri: {
       modell: modell.matare,
       v: forst(ta('system', ['/Dc/Battery/Voltage']), kod('V')), a: forst(ta('system', ['/Dc/Battery/Current']), kod('I')),
-      kvarS: forst(ta('system', ['/Dc/Battery/TimeToGo']), ta('battery', ['/TimeToGo'])), temp: ta('system', ['/Dc/Battery/Temperature'])
+      kvarS: forst(ta('system', ['/Dc/Battery/TimeToGo']), ta('battery', ['/TimeToGo'])), temp: vrmBatTemp_(recs)
     }
   };
+}
+
+/**
+ * Temperaturen vid batteriet, från den enhet som rapporterar en. Solcellsladdaren får sin från en Smart Battery Sense på batteriet
+ * (Niklas 2027-01-01). Laddarens egen innertemperatur räknas inte. null om ingen skickar någon till VRM.
+ */
+function vrmBatTemp_(recs) {
+  var tal = function (r) {
+    var v = r && r.raw !== null && r.raw !== '' && !isNaN(Number(r.raw)) ? Number(r.raw) : null;
+    return v !== null && v > -40 && v < 80 ? roundTo_(v, 1) : null;
+  };
+  var vagar = [['system', '/Dc/Battery/Temperature'], ['battery', '/Dc/0/Temperature'], ['solarcharger', '/Dc/0/Temperature'], ['vebus', '/Dc/0/Temperature']];
+  for (var i = 0; i < vagar.length; i++) {
+    var v = tal(recs.filter(function (r) { return r.service === vagar[i][0] && r.path === vagar[i][1]; })[0]);
+    if (v !== null) return v;
+  }
+  return tal(recs.filter(function (r) { return r.service === 'solarcharger' && /batter\w*[ _]temp/i.test(String(r.description)) && tal(r) !== null; })[0]);
 }
 
 /** Modellnamnen på växelriktaren, solcellsladdaren och batterimätaren. Ändras nästan aldrig, så de sparas i sex timmar. Går det inte blir de null. */

@@ -126,3 +126,4 @@ html[data-kort] .so-battopp strong { font: 500 2.1rem/1 var(--smal); color: #fff
 .en-rad { display: flex; justify-content: space-between; gap: 10px; } .en-rad b { color: var(--stark); }
 .en-logg { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); } .en-logg .so-bricka b, html[data-kort] .en-logg .so-bricka b { white-space: normal; font: 600 .95rem/1.25 Inter, sans-serif; }
 html[data-kort] .en-diagram .so-linje { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--grid) 60%, transparent)); }
+.so-allt > summary { cursor: pointer; font-size: .86rem; color: var(--dov); } .so-allt-lista { margin-top: 8px; font-size: .84rem; } .so-allt-lista div { display: flex; justify-content: space-between; gap: 16px; padding: 5px 0; border-top: 1px solid rgb(var(--ink) / .08); } .so-allt-lista b { font-weight: 600; text-align: right; }
