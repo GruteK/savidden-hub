@@ -17,7 +17,7 @@
   var BREDDER = [1, 2, 4, 6];
   // Hubbens, Ekonomins och Experiments flikar: layouten sparas och byts för alla sidorna oavsett vilken man står på.
   // GK Admin har samma adress och egna flikar i samma localStorage, därför en lista och inte alla nycklar.
-  var FLIKAR = ['now', 'el', 'elanalys', 'ekonomi', 'ekoanalys', 'smart', 'kameror', 'regler', 'recept', 'inkop', 'jessi', 'bujobok', 'bujo', 'experiment', 'launcher', 'fjarrhjalp', 'savidden', 'installningar',
+  var FLIKAR = ['now', 'el', 'elanalys', 'solceller', 'ekonomi', 'ekoanalys', 'smart', 'kameror', 'regler', 'recept', 'inkop', 'jessi', 'bujobok', 'bujo', 'experiment', 'launcher', 'fjarrhjalp', 'savidden', 'installningar',
     'eo', 'et', 'eb', 'ei', 'ek', 'es', 'ef', 'ey'];
   // Niklas grejer och Jessis grejer (Niklas 2026-12-29) är samma sidor, men var och en har sina egna kort: ett utskick rör dem aldrig
   var PERSONLIGA = ['jessi', 'bujobok', 'bujo'], JAG = 'hub:jag', UNDAN = 'hub:undan:';

@@ -1,0 +1,68 @@
+/* Underfliken Solceller (solceller.js, Niklas 2027-01-01). Enheterna har sina egna färger i alla teman, resten följer temat. */
+.so-topp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 14px; }
+.so-status { padding: 5px 13px; border-radius: 999px; font-size: .82rem; font-weight: 600; color: var(--dov); background: rgb(var(--ink) / .07); }
+.so-status.bra { color: var(--good); background: color-mix(in srgb, var(--good) 16%, transparent); }
+.so-status.obs { color: var(--exp-ink); background: color-mix(in srgb, var(--exp) 18%, transparent); }
+.so-status.fel { color: var(--bad); background: color-mix(in srgb, var(--bad) 18%, transparent); }
+.so-scen { position: relative; margin: 0 auto; --so-dov: var(--dov); }
+.so-bild { display: block; width: 100%; height: 100%; overflow: visible; }
+.so-ror { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; pointer-events: none; }
+.so-ror > * { position: absolute; }
+.so-ruta { fill: rgb(var(--ink) / .045); stroke: rgb(var(--ink) / .13); }
+html[data-kort] .so-ruta { fill: var(--kr); stroke: rgb(var(--ka) / .22); }
+.so-nod text, .so-bild text { font-family: Inter, sans-serif; }
+.so-namn { fill: var(--so-dov); font-size: 14px; font-weight: 500; }
+.so-v { fill: var(--stark); font-size: 25px; font-weight: 600; letter-spacing: -.3px; }
+.so-v.stor { font-size: 31px; }
+html[data-kort] .so-bild .so-v { font-family: var(--smal); font-weight: 500; font-size: 29px; letter-spacing: .2px; } html[data-kort] .so-bild .so-v.stor { font-size: 37px; }
+.so-u { fill: var(--so-dov); font-size: 13px; }
+.so-ik { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--so-dov); }
+.so-bild .solar, .so-prick.solar { color: var(--solar); } .so-bild .battery, .so-prick.battery, .so-cell { color: var(--battery); } .so-bild .grid, .so-prick.grid { color: var(--grid); } .so-bild .house { color: var(--house); }
+.so-cell.lag { color: var(--exp); }
+.so-bana { fill: none; stroke: rgb(var(--ink) / .16); stroke-width: 6; stroke-linejoin: round; }
+.so-strom { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; opacity: .55; }
+.so-pil { fill: currentColor; } .so-knut { fill: var(--so-dov); }
+.so-prick { left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle, #fff 0 22%, currentColor 48%); box-shadow: 0 0 12px 3px currentColor; }
+/* Enheterna */
+.so-skal { stroke: rgb(0 0 0 / .35); } .so-skarm { stroke: rgb(255 255 255 / .14); }
+.so-bild .so-marke { fill: #fff; font-size: 13px; font-weight: 600; } .so-bild .so-modell { fill: rgb(255 255 255 / .85); font-size: 11.5px; }
+.so-bild .so-skarmtext { fill: #9fe0ff; font-size: 11.5px; font-weight: 500; } .so-bild .so-lamptext { fill: rgb(255 255 255 / .8); font-size: 8.5px; } .so-bild .so-plint { fill: #fff; font-size: 11px; font-weight: 600; }
+.so-ramen { stroke: rgb(0 0 0 / .3); } .so-solen { fill: var(--solar); } .so-stralar { stroke: var(--solar); stroke-width: 2.5; stroke-linecap: round; } .so-mane { fill: none; stroke: var(--so-dov); stroke-width: 1.4; }
+.so-fonster { overflow: hidden; } .so-fonster svg { display: block; width: 208px; height: 26px; fill: none; stroke: #5fc8ff; stroke-width: 2; }
+.so-reflex { position: absolute; inset: 0 auto 0 0; width: 34px; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .38), transparent); transform: translateX(-60px); }
+.so-sken { border-radius: 50%; background: radial-gradient(circle, var(--f), transparent 68%); opacity: .8; }
+.so-sol { border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--solar) 65%, transparent), transparent 68%); }
+.so-pafyll { border-radius: 2.5px; background: var(--battery); opacity: 0; }
+/* Korten under */
+.so-batt { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.so-celler { position: relative; display: flex; gap: 5px; width: 190px; height: 78px; margin-right: 9px; padding: 9px; box-sizing: border-box; border: 2.5px solid rgb(var(--ink) / .28); border-radius: 14px; flex: 0 1 auto; }
+.so-celler::after { content: ""; position: absolute; right: -9px; top: 50%; width: 6px; height: 26px; margin-top: -13px; border-radius: 0 4px 4px 0; background: rgb(var(--ink) / .28); }
+.so-celler i { position: relative; flex: 1; border-radius: 5px; overflow: hidden; background: color-mix(in srgb, var(--battery) 18%, transparent); }
+.so-celler b { position: absolute; inset: auto 0 0 0; background: var(--battery); } .so-celler.lag b { background: var(--exp); }
+.so-summor { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; }
+.so-summa { display: flex; flex-direction: column; gap: 5px; padding: 12px 14px; border-radius: 14px; background: rgb(var(--ink) / .045); border: 1px solid rgb(var(--ink) / .1); border-left: 3px solid var(--house); }
+button.so-summa { font: inherit; color: inherit; text-align: left; cursor: pointer; }
+button.so-summa:hover { border-color: rgb(var(--ink) / .3); }
+.so-summa span { font-size: .8rem; color: var(--dov); } .so-summa b { font-size: 1.3rem; font-weight: 600; white-space: nowrap; }
+html[data-kort] .so-summa { background: var(--kr); } html[data-kort] .so-summa b { font-family: var(--smal); font-size: 1.6rem; font-weight: 500; line-height: 1; }
+.so-summa.solar { border-left-color: var(--solar); } .so-summa.battery { border-left-color: var(--battery); } .so-summa.grid { border-left-color: var(--grid); }
+.so-tryck { cursor: pointer; outline: none; }
+.so-tryck .so-ruta, .so-tryck .so-skal, .so-tryck .so-ramen { transition: stroke .2s; }
+.so-tryck:is(:hover, :focus-visible) :is(.so-ruta, .so-skal, .so-ramen) { stroke: var(--stark); stroke-opacity: .6; }
+/* Rutorna (solruta.js) */
+.so-dlg { width: min(720px, calc(100vw - 24px)); max-height: min(88vh, 900px); padding: 18px 22px 20px; box-sizing: border-box; overflow: auto; overscroll-behavior: contain; }
+.so-huv { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 14px; } .so-huv h2 { margin: 0 0 3px; font: 600 19px/1.2 Inter, sans-serif; } .so-huv p { margin: 0; } .so-huv .kp-stang { flex: none; }
+.so-kropp { display: flex; flex-direction: column; gap: 12px; } .so-kropp > p { margin: 4px 0 0; }
+.so-rub { margin: 8px 0 -2px; font: 600 14px/1.2 Inter, sans-serif; color: var(--rubrik); }
+.so-dia { padding: 14px; border: 1px solid rgb(var(--ink) / .1); border-radius: 14px; background: rgb(var(--ink) / .03); }
+.so-dia svg { display: block; width: 100%; height: auto; margin-bottom: 8px; outline-offset: 4px; touch-action: pan-y; }
+.so-ax { fill: var(--dov); font: 500 12px Inter, sans-serif; } .so-ax.nu { fill: var(--stark); font-weight: 600; }
+.so-rut { stroke: rgb(var(--ink) / .09); } .so-nu { fill: rgb(var(--ink) / .09); } .so-vald { fill: rgb(var(--ink) / .08); }
+.so-dlg .solar { --c: var(--solar); } .so-dlg .battery { --c: var(--battery); } .so-dlg .grid { --c: var(--grid); } .so-dlg .house { --c: var(--house); }
+.so-fyll, .so-yta { fill: var(--c); } .so-yta { opacity: .22; } .so-linje { fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linejoin: round; } .so-streck { stroke: var(--c); stroke-opacity: .5; }
+.so-leg { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px 24px; margin-top: 8px; font-size: .86rem; } .so-leg div { display: flex; align-items: center; gap: 9px; }
+.so-leg i { width: 12px; height: 12px; border-radius: 3px; background: var(--c); } .so-leg i.prognos { background: repeating-linear-gradient(135deg, var(--c) 0 2px, transparent 2px 4px); } .so-leg b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.so-over { padding: 12px 14px; border-radius: 14px; background: rgb(var(--ink) / .045); border: 1px solid rgb(var(--ink) / .1); }
+.so-over-rad { display: flex; justify-content: space-between; gap: 12px; font-size: .88rem; } .so-stapel { height: 5px; margin: 6px 0 12px; border-radius: 3px; background: rgb(var(--ink) / .12); overflow: hidden; } .so-stapel:last-child { margin-bottom: 2px; } .so-stapel i { display: block; height: 100%; background: var(--c); }
+.so-battopp { display: flex; align-items: center; gap: 10px; } .so-battopp > b { flex: 1; } .so-battopp strong { font-size: 1.4rem; }
+@media (max-width: 560px) { .so-dlg { padding: 16px 14px 18px; } .so-dlg .so-summa b { white-space: normal; } .so-dlg .so-summa:last-child:nth-child(odd) { grid-column: 1 / -1; } }
