@@ -1834,6 +1834,17 @@ html[data-tema="ljus"] #launcher-cards .value.mk-klar, html[data-tema="ljus"] .m
 .sv-maskin .knapp { min-height: 38px; padding: 0; justify-content: center; }
 .sv-rad { padding: 10px 0; border-top: 1px solid var(--kant); } .sv-rad:first-child { border-top: 0; }
 .sv-enhet b { color: var(--stark); display: block; }
+/* Sidan Samtal-appen (samtalsida.js) */
+.sa-rad { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; min-height: 44px; padding: 8px 0; border-bottom: 1px solid var(--kant); }
+label.sa-rad { cursor: pointer; }
+.sa-text { flex: 1 1 15em; min-width: 0; display: grid; gap: 2px; } .sa-text b { color: var(--stark); font-weight: 600; }
+.sa-vantar { color: var(--accent, currentColor); }
+.sa-rad input[type=checkbox] { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--accent, currentColor); }
+.sa-rad select { max-width: 100%; font: inherit; padding: 7px 10px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); }
+.sa-drag { display: flex; align-items: center; gap: 10px; flex: 0 1 240px; min-width: 0; } .sa-drag input { flex: 1; min-width: 0; accent-color: var(--accent, currentColor); }
+.sa-tal { min-width: 3.4em; text-align: right; font-variant-numeric: tabular-nums; }
+.sa-vem { display: flex; flex-wrap: wrap; margin-bottom: 10px; }
+.sa-ja { color: var(--good, inherit); }
 .av-telefon iframe { position: absolute; left: 0; top: 0; display: block; border: 0; transform-origin: 0 0; }
 
 /* Högersidan i menyn (Avdelning och prickarna) har samma mått på alla sidor, oavsett hur många flikar sidan har (Niklas 2026-12-25).

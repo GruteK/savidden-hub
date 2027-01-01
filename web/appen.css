@@ -141,8 +141,8 @@ html.appen[data-tema="ljus"] .ap-varning.yellow { --niv: #b58900; } html.appen[d
 .ap-spann { position: relative; height: 6px; border-radius: 3px; background: rgb(var(--ink) / .1); } .ap-spann i { position: absolute; top: 0; bottom: 0; min-width: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--grid), var(--solar)); }
 
 /* Admin */
-.ap-val { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; padding: 4px; border-radius: 16px; background: var(--falt); border: 1px solid var(--kant); }
-.ap-val button { all: unset; box-sizing: border-box; min-height: 42px; border-radius: 12px; text-align: center; font: 600 14px Inter, sans-serif; color: var(--dov); cursor: pointer; } .ap-val button[aria-pressed="true"] { background: rgb(var(--ink) / .12); color: var(--stark); }
+.ap-val { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); overflow-x: auto; scrollbar-width: none; gap: 3px; padding: 4px; border-radius: 16px; background: var(--falt); border: 1px solid var(--kant); }
+.ap-val button { all: unset; box-sizing: border-box; padding: 0 5px; min-height: 42px; border-radius: 12px; text-align: center; font: 600 14px Inter, sans-serif; color: var(--dov); cursor: pointer; } .ap-val button[aria-pressed="true"] { background: rgb(var(--ink) / .12); color: var(--stark); }
 /* Störst text: fyra flikar får inte plats bredvid varandra */
 @media (max-width: 310px) { .ap-val { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } }
 .ap-hjalp { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 20px; background: var(--yta); border: 1px solid var(--gron); cursor: pointer; color: var(--stark); }

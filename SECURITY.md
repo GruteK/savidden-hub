@@ -186,3 +186,5 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
    - Där ligger också papperskorgen och en kopia av alla kontakter, som tas en gång per dygn (Niklas 2027-01-01). Filerna delas inte. Borttagna ligger kvar tills ägaren rensar dem på sidan.
      Då försvinner de ur filerna direkt, men Drive behåller äldre versioner av filerna och slängda bilder i upp till ungefär 30 dagar. Koppla från tar inte bort kopian.
    - En misslyckad, tom eller ovanligt kort lista från Google tolkas aldrig som att kontakter är borttagna. Varje saknad kontakt kontrolleras för sig.
+17. **Samtals inställningar** (`backend/Samtalval.js`, `web/samtalsida.js`, Mobilkontroll > Samtal-appen). Bara ägaren ser och ändrar. Launchern når dem med familjens feednyckel (delen lappar).
+   - Telefonappen Samtal har ingen INTERNET-rätt. Den lämnar bara sina utseendeval, versionen och vilka rättigheter den har. Namn, nummer, listor och samtal tas aldrig emot, och servern släpper bara igenom kända fält.
