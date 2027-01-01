@@ -62,6 +62,9 @@ public class Installningar extends Activity {
             if (!sp(this).getBoolean("notisBrand", false)) { Toast.makeText(this, "Slå på brandlarmet först", Toast.LENGTH_LONG).show(); return; }
             brand(true);
         });
+        if (sp(this).getBoolean("agare", false))
+            val("Elen till kaninerna och frysarna", "När båda kaninkamerorna är borta samtidigt, för då kan jordfelsbrytaren ha löst ut. Vanligt notisljud. Brandlarmet måste vara på, "
+                    + "för notisen kommer samma väg.", "notisEl", true, sw -> { notisratt(sw); if (sp(this).getBoolean("notisBrand", false)) brand(false); });
         rubrik("Notiser");
         val("Morgondagens elpris", "En gång om dagen, med de billigaste och dyraste timmarna.", "notisPris", this::notisratt);
         val("Larm från hubben", "Samma larm som på Översikt, till exempel lågt solbatteri. Kan dröja upp till en halvtimme, längre när telefonen vilar.", "notisLarm", this::notisratt);
@@ -137,12 +140,14 @@ public class Installningar extends Activity {
 
     private interface Vid { void andrad(Switch s); }
 
-    private void val(String namn, String info, String nyckel, Vid vid) {
+    private void val(String namn, String info, String nyckel, Vid vid) { val(namn, info, nyckel, false, vid); }
+
+    private void val(String namn, String info, String nyckel, boolean forval, Vid vid) {
         Switch s = new Switch(this);
         s.setText(namn);
         s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         s.setMinHeight(dp(52));
-        s.setChecked(sp(this).getBoolean(nyckel, false));
+        s.setChecked(sp(this).getBoolean(nyckel, forval));
         s.setOnCheckedChangeListener((x, pa) -> {
             sp(this).edit().putBoolean(nyckel, pa).apply();
             Koll.planera(this);
