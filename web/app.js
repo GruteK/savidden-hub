@@ -1152,13 +1152,19 @@
     launcherBygger = true; $('launcher-build').disabled = true;
     if (!kort.classList.contains('bygger')) {
       var ny = el('div', 'card bygger'), stapel = nyStapel('Bygget');
-      ny.append(el('div', 'label', 'Senaste bygget'), el('div', 'value'), el('div', 'sub'), stapel);
+      ny.append(el('div', 'label', 'Senaste bygget'), el('div', 'value'), el('div', 'sub'), stapel, el('div', 'sub'));
       byggeOppnas(ny); kort.replaceWith(ny); kort = ny;
     }
-    var l = byggeLage(d), dator = d.var === 'dator' ? 'på din dator' : d.var === 'moln' ? 'i GitHubs moln' : '', s = kort.lastChild;
+    var l = byggeLage(d), dator = d.var === 'dator' ? 'på din dator' : d.var === 'moln' ? 'i GitHubs moln' : '', ko = byggeKo(d);
     kort.children[1].textContent = (l.ko ? 'I kö #' : 'Bygger #') + r.number + ' · ' + Math.floor(l.pct) + ' %';
     kort.children[2].textContent = l.ko ? 'startar när datorn är ledig och på' : [minSek(l.gatt) + ' gått, ' + (l.gatt < l.est ? 'cirka ' + minSek(l.est - l.gatt) + ' kvar' : 'snart klart'), dator].filter(Boolean).join(' · ');
-    byggeStapel(s, l.pct);
+    byggeStapel(kort.children[3], l.pct);
+    kort.children[4].textContent = ko; kort.children[4].hidden = !ko;
+  }
+  /* Byggena som väntar efter det som visas (Niklas 2027-01-01). Kön följer redan med i svaret, se byggdator.js. */
+  function byggeKo(d) {
+    var ko = (d.dator && d.dator.ko || []).filter(function (k) { return k.sort === 'bygg' && k.status !== 'in_progress' && k.nr > d.run.number; });
+    return ko.length ? 'I kö: ' + ko.map(function (k) { return '#' + k.nr; }).join(', ') : '';
   }
   /* Savidden-appen byggs för sig (Niklas 2026-12-30): egen rad bara medan något händer, se appbygge.js */
   function appKort(l) {
