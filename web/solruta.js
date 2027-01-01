@@ -19,6 +19,15 @@
   function rest(prognos, utfall) { var n = nuTimme(); return prognos ? prognos.map(function (v, i) { return i < n ? 0 : i === n ? Math.max(0, v - (utfall[i] || 0)) : v; }) : null; }
   function steg(max) { var p = Math.pow(10, Math.floor(Math.log10(max / 4))), q = max / 4 / p; return (q <= 1 ? 1 : q <= 2 ? 2 : q <= 2.5 ? 2.5 : q <= 5 ? 5 : 10) * p; }
 
+  /** Staplarnas och ytans toning i de nya korten: full färg överst som tonar ner mot botten. */
+  function toning(defs, cls) {
+    [['so-ton-', 1, .34], ['so-tonyta-', .5, .03]].forEach(function (t) {
+      var g = s('linearGradient', { id: t[0] + cls, x1: 0, y1: 0, x2: 0, y2: 1, 'class': cls });
+      [[0, t[1]], [1, t[2]]].forEach(function (q) { var e = s('stop', { offset: q[0] }); e.style.stopColor = 'var(--c)'; e.style.stopOpacity = q[1]; g.appendChild(e); });
+      defs.appendChild(g);
+    });
+  }
+
   /**
    * Dygnet i 24 timmar. d.serier: [{ namn, cls, v: [24] }] staplas på varandra, d.prognos: { namn, cls, v } ritas streckad ovanpå.
    * d.linje: { namn, cls, v, max, enhet } ritas i stället som yta. Peka eller tryck på en timme för att se dess värden.
@@ -29,8 +38,10 @@
     var tot = Array.from({ length: 24 }, function (x, i) { return summa(d.serier ? d.serier.map(function (q) { return q.v[i]; }) : [0]) + (d.prognos ? d.prognos.v[i] : 0); });
     var max = d.linje ? d.linje.max : Math.max.apply(null, tot.concat(.001)), st = d.linje ? max / 4 : steg(max), topp = d.linje ? max : Math.ceil(max / st - 1e-9) * st, dec = Math.max(0, Math.min(4, Math.ceil(-Math.log10(st) + (String(+(st / Math.pow(10, Math.floor(Math.log10(st)))).toFixed(2)).length > 1 ? 1 : 0))));
     var y = function (v) { return O + hojd - v / topp * hojd; }, X = function (i) { return V + i * kb; };
-    var id = 'so-str-' + (d.prognos ? d.prognos.cls : 'x'), mark;
-    if (d.prognos) { var p = s('pattern', { id: id, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }), df = s('defs'); p.appendChild(s('rect', { width: 2.6, height: 6, 'class': 'so-fyll ' + d.prognos.cls })); df.appendChild(p); svg.appendChild(df); }
+    var id = 'so-str-' + (d.prognos ? d.prognos.cls : 'x'), mark, punkt, grupper, yta = el('div', 'so-diayta'), delar = Array.from({ length: 24 }, function () { return []; }), defs = s('defs');
+    svg.appendChild(defs);
+    (d.linje ? [d.linje] : d.serier).forEach(function (q) { toning(defs, q.cls); });
+    if (d.prognos) { var p = s('pattern', { id: id, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }); p.appendChild(s('rect', { width: 2.6, height: 6, 'class': 'so-fyll ' + d.prognos.cls })); defs.appendChild(p); }
     svg.appendChild(s('text', { x: 0, y: 12, 'class': 'so-ax' }, d.linje ? d.linje.enhet : 'kWh'));
     for (var t = 0; t <= topp + st / 2; t += st) { svg.appendChild(s('path', { d: 'M' + V + ' ' + y(t) + 'H' + B, 'class': 'so-rut' })); svg.appendChild(s('text', { x: V - 7, y: y(t) + 4, 'text-anchor': 'end', 'class': 'so-ax' }, t.toLocaleString('sv-SE', { maximumFractionDigits: dec }))); }
     svg.appendChild(s('rect', { x: X(nu), y: O, width: kb, height: hojd, 'class': 'so-nu' }));
@@ -43,13 +54,29 @@
         var w = pk.map(function (q) { return q.join(' '); }).join('L');
         svg.appendChild(s('path', { d: 'M' + w + 'V' + y(0) + 'H' + pk[0][0] + 'Z', 'class': 'so-yta ' + d.linje.cls })); svg.appendChild(s('path', { d: 'M' + w, 'class': 'so-linje ' + d.linje.cls }));
       }
-    } else for (var i = 0; i < 24; i++) {
-      var bas = 0;
-      d.serier.forEach(function (q) { var v = q.v[i] || 0; if (v <= 0) return; svg.appendChild(s('rect', { x: X(i) + 1, y: y(bas + v), width: kb - 2, height: Math.max(.6, y(bas) - y(bas + v)), rx: 1.5, 'class': 'so-fyll ' + q.cls })); bas += v; });
+      punkt = glans(d.linje.cls, 0, 0, 16, 16); delar.forEach(function (l, n) { l.push(punkt); });
+    } else {
+      // En grupp per slag, så att skenet räknas en gång för alla timmar och inte en gång per stapel
+      grupper = d.serier.map(function (q) { return svg.appendChild(s('g', { 'class': 'so-staplar ' + q.cls })); });
+    }
+    if (!d.linje) for (var i = 0; i < 24; i++) {
+      var bas = 0, overst = null;
+      d.serier.forEach(function (q, nr) {
+        var v = q.v[i] || 0, h = y(bas) - y(bas + v); if (v <= 0) return;
+        delar[i].push(grupper[nr].appendChild(s('rect', { x: X(i) + 1, y: y(bas + v), width: kb - 2, height: Math.max(.6, h), rx: 1.5, 'class': 'so-fyll stapel ' + q.cls })));
+        if (h > 3) delar[i].push(grupper[nr].appendChild(s('rect', { x: X(i) + 1, y: y(bas + v), width: kb - 2, height: 2, rx: 1, 'class': 'so-kant ' + q.cls })));
+        bas += v; overst = q.cls;
+      });
+      if (overst) delar[i].push(glans(overst, X(i) + kb / 2, y(bas) + 1, kb * 1.15, 9));
       if (d.prognos && d.prognos.v[i] > 0) svg.appendChild(s('rect', { x: X(i) + 1, y: y(bas + d.prognos.v[i]), width: kb - 2, height: y(bas) - y(bas + d.prognos.v[i]), rx: 1.5, fill: 'url(#' + id + ')', 'class': 'so-streck ' + d.prognos.cls }));
     }
     for (i = 0; i <= 24; i += 4) svg.appendChild(s('text', { x: X(i), y: H - 6, 'text-anchor': i === 24 ? 'end' : 'middle', 'class': 'so-ax' }, i === 24 ? '24' : tva(i)));
+    /** Ljuset på en stapels kant eller linjens punkt: riktig HDR där skärmen klarar det, annars ett vanligt sken (solceller.css). */
+    function glans(cls, cx, cy, w, h) { var g = el('i', 'so-glans ' + cls); g.style.width = w / B * 100 + '%'; g.style.height = h / H * 100 + '%'; flytta(g, cx, cy); yta.appendChild(g); return g; }
+    function flytta(g, cx, cy) { g.style.left = cx / B * 100 + '%'; g.style.top = cy / H * 100 + '%'; }
     function valj(n) {
+      delar[vald].forEach(function (e) { e.classList.remove('vald'); }); delar[n].forEach(function (e) { e.classList.add('vald'); });
+      if (punkt) { var pv = d.linje.v[n]; punkt.hidden = pv == null; if (pv != null) flytta(punkt, X(n) + kb / 2, y(pv)); }
       vald = n; mark.setAttribute('x', X(n)); rub.textContent = tva(n) + '–' + (n === 23 ? '24:00' : tva(n + 1));
       var rader = d.linje ? [[d.linje.namn, d.linje.cls, d.linje.v[n] == null ? '–' : d.linje.v[n].toLocaleString('sv-SE', { maximumFractionDigits: 1 }) + ' ' + d.linje.enhet]]
         : d.serier.map(function (q) { return [q.namn, q.cls, n > nu ? '–' : kwh(q.v[n] || 0, 2)]; }).concat(d.prognos ? [[d.prognos.namn, d.prognos.cls + ' prognos', n < nu ? '–' : kwh(d.prognos.v[n], 2)]] : []);
@@ -57,10 +84,12 @@
     }
     function peka(e) { var r = svg.getBoundingClientRect(), n = Math.floor(((e.clientX - r.left) / r.width * B - V) / kb); if (n >= 0 && n < 24 && n !== vald) valj(n); }
     svg.addEventListener('pointermove', peka); svg.addEventListener('pointerdown', peka);
+    // Musen lämnar diagrammet: tillbaka till timmen som är nu, annars blir en timme man bara råkade dra över kvar som vald
+    svg.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse' && vald !== nu) valj(nu); });
     svg.tabIndex = 0; svg.setAttribute('aria-description', 'Piltangenterna väljer timme');
     svg.addEventListener('keydown', function (e) { var n = vald + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0); if (n !== vald && n >= 0 && n < 24) { e.preventDefault(); valj(n); } });
     valj(nu); rub.setAttribute('aria-live', 'polite');
-    box.append(svg, rub, leg);
+    yta.prepend(svg); box.append(yta, rub, leg);
     return box;
   }
   function rutor(rub, l) {
@@ -71,7 +100,7 @@
   /** Hittills mot det som väntas för hela dagen. */
   function oversikt(rub, cls, hittills, totalt) {
     var b = el('div', 'so-over'), rad = function (namn, text, del) {
-      var r = el('div', 'so-over-rad'), st = el('div', 'so-stapel'), f = el('i', cls); f.style.width = Math.max(0, Math.min(1, del)) * 100 + '%'; st.appendChild(f); r.append(el('span', null, namn), el('b', null, text)); b.append(r, st);
+      var r = el('div', 'so-over-rad'), st = el('div', 'so-stapel'), f = el('i', cls), g = el('u', 'so-glans ' + cls); f.style.width = g.style.left = Math.max(0, Math.min(1, del)) * 100 + '%'; st.append(f, g); r.append(el('span', null, namn), el('b', null, text)); b.append(r, st);
     };
     var dec = totalt < 1 ? 2 : 1;
     rad('Hittills i dag', kwh(hittills, dec), totalt ? hittills / totalt : 0); rad('Väntas för hela dagen', 'cirka ' + kwh(totalt, dec), 1);
