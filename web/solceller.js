@@ -175,7 +175,7 @@
     O(g, 80, 30, 3.4, '#1b2026'); e.L(91, 30, finns(m.soc), '#4db8ff'); T(g, 75, 47, 13, 'SmartShunt', { ankare: 'middle', fet: 1 }); R(g, 45, 56, 60, 4.5, .6, '#f08a24'); T(g, 75, 71, 10, '500A/50mV', { ankare: 'middle', op: .85 });
   }
   /** Smart Battery Sense sitter direkt på batteriet (Niklas 2027-01-01). Den skickar spänning och temperatur till solcellsladdaren med Bluetooth.
-   *  Enligt Victron når dess temperatur inte VRM, så den visar inga egna värden. */
+   *  Temperaturen visas i batterirutan om den når VRM (vrmBatTemp_ i Vrm.js). */
   function ritaSense(svg, ror, p, m) {
     var g = enhetPa(svg, ror, p).g;
     R(g, 3, 5, 100, 100, 3, 'rgba(0,0,0,.26)'); D(g, 'M5 0H95L100 5V95L95 100H5L0 95V5Z', 'url(#so-bla)'); D(g, 'M5 0H95L90 9H10Z', 'rgba(255,255,255,.16)'); D(g, 'M100 5L95 0V100L100 95Z', 'rgba(0,0,0,.2)');

@@ -108,6 +108,20 @@
   }
   function pf(k) { return dag && dag.prognos && dag.prognos[k] || null; }
 
+  /** Allt som en enhet skickar till VRM, hämtas först när listan öppnas. Serienummer och liknande visas inte. */
+  function allt(tjanst, H) {
+    var d = el('details', 'so-allt'), l = el('div', 'so-allt-lista'), hamtat = false; d.append(el('summary', null, 'Allt den skickar till VRM'), l);
+    d.addEventListener('toggle', function () {
+      if (!d.open || hamtat) return;
+      hamtat = true; l.textContent = 'Hämtar…';
+      H.api('vrmCodes').then(function (r) {
+        var rader = (r || []).filter(function (x) { return x.service === tjanst && x.value != null && x.value !== '' && !/serial|serie|identif|custom ?name|device ?instance|product ?id/i.test(x.description + ' ' + x.path); });
+        l.replaceChildren.apply(l, rader.length ? rader.map(function (x) { var e = el('div'); e.append(el('span', null, x.description || x.path), el('b', null, String(x.value))); return e; }) : [el('p', 'dov small', 'Inga värden just nu.')]);
+      }, function (e) { hamtat = false; l.textContent = e && e.message || 'Hubben svarar inte'; });
+    });
+    return d;
+  }
+
   var RUTOR = {
     nat: { namn: 'Elnätet', under: 'Vad solcellsinstallationen tar från nätet i dag', dag: true, rita: function () {
       var hus = serie('gridToHouse'), bat = serie('gridToBattery');
@@ -130,10 +144,10 @@
       var topp = el('div', 'so-battopp'), soc = serie('socAvg'), ladd = summa(serie('solarToBattery')) + summa(serie('gridToBattery')), ur = summa(serie('batteryToHouse')), h = el('div', 'so-summor tre');
       topp.append(el('b', null, m.ba.modell || 'Batterimätaren'), el('span', 'so-status', H.batText(m)), el('strong', null, H.soc(m)));
       [['Spänning', H.enhet(m.ba.v, 'V', 2)], ['Ström', H.enhet(m.ba.a, 'A', 1)], ['Effekt', H.watt(m.bat)]].forEach(function (x) { var d = el('div', 'so-summa battery'); d.append(el('span', null, x[0]), el('b', null, x[1])); h.appendChild(d); });
-      return [topp, diagram({ titel: 'Batteriets laddning per timme', linje: { namn: 'Laddning, snitt', cls: 'battery', v: soc, max: 100, enhet: '%' } }), h].concat(rutor('I dag', [['battery', 'Laddat', kwh(ladd, 1)], ['battery', 'Urladdat', kwh(ur, 1)]]), el('p', 'dov small', 'På batteriet sitter en Smart Battery Sense. Den skickar spänning och temperatur till solcellsladdaren med Bluetooth, men inte vidare till VRM.'));
+      return [topp, diagram({ titel: 'Batteriets laddning per timme', linje: { namn: 'Laddning, snitt', cls: 'battery', v: soc, max: 100, enhet: '%' } }), h].concat(rutor('I dag', [['battery', 'Laddat', kwh(ladd, 1)], ['battery', 'Urladdat', kwh(ur, 1)]]), el('p', 'dov small', 'På batteriet sitter en Smart Battery Sense. Den skickar spänning och temperatur till solcellsladdaren med Bluetooth.' + (H.lage().ba.temp == null ? ' Temperaturen har inte kommit fram till VRM.' : '')));
     } },
     vaxel: { namn: 'Växelriktaren', under: 'Gör batteriets likström till vanlig ström, och laddar batteriet från nätet', rita: function (H, m) { return [H.vaxel(m)]; } },
-    laddare: { namn: 'Solcellsladdaren', under: 'Laddar batteriet med solen', rita: function (H, m) { return [H.laddare(m)]; } }
+    laddare: { namn: 'Solcellsladdaren', under: 'Laddar batteriet med solen', rita: function (H, m) { return [H.laddare(m), allt('solarcharger', H)]; } }
   };
 
   /** H: hjälpfunktioner från solceller.js, H.lage() ger läget just nu. */
