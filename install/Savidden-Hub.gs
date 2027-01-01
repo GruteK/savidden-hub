@@ -13872,6 +13872,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   airthingsHistorik: function (params) { return apiAirthingsHistorik_(params); },
   // Google Home-högtalarna (Hogtalare.js, Niklas 2027-01-01). Alla inloggade ser dem, bara ägaren ändrar volym och pausar.
   hogtalare: function (params, session) { return apiHogtalare_(params, session); },
+  // Telefonappen Samtals inställningar (Samtalval.js, Niklas 2027-01-01). Bara ägaren.
+  samtalval: function (params, session) { return apiSamtalval_(params, session); },
   // Nyhetskortet (Nyheter.js, Niklas 2026-12-20): SVT Nyheter och Norrtelje Tidning. Bara läsning, alla inloggade.
   nyheter: function () { return nyheter_(); },
   // Avdelningen Experiment (Niklas 2026-12-27): öppna data, en åtgärd per källa så att korten kan flyttas var för sig.
@@ -14068,6 +14070,12 @@ function doPost(e) {
       requireFeedKey_(req.feedKey, 'lappar');
       feedRateLimit_('hogtalare', 600);
       return json_({ ok: true, data: feedHogtalare_(req.params) });
+    }
+    if (action === 'samtalval' && req.feedKey) {
+      // Launchern bär inställningarna mellan hubben och Samtal (Samtalval.js, Niklas 2027-01-01). Hubbens sida går via OWNER_ACTIONS_.samtalval nedan.
+      var ringer = requireFeedKey_(req.feedKey, 'lappar');
+      feedRateLimit_('samtalval', 300);
+      return json_({ ok: true, data: feedSamtalval_(req.params, ringer) });
     }
     if (action === 'kalenderDela') {
       // Jessis jobbkalender och Niklas egna kalendrar från hans telefon (Kalender.js, Niklas 2026-12-30 och 31). Skriver bara data/delat/kalender.json och kalenderegna.json.
@@ -14979,7 +14987,7 @@ function fbKollaVidByte_() {
 
 // ===== Delat.js =====
 /**
- * Sådant som familjens launchers delar med varandra (Niklas 2026-12-29): lapparna (Lappar.js), inköpslistan (Inkop.js), temat (Tema.js), var musiken går att styra (Musik.js), högtalarna (Hogtalare.js)
+ * Sådant som familjens launchers delar med varandra (Niklas 2026-12-29): lapparna (Lappar.js), inköpslistan (Inkop.js), temat (Tema.js), var musiken går att styra (Musik.js), högtalarna (Hogtalare.js), Samtals inställningar (Samtalval.js)
  * och vilka nyheter Niklas och Jessi har läst, ett ämne var så att bara den egna personens enheter väcks (Nyheter.js).
  *
  * Varje ämne är en fil i Drive, data/delat/<ämne>.json, med ett nummer (v) som höjs vid varje ändring. Launchern (sync/Delat.kt) frågar
@@ -14990,7 +14998,7 @@ function fbKollaVidByte_() {
  *
  * Script Property DELAT_ENHETER: { enhetens id: { a: [ämnen], f: push-adress, t: senast anmäld } }
  */
-var DELAT_AMNEN_ = Object.freeze({ lappar: 'lappar', inkop: 'inkop', tema: 'lappar', musik: 'lappar', hogtalare: 'lappar',
+var DELAT_AMNEN_ = Object.freeze({ lappar: 'lappar', inkop: 'inkop', tema: 'lappar', musik: 'lappar', hogtalare: 'lappar', samtalval: 'lappar',
   lastNiklas: 'lappar', lastJessi: 'lappar' });   // ämne -> delen i MOBIL_DELAR_ som krävs
 var DELAT_LAUNCHER_ = 'se.grutek.launcher', DELAT_MAX_ = 12, DELAT_GLOM_MS_ = 60 * 86400000;
 
@@ -15931,3 +15939,89 @@ function feedBujo_(params) {
   if (params.kalender) ut.dagar = dagarUt_(delatLas_('dagar'), hit.u).dagar;
   return ut;
 }
+
+// ===== Samtalval.js =====
+/**
+ * Telefonappen Samtals inställningar från hubben (Niklas 2027-01-01): action "samtalval", sidan Samtal-appen i Mobilkontroll (web/samtalsida.js).
+ *
+ * Samtal har ingen INTERNET-rätt. Launchern på samma telefon bär över: den hämtar det som ska ändras, lämnar det till Samtal och skickar hit
+ * hur inställningarna står efteråt. Telefonen har alltid rätt: här ligger bara ändringar som väntar, och en ändring på telefonen syns här.
+ * Samtal beskriver själv sina inställningar (namn, text, värden), så att sidan alltid stämmer med versionen som är installerad.
+ * Aldrig namn, nummer, listor eller samtal.
+ *
+ * data/delat/samtalval.json: { v, kom: [{ nr, e: enhet, id, v, t }], enheter: { enhet: { t, kod, klar, ratt, val: [...] } } }
+ */
+var SAMV_MAX_KOM_ = 60, SAMV_MAX_VAL_ = 40, SAMV_KOM_MS_ = 30 * 86400000, SAMV_GLOM_MS_ = 90 * 86400000;
+
+function samvText_(v, max) { return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max); }
+function samvKom_(d) { return (d.kom || []).filter(function (k) { return Date.now() - k.t < SAMV_KOM_MS_; }); }
+
+/** Gäller värdet för inställningen? Svarar med värdet, eller undefined. */
+function samvVarde_(i, v) {
+  if (i.typ === 'av') return typeof v === 'boolean' ? v : undefined;
+  if (i.typ === 'tal') return typeof v === 'number' && isFinite(v) && v >= i.min && v <= i.max ? Math.round(v) : undefined;
+  return i.lista.some(function (x) { return x[0] === v; }) ? v : undefined;
+}
+
+/** En inställning som Samtal beskriver den, eller null om den inte går att läsa. */
+function samvInst_(i) {
+  i = i && typeof i === 'object' ? i : {};
+  var ut = { id: samvText_(i.id, 40), grupp: samvText_(i.grupp, 40), namn: samvText_(i.namn, 60), text: samvText_(i.text, 200), typ: i.typ };
+  if (!/^[a-z_]{2,40}$/.test(ut.id) || !ut.namn || ['av', 'tal', 'val'].indexOf(ut.typ) < 0) return null;
+  if (ut.typ === 'tal') {
+    ut.min = Math.round(Number(i.min)) || 0; ut.max = Math.round(Number(i.max)) || 0; ut.steg = Math.max(1, Math.round(Number(i.steg)) || 1); ut.enhet = samvText_(i.enhet, 10);
+  }
+  if (ut.typ === 'val') ut.lista = (Array.isArray(i.lista) ? i.lista : []).slice(0, 20).map(function (x) { return [samvText_(x && x[0], 40), samvText_(x && x[1], 60)]; });
+  if (/^[a-z_]{2,40}$/.test(i.om || '')) ut.om = i.om;   // visas bara när den inställningen är på
+  ut.v = samvVarde_(ut, i.v);
+  return ut.v === undefined ? null : ut;
+}
+
+/** Hubbens sida, bara ägaren. { gor: 'las' } eller { gor: 'satt', enhet, id, v }. */
+function apiSamtalval_(params, session) {
+  requireOwner_(session);
+  var d;
+  if (params.gor === 'satt') {
+    var enhet = String(params.enhet || ''), id = String(params.id || '');
+    d = delatAndra_('samtalval', '', function (o) {
+      var e = Object.prototype.hasOwnProperty.call(o.enheter || {}, enhet) ? o.enheter[enhet] : null;
+      if (!e) throw httpError_(404, 'Telefonen har inte hört av sig från Samtal än');
+      var i = e.val.filter(function (x) { return x.id === id; })[0], v = i ? samvVarde_(i, params.v) : undefined;
+      if (v === undefined) throw httpError_(400, 'Inställningen finns inte i den versionen av Samtal');
+      // Bara det senaste för varje inställning gäller
+      o.kom = samvKom_(o).filter(function (k) { return k.e !== enhet || k.id !== id; }).concat({ nr: (Number(o.v) || 0) + 1, e: enhet, id: id, v: v, t: Date.now() }).slice(-SAMV_MAX_KOM_);
+    });
+  } else d = delatLas_('samtalval');
+  var kom = samvKom_(d), ut = {};
+  Object.keys(d.enheter || {}).forEach(function (k) {
+    var e = d.enheter[k];
+    ut[k] = { t: e.t, kod: e.kod, ratt: e.ratt, val: e.val, vantar: {} };
+    kom.forEach(function (x) { if (x.e === k && x.nr > e.klar) ut[k].vantar[x.id] = x.v; });
+  });
+  return { enheter: ut };
+}
+
+/**
+ * Launchern (sync/SamtalSynk.kt) lämnar hur Samtal står: { kod, klar: sista numret Samtal har utfört, ratt: { kontakter, logg, ring }, val }.
+ * Svaret är ändringarna som väntar på den telefonen, { v, kom: [{ nr, id, v }] }. När Samtal har utfört dem kommer ett nytt läge.
+ */
+function feedSamtalval_(params, enhet) {
+  params = params && typeof params === 'object' ? params : {};
+  var id = delatEnhetId_(params, enhet), d;
+  if (params.val !== undefined) {
+    var val = (Array.isArray(params.val) ? params.val : []).slice(0, SAMV_MAX_VAL_).map(samvInst_).filter(Boolean), r = params.ratt || {};
+    if (!val.length) throw httpError_(400, 'val saknas');
+    var ny = { kod: Math.round(Number(params.kod)) || 0, klar: Math.round(Number(params.klar)) || 0, ratt: { kontakter: r.kontakter === true, logg: r.logg === true, ring: r.ring === true }, val: val };
+    d = delatAndra_('samtalval', id, function (o) {
+      var alla = o.enheter = o.enheter || {}, har = alla[id], nu = Date.now();
+      function bild(e) { return JSON.stringify([e.kod, e.klar, e.ratt, e.val]); }
+      if (har && bild(har) === bild(ny)) return false;
+      if (har && ny.klar < har.klar) ny.klar = har.klar;   // ett försenat svar
+      Object.keys(alla).forEach(function (k) { if (nu - alla[k].t > SAMV_GLOM_MS_) delete alla[k]; });
+      ny.t = nu; alla[id] = ny;
+      o.kom = samvKom_(o).filter(function (k) { return k.e !== id || k.nr > ny.klar; });
+    }, true);
+  } else d = delatLas_('samtalval');
+  return { v: Number(d.v) || 0, kom: samvKom_(d).filter(function (k) { return k.e === id; }).map(function (k) { return { nr: k.nr, id: k.id, v: k.v }; }) };
+}
+

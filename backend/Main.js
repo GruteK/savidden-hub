@@ -118,6 +118,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   airthingsHistorik: function (params) { return apiAirthingsHistorik_(params); },
   // Google Home-högtalarna (Hogtalare.js, Niklas 2027-01-01). Alla inloggade ser dem, bara ägaren ändrar volym och pausar.
   hogtalare: function (params, session) { return apiHogtalare_(params, session); },
+  // Telefonappen Samtals inställningar (Samtalval.js, Niklas 2027-01-01). Bara ägaren.
+  samtalval: function (params, session) { return apiSamtalval_(params, session); },
   // Nyhetskortet (Nyheter.js, Niklas 2026-12-20): SVT Nyheter och Norrtelje Tidning. Bara läsning, alla inloggade.
   nyheter: function () { return nyheter_(); },
   // Avdelningen Experiment (Niklas 2026-12-27): öppna data, en åtgärd per källa så att korten kan flyttas var för sig.
@@ -314,6 +316,12 @@ function doPost(e) {
       requireFeedKey_(req.feedKey, 'lappar');
       feedRateLimit_('hogtalare', 600);
       return json_({ ok: true, data: feedHogtalare_(req.params) });
+    }
+    if (action === 'samtalval' && req.feedKey) {
+      // Launchern bär inställningarna mellan hubben och Samtal (Samtalval.js, Niklas 2027-01-01). Hubbens sida går via OWNER_ACTIONS_.samtalval nedan.
+      var ringer = requireFeedKey_(req.feedKey, 'lappar');
+      feedRateLimit_('samtalval', 300);
+      return json_({ ok: true, data: feedSamtalval_(req.params, ringer) });
     }
     if (action === 'kalenderDela') {
       // Jessis jobbkalender och Niklas egna kalendrar från hans telefon (Kalender.js, Niklas 2026-12-30 och 31). Skriver bara data/delat/kalender.json och kalenderegna.json.

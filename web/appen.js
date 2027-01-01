@@ -90,7 +90,7 @@
   })();
 
   /* ---------- Raden längst ner ---------- */
-  var ADMINVYER = ['launcher', 'fjarrhjalp', 'kontakter', 'savidden', 'installningar'], rad = null, ritad = '', grepp = null;
+  var ADMINVYER = ['launcher', 'fjarrhjalp', 'kontakter', 'samtalsappen', 'savidden', 'installningar'], rad = null, ritad = '', grepp = null;
   /* Menyn (alla flikar, avdelningar, tema) dras upp ur raden. Strecket visar var, och går också att trycka på (Niklas 2026-12-27). */
   function ritaRad() {
     if (!rad) {
@@ -457,7 +457,7 @@
   function ritaAdmin(host) {
     if (!agare) { host.replaceChildren(); return; }
     var l = ronny && ronny.lage;
-    var flikar = el('div', 'ap-val', [['launcher', 'Enheter'], ['fjarrhjalp', 'Fjärrhjälp'], ['kontakter', 'Kontakter'], ['savidden', 'Appen'], ['installningar', 'Hubben']].map(function (x) {
+    var flikar = el('div', 'ap-val', [['launcher', 'Enheter'], ['fjarrhjalp', 'Fjärrhjälp'], ['kontakter', 'Kontakter'], ['samtalsappen', 'Samtal'], ['savidden', 'Appen'], ['installningar', 'Hubben']].map(function (x) {
       var b = knapp(null, x[1], function () { tillFlik(x[0]); }); b.setAttribute('aria-pressed', String(vy === x[0])); return b;
     }));
     var delar = [flikar];
@@ -474,6 +474,9 @@
       })));
     }
     host.replaceChildren.apply(host, delar);
+    // Flikarna rullar i sidled när de inte får plats: den valda ska synas
+    var vald = flikar.querySelector('[aria-pressed="true"]');
+    if (vald) flikar.scrollLeft = vald.offsetLeft - (flikar.clientWidth - vald.offsetWidth) / 2;
     hamtaRonny();
   }
 
