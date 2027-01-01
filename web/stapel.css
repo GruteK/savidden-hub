@@ -26,6 +26,7 @@ html:is([data-tema="dyn"], [data-tema="jessi"]) .stapel-rad { -webkit-backdrop-f
 .stapel-namn:hover { color: var(--stark); }
 .stapel-namn.aktiv { color: var(--stapel-vald, var(--gul, #d6b47a)); } /* det valda är beige, de andra grå (Niklas 2026-12-27) */
 /* Det valda namnet ligger i en egen fylld ruta i temats färg, färgen på texten räckte inte (Niklas 2027-01-01). Jessis äldre tema är som förut. */
+html:not([data-tema="jessi"]:not([data-ny])) .stapel-namnlista { padding: 0 11px; } /* så att toningen i kanten inte äter av rutan */
 html:not([data-tema="jessi"]:not([data-ny])) .stapel-namn { position: relative; isolation: isolate; padding: 0 13px; }
 html:not([data-tema="jessi"]:not([data-ny])) .stapel-namn::before { content: ""; position: absolute; z-index: -1; inset: 4px 1px; border-radius: 12px; opacity: 0; transition: opacity .2s;
   background: color-mix(in srgb, var(--stapel-vald, var(--gul, #d6b47a)) 26%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--stapel-vald, var(--gul, #d6b47a)) 75%, transparent); }
