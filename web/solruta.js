@@ -1,0 +1,137 @@
+/* Rutorna på sidan Solceller (Niklas 2027-01-01): ett tryck på Nät, Solceller, Egenförbrukning, Batteri, växelriktaren eller solcellsladdaren
+ * visar dagen timme för timme, som rutorna i Victrons VRM men i hubbens design. Dagens timmar och VRM:s prognos hämtas av hubbens action
+ * solDag (Vrm.js) när en ruta öppnas, högst var femte minut. Bara läsning.
+ * Ny ruta: lägg till den i RUTOR. rita(H, m, dag) svarar med innehållet. */
+(function () {
+  'use strict';
+  var NS = 'http://www.w3.org/2000/svg', dag = null, hamtad = 0, fel = null, oppen = null;
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function s(tag, a, text) { var e = document.createElementNS(NS, tag); Object.keys(a || {}).forEach(function (k) { e.setAttribute(k, a[k]); }); if (text != null) e.textContent = text; return e; }
+  function kwh(v, dec) { return v == null ? '–' : v.toLocaleString('sv-SE', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + ' kWh'; }
+  function summa(l) { return l.reduce(function (a, b) { return a + (b || 0); }, 0); }
+  function tva(i) { return (i < 10 ? '0' : '') + i + ':00'; }
+  function timme(r) { return Number(r.from.slice(11, 13)); }   // from står i svensk tid
+  /** Ett fält ur dagens rader som 24 timmar, null där inget finns. */
+  function serie(k) { var l = Array(24).fill(null); (dag ? dag.rader : []).forEach(function (r) { if (r[k] != null) l[timme(r)] = (l[timme(r)] || 0) + r[k]; }); return l; }
+  function nuTimme() { return new Date().getHours(); }
+  /** Det som är kvar av prognosen: hela timmar framåt och resten av timmen som pågår. */
+  function rest(prognos, utfall) { var n = nuTimme(); return prognos ? prognos.map(function (v, i) { return i < n ? 0 : i === n ? Math.max(0, v - (utfall[i] || 0)) : v; }) : null; }
+  function steg(max) { var p = Math.pow(10, Math.floor(Math.log10(max / 4))), q = max / 4 / p; return (q <= 1 ? 1 : q <= 2 ? 2 : q <= 2.5 ? 2.5 : q <= 5 ? 5 : 10) * p; }
+
+  /**
+   * Dygnet i 24 timmar. d.serier: [{ namn, cls, v: [24] }] staplas på varandra, d.prognos: { namn, cls, v } ritas streckad ovanpå.
+   * d.linje: { namn, cls, v, max, enhet } ritas i stället som yta. Peka eller tryck på en timme för att se dess värden.
+   */
+  function diagram(d) {
+    var box = el('div', 'so-dia'), B = innerWidth < 560 ? 350 : 640, H = B < 400 ? 220 : 250, V = B < 400 ? 40 : 46, O = 26, N = 26, hojd = H - O - N, kb = (B - V - 6) / 24, nu = nuTimme(), vald = nu;
+    var svg = s('svg', { viewBox: '0 0 ' + B + ' ' + H, role: 'img', 'aria-label': d.titel }), rub = el('div', 'dov small'), leg = el('div', 'so-leg');
+    var tot = Array.from({ length: 24 }, function (x, i) { return summa(d.serier ? d.serier.map(function (q) { return q.v[i]; }) : [0]) + (d.prognos ? d.prognos.v[i] : 0); });
+    var max = d.linje ? d.linje.max : Math.max.apply(null, tot.concat(.001)), st = d.linje ? max / 4 : steg(max), topp = d.linje ? max : Math.ceil(max / st - 1e-9) * st, dec = Math.max(0, Math.min(4, Math.ceil(-Math.log10(st) + (String(+(st / Math.pow(10, Math.floor(Math.log10(st)))).toFixed(2)).length > 1 ? 1 : 0))));
+    var y = function (v) { return O + hojd - v / topp * hojd; }, X = function (i) { return V + i * kb; };
+    var id = 'so-str-' + (d.prognos ? d.prognos.cls : 'x'), mark;
+    if (d.prognos) { var p = s('pattern', { id: id, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }), df = s('defs'); p.appendChild(s('rect', { width: 2.6, height: 6, 'class': 'so-fyll ' + d.prognos.cls })); df.appendChild(p); svg.appendChild(df); }
+    svg.appendChild(s('text', { x: 0, y: 12, 'class': 'so-ax' }, d.linje ? d.linje.enhet : 'kWh'));
+    for (var t = 0; t <= topp + st / 2; t += st) { svg.appendChild(s('path', { d: 'M' + V + ' ' + y(t) + 'H' + B, 'class': 'so-rut' })); svg.appendChild(s('text', { x: V - 7, y: y(t) + 4, 'text-anchor': 'end', 'class': 'so-ax' }, t.toLocaleString('sv-SE', { maximumFractionDigits: dec }))); }
+    svg.appendChild(s('rect', { x: X(nu), y: O, width: kb, height: hojd, 'class': 'so-nu' }));
+    svg.appendChild(s('text', { x: X(nu) + kb / 2, y: 16, 'text-anchor': 'middle', 'class': 'so-ax nu' }, 'Nu'));
+    svg.appendChild(mark = s('rect', { x: X(vald), y: O, width: kb, height: hojd, 'class': 'so-vald' }));
+    if (d.linje) {
+      var pk = []; d.linje.v.forEach(function (v, i) { if (v != null) pk.push([X(i) + kb / 2, y(v)]); });
+      if (pk.length) {
+        pk.unshift([pk[0][0] - kb / 2, pk[0][1]]); pk.push([pk[pk.length - 1][0] + kb / 2, pk[pk.length - 1][1]]);
+        var w = pk.map(function (q) { return q.join(' '); }).join('L');
+        svg.appendChild(s('path', { d: 'M' + w + 'V' + y(0) + 'H' + pk[0][0] + 'Z', 'class': 'so-yta ' + d.linje.cls })); svg.appendChild(s('path', { d: 'M' + w, 'class': 'so-linje ' + d.linje.cls }));
+      }
+    } else for (var i = 0; i < 24; i++) {
+      var bas = 0;
+      d.serier.forEach(function (q) { var v = q.v[i] || 0; if (v <= 0) return; svg.appendChild(s('rect', { x: X(i) + 1, y: y(bas + v), width: kb - 2, height: Math.max(.6, y(bas) - y(bas + v)), rx: 1.5, 'class': 'so-fyll ' + q.cls })); bas += v; });
+      if (d.prognos && d.prognos.v[i] > 0) svg.appendChild(s('rect', { x: X(i) + 1, y: y(bas + d.prognos.v[i]), width: kb - 2, height: y(bas) - y(bas + d.prognos.v[i]), rx: 1.5, fill: 'url(#' + id + ')', 'class': 'so-streck ' + d.prognos.cls }));
+    }
+    for (i = 0; i <= 24; i += 4) svg.appendChild(s('text', { x: X(i), y: H - 6, 'text-anchor': i === 24 ? 'end' : 'middle', 'class': 'so-ax' }, i === 24 ? '24' : tva(i)));
+    function valj(n) {
+      vald = n; mark.setAttribute('x', X(n)); rub.textContent = tva(n) + '–' + (n === 23 ? '24:00' : tva(n + 1));
+      var rader = d.linje ? [[d.linje.namn, d.linje.cls, d.linje.v[n] == null ? '–' : d.linje.v[n].toLocaleString('sv-SE', { maximumFractionDigits: 1 }) + ' ' + d.linje.enhet]]
+        : d.serier.map(function (q) { return [q.namn, q.cls, n > nu ? '–' : kwh(q.v[n] || 0, 2)]; }).concat(d.prognos ? [[d.prognos.namn, d.prognos.cls + ' prognos', n < nu ? '–' : kwh(d.prognos.v[n], 2)]] : []);
+      leg.replaceChildren.apply(leg, rader.map(function (r) { var e = el('div'); e.append(el('i', r[1]), el('span', null, r[0]), el('b', null, r[2])); return e; }));
+    }
+    function peka(e) { var r = svg.getBoundingClientRect(), n = Math.floor(((e.clientX - r.left) / r.width * B - V) / kb); if (n >= 0 && n < 24 && n !== vald) valj(n); }
+    svg.addEventListener('pointermove', peka); svg.addEventListener('pointerdown', peka);
+    svg.tabIndex = 0; svg.setAttribute('aria-description', 'Piltangenterna väljer timme');
+    svg.addEventListener('keydown', function (e) { var n = vald + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0); if (n !== vald && n >= 0 && n < 24) { e.preventDefault(); valj(n); } });
+    valj(nu); rub.setAttribute('aria-live', 'polite');
+    box.append(svg, rub, leg);
+    return box;
+  }
+  function rutor(rub, l) {
+    var ut = [rub ? el('h3', 'so-rub', rub) : null], r = el('div', 'so-summor');
+    l.forEach(function (x) { var d = el('div', 'so-summa ' + x[0]); d.append(el('span', null, x[1]), el('b', null, x[2])); r.appendChild(d); });
+    return ut.concat(r);
+  }
+  /** Hittills mot det som väntas för hela dagen. */
+  function oversikt(rub, cls, hittills, totalt) {
+    var b = el('div', 'so-over'), rad = function (namn, text, del) {
+      var r = el('div', 'so-over-rad'), st = el('div', 'so-stapel'), f = el('i', cls); f.style.width = Math.max(0, Math.min(1, del)) * 100 + '%'; st.appendChild(f); r.append(el('span', null, namn), el('b', null, text)); b.append(r, st);
+    };
+    var dec = totalt < 1 ? 2 : 1;
+    rad('Hittills i dag', kwh(hittills, dec), totalt ? hittills / totalt : 0); rad('Väntas för hela dagen', 'cirka ' + kwh(totalt, dec), 1);
+    return [el('h3', 'so-rub', rub), b];
+  }
+  function pf(k) { return dag && dag.prognos && dag.prognos[k] || null; }
+
+  var RUTOR = {
+    nat: { namn: 'Elnätet', under: 'Vad solcellsinstallationen tar från nätet i dag', dag: true, rita: function () {
+      var hus = serie('gridToHouse'), bat = serie('gridToBattery'), sol = summa(serie('solarToGrid')), ut = summa(serie('batteryToGrid'));
+      return [diagram({ titel: 'Från nätet per timme', serier: [{ namn: 'Direktanvändning', cls: 'grid', v: hus }, { namn: 'Till batteriet', cls: 'battery', v: bat }] })]
+        .concat(rutor('Från nät', [['grid', 'Direktanvändning', kwh(summa(hus), 1)], ['battery', 'Till batteriet', kwh(summa(bat), 1)], ['grid', 'Totalt från nätet', kwh(summa(hus) + summa(bat), 1)]]),
+          rutor('Till nät', [['solar', 'Från solcellerna', kwh(sol, 1)], ['battery', 'Från batteriet', kwh(ut, 1)], ['grid', 'Totalt till nätet', kwh(sol + ut, 1)]]));
+    } },
+    sol: { namn: 'Solceller', under: 'Vad panelerna har gett i dag och vart det tog vägen', dag: true, prognos: true, rita: function (H, m) {
+      var hus = serie('solarToHouse'), bat = serie('solarToBattery'), nat = serie('solarToGrid'), tot = serie('solar'), kvar = rest(pf('sol'), tot), n = summa(tot), dec = n < 1 ? 2 : 1;
+      var ser = [{ namn: 'Direktanvändning', cls: 'solar', v: hus }, { namn: 'Till batteriet', cls: 'battery', v: bat }, { namn: 'Till nät', cls: 'grid', v: nat }];
+      return [diagram({ titel: 'Solel per timme', serier: ser, prognos: kvar && { namn: 'Prognos', cls: 'solar', v: kvar } })]
+        .concat(kvar ? oversikt('Solenergin', 'solar', n, n + summa(kvar)) : [], rutor('Vart solelen tog vägen', [['solar', 'Direktanvändning', kwh(summa(hus), dec)], ['battery', 'Till batteriet', kwh(summa(bat), dec)], ['grid', 'Till nät', kwh(summa(nat), dec)]]), el('h3', 'so-rub', 'Solcellsladdaren'), H.laddare(m));
+    } },
+    last: { namn: 'Egenförbrukning', under: 'Vad solcellsinstallationen driver, och var elen kommer ifrån', dag: true, prognos: true, rita: function () {
+      var nat = serie('gridToHouse'), sol = serie('solarToHouse'), bat = serie('batteryToHouse'), tot = serie('house'), kvar = rest(pf('last'), tot), n = summa(tot);
+      var andel = function (v) { return kwh(summa(v), 1) + (n ? ' · ' + Math.round(summa(v) / n * 100) + ' %' : ''); };
+      return [diagram({ titel: 'Förbrukning per timme', serier: [{ namn: 'Från nät', cls: 'grid', v: nat }, { namn: 'Från solceller', cls: 'solar', v: sol }, { namn: 'Från batteriet', cls: 'battery', v: bat }], prognos: kvar && { namn: 'Prognos', cls: 'house', v: kvar } })]
+        .concat(kvar ? oversikt('Förbrukningen', 'house', n, n + summa(kvar)) : rutor('Förbrukningen', [['house', 'Hittills i dag', kwh(n, 1)]]), rutor('Var energin kommer ifrån', [['solar', 'Solceller', andel(sol)], ['battery', 'Batteriet', andel(bat)], ['grid', 'Nätet', andel(nat)]]));
+    } },
+    bat: { namn: 'Batteri', under: 'Batteristatus och detaljer', dag: true, rita: function (H, m) {
+      var topp = el('div', 'so-battopp'), soc = serie('socAvg'), ladd = summa(serie('solarToBattery')) + summa(serie('gridToBattery')), ur = summa(serie('batteryToHouse')) + summa(serie('batteryToGrid')), h = el('div', 'so-summor tre');
+      topp.append(el('b', null, m.ba.modell || 'Batterimätaren'), el('span', 'so-status', H.batText(m)), el('strong', null, H.soc(m)));
+      [['Spänning', H.enhet(m.ba.v, 'V', 2)], ['Ström', H.enhet(m.ba.a, 'A', 1)], ['Effekt', H.watt(m.bat)]].forEach(function (x) { var d = el('div', 'so-summa battery'); d.append(el('span', null, x[0]), el('b', null, x[1])); h.appendChild(d); });
+      return [topp, diagram({ titel: 'Batteriets laddning per timme', linje: { namn: 'Laddning, snitt', cls: 'battery', v: soc, max: 100, enhet: '%' } }), h].concat(rutor('I dag', [['battery', 'Laddat', kwh(ladd, 1)], ['battery', 'Urladdat', kwh(ur, 1)]]));
+    } },
+    vaxel: { namn: 'Växelriktaren', under: 'Gör batteriets likström till vanlig ström, och laddar batteriet från nätet', rita: function (H, m) { return [H.vaxel(m)]; } },
+    laddare: { namn: 'Solcellsladdaren', under: 'Laddar batteriet med solen', rita: function (H, m) { return [H.laddare(m)]; } }
+  };
+
+  /** H: hjälpfunktioner från solceller.js, H.lage() ger läget just nu. */
+  function oppna(id, H) {
+    var R = RUTOR[id], innan = document.activeElement;
+    if (!R || oppen) return;
+    var d = el('dialog', 'rc-dlg so-dlg'), huv = el('div', 'so-huv'), rub = el('div'), x = el('button', 'kp-stang', '×'), kropp = el('div', 'so-kropp'), ned = false;
+    rub.append(el('h2', null, R.namn), el('p', 'dov small', R.under)); x.type = 'button'; x.setAttribute('aria-label', 'Stäng'); d.setAttribute('aria-label', R.namn);
+    huv.append(rub, x); d.append(huv, kropp);
+    function fyll() {
+      var idag = new Date().toLocaleDateString('sv-SE');
+      if (dag && dag.dag !== idag) dag = null;
+      if (R.dag && !dag) { kropp.replaceChildren(el('p', 'dov', fel || 'Hämtar dagens timmar…')); return; }
+      kropp.replaceChildren.apply(kropp, R.rita(H, H.lage()).filter(Boolean));
+      if (R.dag) kropp.appendChild(el('p', 'dov small', fel ? 'Senaste hämtningen misslyckades: ' + fel : 'Timmarna hämtades ' + HubKortInfo.nar(Date.parse(dag.at)) + ' från Victron VRM' + (R.prognos && dag.prognos ? ', prognosen är Victrons egen.' : '.')));
+    }
+    function hamta() {
+      if (!R.dag || dag && Date.now() - hamtad < 5 * 60000) return;
+      H.api('solDag').then(function (r) { dag = r; hamtad = Date.now(); fel = null; }, function (e) { fel = e && e.message || 'Hubben svarar inte'; }).then(function () { if (oppen === d) fyll(); });
+    }
+    x.addEventListener('click', function () { d.close(); });
+    // Stängs bara när både nedtrycket och släppet är utanför rutan
+    d.addEventListener('pointerdown', function (e) { ned = e.target === d; });
+    d.addEventListener('click', function (e) { if (ned && e.target === d) d.close(); });
+    d.addEventListener('close', function () { clearInterval(timer); d.remove(); oppen = null; if (innan && innan.isConnected) innan.focus({ preventScroll: true }); });
+    oppen = d; document.body.appendChild(d); fyll(); d.showModal(); hamta();
+    var timer = setInterval(function () { if (!document.hidden) hamta(); }, 60000);
+  }
+  window.HubSolRuta = { oppna: oppna };
+})();

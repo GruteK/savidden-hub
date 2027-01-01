@@ -923,6 +923,7 @@ function tibberEnergy_(resolution, last) {
 var VRM_BASE_ = 'https://vrmapi.victronenergy.com/v2';
 var VRM_ALLOWED_PATHS_ = [
   /^\/installations\/\d+\/diagnostics$/,
+  /^\/installations\/\d+\/system-overview$/,
   /^\/installations\/\d+\/stats$/
 ];
 
@@ -984,6 +985,69 @@ function vrmNow_() {
     dataAt: latestTs ? new Date(latestTs * 1000).toISOString() : null, // när anläggningen senast rapporterade
     updatedAt: new Date().toISOString()
   };
+}
+
+/**
+ * Sidan Solceller (Niklas 2027-01-01): läget just nu för varje enhet i anläggningen. Bara läsning. Diagnostiken är cachad en minut
+ * och delas med nu-läget, så sidan kostar högst ett VRM-anrop i minuten hur många som än tittar.
+ * Värden som anläggningen inte rapporterar blir null. Bara mätvärden och modellnamn: inga id, serienummer eller namn på installationen.
+ */
+function apiSolNu_() {
+  var recs = vrmDiagnostics_();
+  var ta = function (service, paths) {
+    for (var i = 0; i < paths.length; i++) {
+      for (var j = 0; j < recs.length; j++) {
+        var r = recs[j];
+        if (r.service === service && r.path === paths[i] && r.raw !== null && r.raw !== '' && !isNaN(Number(r.raw))) return roundTo_(Number(r.raw), 2);
+      }
+    }
+    return null;
+  };
+  // Reserv för värden vars D-Bus-sökväg skiljer sig mellan firmware: VRM:s egen kod (samma koder som feeden använder)
+  var kod = function (c) {
+    var r = recs.filter(function (x) { return x.code === c; })[0];
+    return r && r.raw !== null && r.raw !== '' && !isNaN(Number(r.raw)) ? roundTo_(Number(r.raw), 2) : null;
+  };
+  var forst = function (a, b) { return a === null ? b : a; };
+  var modell = vrmModeller_();
+  return {
+    vrm: vrmNow_(),
+    genW: ta('system', ['/Ac/Genset/L1/Power']),
+    vaxel: {
+      modell: modell.vaxel, lage: forst(ta('vebus', ['/State']), kod('S')), dcW: ta('vebus', ['/Dc/0/Power']),
+      inV: forst(ta('vebus', ['/Ac/ActiveIn/L1/V']), kod('IV1')), inHz: forst(ta('vebus', ['/Ac/ActiveIn/L1/F']), kod('IF1')),
+      utV: forst(ta('vebus', ['/Ac/Out/L1/V']), kod('OV1')), utW: ta('vebus', ['/Ac/Out/L1/P'])
+    },
+    laddare: {
+      modell: modell.laddare, lage: forst(ta('solarcharger', ['/State']), kod('ScS')), w: forst(ta('solarcharger', ['/Yield/Power']), kod('PVP')),
+      pvV: forst(ta('solarcharger', ['/Pv/V', '/Pv/0/V']), kod('PVV')), ut: forst(ta('solarcharger', ['/Dc/0/Current']), kod('ScI')),
+      idagKwh: forst(ta('solarcharger', ['/History/Daily/0/Yield']), kod('YT')), toppW: forst(ta('solarcharger', ['/History/Daily/0/MaxPower']), kod('MCPT')),
+      igarKwh: forst(ta('solarcharger', ['/History/Daily/1/Yield']), kod('YY')), fel: forst(ta('solarcharger', ['/ErrorCode']), kod('ScERR'))
+    },
+    batteri: {
+      modell: modell.matare,
+      v: forst(ta('system', ['/Dc/Battery/Voltage']), kod('V')), a: forst(ta('system', ['/Dc/Battery/Current']), kod('I')),
+      kvarS: forst(ta('system', ['/Dc/Battery/TimeToGo']), ta('battery', ['/TimeToGo'])), temp: ta('system', ['/Dc/Battery/Temperature'])
+    }
+  };
+}
+
+/** Modellnamnen på växelriktaren, solcellsladdaren och batterimätaren. Ändras nästan aldrig, så de sparas i sex timmar. Går det inte blir de null. */
+function vrmModeller_() {
+  var cache = CacheService.getScriptCache(), nyckel = 'vrm:modeller', sparat = cache.get(nyckel);
+  if (sparat) return JSON.parse(sparat);
+  var ut = { vaxel: null, laddare: null, matare: null }, tid = 21600;
+  try {
+    var json = vrmGet_('/installations/' + vrmSite_() + '/system-overview', {});
+    ((json.records || {}).devices || json.devices || []).forEach(function (d) {
+      var namn = String(d.productName || '').slice(0, 60);
+      if (!ut.matare && /shunt|bmv/i.test(namn)) ut.matare = namn;
+      if (!ut.vaxel && /multi|quattro|phoenix|easysolar/i.test(namn)) ut.vaxel = namn;
+      if (!ut.laddare && /mppt/i.test(namn)) ut.laddare = namn;
+    });
+  } catch (err) { tid = 3600; }
+  cache.put(nyckel, JSON.stringify(ut), tid);
+  return ut;
 }
 
 /** För felsökning: lista vilka värden din anläggning rapporterar (bara läsning). */
@@ -1052,31 +1116,68 @@ function vrmHourlyRange_(hours) {
   hours = Math.max(1, Math.min(Number(hours) || 48, 744));
   return cached_('vrm:hourly:' + hours, 900, function () {
     var end = Math.floor(Date.now() / 1000);
-    var start = end - hours * 3600;
-    var fmt = "yyyy-MM-dd'T'HH:00:00.000XXX";
-    var byHour = vrmKwhBuckets_('hours', start, end, fmt);
-    var soc = {};
-    try {
-      var json = vrmGet_('/installations/' + vrmSite_() + '/stats', {
-        type: 'custom', 'attributeCodes[]': 'bs', interval: 'hours', start: start, end: end
-      });
-      ((json.records || {}).bs || []).forEach(function (pt) {
-        var key = Utilities.formatDate(new Date(pt[0]), 'Europe/Stockholm', fmt);
-        soc[key] = { avg: num_(pt[1]), min: num_(pt[2]), max: num_(pt[3]) };
-      });
-    } catch (err) {
-      if (err.code === 'auth' || err.code === 'rate_limited') throw err;
-      /* annars: anläggningen rapporterar ingen SOC-statistik */
-    }
-    var keys = Object.keys(byHour).concat(Object.keys(soc)).filter(function (k, i, a) { return a.indexOf(k) === i; });
-    return keys.sort().map(function (from) {
-      var row = Object.assign({ from: from }, vrmFlowRow_(byHour[from] || {}));
-      if (soc[from]) { row.socAvg = soc[from].avg; row.socMin = soc[from].min; row.socMax = soc[from].max; }
-      return row;
-    });
+    return vrmTimmar_(end - hours * 3600, end);
   });
 }
 
+/** Raderna per timme mellan två tider (sekunder). */
+function vrmTimmar_(start, end) {
+  var fmt = "yyyy-MM-dd'T'HH:00:00.000XXX";
+  var byHour = vrmKwhBuckets_('hours', start, end, fmt);
+  var soc = {};
+  try {
+    var json = vrmGet_('/installations/' + vrmSite_() + '/stats', {
+      type: 'custom', 'attributeCodes[]': 'bs', interval: 'hours', start: start, end: end
+    });
+    ((json.records || {}).bs || []).forEach(function (pt) {
+      var key = Utilities.formatDate(new Date(pt[0]), 'Europe/Stockholm', fmt);
+      soc[key] = { avg: num_(pt[1]), min: num_(pt[2]), max: num_(pt[3]) };
+    });
+  } catch (err) {
+    if (err.code === 'auth' || err.code === 'rate_limited') throw err;
+    /* annars: anläggningen rapporterar ingen SOC-statistik */
+  }
+  var keys = Object.keys(byHour).concat(Object.keys(soc)).filter(function (k, i, a) { return a.indexOf(k) === i; });
+  return keys.sort().map(function (from) {
+    var row = Object.assign({ from: from }, vrmFlowRow_(byHour[from] || {}));
+    if (soc[from]) { row.socAvg = soc[from].avg; row.socMin = soc[from].min; row.socMax = soc[from].max; }
+    return row;
+  });
+}
+
+/**
+ * Rutorna på sidan Solceller (Niklas 2027-01-01): dagens timmar och VRM:s prognos för sol och förbrukning. Bara läsning.
+ * Timmarna sparas i fem minuter och prognosen i en timme. Saknas prognosen visas dagen utan den.
+ */
+function apiSolDag_() {
+  var tz = 'Europe/Stockholm', nu = new Date(), dag = Utilities.formatDate(nu, tz, 'yyyy-MM-dd');
+  var natt = Math.floor(new Date(dag + 'T00:00:00' + Utilities.formatDate(nu, tz, 'XXX')).getTime() / 1000);
+  var timmar = cached_('vrm:soldag:' + dag, 300, function () { return { at: new Date().toISOString(), rader: vrmTimmar_(natt, Math.floor(Date.now() / 1000)) }; });
+  return { dag: dag, at: timmar.at, rader: timmar.rader.filter(function (r) { return r.from.slice(0, 10) === dag; }), prognos: vrmPrognos_(dag, natt) };
+}
+
+/** VRM:s prognos för dygnet i kWh per timme: { sol: [24], last: [24] }. VRM svarar i Wh. */
+function vrmPrognos_(dag, natt) {
+  var cache = CacheService.getScriptCache(), nyckel = 'vrm:prognos:' + dag, sparat = cache.get(nyckel);
+  if (sparat) return JSON.parse(sparat);
+  var ut = null, tid = 3600;
+  try {
+    var rec = vrmGet_('/installations/' + vrmSite_() + '/stats', { type: 'forecast', interval: 'hours', start: natt, end: natt + 86399 }).records || {};
+    var serie = function (namn) {
+      if (!Array.isArray(rec[namn]) || !rec[namn].length) return null;
+      var l = [];
+      for (var i = 0; i < 24; i++) l.push(0);
+      rec[namn].forEach(function (pt) {
+        var d = new Date(pt[0]);
+        if (Utilities.formatDate(d, 'Europe/Stockholm', 'yyyy-MM-dd') === dag) l[Number(Utilities.formatDate(d, 'Europe/Stockholm', 'H'))] += (Number(pt[1]) || 0) / 1000;
+      });
+      return l.map(num_);
+    };
+    ut = { sol: serie('solar_yield_forecast'), last: serie('vrm_consumption_fc') };
+  } catch (err) { tid = 900; }
+  cache.put(nyckel, JSON.stringify(ut), tid);
+  return ut;
+}
 
 /**
  * DC-förbrukning (Niklas 2026-12-19): VRM:s kWh-statistik saknar DC-laster, så effekten /Dc/System/Power
@@ -12729,6 +12830,9 @@ var OWNER_ACTIONS_ = Object.freeze({
   archive: function (params) { return apiArchive_(params); },
   archiveIndex: function () { return apiArchiveIndex_(); },
   vrmCodes: function () { return vrmCodes_(); },
+  // Sidan Solceller (Vrm.js, Niklas 2027-01-01): läget för varje enhet i solcellsinstallationen. Bara läsning.
+  solNu: function () { return apiSolNu_(); },
+  solDag: function () { return apiSolDag_(); },
   status: function () { return apiStatus_(); },
   // Översikten (Niklas 2026-12-17): Ronnys dag och månadens budget i ett anrop. Bara läsning; Ronnys data bara för ägaren.
   oversikt: function (params, session) { return apiOversikt_(session); },
