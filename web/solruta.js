@@ -130,7 +130,7 @@
       var topp = el('div', 'so-battopp'), soc = serie('socAvg'), ladd = summa(serie('solarToBattery')) + summa(serie('gridToBattery')), ur = summa(serie('batteryToHouse')), h = el('div', 'so-summor tre');
       topp.append(el('b', null, m.ba.modell || 'Batterimätaren'), el('span', 'so-status', H.batText(m)), el('strong', null, H.soc(m)));
       [['Spänning', H.enhet(m.ba.v, 'V', 2)], ['Ström', H.enhet(m.ba.a, 'A', 1)], ['Effekt', H.watt(m.bat)]].forEach(function (x) { var d = el('div', 'so-summa battery'); d.append(el('span', null, x[0]), el('b', null, x[1])); h.appendChild(d); });
-      return [topp, diagram({ titel: 'Batteriets laddning per timme', linje: { namn: 'Laddning, snitt', cls: 'battery', v: soc, max: 100, enhet: '%' } }), h].concat(rutor('I dag', [['battery', 'Laddat', kwh(ladd, 1)], ['battery', 'Urladdat', kwh(ur, 1)]]));
+      return [topp, diagram({ titel: 'Batteriets laddning per timme', linje: { namn: 'Laddning, snitt', cls: 'battery', v: soc, max: 100, enhet: '%' } }), h].concat(rutor('I dag', [['battery', 'Laddat', kwh(ladd, 1)], ['battery', 'Urladdat', kwh(ur, 1)]]), el('p', 'dov small', 'På batteriet sitter en Smart Battery Sense. Den skickar spänning och temperatur till solcellsladdaren med Bluetooth, men inte vidare till VRM.'));
     } },
     vaxel: { namn: 'Växelriktaren', under: 'Gör batteriets likström till vanlig ström, och laddar batteriet från nätet', rita: function (H, m) { return [H.vaxel(m)]; } },
     laddare: { namn: 'Solcellsladdaren', under: 'Laddar batteriet med solen', rita: function (H, m) { return [H.laddare(m)]; } }

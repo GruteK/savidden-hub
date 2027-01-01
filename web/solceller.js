@@ -65,13 +65,13 @@
   // Cerbon går på 12 V från Lynx. Den har ingen egen mätare, 12 W är snittet Niklas har sett när allt annat är avstängt (2027-01-01).
   var CERBO_W = 12;
   var BRED = {
-    b: 1100, h: 572, nat: [10, 46, 240, 88], vx: [430, 6, 1], vt: [586, 150], last: [850, 46, 240, 88], ce: [282, 196, .7], ck: [[452, 356], [452, 312], [365, 312], [365, 250]], cl: [[[388, 225], [680, 225], [680, 330]], [[335, 252], [335, 388]]], cn: [[430, 225], [680, 328], [335, 388]], ds: [294, 178, 0], ct: [374, 290], dt: [314, 180], bat: [10, 284, 240, 234], sh: [281, 374, .72], ly: [416, 352, .95], la: [640, 326, .95], lt: [733, 312, 'middle'], sol: [880, 292, 210, 186], solt: [985, 508, 'middle'], dc: [290, 482, 170, 84],
+    b: 1100, h: 572, nat: [10, 46, 240, 88], vx: [430, 6, 1], vt: [586, 150], last: [850, 46, 240, 88], ce: [282, 196, .7], ck: [[452, 356], [452, 312], [365, 312], [365, 250]], cl: [[[388, 225], [680, 225], [680, 330]], [[335, 252], [335, 388]]], cn: [[430, 225], [680, 328], [335, 388]], ds: [294, 178, 0], ct: [374, 290], dt: [314, 180], bat: [10, 284, 240, 234], bs2: [109, 315, .43], bsr: [[134, 356], [134, 383]], bss: [[120, 356], [120, 390]], bt: [652, 314, 0], sh: [281, 374, .72], ly: [416, 352, .95], la: [640, 326, .95], lt: [733, 312, 'middle'], sol: [880, 292, 210, 186], solt: [985, 508, 'middle'], dc: [290, 482, 170, 84],
     nl: [[250, 90], [430, 90]], ll: [[570, 90], [850, 90]], dl: [[481, 447], [481, 520], [460, 520]],
     vr: [[491, 264], [491, 356]], vs: [[509, 264], [509, 356]], br: [[157.4, 386], [157.4, 368], [421, 368]], bs: [[214.6, 393], [214.6, 378], [264, 378], [264, 427], [421, 427]],
     lr: [[547, 447], [547, 490], [712, 490], [712, 466]], ls: [[533, 447], [533, 501], [725.5, 501], [725.5, 466]], pr: [[752, 466], [752, 488], [846, 488], [846, 395], [884, 395]], ps: [[738.8, 466], [738.8, 499], [857, 499], [857, 406], [884, 406]]
   };
   var SMAL = {
-    b: 380, h: 742, nat: [6, 6, 172, 74], vx: [41, 104, .72], vt: [102, 311], last: [202, 6, 172, 74], ce: [241, 94, .62], ck: [[150, 340], [200, 340], [200, 135], [243, 135]], cl: [[[289, 144], [289, 174]], [[243, 118], [14, 118], [14, 462], [62, 462]]], cn: [[289, 173], [142, 118], [61, 462]], ds: [350, 119, 90], ct: [297, 164], bat: [6, 508, 172, 226], sh: [45, 434, .62], ly: [28, 324, .72], la: [209, 172, .82], lt: [378, 322, 'end'], sol: [204, 494, 170, 160], solt: [289, 688, 'middle'], dc: [180, 400, 106, 76],
+    b: 380, h: 742, nat: [6, 6, 172, 74], vx: [41, 104, .72], vt: [102, 311], last: [202, 6, 172, 74], ce: [241, 94, .62], ck: [[150, 340], [200, 340], [200, 135], [243, 135]], cl: [[[289, 144], [289, 174]], [[243, 118], [14, 118], [14, 462], [62, 462]]], cn: [[289, 173], [142, 118], [61, 462]], ds: [350, 119, 90], ct: [297, 164], bat: [6, 508, 172, 226], bs2: [54, 660, .32], bsr: [[60, 664], [34, 664], [34, 612]], bss: [[72, 664], [72, 612]], bt: [222, 164, 0], sh: [45, 434, .62], ly: [28, 324, .72], la: [209, 172, .82], lt: [378, 322, 'end'], sol: [204, 494, 170, 160], solt: [289, 688, 'middle'], dc: [180, 400, 106, 76],
     nl: [[92, 80], [92, 106]], ll: [[141, 152], [189, 152], [189, 43], [202, 43]], dl: [[114, 395], [114, 418], [180, 418]],
     vr: [[86, 288], [86, 328]], vs: [[98, 288], [98, 328]], br: [[146, 510], [146, 428], [102, 428], [102, 390]], bs: [[98, 510], [98, 480], [74, 480], [74, 394]],
     lr: [[131, 395], [131, 403], [164, 403], [164, 362], [271.3, 362], [271.3, 294]], ls: [[122, 395], [122, 411], [172, 411], [172, 370], [282.8, 370], [282.8, 294]], pr: [[305.8, 294], [305.8, 528]], ps: [[294.3, 294], [294.3, 528]]
@@ -174,6 +174,20 @@
     R(g, 24, 20, 102, 67, 1, 'url(#so-bla)', 'so-skal'); R(g, 24, 20, 15, 67, .5, 'rgba(255,255,255,.1)'); R(g, 111, 20, 15, 67, .5, 'rgba(0,0,0,.2)'); R(g, 39, 20, 72, 9, 0, 'rgba(255,255,255,.14)');
     O(g, 80, 30, 3.4, '#1b2026'); e.L(91, 30, finns(m.soc), '#4db8ff'); T(g, 75, 47, 13, 'SmartShunt', { ankare: 'middle', fet: 1 }); R(g, 45, 56, 60, 4.5, .6, '#f08a24'); T(g, 75, 71, 10, '500A/50mV', { ankare: 'middle', op: .85 });
   }
+  /** Smart Battery Sense sitter direkt på batteriet (Niklas 2027-01-01). Den skickar spänning och temperatur till solcellsladdaren med Bluetooth.
+   *  Enligt Victron når dess temperatur inte VRM, så den visar inga egna värden. */
+  function ritaSense(svg, ror, p, m) {
+    var g = enhetPa(svg, ror, p).g;
+    R(g, 3, 5, 100, 100, 3, 'rgba(0,0,0,.26)'); D(g, 'M5 0H95L100 5V95L95 100H5L0 95V5Z', 'url(#so-bla)'); D(g, 'M5 0H95L90 9H10Z', 'rgba(255,255,255,.16)'); D(g, 'M100 5L95 0V100L100 95Z', 'rgba(0,0,0,.2)');
+    T(g, 11, 30, 21, 'Battery', { fet: 1 }); T(g, 11, 52, 21, 'Sense', { fet: 1 }); R(g, 11, 66, 78, 5, .8, '#f08a24');
+    O(g, 16, 84, 4, '#3a1512'); O(g, 30, 84, 4, '#4db8ff');
+    g.appendChild(s('title', {}, 'Smart Battery Sense: skickar batteriets spänning och temperatur till solcellsladdaren med Bluetooth'));
+  }
+  /** Sändmärket: tre bågar och en punkt. */
+  function sander(svg, p, skala, titel) {
+    var g = s('g', { transform: 'translate(' + p[0] + ' ' + p[1] + ') rotate(' + p[2] + ') scale(' + skala + ')', 'class': 'so-sand' });
+    g.append(s('title', {}, titel), s('path', { d: 'M-4.5 -4.5a6.4 6.4 0 0 1 9 0M-8.5 -8.5a12 12 0 0 1 17 0M-12.5 -12.5a17.7 17.7 0 0 1 25 0' }), s('circle', { r: 2.2 })); svg.appendChild(g);
+  }
   /** Cerbo GX, som läser av enheterna och skickar värdena till VRM. Utan skärm, för någon sådan finns inte. */
   function ritaCerbo(svg, ror, p, m) {
     var e = enhetPa(svg, ror, p), g = e.g, k;
@@ -217,6 +231,7 @@
     var g = knapp(ruta(svg, p, 'battery', 'bat', 'Batteri', null, null), 'bat', 'batteriet'), x = p[0], y = p[1], b = p[2], n = (b - 36) / 2, del = finns(m.soc) ? Math.max(0, Math.min(1, m.soc / 100)) : 0, lag = finns(m.soc) && m.soc <= 30;
     text(g, x + 13, y + 72, 'so-v stor', socText(m));
     text(g, x + b - 13, y + 25.500, 'so-u', batText(m), 'end');
+    if (finns(m.ba.temp)) text(g, x + b - 13, y + 48, 'so-u', enhet(m.ba.temp, '°C'), 'end');
     text(g, x + b - 13, y + 72, 'so-u', finns(m.bat) && Math.abs(m.bat) >= 10 ? watt(Math.abs(m.bat)) : '', 'end');
     text(g, x + b / 2, y + 216, 'so-u', b > 200 ? '2 × AGM 150 Ah, parallellt' : '2 × AGM 150 Ah', 'middle');
     R(g, x + 13 + n * .22, y + 97, n + 10, 4, 2, '#c0392b'); R(g, x + 13 + n * .78, y + 104, n + 10, 4, 2, '#1b2026');   // kablarna mellan polerna
@@ -320,9 +335,10 @@
       ledning(null, kab, ror, P.lr, -sol, 'solar', 3); ledning(null, kab, ror, P.pr, -sol, 'solar', 3);
       ledning(null, kab, ror, cr, m.finns ? CERBO_W : 0, sol >= 3 ? 'solar' : likstrom, 3);   // solens första watt går till Cerbon (Niklas 2027-01-01)
       ledning(null, kab, ror, dr, m.dc > 0 ? m.dc : 0, likstrom, 5);
+      kabel(kab, P.bss, 'svart', tunn * .7); kabel(kab, P.bsr, 'rod', tunn * .7); ritaSense(svg, ror, P.bs2, m);
       ritaCerbo(svg, ror, P.ce, m); ritaLynx(svg, ror, P.ly, m); ritaShunt(svg, ror, P.sh, m); ritaVaxel(svg, ror, P.vx, m); ritaLaddare(svg, ror, P.la, m); ritaPanel(svg, ror, P.sol, m);
       P.cn.forEach(function (q) { R(svg, q[0] - 3.5, q[1] - 3.5, 7, 7, 1.5, 'currentColor', 'so-datand'); });
-      var ds = s('g', { transform: 'translate(' + P.ds[0] + ' ' + P.ds[1] + ') rotate(' + P.ds[2] + ')', 'class': 'so-sand' }); ds.append(s('title', {}, 'Cerbon samlar in data från enheterna och skickar den till VRM'), s('path', { d: 'M-4.5 -4.5a6.4 6.4 0 0 1 9 0M-8.5 -8.5a12 12 0 0 1 17 0M-12.5 -12.5a17.7 17.7 0 0 1 25 0' }), s('circle', { r: 2.2 })); svg.appendChild(ds);
+      sander(svg, P.ds, 1, 'Cerbon samlar in data från enheterna och skickar den till VRM'); sander(svg, P.bt, .7, 'Får batteriets spänning och temperatur från Smart Battery Sense med Bluetooth');
       if (m.finns) text(svg, P.ct[0], P.ct[1], 'so-u', 'ca ' + CERBO_W + ' W');
       if (P.dt) text(svg, P.dt[0], P.dt[1], 'so-u', 'Datalänk');
       // Lägena står bredvid enheterna, för på de riktiga syns de bara som lampor
