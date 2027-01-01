@@ -153,7 +153,7 @@
   /* Sidan ritas direkt ur det som visades sist, sedan byts det som ändrats. Launcherns lista tar flera sekunder att hämta. Bara namngivna
      fält sparas: aldrig platser, nycklar eller nya enheters koder. D.sparad = när uppgifterna hämtades, saknas på ett färskt svar. */
   var SPAR_NYCKEL = 'hub:mobil', sparTimer = null, HJT = 0, BACK = null, backendSparad = false;   // HJT: när en sparad HJ hämtades, 0 = färsk
-  var TELFALT = ['id', 'name', 'ownName', 'model', 'seen', 'battery', 'charging', 'sekundar', 'felsok', 'franko', 'egen', 'versionCode', 'appVersion', 'android', 'channel', 'standard', 'update', 'delar', 'ownWidgets', 'backupRequested', 'restoring', 'appen', 'appenUt', 'telefon', 'telefonUt'];
+  var TELFALT = ['id', 'name', 'ownName', 'model', 'seen', 'battery', 'charging', 'sekundar', 'felsok', 'franko', 'egen', 'versionCode', 'appVersion', 'android', 'channel', 'standard', 'update', 'delar', 'ownWidgets', 'backupRequested', 'restoring', 'appen', 'appenUt', 'telefon', 'telefonUt', 'prio'];
   var HJFALT = ['id', 'namn', 'grupp', 'modell', 'status', 'av', 'kanal', 'sedd', 'lage', 'kand', 'styr', 'rh'];
   function spara() {
     clearTimeout(sparTimer);
@@ -350,7 +350,7 @@
     var ny = vald && VER && har < VER.kod && lage['se.grutek.hjalp'] >= a.hjalp, u = utskick && ny && utskick.k === VER.kod && utskick.n > 0 ? utskick : null;
     if (ny && har) text = 'Version 1.' + har + ' är installerad.';
     var vantar = ny && nod('div', 'mk-sida', [
-      C.el('span', 'muted small', 'Version 1.' + VER.kod + (u ? ' har skickats ' + (u.n === 1 ? 'en gång' : u.n + ' gånger') + (u.t ? ', senast ' + C.hhmm(u.t) : '') + ', men enheten har inte svarat att den är inne.' : ' läggs in när skärmen har varit släckt några minuter.')),
+      C.el('span', 'muted small', 'Version 1.' + VER.kod + (u ? ' har skickats ' + (u.n === 1 ? 'en gång' : u.n + ' gånger') + (u.t ? ', senast ' + C.hhmm(u.t) : '') + ', men enheten har inte svarat att den är inne.' : ' läggs in när skärmen har varit släckt några minuter' + (p.prio && p.channel !== 'stabil' ? ', eller direkt när ADB är på.' : '.'))),
       knapp('Uppdatera nu', null, function () { appenNu([p], a); })
     ]);
     var c = C.el('input'); c.type = 'checkbox'; c.checked = vald; c.disabled = last();
@@ -660,6 +660,16 @@
       })
     ]);
   }
+  /* Prioriterad Beta (Niklas 2027-01-01): nya versioner läggs in direkt, även med skärmen tänd, medan enheten står på Beta och ADB är på. */
+  function prioRad(p) {
+    var e = hjalpEnhet(p);
+    if (p.prio === undefined || p.sekundar || p.franko || !e || e === 'flera' || e.status !== 'godkand' || e.av || e.grupp !== 'vara') return null;
+    var l = e.lage, text = !p.prio ? '' : p.channel === 'stabil' ? 'Verkar bara på Beta' : !(l && l.adb && !tyst(e)) ? 'Verkar när ADB är på' : l.wifi === false ? 'Väntar på wifi' : 'Läggs in direkt';
+    var c = C.el('input'); c.type = 'checkbox'; c.checked = p.prio; c.disabled = last();
+    c.setAttribute('aria-label', 'Prioriterad Beta på ' + p.name);
+    c.addEventListener('change', function () { gor({ gor: 'prio', device: p.id, pa: c.checked }, c.checked ? 'Sparat. Medan ADB är på läggs nya versioner in direkt på ' + p.name + ', även om appen är öppen.' : 'Sparat. Nya versioner väntar på släckt skärm.'); });
+    return nod('div', 'mk-prio', nod('label', null, [c, nod('span', null, [C.el('span', null, 'Prioriterad Beta'), text ? C.el('span', (/direkt$/.test(text) ? 'good' : 'muted') + ' small', text) : null])]));
+  }
   function begard(p) { return 'Begärd för ' + p.name + '. ' + (vacker(p) ? 'Det tar några minuter. Tänd skärmen på enheten om det ska gå fort.' : 'Gå till hemskärmen på enheten om det ska gå fort.'); }
   /* Koppla från frågar på plats, och svaret ligger inte där knappen låg, så att ett dubbeltryck inte räcker. */
   function franGrupp(p) {
@@ -885,7 +895,7 @@
       ]);
       b.type = 'button'; b.setAttribute('aria-haspopup', 'dialog');
       b.addEventListener('click', function () { oppnaRuta(p.id); });
-      delar.push(rullRad(nod('div', 'mk-enhetsrad' + (r ? ' ring-' + r[0] : ''), [b, nod('div', 'mk-listor', [kanalKnapp(p), adbKnapp(p)]), tvingaRad(p, n)]), p.id));
+      delar.push(rullRad(nod('div', 'mk-enhetsrad' + (r ? ' ring-' + r[0] : ''), [b, nod('div', 'mk-listor', [kanalKnapp(p), adbKnapp(p)]), prioRad(p), tvingaRad(p, n)]), p.id));
     });
     C.fill('mk-enheter', delar.concat(ronny)); rulla($('mk-enheter'));
   }

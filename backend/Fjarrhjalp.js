@@ -168,6 +168,7 @@ function hjalpNy_(e, req, har, las, nu) {
  * Övriga enheter (Niklas 2026-12-27: någon annans telefon) får aldrig betor, bara det stabila bygget, och Fjärrhjälp när versionen gått ett dygn hos oss.
  * Beta är förvalt, som i launchern. Appen är en och samma för alla konton på enheten, så ägarens konto bestämmer.
  * Knappen Skicka ut nu i Mobilkontroll skickar ut det stabila bygget direkt: så fort skärmen är släckt, i ett dygn. HJALP_NU: { k: bygge, t: gäller till, d: { enhet: försök } }.
+ * Prioriterad Beta: med ADB på kommer bygget direkt, även med skärmen tänd (Niklas 2027-01-01, prioDirekt_ i Savidden.js). Spärren och tre försök gäller.
  * Att bara göra ett bygge stabilt skickar aldrig ut det direkt (Niklas 2026-12-27). Görs det under helgen, när utskicket redan pågår, väntar
  * det till nästa fredag. HJALP_STABIL: { k: bygge, t: när det gjordes stabilt }.
  */
@@ -321,7 +322,13 @@ function hjalpTvinga_(id, e, req, nu) {
 function hjalpLauncher_(id, e, req, las, nu) {
   if (cacheText_('hj:i:' + id)) return null;   // Installera nu är på väg, samma bygge ska inte skickas två gånger
   var har = Number((req.appar || {})[HJALP_GK_]) || 0, app = Number((req.appar || {})[HJALP_APP_]) || 0;
-  if (!har || app < 15 || e.grupp !== 'vara' && e.grupp !== 'ovriga' || req.skarm !== false || !req.wifi || !req.behorig || !(req.laddar || Number(req.batteri) >= 30)) return null;
+  if (!har || app < 15 || e.grupp !== 'vara' && e.grupp !== 'ovriga' || !req.wifi || !req.behorig) return null;
+  var slackt = req.skarm === false && (req.laddar || Number(req.batteri) >= 30), adb = !slackt && prioDirekt_(e, req, las);   // Prioriterad Beta: direkt, även med skärmen tänd
+  if (!slackt && !adb) return null;
+  if (adb) try {
+    var cache = CacheService.getScriptCache();
+    if (!cache.get('hj:gn')) { cache.put('hj:gn', '1', 120); hjalpByggen_(mobilHook_('mobil').mobil); }   // någon väntar på bygget: listan får vara högst två minuter gammal
+    var bygge = hjalpBeta_(id, e, har, las, app); if (bygge) bygge.direkt = true; return bygge || null; } catch (x) { return null; }   // på Stabil gäller fredagen och Skicka ut nu som vanligt
   var ut = las('HJALP_NU', {}), direkt = ut.k > har && ut.t > nu && !((ut.d || {})[id] >= 3);
   if (!direkt) {
     if (e.grupp === 'vara') try { var beta = hjalpBeta_(id, e, har, las, app); if (beta !== null) return beta || null; } catch (x) {
