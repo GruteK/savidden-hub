@@ -277,7 +277,7 @@
     dra(v);
     new ResizeObserver(function () { if (!v.drar) layout(vy); }).observe(rot);
     // En lista som fälls ut eller ihop (details) ändrar bara ett attribut, det ser inte bevakningen nedan. Händelsen bubblar inte.
-    rot.addEventListener('toggle', function () { if (!v.drar) layout(vy); }, true);
+    rot.addEventListener('toggle', function (e) { if (e.target.localName === 'details' && !v.drar) layout(vy); }, true);
     // Innehåll som ritas om (tabeller, listor) ändrar höjden på kort som följer innehållet
     var vantar = false;
     v.snart = function () {

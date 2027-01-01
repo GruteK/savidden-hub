@@ -1863,6 +1863,9 @@ html:not(#_) .meny-ram .meny-pil.v { left: 0; } html:not(#_) .meny-ram .meny-pil
 .kar-ram { grid-area: 1 / 1; width: min(64%, 860px); display: flex; min-width: 0; }
 .karusell.ror .kar-ram { will-change: transform; }
 html[data-mode="mobile"] .kar-ram { width: 82%; }
+/* Kameran i mitten utlyft under musen (lyftUt i karusell.js). Den är en popover, så webbläsarens egna ramstilar nollas */
+.kar-ram.lyft { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible; max-width: none; max-height: none; transform-origin: 50% 50%; transition: translate .22s ease-out, scale .22s ease-out; }
+.kar-ram.lyft > * { box-shadow: 0 16px 28px -8px rgb(0 0 0 / .6); }
 .kar-ram > * { flex: 1; min-width: 0; }
 .kar-ram .wk-ruta, .kar-ram .smh-ruta { background: var(--meny); cursor: inherit; animation: none; transition: border-color .2s; }
 .kar-ram.fram .wk-ruta, .kar-ram.fram .smh-kambild.klickbar { cursor: pointer; }

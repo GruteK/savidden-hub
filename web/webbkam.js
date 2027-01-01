@@ -95,8 +95,10 @@
   /* ---------- Kortet ---------- */
   function rita() {
     var h = kort(); if (!h) return;
-    h.replaceChildren();
     var visas = synliga(), full = storaBilder();
+    // Karusellen ligger kvar i sidan när kortet ritas om, så att den inte tappar fokus eller bilden under musen
+    if (karusell && karusell.el.parentNode === h && visas.length && vald() === 'karusell') while (karusell.el.nextSibling) karusell.el.nextSibling.remove();
+    else h.replaceChildren();
     if (!visas.length) h.appendChild(el('p', 'muted', lista.length ? 'Alla kameror är dolda.' : 'Inga kameror tillagda.'));
     else {
       var kar = vald() === 'karusell' && !!window.HubKarusell;
@@ -113,7 +115,7 @@
       });
       if (kar) {
         if (!karusell) karusell = HubKarusell.skapa('Andra kameror', hamtaStor);
-        h.appendChild(karusell.el);
+        if (karusell.el.parentNode !== h) h.appendChild(karusell.el);
         karusell.uppdatera(visas.map(function (k, i) { return { id: nyckel(k), namn: k.namn, el: rutor[i] }; }));
         hamtaStor(karusell.nu());
       } else { g.append.apply(g, rutor); h.appendChild(g); }
