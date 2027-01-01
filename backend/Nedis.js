@@ -154,6 +154,7 @@ function nedisDevices_() {
       });
     });
     brandKolla_(out);   // före allt annat: ett brandlarm ska ut till telefonerna direkt (Brand.js)
+    elvaktKolla_(out);  // är båda kaninkamerorna borta är troligen elen det också (Elvakt.js)
     var rooms = {};
     try { rooms = nedisRooms_(out.map(function (d) { return d.id; })); } catch (e) { /* rum är bara visning */ }
     out.forEach(function (d) {

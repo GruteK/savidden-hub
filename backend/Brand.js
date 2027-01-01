@@ -8,7 +8,7 @@
  * Script Properties:
  *   FIREBASE_NYCKEL   tjänstkontots JSON-fil, hemlig. Sätts under Inställningar, Nycklar.
  *   FIREBASE_APP      google-services.json. Inte hemlig, appen får värdena härifrån så att APK:n inte behöver bytas.
- *   BRAND_TELEFONER   { appens id: { u: användare, s: inloggningen, f: push-adress } }
+ *   BRAND_TELEFONER   { appens id: { u: användare, s: inloggningen, f: push-adress, el: 1 när ägaren även vill ha notisen från Elvakt.js } }
  *   BRAND_LAGE        { larm: { varnare: { t, n: namn, ok: [telefoner som fått det] } }, prov: { telefon: tid }, tyst, tystSagt }
  */
 var BRAND_MAX_ = 8, BRAND_TYST_MS_ = 3600000, BRAND_FORSOK_MS_ = 3600000;
@@ -41,18 +41,19 @@ function brandKonfig_() {
   } catch (e) { return null; }
 }
 
-/** Appen anmäler sig när valet ändras och därefter vid varje vanlig koll, så att en tappad anmälan rättar sig själv. params: { id, pa, f, prov } */
+/** Appen anmäler sig när valet ändras och därefter vid varje vanlig koll, så att en tappad anmälan rättar sig själv. params: { id, pa, f, prov, el } */
 function apiBrand_(params, session) {
   var id = String(params.id || ''), f = String(params.f || '');
   if (!/^[0-9a-f]{32}$/.test(id)) throw httpError_(400, 'Ogiltig telefon');
   if (params.pa === true && f) {
     if (!/^[\w:.-]{60,400}$/.test(f)) throw httpError_(400, 'Ogiltig push-adress');
-    var har = brandLas_('BRAND_TELEFONER'), jag = har[id], forsta = !Object.keys(har).length;
-    if (!jag || jag.f !== f || jag.u !== session.user || jag.s !== session.key) {
+    var har = brandLas_('BRAND_TELEFONER'), jag = har[id], el = params.el === true && session.user === hubOwner_() ? 1 : 0, forsta = !Object.keys(har).length;
+    if (!jag || jag.f !== f || jag.u !== session.user || jag.s !== session.key || (jag.el || 0) !== el) {
       brandAndra_('BRAND_TELEFONER', function (alla) {
         if (!alla[id] && Object.keys(alla).length >= BRAND_MAX_) throw httpError_(429, 'För många telefoner har brandlarmet på');
         Object.keys(alla).forEach(function (k) { if (alla[k].f === f) delete alla[k]; });
         alla[id] = { u: session.user, s: session.key, f: f };
+        if (el) alla[id].el = 1;
       });
       if (!jag) logJob_('brand', 'OK', 'brandlarm på i en telefon (' + session.user + ')');
     }
@@ -62,15 +63,16 @@ function apiBrand_(params, session) {
     if (!brandLas_('BRAND_TELEFONER')[id]) throw httpError_(400, 'Slå på brandlarmet först');
     brandAndra_('BRAND_LAGE', function (l) { l.prov = l.prov || {}; l.prov[id] = Date.now(); });
   }
-  return brandVy_();
+  return brandVy_(session);
 }
 
 /** Läget som appen visar, och pågående larm som reserv om en push skulle ha kommit bort. */
-function brandVy_() {
-  var l = brandLas_('BRAND_LAGE'), larm = l.larm || {};
+function brandVy_(session) {
+  var l = brandLas_('BRAND_LAGE'), larm = l.larm || {}, el = session.user === hubOwner_() ? elvaktLage_().lage : null;
   return {
     konfig: brandKonfig_(), senast: Number(cacheText_('brand:last')) || 0, antal: Number(cacheText_('brand:antal')) || 0,
-    larm: Object.keys(larm).map(function (id) { return { id: id, t: larm[id].t, namn: larm[id].n }; })
+    larm: Object.keys(larm).map(function (id) { return { id: id, t: larm[id].t, namn: larm[id].n }; }),
+    el: el ? elvaktNotis_(el) : null
   };
 }
 

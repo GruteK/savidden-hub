@@ -162,6 +162,8 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
      Firebase-projekt som inte innehåller något annat. `FIREBASE_APP` är ingen hemlighet: telefonen behöver värdena.
    - Telefonen tas bort vid utloggning, byte av lösenord, när användaren tas bort och när Google säger att adressen inte finns. En inloggning som bara gått ut stoppar
      inte larmen, och appen säger då till om att logga in igen.
+   - Notisen om elen till kaninerna och frysarna (`Elvakt.js`) går samma väg, bara till ägarens telefoner. Google ser varningens text och tid. Vakten läser bara:
+     kamerornas status i Smart Life och växelriktarens effekt ut. Den styr inget.
 
 13. **Stäng av byggdatorn** (`backend/Dator.js`, datorkortet i Mobilkontroll).
     - Åtgärden `datorAv` är bara för ägaren. Hubben når inte datorn: en vakt på datorn frågar hubben (`datorvakt`) och kan bara stänga av datorn. Inget ur svaret körs.

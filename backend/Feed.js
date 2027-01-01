@@ -23,7 +23,7 @@ function feedRateLimit_(grupp, max) {
 /** v saknas = gamla platta formatet (bakåtkompatibelt). */
 /** Blocken i svaret → delen de hör till (MOBIL_DELAR_ i Mobil.js). cards och alerts filtreras rad för rad. */
 var FEED_DEL_ = Object.freeze({ price: 'el', today: 'el', yesterday: 'el', month: 'el', tibber: 'el', history: 'el', prognos: 'el', hours: 'el',
-  victron: 'sol', vrm: 'sol', sol: 'sol', elnat: 'sol', budget: 'ekonomi', ronny: 'ronny', matlista: 'ronny', paket: 'paket', luft: 'luft',
+  victron: 'sol', vrm: 'sol', sol: 'sol', elnat: 'sol', elvakt: 'sol', budget: 'ekonomi', ronny: 'ronny', matlista: 'ronny', paket: 'paket', luft: 'luft',
   nyheter: 'nyheter', kalender: 'kalender', fodda: 'kalender' });
 
 /** Tar bort allt som enheten inte får. Block som inte är med i FEED_DEL_ skickas inte, så nya block är stängda tills de fått en del. */
@@ -52,7 +52,7 @@ function feedSummary_(params, delar) {
   }
   var include = Array.isArray(params.include) ? params.include : [];
   var opts = {};
-  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny', 'nedis', 'paket', 'sol', 'elnat', 'luft', 'nyheter', 'matlista', 'kalender', 'fodda'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
+  ['month', 'hours', 'vrm', 'tibber', 'history', 'cards', 'budget', 'prognos', 'ronny', 'nedis', 'paket', 'sol', 'elnat', 'elvakt', 'luft', 'nyheter', 'matlista', 'kalender', 'fodda'].forEach(function (k) { opts[k] = include.indexOf(k) >= 0; });
   // Det som inte får skickas hämtas inte ens.
   if (delar) Object.keys(opts).forEach(function (k) {
     if (k === 'nedis' ? delar.indexOf('hemmet') < 0 && delar.indexOf('kameror') < 0 : FEED_DEL_[k] && delar.indexOf(FEED_DEL_[k]) < 0) opts[k] = false;
@@ -182,6 +182,10 @@ function feedBuildV1_(opts, delar) {
   // Elen in från nätet (Elnat.js): bara till den som valt det, aldrig bland larmen.
   if (opts.elnat) {
     try { out.elnat = feedElnat_(); } catch (e) { out.elnat = null; out.errors = Object.assign(out.errors || {}, { elnat: { code: 'unavailable', message: 'Elnätets mätning svarar inte' } }); }
+  }
+  // Elen till kaninerna och frysarna (Elvakt.js): bara till den som valt det, aldrig bland larmen.
+  if (opts.elvakt) {
+    try { out.elvakt = feedElvakt_(); } catch (e) { out.elvakt = null; out.errors = Object.assign(out.errors || {}, { elvakt: { code: 'unavailable', message: 'Kaninernas el gick inte att läsa' } }); }
   }
   if (opts.month) {
     var sum = function (f) {
