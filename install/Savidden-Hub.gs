@@ -9755,7 +9755,7 @@ function feedSol_() {
         dc: dc[r.date] ? roundTo_(dc[r.date].kwh, 2) : null, dcMaxW: dc[r.date] ? dc[r.date].maxW : null
       };
     }).sort(function (a, b) { return a.d < b.d ? -1 : 1; });
-    var sum = function (list, k) { return roundTo_(list.reduce(function (a, x) { return a + (Number(x[k]) || 0); }, 0), 1); };
+    var sum = function (list, k) { return roundTo_(list.reduce(function (a, x) { return a + (Number(x[k]) || 0); }, 0), 2); };   // två decimaler: på vintern är en månad bara några hundra Wh
     var monthKey = year + '-' + ('0' + monthNow).slice(-2);
     var mDays = days.filter(function (x) { return x.d.slice(0, 7) === monthKey; });
     var yDays = days.filter(function (x) { return x.d.slice(0, 4) === year; });

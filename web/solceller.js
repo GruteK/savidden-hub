@@ -438,14 +438,41 @@
     if (!h._tryck) { h._tryck = true; h.addEventListener('click', tryck); }
   }
   function summa(l) { return l.reduce(function (a, x) { return a + x[2]; }, 0); }
-  function kwhText(v) { return tal(v, v >= 100 ? 0 : v < .995 ? 2 : 1) + ' kWh'; }
+  /**
+   * Energi: Wh när det inte finns en hel kWh att visa, annars kWh (Niklas 2027-01-01). Solcellsladdaren räknar i steg om 10 Wh, så finare visas inte.
+   */
+  function kwhText(v) { return !finns(v) ? '–' : v >= .995 ? tal(v, v >= 100 ? 0 : 1) + ' kWh' : v > 0 && v < .005 ? 'under 10 Wh' : tal(Math.round(v * 100) * 10) + ' Wh'; }
+  /** Solens senaste två veckor, dagens sist. Dagar utan uppgift är null. */
+  function solDagar(m) {
+    var per = {}, ut = [], r = idag(), nu = new Date(), i, d, k;
+    C.dailyRows().forEach(function (x) { if (finns(x.solar)) per[x.date] = x.solar; });
+    for (i = 14; i >= 0; i--) { d = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate() - i); k = d.toLocaleDateString('sv-SE'); ut.push({ d: d, v: i ? finns(per[k]) ? per[k] : i === 1 && finns(m.la.igarKwh) ? m.la.igarKwh : null : finns(m.la.idagKwh) ? m.la.idagKwh : r && finns(r.solar) ? r.solar : null }); }
+    return ut;
+  }
+  function veckan(l) { return l.length === 7 && l.every(function (x) { return x.v !== null; }) ? l.reduce(function (a, x) { return a + x.v; }, 0) : null; }
+  function motForut(nu, da, vad) { var s = nu - da; return Math.abs(s) < .005 ? 'lika mycket som ' + vad : kwhText(Math.abs(s)) + (s > 0 ? ' mer än ' : ' mindre än ') + vad; }
+  /** Solen per dag, så att det syns när det vänder och ger mer och mer (Niklas 2027-01-01). Alla staplar har samma enhet. */
+  function solPerDag(m) {
+    var l = solDagar(m), max = Math.max.apply(null, l.map(function (x) { return x.v || 0; })), wh = max < .995, box = el('div', 'so-dagar'), rad = el('div', 'so-dagar-rad');
+    if (l.filter(function (x) { return x.v !== null; }).length < 2) return null;
+    l.slice(1).forEach(function (x, i, a) {
+      var s = el('div', i === a.length - 1 ? 'nu' : ''), st = el('i'); st.style.height = (x.v > 0 ? Math.max(3, x.v / max * 100) : 0) + '%';
+      var yta = el('u'); yta.appendChild(st); s.title = x.d.toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }) + ': ' + (x.v === null ? 'uppgift saknas' : kwhText(x.v));
+      s.append(el('b', null, x.v === null ? '–' : wh ? tal(Math.round(x.v * 100) * 10) : tal(x.v, 1)), yta, el('span', null, String(x.d.getDate()))); rad.appendChild(s);
+    });
+    var v1 = veckan(l.slice(7, 14)), v0 = veckan(l.slice(0, 7)), t = [];
+    if (v1 !== null) t.push('De senaste sju hela dagarna gav ' + kwhText(v1) + (v0 !== null ? ', ' + motForut(v1, v0, 'veckan före') : '') + '.');
+    if (l[13].v !== null && l[12].v !== null) t.push('I går kom ' + kwhText(l[13].v) + ', ' + motForut(l[13].v, l[12].v, 'dagen före') + '.');
+    box.append(el('h3', null, 'Solen per dag, ' + (wh ? 'Wh' : 'kWh')), rad, el('p', 'dov small', t.join(' ')));
+    return box;
+  }
   function lageText(L) { return finns(L) ? LAGE[L] || 'Läge ' + L : '–'; }
   function laddKort(m) {
     var a = m.la, L = a.lage, d = el('div', 'so-kort enhet');
     var hoger = el('div', 'so-hoger'); hoger.append(steg([['Bulk', L === 3], ['Absorption', L === 4], ['Float', L === 5 || L === 6]], 'solar'), el('p', 'dov small', finns(L) ? L === 2 ? 'Fel' + (a.fel ? ' ' + a.fel : '') : lageText(L) + (FORKLARING[L] ? ', ' + FORKLARING[L] : '') : 'Läget hämtas när sidan Solceller är öppen'),
-      brickor([['Panelernas spänning', enhet(a.pvV, 'V', 1), 'solar'], ['Laddström', enhet(a.ut, 'A', 1), 'solar'], ['Högst i dag', watt(a.toppW), 'solar'], ['I dag', enhet(a.idagKwh, 'kWh', 2), 'solar'], ['I går', enhet(a.igarKwh, 'kWh', 2), 'solar'], ['Paneler', '6 × 180 W', 'solar']]));
+      brickor([['Panelernas spänning', enhet(a.pvV, 'V', 1), 'solar'], ['Laddström', enhet(a.ut, 'A', 1), 'solar'], ['Högst i dag', watt(a.toppW), 'solar'], ['I dag', kwhText(a.idagKwh), 'solar'], ['I går', kwhText(a.igarKwh), 'solar'], ['Paneler', '6 × 180 W', 'solar']]));
     var v = el('div', 'so-vanster'); v.append(bild(ritaLaddare, 196, 156, m), matare(finns(m.sol) ? m.sol / SOL_TOPP : null, 'solar', watt(m.sol), 'av ' + tal(SOL_TOPP) + ' W', 'Solcellerna'));
-    d.append(v, hoger, el('p', 'dov small so-modellrad', a.modell || 'SmartSolar MPPT 150/100'));
+    d.append.apply(d, [v, hoger, solPerDag(m), el('p', 'dov small so-modellrad', a.modell || 'SmartSolar MPPT 150/100')].filter(Boolean));
     return d;
   }
   function vxKort(m) {
@@ -456,7 +483,7 @@
     d.append(v, hoger, el('p', 'dov small so-modellrad', a.modell || 'MultiPlus-II 12/3000/120-32'));
     return d;
   }
-  function ritaLadd(h, m) { if (nytt(h, [m.la, m.sol])) h.replaceChildren(laddKort(m)); }
+  function ritaLadd(h, m) { if (nytt(h, [m.la, m.sol, solDagar(m)])) h.replaceChildren(laddKort(m)); }
   function ritaVx(h, m) { if (nytt(h, [m.vx, m.last, m.nat, m.vdc, m.soc])) h.replaceChildren(vxKort(m)); }
   function socText(m) { return finns(m.soc) ? tal(m.soc, m.soc % 1 ? 1 : 0) + ' %' : '–'; }
   var HJALP = { api: function (a) { return C.api(a); }, lage: lage, watt: watt, enhet: enhet, batText: batText, soc: socText, laddare: laddKort, vaxel: vxKort };
