@@ -221,7 +221,7 @@ final class Uppdrag {
     /* ---- Uppdatera en app ---- */
     /**
      * Appen uppdaterar sig själv, utan signerat uppdrag (Niklas 2026-12-27). Hubben säger bara vilken version: adressen är fast, versionen måste vara
-     * högre och filen signerad med vår nyckel, så den som bara kommer åt hubben kan inte lägga in något eget. Skärmen tänds inte.
+     * högre och filen signerad med vår nyckel, så den som bara kommer åt hubben kan inte lägga in något eget.
      */
     Svar sjalv(int kod, String summa) throws Exception {
         if (kod <= BuildConfig.VERSION_CODE) throw new IOException("Versionen är inte nyare");
@@ -231,13 +231,12 @@ final class Uppdrag {
     /** Automatiska byten av GK Launcher och Ronnys Hub. Hubben ger länken, men paketen är fasta, versionen måste vara högre och signaturen vår. */
     Svar app(String paket, String url, String summa) throws Exception { return uppdatera(paket, url, summa, false, 0); }
 
-    /** n = uppdragets nummer, 0 när appen uppdaterar sig själv. */
+    /** n = uppdragets nummer, 0 när appen uppdaterar sig själv. Skärmen tänds aldrig av en uppdatering (Niklas 2027-01-01). */
     private Svar uppdatera(String paket, String url, String summa, boolean om, long n) throws Exception {
         if (!APPAR.contains(paket)) throw new IOException("Appen får inte uppdateras härifrån");
         if (!url.startsWith("https://")) throw new IOException("Fel adress");
         // Ronnys platta har mobilnät med lite data, och utan wifi går installationen ändå inte
         if (!Lokal.wifi(c)) throw new IOException("Enheten har inget wifi, så inget hämtades");
-        if (n > 0) tand();
         File f = new File(c.getExternalFilesDir(null), "ny.apk");
         try {
             hamta(url, summa, f);
@@ -313,11 +312,6 @@ final class Uppdrag {
             if (nu.contains("mFocusedApp=ActivityRecord") && !hemskarm(nu, paket)) return;   // någon hann öppna något annat
             adb.kor("am start --user current -a android.intent.action.MAIN -c android.intent.category.HOME", 1000, 15000);
         } catch (Exception e) { android.util.Log.w("Fjarrhjalp", "Hemskärmen: " + e); }
-    }
-
-    /** Tänder skärmen, så att det syns att något installeras (Niklas 2026-12-27). Skärmlåset ligger kvar. Går det inte fortsätter installationen ändå. */
-    private void tand() {
-        try { adb.kor("input keyevent 224", 0, 15000); } catch (Exception e) { android.util.Log.w("Fjarrhjalp", "Skärmen tändes inte: " + e); }
     }
 
     private static Set<String> signatur(PackageInfo p) throws Exception {

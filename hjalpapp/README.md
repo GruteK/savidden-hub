@@ -91,6 +91,9 @@ Låt den förra versionens fil ligga kvar: en öppen hubbsida eller ett uppdrag 
 för två versioner ger fel kontrollsumma (hände 2026-12-27).
 
 13. Från 1.25 kan enheten väcka byggdatorn ur strömsparläge (`Vack.java`) när Niklas trycker Väck datorn i hubben (`datorWol_` i `backend/Dator.js`).
+14. Från 1.26 släcks inte skärmen av sig själv medan någon medvetet har ADB på, från Mobilkontroll, Android eller byggdatorn (`Remsa.rita`). Då slipper man
+   låsa upp mellan proven. Appens egen ADB (uppdateringar, kontroller, hjälp från hubben) räknas inte, och en uppdatering tänder inte längre skärmen.
+   Strömknappen släcker som vanligt, och på låsskärmen, där ringen inte syns, gäller enhetens egen tid.
 
 ## Det appen inte kan
 
