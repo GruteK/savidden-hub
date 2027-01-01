@@ -69,6 +69,40 @@
     if (window.HubKort) HubKort.omrita();   // raderna är olika höga
   }
 
+  /* Typsnitt och rubriker (Niklas 2027-01-01): varje tema minns sitt eget val på varje enhet, i samma form som i launchern (data/Typsnitt.kt):
+   * "skiffer:manrope:TUNNA,grafit::". Utan val är allt som förut, utom i Skiffer som har tunna rubriker. typsnitt-<id>.css byter ut vad Inter och
+   * Barlow Condensed betyder och måste ligga sist av stilmallarna. Tjockleken på rubrikerna står i stapel.css, som även GK Admin laddar. */
+  var TYP = 'hub:tema:typ', bas = document.currentScript ? document.currentScript.src : location.href;
+  var TYPSNITT = [['', 'Nuvarande'], ['inter', 'Inter'], ['manrope', 'Manrope'], ['nunito', 'Nunito']];
+  var RUBRIKER = [['VANLIGA', 'Vanliga'], ['TUNNA', 'Tunna'], ['EXTRA', 'Extra tunna']];
+  function finns(lista, id) { return lista.some(function (x) { return x[0] === id; }); }
+  function typval(t) {
+    var rad = (las(TYP) || '').split(',').map(function (r) { return r.split(':'); }).filter(function (r) { return r[0] === t; })[0] || [];
+    return { typ: finns(TYPSNITT, rad[1]) ? rad[1] : '', rub: finns(RUBRIKER, rad[2]) ? rad[2] : t === 'skiffer' ? 'TUNNA' : 'VANLIGA' };
+  }
+  function valjTyp(typ, rub) {
+    var t = tema(), v = typval(t), kvar = (las(TYP) || '').split(',').filter(function (r) { return r && r.split(':')[0] !== t; });
+    kvar.push([t, typ == null ? v.typ : typ, rub || v.rub].join(':'));
+    spara(TYP, kvar.join(','));
+    satsTyp(t); markera(t);
+  }
+  function satsTyp(t) {
+    var v = typval(t), l = document.getElementById('typsnitt'), fore = (rot.dataset.typsnitt || '') + (rot.dataset.rubriker || '');
+    if (v.typ) rot.dataset.typsnitt = v.typ; else delete rot.dataset.typsnitt;
+    if (v.rub !== 'VANLIGA') rot.dataset.rubriker = v.rub; else delete rot.dataset.rubriker;
+    if (!v.typ) { if (l) l.remove(); } else if (!l || l.dataset.typ !== v.typ) {
+      if (l) l.remove();
+      l = document.createElement('link'); l.id = 'typsnitt'; l.rel = 'stylesheet'; l.dataset.typ = v.typ;
+      var u = new URL('typsnitt-' + v.typ + '.css', bas); u.search = new URL(bas).search; l.href = u.href;
+      document.head.appendChild(l);
+    }
+    if (fore === (rot.dataset.typsnitt || '') + (rot.dataset.rubriker || '') || !window.HubKort) return;
+    HubKort.omrita();   // raderna kan brytas annorlunda
+    if (document.fonts) setTimeout(function () { document.fonts.ready.then(function () { HubKort.omrita(); }); }, 300);
+  }
+  // Stilmallarna efter tema.js i <head> har egna @font-face, och den sista gäller.
+  document.addEventListener('DOMContentLoaded', function () { var l = document.getElementById('typsnitt'); if (l && l !== document.head.lastElementChild) document.head.appendChild(l); });
+
   /* Flikbytet med ljus (flikbyte.js, Niklas 2026-12-31): hör till samma teman och går att stänga av på varje enhet. data-byt på html släpper fram svepen i appen. */
   var BYTE = 'hub:tema:flikbyte';
   function bytePa() { return las(BYTE) !== '0'; }
@@ -167,7 +201,7 @@
   function anvand(t) {
     rot.setAttribute('data-tema', jessis(t) ? 'jessi' : t);
     rot.toggleAttribute('data-ny', t === 'jessi2');
-    satsKort(t);
+    satsKort(t); satsTyp(t);
     var m = document.querySelector('meta[name="theme-color"]');
     if (m) m.setAttribute('content', t === 'ljus' ? '#f2f3f5' : jessis(t) ? '#1a1029' : t === 'grafit' ? '#2f3032' : t === 'skiffer' ? '#18212a' : '#0f0f0f');
     if (rorlig(t)) startaDyn(); else stoppaDyn();
@@ -189,6 +223,9 @@
       e.hidden = KORTTEMAN.indexOf(t) < 0;
       e.setAttribute('aria-checked', String(bytePa())); e.lastChild.textContent = bytePa() ? 'På' : 'Av';
     });
+    var tv = typval(t);
+    document.querySelectorAll('[data-typval]').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.typval === tv.typ)); });
+    document.querySelectorAll('[data-rubval]').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.rubval === tv.rub)); });
     document.querySelectorAll('.tema-farger').forEach(function (e) { e.hidden = t !== 'dyn'; });
     document.querySelectorAll('.tema-knapp-namn').forEach(function (e) {
       e.textContent = TEMAN.filter(function (x) { return x.id === t; })[0].namn;
@@ -260,6 +297,19 @@
   /* ---------- Väljaren (samma byggsten i toppmenyn och i svepmenyn) ---------- */
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
+  function typrad(namn, lista, falt, valt) {
+    var d = el('div', 'tema-typ'), rad = el('div', 'tema-typ-rad');
+    rad.setAttribute('role', 'radiogroup'); rad.setAttribute('aria-label', namn);
+    lista.forEach(function (x) {
+      var b = el('button', 'tema-typ-knapp', x[1]);
+      b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset[falt] = x[0];
+      b.addEventListener('click', function (e) { e.stopPropagation(); valt(x[0]); });
+      rad.appendChild(b);
+    });
+    d.append(el('span', 'tema-typ-rub', namn), rad);
+    return d;
+  }
+
   function valjare(radKlass) {
     var box = el('div', 'tema-val');
     box.setAttribute('role', 'radiogroup'); box.setAttribute('aria-label', 'Tema');
@@ -307,6 +357,8 @@
     rad.appendChild(aterst);
     fb.appendChild(rad);
     box.appendChild(fb);
+    box.appendChild(typrad('Typsnitt i temat', TYPSNITT, 'typval', function (id) { valjTyp(id, null); }));
+    box.appendChild(typrad('Rubriker i temat', RUBRIKER, 'rubval', function (id) { valjTyp(null, id); }));
     var nk = el('button', radKlass + ' tema-folj tema-kort-val');
     nk.type = 'button'; nk.setAttribute('role', 'switch'); nk.title = 'Stäng av för att ha kvar de gamla korten i det här temat. Gäller bara den här enheten.';
     nk.append(el('span', '', 'Nya kort'), el('span', 'tema-folj-lage'));
@@ -360,7 +412,7 @@
   if (lugn.addEventListener) lugn.addEventListener('change', function () { if (rorlig(tema())) startaDyn(); if (glimrar(tema())) startaGlim(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', toppmeny); else toppmeny();
   // Andra flikar/fönster byter med
-  window.addEventListener('storage', function (e) { if (e.key === NYCKEL || e.key === FNYCKEL || e.key === KORT) anvand(tema()); else if (e.key === EGEN) markeraFolj(); else if (e.key === VANTAR && e.newValue) skicka(); });
+  window.addEventListener('storage', function (e) { if (e.key === NYCKEL || e.key === FNYCKEL || e.key === KORT || e.key === TYP) anvand(tema()); else if (e.key === EGEN) markeraFolj(); else if (e.key === VANTAR && e.newValue) skicka(); });
 
   window.HubTema = {
     tema: tema,
