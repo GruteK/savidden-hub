@@ -924,7 +924,7 @@
   /* ---------- Rapporter från Ronny (Niklas 2026-12-26): vad han tryckt och skrivit, plattans felkoder och Fjärrhjälps logg ---------- */
   function tidpunkt(ms) { return new Date(ms).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
   /* Fjärrhjälps logg i klartext (Niklas 2026-12-26: rapporten var tung att läsa). Det som inte går att utläsa sägs rakt ut, aldrig "inga". */
-  var EGNA = { 'se.ronnyhub.launcher': 'Ronnys Hub', 'se.grutek.launcher': 'GK Launcher', 'se.grutek.hjalp': 'Fjärrhjälp' };
+  var EGNA = { 'se.ronnyhub.launcher': 'Ronnys Hub', 'se.grutek.launcher': 'GK Launcher', 'se.grutek.hjalp': 'Fjärrhjälp', 'se.grutek.telefon': 'Samtal' };
   var KANDA = { 'com.facebook.katana': 'Facebook', 'com.facebook.orca': 'Messenger', 'com.facebook.lite': 'Facebook Lite', 'com.whatsapp': 'WhatsApp', 'com.instagram.android': 'Instagram',
     'com.google.android.webview.beta': 'WebView Beta', 'com.google.android.webview': 'WebView', 'com.android.chrome': 'Chrome', 'com.google.android.youtube': 'YouTube',
     'com.google.android.apps.messaging': 'Google Messages', 'com.anthropic.claude': 'Claude', 'com.spotify.music': 'Spotify' };
