@@ -930,8 +930,9 @@ var VRM_ALLOWED_PATHS_ = [
 function vrmGet_(path, query) {
   var allowed = VRM_ALLOWED_PATHS_.some(function (re) { return re.test(path); });
   if (!allowed) throw httpError_(500, 'VRM-sökväg inte tillåten');
+  // En lista blir samma namn flera gånger (attributeCodes[]=IV1&attributeCodes[]=IF1)
   var qs = Object.keys(query || {}).map(function (k) {
-    return encodeURIComponent(k) + '=' + encodeURIComponent(query[k]);
+    return [].concat(query[k]).map(function (v) { return encodeURIComponent(k) + '=' + encodeURIComponent(v); }).join('&');
   }).join('&');
   return fetchJson_(VRM_BASE_ + path + (qs ? '?' + qs : ''), {
     method: 'get',
@@ -1204,6 +1205,35 @@ function vrmDcSample_(vrm) {
   st.last = now;
   props.setProperty('VRM_DC', JSON.stringify(st));
   return Math.round(st.wh) / 1000;
+}
+
+// ===== Elnat.js =====
+/**
+ * Elen in från nätet (Niklas 2027-01-01: "varning för när inkommande el från nätet är svajigt eller orimligt lågt").
+ * Mäts av växelriktaren där nätet går in i solcellsinstallationen: spänning (VRM-koden IV1) och frekvens (IF1). Bara läsning.
+ */
+var ELNAT_DAGAR_ = Object.freeze({ 1: '15mins', 7: '15mins', 30: 'hours' });
+
+/** VRM:s historik: { v: [[ms, snitt, lägst, högst]], hz: [...] }, äldst först. */
+function elnatHistorik_(start, end, interval) {
+  var rec = vrmGet_('/installations/' + vrmSite_() + '/stats', {
+    type: 'custom', 'attributeCodes[]': ['IV1', 'IF1'], interval: interval, start: start, end: end
+  }).records || {};
+  var serie = function (kod, dec) {
+    return (Array.isArray(rec[kod]) ? rec[kod] : []).filter(function (p) { return p && p[1] !== null && p[1] !== undefined; }).map(function (p) {
+      return [Number(p[0])].concat([p[1], p[2], p[3]].map(function (x) { return x === null || x === undefined ? null : roundTo_(Number(x), dec); }));
+    });
+  };
+  return { v: serie('IV1', 1), hz: serie('IF1', 2) };
+}
+
+/** Åtgärden elnat. params: { dagar: 1, 7 eller 30 }. Sparas i fem minuter. */
+function apiElnat_(params) {
+  var dagar = ELNAT_DAGAR_[Number(params && params.dagar)] ? Number(params.dagar) : 1;
+  return cached_('vrm:elnat:' + dagar, 300, function () {
+    var end = Math.floor(Date.now() / 1000), h = elnatHistorik_(end - dagar * 86400, end, ELNAT_DAGAR_[dagar]);
+    return { at: new Date().toISOString(), dagar: dagar, v: h.v, hz: h.hz };
+  });
 }
 
 // ===== Import.js =====
@@ -5987,7 +6017,6 @@ var qrcode = function() {
   };
 
 }();
-
 
 // ===== Kamerabild.js =====
 /**
@@ -12833,6 +12862,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   // Sidan Solceller (Vrm.js, Niklas 2027-01-01): läget för varje enhet i solcellsinstallationen. Bara läsning.
   solNu: function () { return apiSolNu_(); },
   solDag: function () { return apiSolDag_(); },
+  // Elen in från nätet (Elnat.js, Niklas 2027-01-01): spänning och frekvens vid solcellsinstallationen. Bara läsning.
+  elnat: function (params) { return apiElnat_(params); },
   status: function () { return apiStatus_(); },
   // Översikten (Niklas 2026-12-17): Ronnys dag och månadens budget i ett anrop. Bara läsning; Ronnys data bara för ägaren.
   oversikt: function (params, session) { return apiOversikt_(session); },
@@ -14867,4 +14898,3 @@ function feedBujo_(params) {
   if (params.kalender) ut.dagar = dagarUt_(delatLas_('dagar'), hit.u).dagar;
   return ut;
 }
-

@@ -40,6 +40,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   // Sidan Solceller (Vrm.js, Niklas 2027-01-01): läget för varje enhet i solcellsinstallationen. Bara läsning.
   solNu: function () { return apiSolNu_(); },
   solDag: function () { return apiSolDag_(); },
+  // Elen in från nätet (Elnat.js, Niklas 2027-01-01): spänning och frekvens vid solcellsinstallationen. Bara läsning.
+  elnat: function (params) { return apiElnat_(params); },
   status: function () { return apiStatus_(); },
   // Översikten (Niklas 2026-12-17): Ronnys dag och månadens budget i ett anrop. Bara läsning; Ronnys data bara för ägaren.
   oversikt: function (params, session) { return apiOversikt_(session); },
