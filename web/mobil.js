@@ -1410,6 +1410,20 @@
     });
   }
 
+  /* Samlad info bakom ikonen på kortet Enheter på Översikt (kortinfo.js) */
+  window.HubKortInfo.reg(['now.enheter'], function () {
+    if (!kortAgare) return { rader: [['Enheter', 'Bara ägaren ser dem']] };
+    var l = K.telTid ? kortRader(K.hj || []) : [], uppe = l.filter(function (r) { return r.uppe; }).length, laga = l.filter(function (r) { return r.batteri != null && r.batteri <= 20 && !r.laddar; });
+    var vantar = l.filter(function (r) { return r.nasta.mal; }), obs = l.filter(function (r) { return r.obs || r.ring; }), utan = l.filter(function (r) { return r.p && !r.kopia; });
+    function namn(x) { return x.map(function (r) { return r.namn; }).join(', '); }
+    return {
+      tal: l.length ? [[uppe + ' av ' + l.length, 'uppkopplade'], [String(vantar.length), 'väntar på uppdatering'], [String(obs.length), 'att se över', obs.length ? 'obs' : 'bra']] : [],
+      rader: l.length ? [['Lågt batteri', laga.length ? namn(laga) : 'Ingen', laga.length ? 'obs' : ''], vantar.length ? ['Får ny version', namn(vantar)] : null, obs.length ? ['Se över', namn(obs), 'obs'] : null,
+        ['Utan säkerhetskopia', utan.length ? namn(utan) : 'Ingen', utan.length ? 'obs' : '']] : [],
+      kallor: [window.HubKortInfo.kalla('GK Launcher', K.telTid, kortFel), window.HubKortInfo.kalla('Fjärrhjälp', K.hjTid, kortFel)]
+    };
+  });
+
   window.HubMobil = {
     /* Till sidan Savidden-appen: enheterna och krysset, utan resten av Mobilkontroll. */
     appen: function (core) {

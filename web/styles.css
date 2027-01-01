@@ -121,6 +121,12 @@ main { max-width: 1440px; margin: 0 auto; padding: 26px 28px 60px; }
 body.kort-drar, body.kort-drar * { cursor: grabbing !important; user-select: none; }
 .kort-huv { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 12px 0 20px; cursor: grab; user-select: none; touch-action: pan-y; }
 .kort-ik { color: var(--dov); display: grid; } .kort-ik svg { width: 17px; height: 17px; }
+/* Ikonen som knapp: samlad info om ämnet (kortinfo.js). Samma ikon och krans som förut, tryckytan är större än ikonen. */
+button.kort-ik { appearance: none; flex: none; margin: 0; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; position: relative; transition: color .15s; }
+button.kort-ik::after { content: ""; position: absolute; inset: -12px; }
+html[data-kort] button.kort-ik::after { inset: -4px; }
+button.kort-ik:hover { color: var(--stark); }
+button.kort-ik:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 50%; }
 .kort-rub { font: 500 12.5px Inter, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; color: var(--rubrik); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kort-info { flex: 1; min-width: 0; font: 500 11.5px Inter, sans-serif; color: var(--ljus); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kort-info small { font-size: inherit; }
@@ -242,6 +248,24 @@ tr.nu td { color: var(--stark); font-weight: 700; }
 .kp-huv b { font: 600 17px/1.2 Inter, sans-serif; }
 .kp-stang { all: unset; cursor: pointer; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; font-size: 22px; color: var(--dov); }
 .kp-stang:hover { color: var(--stark); background: rgb(var(--ink) / .08); }
+/* Samlad info om ett kort (kortinfo.js) */
+.ki { width: min(400px, 100%); }
+.ki-vid > .ki { position: absolute; max-height: calc(100vh - 32px); overflow: auto; overscroll-behavior: contain; }
+.ki-bg { background: rgba(0,0,0,.4); }
+.ki-namn { display: flex; align-items: center; gap: 10px; min-width: 0; } .ki-namn svg { flex: none; width: 18px; height: 18px; color: var(--dov); }
+.ki-tal { display: flex; gap: 18px; padding: 4px 0 14px; }
+.ki-tal > div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ki-tal b { font: 600 21px/1.15 Inter, sans-serif; letter-spacing: -.3px; } .ki-tal span { font-size: 12px; line-height: 1.3; color: var(--dov); }
+html[data-kort] .ki-tal b { font: 500 27px/1 var(--smal); letter-spacing: 0; }
+.ki-rader { margin: 0; }
+.ki-rader > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 7px 0; border-top: 1px solid var(--meny-kant); font-size: 13px; line-height: 1.35; }
+.ki-rader dt { flex: 0 1 auto; color: var(--dov); } .ki-rader dd { flex: 0 1 auto; margin: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ki-rub { margin: 14px 0 6px; }
+.ki-kallor { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; line-height: 1.35; }
+.ki-kallor li { display: grid; grid-template-columns: 8px auto 1fr; gap: 8px; align-items: baseline; } .ki-kallor b { font-weight: 600; } .ki-kallor span { color: var(--dov); }
+.ki-kallor i { width: 8px; height: 8px; border-radius: 50%; background: var(--dov); }
+.ki-kallor .ki-bra i { background: var(--good); } .ki-kallor .ki-obs i { background: var(--warn); } .ki-kallor .ki-fel i { background: var(--bad); }
+.ki-tal .ki-obs b, .ki-rader .ki-obs { color: var(--warn); } .ki-tal .ki-fel b, .ki-rader .ki-fel { color: var(--bad); }
 .kp-rad { display: grid; grid-template-columns: 100px 1fr; gap: 14px; align-items: center; padding: 8px 0; }
 .kp-etikett { font: 600 10px Inter, sans-serif; letter-spacing: 1.4px; text-transform: uppercase; color: var(--dov); }
 .kp-val { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

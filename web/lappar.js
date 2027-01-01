@@ -283,6 +283,17 @@
     return form;
   }
 
+  /* Samlad info bakom kortets ikon (kortinfo.js) */
+  HubKortInfo.reg(['now.lappar'], function () {
+    var l = svar && svar.jag ? svar.lappar : [], nya = l.filter(function (x) { return !x.last; }), till = nya.filter(function (x) { return sist(x).fran !== svar.jag; }).length;
+    var nyast = l.reduce(function (m, x) { return Math.max(m, sist(x).t || 0); }, 0);
+    return {
+      tal: svar && svar.jag ? [[String(nya.length), nya.length === 1 ? 'lapp uppe' : 'lappar uppe'], [String(till), 'väntar på dig', till ? 'obs' : ''], [String(nya.length - till), 'väntar på ' + andra(svar.jag)]] : [],
+      rader: [l.length > nya.length ? ['I arkivet', String(l.length - nya.length)] : null, nyast ? ['Senast skrivet', HubKortInfo.nar(nyast)] : null],
+      kallor: [HubKortInfo.kalla('Hubben', svar && senast, fel)]
+    };
+  });
+
   window.HubLappar = {
     /** Utloggad: nästa som loggar in får inte se något av det som låg här. */
     glom: function () {

@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var NYCKEL = 'hub:oversikt', MAX_ALDER = 5 * 60000;
-  var data = null, hamtar = false, senastForsok = 0;
+  var data = null, hamtar = false, senastForsok = 0, felet = '';
   try { data = JSON.parse(localStorage.getItem(NYCKEL) || 'null'); } catch (e) { data = null; }
 
   var C;   // core från app.js
@@ -303,9 +303,9 @@
     if (hamtar || Date.now() - senastForsok < 60000) return;
     hamtar = true; senastForsok = Date.now();
     c.api('oversikt').then(function (d) {
-      data = d;
+      data = d; felet = '';
       try { localStorage.setItem(NYCKEL, JSON.stringify(d)); } catch (e) { /* fullt */ }
-    }).catch(function () { /* visar det som finns sparat */ }).then(function () {
+    }).catch(function (e) { felet = e && e.message || 'Hubben svarar inte'; /* visar det som finns sparat */ }).then(function () {
       hamtar = false;
       rita();
     });
@@ -319,6 +319,53 @@
   }
   // Rensas vid utloggning (app.js tar bort hub:-nycklar); håll minnet i takt
   window.addEventListener('storage', function (e) { if (e.key === NYCKEL && !e.newValue) data = null; });
+
+  /* ---------- Samlad info bakom kortens ikon (kortinfo.js) ---------- */
+  function info(id, kallan, fn) {
+    HubKortInfo.reg(['now.' + id], function () {
+      var del = data && data[id === 'elrakning' ? 'el' : id], m = del && fn(del) || {};
+      m.kallor = [HubKortInfo.kalla(kallan, data && data.t, felet || data && data.fel && data.fel[id === 'elrakning' ? 'el' : id])];
+      return m;
+    });
+  }
+  function kr0(x) { return C.nf(0).format(x) + ' kr'; }
+  info('ronny', 'Ronnys hub', function (r) {
+    if (r.tom) return { rader: [['Användning', 'Inget registrerat ännu']] };
+    var v = (r.vecka || []).map(function (d) { return d.sek; }).slice(0, -1), timmar = (r.timmar || []).filter(function (s) { return s > 0; }).length;
+    return {
+      tal: [[minuter(r.sek), 'senaste dygnet'], [r.senast ? tid(r.senast) : '–', 'senast aktiv']],
+      rader: [v.length ? ['Snitt per dag', minuter(v.reduce(function (a, b) { return a + b; }, 0) / v.length)] : null, ['Aktiva timmar', timmar + ' av 24']]
+        .concat((r.saker || []).slice(0, 4).map(function (s) { return [s.namn, minuter(s.sek)]; }), (r.reakt || []).length ? [['Gillade', r.reakt.length + (r.reakt.length === 1 ? ' sak' : ' saker')]] : [])
+    };
+  });
+  info('familj', 'Ronnys hub', function (f) {
+    var s = f.skapat || [], m = f.meddelanden || [], b = f.besok || [], utkast = s.filter(function (x) { return !x.live; }).length, per = {};
+    s.concat(m).forEach(function (x) { per[x.vem] = (per[x.vem] || 0) + 1; });
+    return {
+      tal: [[String(s.length), 'inlägg senaste veckan'], [String(m.length), 'hälsningar'], [String(b.length), 'besök inlagda']],
+      rader: [utkast ? ['Utkast som inte syns än', String(utkast), 'obs'] : null, b[0] ? ['Nästa besök', (b[0].vilka || b[0].vem) + ', ' + datumText(b[0].datum)] : null]
+        .concat(Object.keys(per).sort(function (x, y) { return per[y] - per[x]; }).slice(0, 4).map(function (v) { return [v, per[v] + (per[v] === 1 ? ' sak' : ' saker')]; }))
+    };
+  });
+  info('budget', 'Ekonomi', function (b) {
+    var over = b.over || [];
+    return {
+      tal: [[kr0(b.kvar), 'kvar', b.kvar < 0 ? 'fel' : ''], [kr0(b.utfall), 'använt av ' + kr0(b.budget)], [String(b.dagar - b.dagarGatt), 'dagar kvar']],
+      rader: [b.kvarPerDag != null && b.kvar > 0 ? ['Kvar per dag', kr0(b.kvarPerDag)] : null, b.takt != null ? ['Borde vara använt i dag', kr0(b.takt), b.utfall > b.takt ? 'obs' : 'bra'] : null,
+        b.fasta && b.fasta.budget ? ['Fasta kostnader', kr0(b.fasta.utfall) + ' av ' + kr0(b.fasta.budget)] : null, ['Kategorier över budget', over.length ? over.map(function (o) { return o.k; }).join(', ') : 'Ingen', over.length ? 'obs' : 'bra'],
+        b.senastData ? ['Kontoutdrag till och med', new Date(b.senastData + 'T12:00').toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })] : null]
+    };
+  });
+  info('elrakning', 'Tibber och Ekonomi', function (e) {
+    var r = e.rakning;
+    if (!r) return { rader: [['Prognos', 'Kommer efter en hel dag med förbrukning']] };
+    return {
+      tal: [[kr0(r.kr), 'väntas hela ' + manadNamn(e.manad)], [kr0(r.hittillsKr), 'hittills'], [String(e.dagar - e.helaDagar), 'dagar kvar']],
+      rader: [['Tibber', kr0(r.elKr)], ['Vattenfall', r.natKr == null ? 'Ingen betald räkning hittad' : kr0(r.natKr), r.natKr == null ? 'obs' : ''], e.helaDagar ? ['Snitt per dag', kr0(r.hittillsKr / e.helaDagar)] : null,
+        r.forra ? [versalForst(manadNamn(r.forra.manad)), kr0(r.forra.kr)] : null, r.ifjol ? [versalForst(manadNamn(r.ifjol.manad, true)), kr0(r.ifjol.kr)] : null]
+    };
+  });
+  function versalForst(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
   window.HubOversikt = { render: render };
 })();

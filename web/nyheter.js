@@ -165,6 +165,16 @@
     } else startaTrumma(h, lista);
   }
 
+  /* Samlad info bakom kortets ikon (kortinfo.js) */
+  HubKortInfo.reg(['now.nyheter'], function () {
+    var l = data && data.nyheter || [], dygn = l.filter(function (n) { return n.t && Date.now() - new Date(n.t) < 864e5; }).length;
+    return {
+      tal: l.length ? [[String(l.length), 'nyheter'], [String(dygn), 'senaste dygnet'], [tid(l[0].t) || '–', 'den senaste']] : [],
+      kallor: data && data.kallor && data.kallor.length && !fel ? data.kallor.map(function (k) { var x = HubKortInfo.kalla(k.namn, data.hamtad, k.fel && 'Svarar inte just nu'); if (!k.fel) x.text = 'Svarar, ' + k.antal + ' st hämtade ' + HubKortInfo.nar(data.hamtad); return x; })
+        : [HubKortInfo.kalla('Nyheterna', data && data.hamtad, fel)]
+    };
+  });
+
   window.HubNyheter = {
     /** Till kortet Dagen: det som är hämtat, och hämtning när det är dags. */
     las: function () { return data; },

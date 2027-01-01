@@ -426,6 +426,14 @@
       ny.addEventListener('click', function (e) { e.stopPropagation(); k.dispatchEvent(new Event('uppdatera')); });
       hv.querySelector('.kort-ik').replaceWith(ny);
     }
+    // Ikonen öppnar en liten ruta med samlad info om ämnet (kortinfo.js), på de kort som har någon
+    else if (window.HubKortInfo && HubKortInfo.har(v.vy, k.dataset.id)) {
+      var ik = document.createElement('button');
+      ik.type = 'button'; ik.className = 'kort-ik kort-ik-info'; ik.title = 'Visa samlad info'; ik.innerHTML = svg(k.dataset.ikon);
+      ik.setAttribute('aria-label', 'Samlad info om ' + (h2 ? h2.firstChild.textContent.trim() : 'kortet'));
+      ik.addEventListener('click', function (e) { e.stopPropagation(); HubKortInfo.oppna(k, svg(k.dataset.ikon)); });
+      hv.querySelector('.kort-ik').replaceWith(ik);
+    }
     if (h2) {
       var info = h2.querySelector('small, .small');
       if (info) { hv.querySelector('.kort-info').appendChild(info); }

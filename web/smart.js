@@ -1120,6 +1120,79 @@
     }
     knapp.hidden = !syns;
   }
+  /* ---------- Samlad info bakom kortens ikon (kortinfo.js) ---------- */
+  function infoKalla() { return HubKortInfo.kalla('Smart Life', data && data.t, fel); }
+  function elNu() { var s = C && C.currentSlot(C.prices()); return s ? s.p : null; }
+  function mest(lista, f, visa, antal) { return lista.filter(f).sort(function (a, b) { return f(b) - f(a); }).slice(0, antal).map(function (d) { return [d.name, visa(f(d))]; }); }
+  function summan(lista, f) { return lista.reduce(function (s, d) { return s + (f(d) || 0); }, 0); }
+  function wText(w) { return tal(w, w < 10 ? 1 : 0) + ' W'; }
+  function dagsKwh(d) { return d.todayKwh; }
+  function manadsKwh(d) { return d.monthKwh; }
+  function namnen(l) { return l.slice(0, 4).map(function (d) { return d.name; }).join(', ') + (l.length > 4 ? ' och ' + (l.length - 4) + ' till' : ''); }
+  /** sorter: bara de typerna (appens kort Lampor och Stickproppar), annars allt. */
+  function infoEnheter(sorter, medLuften) {
+    if (!data) return { kallor: [infoKalla()] };
+    var l = enheter().filter(function (d) { return !sorter || sorter.indexOf(typ(d)) >= 0; }), uppe = l.filter(function (d) { return d.online; }), borta = l.filter(function (d) { return !d.online; });
+    var igang = uppe.filter(pa), matta = l.filter(function (d) { return effekt(d) != null; }), w = summan(matta, wNu), pris = elNu(), rader = [];
+    Object.keys(GRUPPNAMN).forEach(function (t) {
+      var g = l.filter(function (d) { return typ(d) === t; }), on = g.filter(function (d) { return d.online; }), p = on.filter(pa).length, larm = on.filter(brandLarm).length;
+      if (!g.length || sorter && sorter.length === 1) return;
+      if (t === 'brand') rader.push([GRUPPNAMN[t], larm ? 'Larm i ' + larm : on.length + ' av ' + g.length + ' uppkopplade, inget larm', larm ? 'fel' : on.length < g.length ? 'obs' : 'bra']);
+      else if (g.some(function (d) { return pa(d) != null; })) rader.push([GRUPPNAMN[t], p + ' av ' + g.length + (t === 'lampa' ? ' tända' : ' på')]);
+      else rader.push([GRUPPNAMN[t], on.length + ' av ' + g.length + ' uppkopplade']);
+    });
+    if (borta.length) rader.push(['Svarar inte', namnen(borta), 'obs']);
+    if (matta.length) {
+      var mw = mest(matta, wNu, wText, 1)[0], i = summan(l, dagsKwh), m = summan(l, manadsKwh);
+      if (mw) rader.push(['Drar mest nu', mw.join(', ')]);
+      if (w && pris != null) rader.push(['Kostar just nu', C.kr(w / 1000 * pris) + ' i timmen']);
+      if (i) rader.push(['Förbrukat i dag', kwh(i)]);
+      if (m) rader.push(['Förbrukat denna månad', kwh(m)]);
+      rader.push(['Mäter sin el', matta.length + ' av ' + l.length + ' enheter']);
+    }
+    if (agareNu) rader.push(['Går att styra härifrån', String(l.filter(styrbar).length)]);
+    return {
+      tal: [[uppe.length + ' av ' + l.length, 'uppkopplade', borta.length ? 'obs' : ''], [String(igang.length), 'igång']].concat(matta.length ? [[wText(w), 'drar just nu']] : []),
+      rader: rader, kallor: [infoKalla(), medLuften && window.HubLuft ? HubLuft.kalla() : null]
+    };
+  }
+  function infoEl(manad) {
+    if (!data) return { kallor: [infoKalla()] };
+    var f = manad ? manadsKwh : dagsKwh, l = enheter().filter(function (d) { return f(d) > 0; }), s = summan(l, f), nu = new Date().toLocaleDateString('sv-SE'), k = 0, kr = 0;
+    C.dailyRows().forEach(function (r) { if (r.kwh && r.cost != null && (manad ? r.date.slice(0, 7) === nu.slice(0, 7) : r.date === nu)) { k += r.kwh; kr += r.cost; } });
+    return {
+      tal: [[kwh(s), manad ? 'denna månad' : 'i dag']].concat(k && s ? [['ca ' + C.nf(0).format(s * kr / k) + ' kr', 'med ert snittpris']] : [], [[wText(summan(enheter(), wNu)), 'drar just nu']]),
+      rader: mest(l, f, function (v) { return kwh(v) + (s ? ', ' + tal(v / s * 100, 0) + ' %' : ''); }, 5).concat(s && s < k ? [['Andel av gårdens köpta el', tal(s / k * 100, 0) + ' %']] : [], [['Enheter som mäter', String(enheter().filter(function (d) { return effekt(d) != null; }).length)]]),
+      kallor: [infoKalla()]
+    };
+  }
+  function infoKameror() {
+    if (!data) return { kallor: [infoKalla()] };
+    var l = enheter().filter(function (d) { return typ(d) === 'kamera'; }), uppe = l.filter(function (d) { return d.online; }).length;
+    return {
+      tal: [[uppe + ' av ' + l.length, 'uppkopplade', uppe < l.length ? 'obs' : '']],
+      rader: l.map(function (d) { var b = bilder[d.id]; return [d.name, !d.online ? 'Svarar inte' : b && b.url && b.at ? 'Bild ' + sedanText(typeof b.at === 'number' ? b.at : Date.parse(b.at)) : 'Uppkopplad', d.online ? 'bra' : 'obs']; }),
+      kallor: [infoKalla()]
+    };
+  }
+  function infoBrand() {
+    if (!data) return { kallor: [infoKalla()] };
+    var l = enheter().filter(brand), uppe = l.filter(function (d) { return d.online; }), larm = uppe.filter(brandLarm).length;
+    return {
+      tal: [[larm ? String(larm) : 'Inget', 'larm just nu', larm ? 'fel' : 'bra'], [uppe.length + ' av ' + l.length, 'uppkopplade', uppe.length < l.length ? 'obs' : '']],
+      rader: l.map(function (d) { var b = brandBatteri(d); return [d.name, !d.online ? 'Svarar inte' : brandLarm(d) ? 'Larm' : b ? 'Batteri ' + b.text.toLowerCase() : 'OK', !d.online ? 'obs' : brandLarm(d) ? 'fel' : b && b.lag ? 'obs' : 'bra']; }),
+      kallor: [infoKalla()]
+    };
+  }
+  HubKortInfo.reg(['now.smart'], function () { return infoEnheter(); });
+  HubKortInfo.reg(['smart.enheter'], function () { return infoEnheter(null, true); });
+  HubKortInfo.reg(['smart.ap-lampor'], function () { return infoEnheter(['lampa']); });
+  HubKortInfo.reg(['smart.ap-uttag'], function () { return infoEnheter(['uttag', 'varme']); });
+  HubKortInfo.reg(['smart.dag', 'el.smdag', 'smart.ap-forbruk'], function () { return infoEl(false); });
+  HubKortInfo.reg(['smart.manad', 'el.smmanad'], function () { return infoEl(true); });
+  HubKortInfo.reg(['smart.kameror', 'kameror.egna', 'smart.ap-kameror'], infoKameror);
+  HubKortInfo.reg(['smart.brand'], infoBrand);
+
   window.HubSmart = {
     ritaOm: function () { if (HubKort.syns('smart')) rita(); },
     render: function (core, v, agare, kameror) {

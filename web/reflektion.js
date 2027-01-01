@@ -78,6 +78,16 @@
     });
   }
 
+  /* Samlad info bakom kortets ikon (kortinfo.js) */
+  HubKortInfo.reg(['now.reflektion'], function () {
+    var t = data && data.text, obs = data ? data.nu.filter(function (r) { return r.ton === 'varning'; }).length : 0;
+    return {
+      tal: data ? [[String(obs), 'att se över', obs ? 'obs' : 'bra'], [String(data.nu.length), 'saker kontrollerade'], [String(t ? t.projekt.length : 0), 'projekt väntar']] : [],
+      rader: data ? [t ? ['Claude skrev senast', tid(t.t)] : null, data.fel.length ? ['Kunde inte läsas', data.fel.join(', '), 'obs'] : null] : [],
+      kallor: [HubKortInfo.kalla('Hubben', data && data.t, fel)]
+    };
+  });
+
   window.HubReflektion = {
     render: function (core, vy, agare) {
       if (vy !== 'now' || !host()) { return; }

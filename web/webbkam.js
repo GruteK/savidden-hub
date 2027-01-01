@@ -189,6 +189,18 @@
     d.r.append(rader, ny, status, fot);
   }
 
+  /* Samlad info bakom kortets ikon (kortinfo.js) */
+  HubKortInfo.reg(['kameror.webbkam'], function () {
+    var l = synliga(), per = {};
+    function lage(k) { var a = bilder[k.url] || {}, b = bilder[liten(k.url)] || {}; return (a.t || 0) > (b.t || 0) ? a : b; }
+    l.forEach(function (k) { var n = kalla(k.url) || 'Okänd källa', p = per[n] = per[n] || { n: 0, fel: 0, t: 0 }, b = lage(k); p.n++; if (b.fel) p.fel++; p.t = Math.max(p.t, b.t || 0); });
+    return {
+      tal: [[String(l.length), 'kameror visas']].concat(lista.length > l.length ? [[String(lista.length - l.length), 'dolda']] : []),
+      rader: l.map(function (k) { var b = lage(k); return [k.namn, b.fel ? 'Bilden gick inte att hämta' : b.t ? 'Bild hämtad ' + klock(b.t) : 'Inte hämtad än', b.fel ? 'obs' : '']; }),
+      kallor: Object.keys(per).map(function (n) { var p = per[n]; return HubKortInfo.kalla(n, p.t, p.fel && (p.fel === p.n ? 'Svarar inte' : p.fel + ' av ' + p.n + ' bilder kom inte')); })
+    };
+  });
+
   window.HubWebbkam = {
     render: function (core, ag) {
       C = core; agare = !!ag;

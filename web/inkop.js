@@ -153,6 +153,15 @@
     plats.hidden = !traff.length;
   }
 
+  /* Samlad info bakom kortens ikon (kortinfo.js) */
+  HubKortInfo.reg(['inkop.inkoplista', 'inkop.inkopklara'], function () {
+    var v = visad(), k = HubKortInfo.kalla('Hubben', hamtat && senast, fel);
+    return {
+      tal: hamtat ? [[String(v.lista.length), 'kvar att handla'], [String(v.klara.length), 'avbockat senaste dygnet']] : [],
+      rader: [ko.length ? ['Väntar på att skickas', String(ko.length), 'obs'] : null], kallor: [k]
+    };
+  });
+
   window.HubInkop = {
     laggTill: laggTill, taBort: taBort,
     finns: function (text) { var k = lc(stada(text)); return visad().lista.some(function (p) { return lc(p.t) === k; }); },
