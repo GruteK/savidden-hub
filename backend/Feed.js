@@ -334,6 +334,9 @@ function feedStoreDiag_() {
       seen[r.code] = true;
       out.push({ c: r.code, r: r.raw === undefined ? null : r.raw, f: r.value === undefined ? null : String(r.value).slice(0, 40) });
     });
+    // Temperaturen vid batteriet kommer från olika enheter, så den får en egen kod (launcherns Hela systemet på plattan)
+    var temp = vrmBatTemp_(vrmDiagnostics_());
+    if (temp !== null) out.push({ c: 'hubTemp', r: temp, f: null });
     var text = JSON.stringify({ at: new Date().toISOString(), d: out });
     CacheService.getScriptCache().put('feed:diag', text, 21600);
     if (text.length < 8000) PropertiesService.getScriptProperties().setProperty('FEED_DIAG', text);
