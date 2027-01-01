@@ -6,6 +6,8 @@
  * Ett svep uppåt eller neråt rullar sidan även när det börjar på ringen, utom precis vid pricken. Annars skulle lamporna ändras
  * av misstag när man rullar.
  *
+ * Google Home-högtalarna (hogtalare.js, Niklas 2027-01-01) är samma boll: ringen är volymen och mitten lyser när något spelas.
+ *
  * Bollarna ligger kvar mellan uppdateringarna (rita() ändrar dem på plats), så att kransen kan fjädra till sitt nya läge.
  * Rörelsen går bara medan något ändras, aldrig i vila. */
 (function () {
@@ -94,15 +96,16 @@
   function synligt(x) { return 0.04 + 0.96 * x; }                  // 1 % ska synas
 
   /* ---------- En boll ---------- */
-  function ny(d, lampa) {
-    var b = { f: 0, fart: 0, mal: 0, n: -1, niva: 0, rot: el('div', 'bo-en ' + (lampa ? 'lampa' : 'uttag')) };
+  function ny(d, typ) {
+    var lampa = typ === 'lampa', hog = typ === 'hogtalare';
+    var b = { f: 0, fart: 0, mal: 0, n: -1, niva: 0, rot: el('div', 'bo-en ' + (lampa || hog ? typ : 'uttag')) };
     var k = b.knapp = el('button', 'bo-boll'), s = sv('svg', 'bo-krans', { viewBox: '0 0 100 100', 'aria-hidden': 'true' });
     k.type = 'button'; k.setAttribute('role', 'switch');
     b.tanda = sv('path', 'bo-tanda'); b.tanda._utanHojd = true;
     s.append(sv('path', 'bo-streck', { d: ALLA }), b.tanda);
     b.sken = el('span', 'bo-sken');
     var mitt = el('span', 'bo-mitt'), ik = el('span', 'bo-ik');
-    ik.innerHTML = window.HubKort.ikon(lampa ? 'lampa' : 'uttag');
+    ik.innerHTML = window.HubKort.ikon(lampa || hog ? typ : 'uttag');
     b.varde = el('span', 'bo-varde'); b.varde._utanHojd = true;
     mitt.append(b.sken, ik, b.varde);
     k.append(mitt, s);
@@ -127,19 +130,20 @@
   function uppdatera(b, d, api, flera) {
     b.d = d; b.api = api; b.flera = flera;
     if (b.tag && b.tag.drar) return;                               // fingret bestämmer
-    var lampa = api.typ(d) === 'lampa', p = api.pa(d), pa = !!(p && d.online), l = lampa ? api.ljus(d) : null, w = api.watt(d), ber = api.bekraftas(d);
+    var typ = api.typ(d), hog = typ === 'hogtalare', lampa = typ === 'lampa', p = api.pa(d), pa = !!(p && d.online), l = lampa || hog ? api.ljus(d) : null, w = api.watt(d), ber = api.bekraftas(d);
     b.styr = !!(api.styrbar(d) && d.online && p != null); b.dimbar = b.styr && !!l;
     b.pct = pa && l ? api.procent(l) : 0; b.niva = b.pct / 100;
     var c = b.rot.classList;
     c.toggle('pa', pa); c.toggle('borta', !d.online); c.toggle('vantar', api.vantar(d)); c.toggle('fraga', ber); c.toggle('last', !b.styr);
     satt(b.namn, d.name);
-    var v = !d.online ? 'Offline' : ber ? 'Stäng av?' : pa ? l ? b.pct + ' %' : w != null ? watt(w) : lampa ? 'Tänd' : 'På' : p == null ? w != null ? watt(w) : '–' : lampa ? 'Släckt' : 'Av';
+    var v = !d.online ? 'Offline' : ber ? 'Stäng av?' : pa ? l ? b.pct + ' %' : w != null ? watt(w) : lampa ? 'Tänd' : 'På' : p == null ? w != null ? watt(w) : '–' : hog ? 'Tyst' : lampa ? 'Släckt' : 'Av';
     satt(b.varde, v);
-    satt(b.under, d.automation && d.automation.length ? d.automation[0].text : d.online && !b.styr && flera ? 'låst' : lampa && l && pa && w ? watt(w) : '');
+    if (hog) { c.toggle('spelar', api.spelar(d)); b.knapp.title = b.styr ? api.gor(d) : ''; }
+    satt(b.under, hog ? api.under(d) : d.automation && d.automation.length ? d.automation[0].text : d.online && !b.styr && flera ? 'låst' : lampa && l && pa && w ? watt(w) : '');
     b.knapp.setAttribute('aria-checked', String(pa)); b.knapp.disabled = !b.styr;
     b.knapp.setAttribute('aria-label', ber ? 'Tryck igen för att stänga av ' + d.name : d.name + ', ' + v);
     dimdelar(b, b.dimbar);
-    if (b.reglage) { b.reglage.setAttribute('aria-label', 'Ljusstyrka för ' + d.name); if (document.activeElement !== b.reglage) b.reglage.value = b.pct || 1; }
+    if (b.reglage) { b.reglage.setAttribute('aria-label', (hog ? 'Volym för ' : 'Ljusstyrka för ') + d.name); if (document.activeElement !== b.reglage) b.reglage.value = b.pct || 1; }
     till(b, pa ? l ? synligt(b.niva) : 1 : 0);
   }
 
@@ -154,7 +158,7 @@
   function rita(nu, lista, api) {
     var rot = nu || el('div', 'bo'), har = rot._bollar || {}, nya = {}, flera = lista.some(api.styrbar);
     byt(rot, lista.map(function (d) {
-      var b = nya[d.id] = har[d.id] || ny(d, api.typ(d) === 'lampa');
+      var b = nya[d.id] = har[d.id] || ny(d, api.typ(d));
       uppdatera(b, d, api, flera);
       return b.rot;
     }));

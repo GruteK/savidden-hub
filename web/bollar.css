@@ -1,7 +1,8 @@
 /* Bollarna, lampor och stickproppar som runda knappar (bollar.js). Inga skuggor, ingen oskärpa och inga ständiga rörelser: samma i appen och på datorn. */
 .bo { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 16px 8px; }
 .bo-en { --bf: var(--solar); position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
-.bo-en.uttag { --bf: var(--battery); }
+.bo-en.uttag { --bf: var(--battery); } .bo-en.hogtalare { --bf: var(--grid); }
+.bo-en.hogtalare:not(.spelar) .bo-sken { display: none; } .bo-en.hogtalare .bo-under { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; } .bo-en.hogtalare .bo-under:empty { display: none; }
 .bo-boll { all: unset; box-sizing: border-box; position: relative; display: block; width: 100%; max-width: 124px; aspect-ratio: 1; border-radius: 50%; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
   transform: scale(.9); transition: transform .38s cubic-bezier(.3, 1.6, .5, 1); }
 .bo-en.pa .bo-boll { transform: none; }
@@ -32,3 +33,7 @@ html[data-kort] .bo-streck { stroke: rgb(var(--ka) / .22); } html[data-kort] .bo
 html[data-tema="ljus"] .bo-en.pa .bo-ik { color: color-mix(in oklab, var(--bf) 45%, #000); } html[data-tema="ljus"] .bo-en.pa .bo-punkt { stroke: var(--bf); stroke-width: 2; }
 @media (min-width: 900px) { .bo { grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 18px 12px; } }
 @media (prefers-reduced-motion: reduce) { .bo-boll, .bo-mitt, .bo-ik, .bo-varde { transition: none; } }
+.hgt-lista { display: grid; gap: 8px; }
+.hgt-rad { --smh-farg: var(--grid); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } .hgt-rad.borta { opacity: .5; }
+.hgt-rad .smh-text { flex: 1 1 130px; min-width: 0; } .hgt-rad .smh-reglage { flex: 1 1 140px; width: auto; margin: 0; }
+.hgt-v { min-width: 46px; text-align: right; font-variant-numeric: tabular-nums; }
