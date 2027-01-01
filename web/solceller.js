@@ -450,7 +450,9 @@
   HubKortInfo.reg(['flode', 'batteri', 'summor', 'laddare', 'vaxel'].map(function (x) { return 'solceller.' + x; }), info);
   document.addEventListener('visibilitychange', hamta);
   window.HubSolceller = {
-    render: function (core) { C = core; rita(); hamta(); },
+    render: function (core) { C = core; rita(); hamta(); if (window.HubElnat) window.HubElnat.render(core); },
+    /** Byggstenarna till andra kort på sidan (elnat.js). */
+    delar: { matare: matare, brickor: brickor },
     /** Hela flödet i ett annat kort, ur det som redan är hämtat. */
     system: function (h, core) { C = C || core; ritaFlode(h, lage(), true); }
   };
