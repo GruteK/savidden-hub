@@ -61,12 +61,14 @@
   /* ---------- Energiflödet ---------- */
   // Platserna i bred och smal bild. Ledningarna är punkter.
   // Enheterna är [x, y, skala]. Likströmmen går ihop i Lynx Distributor, och batteriet är kopplat dit genom SmartShunten.
+  // Cerbon går på 12 V från Lynx. Den har ingen egen mätare, 12 W är snittet Niklas har sett när allt annat är avstängt (2027-01-01).
+  var CERBO_W = 12;
   var BRED = {
-    b: 1100, h: 572, nat: [10, 46, 240, 88], vx: [430, 6, 1], vt: [586, 150], last: [850, 46, 240, 88], ce: [282, 196, .7], ck: [[452, 356], [452, 312], [365, 312], [365, 250]], cl: [[[388, 225], [680, 225], [680, 330]], [[335, 252], [335, 374]]], cn: [[430, 225], [680, 328], [335, 370]], ds: [294, 178, 0], dt: [314, 180], bat: [10, 284, 240, 234], sh: [281, 364, .72], ly: [416, 352, .95], la: [640, 326, .95], lt: [733, 312, 'middle'], sol: [880, 292, 210, 186], solt: [985, 508, 'middle'], dc: [290, 482, 170, 84],
+    b: 1100, h: 572, nat: [10, 46, 240, 88], vx: [430, 6, 1], vt: [586, 150], last: [850, 46, 240, 88], ce: [282, 196, .7], ck: [[452, 356], [452, 312], [365, 312], [365, 250]], cl: [[[388, 225], [680, 225], [680, 330]], [[335, 252], [335, 374]]], cn: [[430, 225], [680, 328], [335, 370]], ds: [294, 178, 0], ct: [374, 290], dt: [314, 180], bat: [10, 284, 240, 234], sh: [281, 364, .72], ly: [416, 352, .95], la: [640, 326, .95], lt: [733, 312, 'middle'], sol: [880, 292, 210, 186], solt: [985, 508, 'middle'], dc: [290, 482, 170, 84],
     nl: [[250, 90], [430, 90]], ll: [[570, 90], [850, 90]], vl: [[500, 262], [500, 354]], bl: [[250, 401], [300, 401]], bl2: [[372, 401], [430, 401]], sl: [[583, 401], [645, 401]], pl: [[824, 401], [880, 401]], dl: [[500, 440], [500, 520], [460, 520]]
   };
   var SMAL = {
-    b: 380, h: 724, nat: [6, 6, 172, 74], vx: [41, 104, .72], vt: [102, 311], last: [202, 6, 172, 74], ce: [241, 94, .62], ck: [[150, 340], [200, 340], [200, 135], [243, 135]], cl: [[[289, 144], [289, 174]], [[243, 118], [14, 118], [14, 446], [62, 446]]], cn: [[289, 173], [142, 118], [61, 446]], ds: [350, 119, 90], bat: [6, 492, 172, 226], sh: [45, 418, .62], ly: [28, 324, .72], la: [209, 172, .82], lt: [309, 322], sol: [204, 478, 170, 160], solt: [289, 672, 'middle'], dc: [184, 386, 106, 76],
+    b: 380, h: 724, nat: [6, 6, 172, 74], vx: [41, 104, .72], vt: [102, 311], last: [202, 6, 172, 74], ce: [241, 94, .62], ck: [[150, 340], [200, 340], [200, 135], [243, 135]], cl: [[[289, 144], [289, 174]], [[243, 118], [14, 118], [14, 446], [62, 446]]], cn: [[289, 173], [142, 118], [61, 446]], ds: [350, 119, 90], ct: [297, 164], bat: [6, 492, 172, 226], sh: [45, 418, .62], ly: [28, 324, .72], la: [209, 172, .82], lt: [309, 322], sol: [204, 478, 170, 160], solt: [289, 672, 'middle'], dc: [184, 386, 106, 76],
     nl: [[92, 80], [92, 106]], ll: [[141, 152], [189, 152], [189, 43], [202, 43]], vl: [[92, 290], [92, 326]], bl: [[92, 492], [92, 470]], bl2: [[92, 424], [92, 388]], sl: [[150, 361], [265, 361], [265, 298]], pl: [[300, 298], [300, 512]], dl: [[140, 385], [140, 426], [184, 426]]
   };
   var IK = {
@@ -274,7 +276,7 @@
       var batF = m.bat > 0 ? (sol > Math.max(0, m.vdc || 0) ? 'solar' : 'grid') : 'battery', ut = finns(m.bat) ? -m.bat : null;
       // Datakablarna, där går ingen el. Cerbon läser av växelriktaren, laddaren och shunten. Lynx har ingen datakoppling. En kabel kan gå bakom växelriktaren.
       P.cl.forEach(function (k) { bana.appendChild(s('path', { d: 'M' + k.map(function (q) { return q.join(' '); }).join('L'), 'class': 'so-data' })); });
-      ledning(bana, strom, ror, P.ck, m.finns ? 3 : 0, likstrom, 3);   // Cerbon drar några watt på 12 V från Lynx. Ingen egen mätare, så inga siffror.
+      ledning(bana, strom, ror, P.ck, m.finns ? CERBO_W : 0, sol >= 3 ? 'solar' : likstrom, 3);   // solens första watt går till Cerbon (Niklas 2027-01-01)
       ledning(bana, strom, ror, P.nl, nat, 'grid', 5);
       ledning(bana, strom, ror, P.ll, m.last, fran, 5);
       ledning(bana, strom, ror, P.vl, m.vdc, m.vdc > 0 ? 'grid' : likstrom, 5);
@@ -288,6 +290,7 @@
       ritaCerbo(svg, ror, P.ce, m); ritaLynx(svg, ror, P.ly, m); ritaShunt(svg, ror, P.sh, m); ritaVaxel(svg, ror, P.vx, m); ritaLaddare(svg, ror, P.la, m); ritaPanel(svg, ror, P.sol, m); ritaBatteri(svg, ror, P.bat, m);
       P.cn.forEach(function (q) { R(svg, q[0] - 3.5, q[1] - 3.5, 7, 7, 1.5, 'currentColor', 'so-datand'); });
       var ds = s('g', { transform: 'translate(' + P.ds[0] + ' ' + P.ds[1] + ') rotate(' + P.ds[2] + ')', 'class': 'so-sand' }); ds.append(s('title', {}, 'Cerbon samlar in data från enheterna och skickar den till VRM'), s('path', { d: 'M-4.5 -4.5a6.4 6.4 0 0 1 9 0M-8.5 -8.5a12 12 0 0 1 17 0M-12.5 -12.5a17.7 17.7 0 0 1 25 0' }), s('circle', { r: 2.2 })); svg.appendChild(ds);
+      if (m.finns) text(svg, P.ct[0], P.ct[1], 'so-u', 'ca ' + CERBO_W + ' W');
       if (P.dt) text(svg, P.dt[0], P.dt[1], 'so-u', 'Datalänk');
       // Lägena står bredvid enheterna, för på de riktiga syns de bara som lampor
       if (finns(m.vx.lage)) text(svg, P.vt[0], P.vt[1], 'so-u', LAGE[m.vx.lage] || 'Läge ' + m.vx.lage);
