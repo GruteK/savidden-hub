@@ -56,7 +56,7 @@
     return m.fel ? ['obs', 'Senaste hämtningen misslyckades'] : ['bra', 'OK'];
   }
   function batText(m) { return !finns(m.bat) ? '–' : Math.abs(m.bat) < 10 ? 'Vilar' : m.bat > 0 ? 'Laddar' : 'Laddar ur'; }
-  function idag() { var d = new Date().toLocaleDateString('sv-SE'); return C.dailyRows().filter(function (r) { return r.date === d; })[0] || null; }
+  function idag() { var d = new Date().toLocaleDateString('sv-SE'); if (data && data.idag && data.idag.date === d) return data.idag; return C.dailyRows().filter(function (r) { return r.date === d; })[0] || null; }
 
   /* ---------- Energiflödet ---------- */
   // Platserna i bred och smal bild. Ledningarna är punkter. Växelströmmen: nl och ll. Likströmmen ritas som röda och svarta kablar (Niklas 2027-01-01):
@@ -81,13 +81,19 @@
   };
   function text(g, x, y, cls, t, ankare) { var e = s('text', { x: x, y: y, 'class': cls }, t); if (ankare) e.setAttribute('text-anchor', ankare); g.appendChild(e); return e; }
   function ikon(g, n, x, y, skala, cls) { g.appendChild(s('path', { d: IK[n], transform: 'translate(' + x + ' ' + y + ') scale(' + skala + ')', 'class': 'so-ik ' + cls })); }
-  function ruta(svg, p, cls, n, namn, varde, under) {
+  /** Uppmätt ström. Inget räknas fram ur watt och volt, för vid låga effekter stämmer det dåligt. */
+  function amp(a) { return finns(a) ? enhet(Math.abs(a), 'A', Math.abs(a) < 1 ? 2 : 1) : ''; }
+  /** matt: [volt, ampere] från växelriktaren. Då står under uppe till höger i den breda bilden. */
+  function ruta(svg, p, cls, n, namn, varde, under, matt) {
     var g = s('g', { 'class': 'so-nod ' + cls }), x = p[0], y = p[1];
     g.appendChild(s('rect', { x: x, y: y, width: p[2], height: p[3], rx: 16, 'class': 'so-ruta' })); R(g, x + 4.5, y + 14, 3, p[3] - 28, 1.5, 'currentColor', 'so-kant');
     ikon(g, n, x + 12, y + 11, .8, cls);
     text(g, x + 38, y + 25.5, 'so-namn', namn);
     if (varde) text(g, x + 13, y + p[3] - 18, 'so-v', varde);
-    if (under) text(g, x + p[2] - 13, y + p[3] - 18, 'so-u', under, 'end');
+    var volt = matt && finns(matt[0]) ? enhet(matt[0], 'V', 0) : '', strom = matt ? amp(matt[1]) : '', hx = x + p[2] - 13, hy = y + p[3] - 18;
+    if (under) text(g, hx, volt || strom ? y + 25.5 : hy, 'so-u', under, 'end');
+    if (under || !volt || !strom) text(g, hx, hy, 'so-u', [volt, strom].filter(Boolean).join(' · '), 'end');
+    else { text(g, hx, hy - 10, 'so-u', volt, 'end'); text(g, hx, hy + 8, 'so-u', strom, 'end'); }
     svg.appendChild(g);
     return g;
   }
@@ -299,8 +305,8 @@
       P.cl.forEach(function (k) { bana.appendChild(s('path', { d: 'M' + k.map(function (q) { return q.join(' '); }).join('L'), 'class': 'so-data' })); });
       ledning(bana, strom, ror, P.nl, nat, 'grid', 5);
       ledning(bana, strom, ror, P.ll, m.last, fran, 5);
-      knapp(ruta(svg, P.nat, 'grid', 'nat', gen ? 'Generator' : 'Nät', watt(nat), P === BRED ? 'växelström' : ''), 'nat', 'nätet');
-      knapp(ruta(svg, P.last, 'house', 'last', 'Egenförbrukning', watt(m.last), P === BRED ? 'växelström' : ''), 'last', 'förbrukningen');
+      knapp(ruta(svg, P.nat, 'grid', 'nat', gen ? 'Generator' : 'Nät', watt(nat), P === BRED ? 'växelström' : '', [m.vx.inV, m.vx.inA]), 'nat', 'nätet');
+      knapp(ruta(svg, P.last, 'house', 'last', 'Egenförbrukning', watt(m.last), P === BRED ? 'växelström' : '', [m.vx.utV, m.vx.utA]), 'last', 'förbrukningen');
       ruta(svg, P.dc, 'house', 'dc', P === BRED ? 'DC-effekt' : 'DC', watt(m.dc), P === BRED ? 'likström' : '');
       ritaBatteri(svg, ror, P.bat, m);
       var kab = s('g'), w = P === BRED ? 5 : 3.6, tunn = w * .6, sida = w * .45; svg.appendChild(kab);
@@ -424,7 +430,7 @@
   function vxKort(m) {
     var a = m.vx, L = a.lage, ut = finns(a.utW) ? a.utW : m.last, d = el('div', 'so-kort enhet'), hoger = el('div', 'so-hoger'), v = el('div', 'so-vanster');
     hoger.append(steg([['Från nätet', (m.nat || 0) > 5], ['Laddar', L >= 3 && L <= 7], ['Växelriktar', L === 9 || L === 10 || L === 244]], 'battery'), el('p', 'dov small' + (L === 2 ? ' bad' : ''), finns(L) ? lageText(L) + (FORKLARING[L] ? ', ' + FORKLARING[L] : '') : 'Läget hämtas när sidan Solceller är öppen'),
-      brickor([['Spänning ut', enhet(a.utV, 'V', 0), 'house'], ['Spänning in', enhet(a.inV, 'V', 0), 'grid'], ['Frekvens in', enhet(a.inHz, 'Hz', 1), 'grid'], ['Från nätet', watt(m.nat), 'grid'], finns(a.dcW) ? [a.dcW >= 0 ? 'Till batteriet' : 'Från batteriet', watt(Math.abs(a.dcW)), 'battery'] : null]));
+      brickor([['Spänning ut', enhet(a.utV, 'V', 0), 'house'], finns(a.utA) ? ['Ström ut', amp(a.utA), 'house'] : null, ['Spänning in', enhet(a.inV, 'V', 0), 'grid'], finns(a.inA) ? ['Ström in', amp(a.inA), 'grid'] : null, ['Frekvens in', enhet(a.inHz, 'Hz', 1), 'grid'], ['Från nätet', watt(m.nat), 'grid'], finns(a.dcW) ? [a.dcW >= 0 ? 'Till batteriet' : 'Från batteriet', watt(Math.abs(a.dcW)), 'battery'] : null]));
     v.append(bild(ritaVaxel, 140, 262, m), matare(finns(ut) ? ut / 2400 : null, 'house', watt(ut), 'av 2 400 W', 'Växelriktaren lämnar'));
     d.append(v, hoger, el('p', 'dov small so-modellrad', a.modell || 'MultiPlus-II 12/3000/120-32'));
     return d;
