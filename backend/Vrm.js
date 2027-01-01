@@ -13,8 +13,9 @@ var VRM_ALLOWED_PATHS_ = [
 function vrmGet_(path, query) {
   var allowed = VRM_ALLOWED_PATHS_.some(function (re) { return re.test(path); });
   if (!allowed) throw httpError_(500, 'VRM-sökväg inte tillåten');
+  // En lista blir samma namn flera gånger (attributeCodes[]=IV1&attributeCodes[]=IF1)
   var qs = Object.keys(query || {}).map(function (k) {
-    return encodeURIComponent(k) + '=' + encodeURIComponent(query[k]);
+    return [].concat(query[k]).map(function (v) { return encodeURIComponent(k) + '=' + encodeURIComponent(v); }).join('&');
   }).join('&');
   return fetchJson_(VRM_BASE_ + path + (qs ? '?' + qs : ''), {
     method: 'get',
