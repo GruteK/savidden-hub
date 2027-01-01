@@ -98,6 +98,7 @@
     if (window.HubEkoflik) window.HubEkoflik.glom();
     if (window.HubOppnaData) window.HubOppnaData.glom();
     if (window.HubHjalp) window.HubHjalp.las();
+    if (window.HubKontakter) window.HubKontakter.glom();
     if (window.HubLappar) window.HubLappar.glom();
     if (window.HubJessi) window.HubJessi.glom();
     if (window.HubBujobok) window.HubBujobok.glom();
@@ -813,6 +814,7 @@
   function laddaAgarflikar() {
     [['launcher', function () { loadLauncher(); window.HubMobil.load(core); }, function () { clearTimeout(launcherTimer); launcherTimer = null; window.HubMobil.stang(); }],
       ['fjarrhjalp', function () { window.HubHjalp.load(core); }, function () { window.HubHjalp.stang(); }],
+      ['kontakter', function () { window.HubKontakter.load(core); }, function () {}],
       ['savidden', function () { window.HubSavidden.load(core); }, function () { window.HubSavidden.stang(!!laddade.launcher); }],
       ['installningar', function () { if (window.HubAdmin) window.HubAdmin.load(core); }, function () { $('adm-fel').hidden = true; }]].forEach(function (x) {
       var pa = HubKort.syns(x[0]);

@@ -177,3 +177,9 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
    nätverksadress (MAC), som bara vakten kan lämna. Datorns pinkod finns ingenstans.
 15. **Installera nu i kortet Enheter** (`backend/Fjarrhjalp.js`, hjalpTvinga_). Bara ägaren. Enheten får sitt nästa bygge av GK Launcher även med skärmen tänd. Inget signerat uppdrag
    krävs, som för de automatiska uppdateringarna: Fjärrhjälp godtar bara ett nyare bygge med vår signatur. Kanal och spärr gäller, trycket gäller i en kvart, och Ronnys platta ingår inte.
+16. **Kontakter** (`backend/Kontakter.js`, `web/kontakter.js`, Mobilkontroll > Kontakter). Bara ägaren, och servern kontrollerar varje anrop. Ingen feednyckel når dem.
+   - Behörigheten är en egen OAuth-koppling med bara rätten till kontakter, skild från skriptets egna rättigheter. Förnyelsenyckeln och klienthemligheten ligger i Script Properties och
+     lämnar aldrig servern. Godkännandet är bundet till inloggningen som startade det, gäller i tio minuter och en gång. Koppla från på sidan drar in nyckeln hos Google.
+   - Kontakterna hämtas från Google varje gång. De sparas inte i webbläsaren, loggas aldrig och går aldrig i en push.
+   - Inget skrivs över: har kontakten ändrats på annat håll sedan den lästes nekas sparningen. Bara de delar som ändrats skickas.
+   - För att kunna ångra ligger det som fanns före en ändring eller borttagning i `data/kontakter/` i ägarens Drive i högst 30 dagar, eller längre om inget nytt ändras.
