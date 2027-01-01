@@ -117,3 +117,12 @@ html[data-kort] .so-battopp strong { font: 500 2.1rem/1 var(--smal); color: #fff
 @media (dynamic-range: high) {
   html[data-kort] .so-dlg .so-glans { dynamic-range-limit: no-limit; background: url(icons/hdr-ljus.png) center / 100% 100% no-repeat; }
 }
+/* Kortet Elnätet (elnat.js) */
+.en-topp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 10px; }
+.en-under { margin-top: 14px; display: grid; gap: 10px; min-width: 0; } .en-under > p { margin: 0; } .en-val { justify-self: start; }
+.en-diagram { --c: var(--grid); min-width: 0; } .en-diagram svg { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: crosshair; }
+.en-grans { stroke: var(--exp); stroke-width: 1.2; stroke-dasharray: 5 5; opacity: .75; } .so-ax.en-granstext { fill: var(--exp); }
+.en-diagram .tunn { stroke-width: 1.3; } .en-prick { fill: var(--stark); stroke: var(--grid); stroke-width: 2.5; }
+.en-rad { display: flex; justify-content: space-between; gap: 10px; } .en-rad b { color: var(--stark); }
+.en-logg { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); } .en-logg .so-bricka b, html[data-kort] .en-logg .so-bricka b { white-space: normal; font: 600 .95rem/1.25 Inter, sans-serif; }
+html[data-kort] .en-diagram .so-linje { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--grid) 60%, transparent)); }
