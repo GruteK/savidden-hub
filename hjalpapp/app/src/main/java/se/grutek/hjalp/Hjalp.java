@@ -270,7 +270,8 @@ public class Hjalp extends Service {
         JSONArray andra = null;
         long rapportTid = 0, apparTid = 0;
         // Filer från ett bygge som avbröts när appen stängdes
-        File[] gamla = getExternalFilesDir(null).listFiles((d, namn) -> namn.endsWith(".apk"));
+        File mapp = getExternalFilesDir(null);   // null precis efter starten, innan lagringen är klar
+        File[] gamla = mapp == null ? null : mapp.listFiles((d, namn) -> namn.endsWith(".apk"));
         if (gamla != null) for (File f : gamla) if (System.currentTimeMillis() - f.lastModified() > 3600000) f.delete();
         // Ny version: prova ADB om fem minuter. Hubben släpper den till Ronnys platta först när provet gått bra på våra.
         if (sp.getInt("kordKod", 0) != BuildConfig.VERSION_CODE)
@@ -330,6 +331,7 @@ public class Hjalp extends Service {
                 if (vanta > 0 && r.has("ny")) nyVersion(sp, r.getJSONObject("ny"));
                 if (vanta > 0 && r.has("launcher")) nyApp(Installera.LAUNCHERN, r.getJSONObject("launcher"));
                 if (vanta > 0 && r.has("ronnyhub")) nyApp("se.ronnyhub.launcher", r.getJSONObject("ronnyhub"));
+                if (vanta > 0 && r.has("om")) { ominstallera(sp, r.getJSONObject("om")); vanta = Math.min(vanta, 3000); }   // svaret går med i nästa fråga
                 if (vanta > 0 && r.has("savidden")) nyApp(Uppdrag.SAVIDDEN, r.getJSONObject("savidden"));
                 if (vanta > 0 && r.has("telefon")) nyApp(Uppdrag.TELEFON, r.getJSONObject("telefon"));
                 if (vanta > 0 && prov == 0 && r.has("andra") && (andra = andraKonton(sp, r.getJSONObject("andra"))) != null) vanta = 0;
@@ -458,6 +460,16 @@ public class Hjalp extends Service {
         if (hjalpSenast == 0) adb.stang();
     }
 
+    /** Avinstallera, installera om eller återställ (Om). Samma uppdrag körs aldrig två gånger, och svaret skickas med tills nästa. */
+    private void ominstallera(SharedPreferences sp, JSONObject o) throws Exception {
+        long n = o.optLong("n");
+        if (n <= sp.getLong("omN", 0) || !Lokal.wifi(this) || !Lokal.behorig(this)) return;
+        sp.edit().putLong("omN", n).remove("omSvar").commit();
+        JSONObject svar = new Om(this, adb, new Uppdrag(this, adb, false, appstopp)).kor(o);
+        sp.edit().putString("omSvar", svar.toString()).commit();
+        if (hjalpSenast == 0) adb.stang();
+    }
+
     private JSONObject egenUppdateringKlar(SharedPreferences sp) {
         long n = sp.getLong("nyN", 0);
         if (n == 0) return null;
@@ -553,6 +565,7 @@ public class Hjalp extends Service {
                 .put("styr", hjalpSenast > 0 ? "hjalp" : Remsa.dator() ? "dator" : "").put("batteriUndantag", getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()))
                 .put("autoFel", sp.getString("autoFel", "")).put("adbFel", sp.getString("adbFel", "")).put("adbKollad", sp.getLong("adbKollad", 0)).put("appar", appar);
         q.put("fb", snabb.lage()).put("pushK", Push.konfig(this)).put("push", sp.getString("push", ""));
+        if (sp.contains("omSvar")) q.put("om", new JSONObject(sp.getString("omSvar", "{}")));
         if (svar != null) q.put("svar", svar);
         if (rapport != null) q.put("rapport", rapport);
         if (applista != null) q.put("applista", applista);

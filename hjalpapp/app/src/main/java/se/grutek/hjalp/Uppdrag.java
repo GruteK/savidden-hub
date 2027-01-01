@@ -249,6 +249,24 @@ final class Uppdrag {
         try { return installera(f, Installera.LAUNCHERN, false, 0); } finally { f.delete(); }
     }
 
+    /** Till en ominstallation (Om): filen hämtas och kontrolleras innan appen tas bort. Den som anropar tar bort filen. */
+    File hamtaNy(String paket, String url, String summa) throws Exception {
+        if (!url.startsWith("https://")) throw new IOException("Fel adress");
+        if (!Lokal.wifi(c)) throw new IOException("Enheten har inget wifi, så inget ändrades");
+        File f = new File(c.getExternalFilesDir(null), "om.apk");
+        boolean bra = false;
+        try {
+            hamta(url, summa, f);
+            PackageManager pm = c.getPackageManager();
+            PackageInfo ny = pm.getPackageArchiveInfo(f.getPath(), PackageManager.GET_SIGNING_CERTIFICATES);
+            if (ny == null || !paket.equals(ny.packageName)) throw new IOException("Filen är inte " + paket);
+            if (!signatur(ny).equals(signatur(pm.getPackageInfo(c.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES)))) throw new IOException("Filen är inte signerad med vår nyckel");
+            bra = true;
+            return f;
+        } finally { if (!bra) f.delete(); }
+    }
+    Svar laggIn(File f, String paket) throws Exception { return installera(f, paket, false, 0); }
+
     private Svar installera(File f, String paket, boolean om, long n) throws Exception {
         PackageManager pm = c.getPackageManager();
         PackageInfo ny = pm.getPackageArchiveInfo(f.getPath(), PackageManager.GET_SIGNING_CERTIFICATES), har;

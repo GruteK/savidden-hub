@@ -1810,6 +1810,11 @@ html[data-tema="ljus"] #launcher-cards .value.mk-klar, html[data-tema="ljus"] .m
 .mk-falt select + select { margin-top: 6px; } .mk-falt .small { margin-top: 5px; }
 .mk-sida { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
 .mk-sida > .muted, .mk-vantar { flex: 1 1 14em; }
+/* Avinstallera eller installera om en app: en liten ruta som aldrig är högre än sitt innehåll */
+.mk-om { justify-content: flex-start; gap: 8px; margin-top: 4px; } .mk-om > .muted { flex: 1 0 100%; }
+.rc-dlg.mk-fraga { width: min(460px, calc(100vw - 24px)); height: fit-content; max-height: 92dvh; overflow: auto; }
+.mk-fraga h2 { margin: 0; font: 600 18px/1.25 Inter, sans-serif; } .mk-fraga .kp-stang { min-width: 44px; min-height: 44px; }
+.mk-fraga-text { padding: 14px 20px 4px; } .mk-fraga-text p { margin: 0 0 10px; line-height: 1.45; } .mk-fraga > .adm-knappar { padding: 6px 20px 18px; }
 .mk-vantar { color: var(--warn); font-weight: 600; }
 .mk-marken { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .mk-marken > span { padding: 4px 10px; border: 1px dashed var(--meny-kant); border-radius: 999px; font-size: 12px; color: var(--dov); }
