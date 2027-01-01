@@ -3059,6 +3059,8 @@ var ADMIN_KEYS_ = Object.freeze({
   // Hela innehållet i Firebases två filer (Brand.js). Radbrytningar försvinner i fältet, men filerna är giltiga ändå.
   FIREBASE_NYCKEL: { label: 'Firebase, tjänstkontots nyckelfil (brandlarmet i appen)', secret: true, re: /^\{(?=[\s\S]*"private_key")(?=[\s\S]*"client_email")(?=[\s\S]*"project_id")[\s\S]{500,4500}\}$/ },
   FIREBASE_APP: { label: 'Firebase, google-services.json (brandlarmet i appen)', secret: true, re: /^\{(?=[\s\S]*"mobilesdk_app_id")(?=[\s\S]*"se\.grutek\.savidden")[\s\S]{200,8000}\}$/ },
+  GOOGLE_KONTAKT_ID: { label: 'Google-kontakter, klient-id (Mobilkontroll, Kontakter)', re: /^\d+-[\w]+\.apps\.googleusercontent\.com$/ },
+  GOOGLE_KONTAKT_HEMLIG: { label: 'Google-kontakter, klienthemlighet', secret: true, re: /^[\w-]{20,100}$/ },
   NEDIS_KAMEROR: { label: 'Nedis-kameror som får visas (id, kommaseparerade)', re: /^[A-Za-z0-9]{6,40}(,[A-Za-z0-9]{6,40}){0,19}$/ }
 });
 
@@ -13205,6 +13207,401 @@ function feedDatorvakt_(req) {
   return { hall: hall, best: { id: p.id, sort: p.sort, hur: p.hur || 'av', tid: p.tid, alder: nu - p.skapad, klart: p.sort === 'claude' && !!datorFil_('klart-' + p.id + '.json') } };
 }
 
+// ===== Kontakter.js =====
+/**
+ * Niklas egna Google-kontakter på hubben (Niklas 2027-01-01, web/kontakter.js). Telefonen får ändringarna genom Googles vanliga synk.
+ *
+ * Bara ägaren, och det kontrolleras här för varje anrop. Kontakterna hämtas från Google varje gång och sparas inte i hubben, loggas aldrig
+ * och följer inte med i launcher-feeden.
+ *
+ * Behörigheten är en egen Google-koppling (OAuth) som bara gäller kontakter. Den ligger medvetet INTE i appsscript.json: en ny rättighet där
+ * stoppar hela hubben, även självuppdateringen, tills den är godkänd. Kopplingen går att ta bort här eller i Google-kontot utan att något annat märker det.
+ *
+ * Script Properties: GOOGLE_KONTAKT_ID och GOOGLE_KONTAKT_HEMLIG (OAuth-klienten, sätts på sidan), KONTAKT_GOOGLE { r: förnyelsenyckel, e: kontots adress, t, fel }.
+ * Ändringsloggen med det som fanns innan, för Ångra: data/kontakter/andringar.json i ägarens Drive, KONTAKT_DAGAR_ dagar.
+ */
+var KONTAKT_API_ = 'https://people.googleapis.com/v1/', KONTAKT_SIDA_ = 'https://grutek.github.io/savidden-hub/';
+var KONTAKT_RATT_ = 'https://www.googleapis.com/auth/contacts';
+var KONTAKT_DAGAR_ = 30, KONTAKT_LOGG_MAX_ = 200, KONTAKT_STJARNA_ = 'contactGroups/starred', KONTAKT_MINA_ = 'contactGroups/myContacts';
+/** Det som visas och går att ändra. */
+var KONTAKT_FALT_ = ['names', 'nicknames', 'phoneNumbers', 'emailAddresses', 'addresses', 'organizations', 'birthdays', 'urls', 'biographies', 'memberships'];
+/** Det som dessutom sparas innan en kontakt tas bort, så att den går att skapa igen. */
+var KONTAKT_OVRIGT_ = ['calendarUrls', 'clientData', 'events', 'externalIds', 'genders', 'imClients', 'interests', 'locales', 'locations', 'miscKeywords', 'occupations', 'relations', 'sipAddresses', 'userDefined'];
+/** Delarna i kontaktVy_ och Googles fält för dem. */
+var KONTAKT_DELAR_ = { namn: 'names', smek: 'nicknames', tel: 'phoneNumbers', mejl: 'emailAddresses', adr: 'addresses', jobb: 'organizations', fodd: 'birthdays', lank: 'urls', ant: 'biographies', stj: 'memberships' };
+
+/** Action "hubbKontakter". params.gor: lage | start | klar | franka | las | en | spara | bort | logg | angra. */
+function apiHubbKontakter_(params, session) {
+  requireOwner_(session);
+  var gor = String(params.gor || '');
+  if (gor === 'lage') return kontaktLage_();
+  if (gor === 'start') return kontaktStart_(session);
+  if (gor === 'klar') return kontaktKlar_(params, session);
+  if (gor === 'franka') return kontaktFranka_(session);
+  if (gor === 'las') return { kontakter: kontaktAlla_(), konto: kontaktKoppling_().e || '' };
+  if (gor === 'en') return { kontakt: kontaktVy_(kontaktHamta_(params.id)) };
+  if (gor === 'logg') return { logg: kontaktLogg_().map(kontaktLoggRad_) };
+  // En ändring i taget: Google vill ha dem i följd, och loggen ska inte skrivas av två samtidigt
+  var lock = LockService.getUserLock();
+  if (!lock.tryLock(15000)) throw httpError_(503, 'Upptaget, försök igen');
+  try {
+    if (gor === 'spara') return params.id ? kontaktAndra_(params) : kontaktNy_(params);
+    if (gor === 'bort') return kontaktBort_(params);
+    if (gor === 'angra') return kontaktAngra_(params);
+  } finally { lock.releaseLock(); }
+  throw httpError_(400, 'Okänd åtgärd för kontakterna');
+}
+
+/* ---------- Kopplingen till Google ---------- */
+function kontaktKoppling_() { return hjalpLas_('KONTAKT_GOOGLE', {}); }
+function kontaktKopplingSpara_(k) {
+  var p = PropertiesService.getScriptProperties();
+  if (k) p.setProperty('KONTAKT_GOOGLE', JSON.stringify(k)); else p.deleteProperty('KONTAKT_GOOGLE');
+  CacheService.getScriptCache().remove('kontakt:token');
+}
+
+function kontaktLage_() {
+  var k = kontaktKoppling_(), ut = { klient: !!(prop_('GOOGLE_KONTAKT_ID') && prop_('GOOGLE_KONTAKT_HEMLIG')), kopplad: !!k.r && !k.fel, konto: k.e || '', fel: k.fel || '', sida: KONTAKT_SIDA_ };
+  if (!ut.kopplad) ut.projekt = kontaktProjekt_();
+  return ut;
+}
+
+/** Numret på Google-projektet som skriptet redan använder, så att länkarna i vägledningen öppnar rätt projekt. Tomt om det inte går att få fram. */
+function kontaktProjekt_() {
+  var cache = CacheService.getScriptCache(), hit = cache.get('kontakt:projekt');
+  if (hit != null) return hit;
+  var nr = '';
+  try {
+    var res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo', { method: 'post', payload: { access_token: ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+    nr = (/^(\d+)-/.exec(JSON.parse(res.getContentText()).azp || '') || [])[1] || '';
+  } catch (e) { /* länkarna fungerar ändå */ }
+  cache.put('kontakt:projekt', nr, 21600);
+  return nr;
+}
+
+/** Adressen till Googles godkännande. Koden som kommer tillbaka gäller bara ihop med state, en gång, för samma inloggning och i tio minuter. */
+function kontaktStart_(session) {
+  if (!kontaktLage_().klient) throw httpError_(400, 'Klient-id och klienthemlighet saknas');
+  var state = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  CacheService.getScriptCache().put('kontakt:state', sha256Hex_(state + '|' + session.key), 600);
+  var q = {
+    client_id: prop_('GOOGLE_KONTAKT_ID'), redirect_uri: KONTAKT_SIDA_, response_type: 'code', scope: 'openid email ' + KONTAKT_RATT_,
+    access_type: 'offline', prompt: 'consent', state: state
+  };
+  if (kontaktKoppling_().e) q.login_hint = kontaktKoppling_().e;
+  return { url: 'https://accounts.google.com/o/oauth2/v2/auth?' + Object.keys(q).map(function (k) { return k + '=' + encodeURIComponent(q[k]); }).join('&') };
+}
+
+function kontaktKlar_(params, session) {
+  var cache = CacheService.getScriptCache(), vantat = cache.get('kontakt:state');
+  cache.remove('kontakt:state');
+  if (!vantat || !constantTimeEquals_(vantat, sha256Hex_(String(params.state || '') + '|' + session.key))) throw httpError_(400, 'Godkännandet hann bli för gammalt. Tryck på Koppla igen.');
+  var svar = kontaktTokenAnrop_({ grant_type: 'authorization_code', code: String(params.kod || ''), redirect_uri: KONTAKT_SIDA_ });
+  if (!svar.ok) throw httpError_(502, 'Google godtog inte kopplingen (' + svar.fel + '). Kontrollera klient-id och hemlighet, och försök igen.');
+  if (String(svar.d.scope || '').split(' ').indexOf(KONTAKT_RATT_) < 0) throw httpError_(400, 'Rutan för kontakter var inte ikryssad hos Google. Koppla igen och kryssa i den.');
+  if (!svar.d.refresh_token) throw httpError_(502, 'Google lämnade ingen varaktig nyckel. Koppla igen.');
+  var adress = '';
+  try { adress = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(svar.d.id_token.split('.')[1])).getDataAsString('UTF-8')).email || ''; } catch (e) { /* visas bara */ }
+  kontaktKopplingSpara_({ r: svar.d.refresh_token, e: adress, t: Date.now() });
+  cache.put('kontakt:token', svar.d.access_token, Math.max(60, (svar.d.expires_in || 3600) - 180));
+  logJob_('admin', 'ÄNDRING', session.user + ': kopplade Google-kontakterna');
+  return kontaktLage_();
+}
+
+function kontaktFranka_(session) {
+  var k = kontaktKoppling_();
+  // Nyckeln dras in hos Google också. Går det inte glöms den här i alla fall.
+  if (k.r) try { UrlFetchApp.fetch('https://oauth2.googleapis.com/revoke', { method: 'post', payload: { token: k.r }, muteHttpExceptions: true }); } catch (e) { /* glöms nedan */ }
+  kontaktKopplingSpara_(null);
+  logJob_('admin', 'ÄNDRING', session.user + ': kopplade från Google-kontakterna');
+  return kontaktLage_();
+}
+
+function kontaktTokenAnrop_(falt) {
+  falt.client_id = prop_('GOOGLE_KONTAKT_ID'); falt.client_secret = prop_('GOOGLE_KONTAKT_HEMLIG');
+  var res = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', { method: 'post', payload: falt, muteHttpExceptions: true }), d = {};
+  try { d = JSON.parse(res.getContentText()); } catch (e) { /* inte JSON */ }
+  return { ok: res.getResponseCode() === 200 && !!d.access_token, fel: String(d.error || res.getResponseCode()).slice(0, 60), d: d };
+}
+
+function kontaktToken_() {
+  var cache = CacheService.getScriptCache(), hit = cache.get('kontakt:token');
+  if (hit) return hit;
+  var k = kontaktKoppling_();
+  if (!k.r || k.fel) throw httpError_(409, 'Kontakterna är inte kopplade till Google');
+  var svar = kontaktTokenAnrop_({ grant_type: 'refresh_token', refresh_token: k.r });
+  if (!svar.ok) {
+    if (svar.fel === 'invalid_grant') { k.fel = 'Google har avslutat kopplingen. Koppla igen.'; kontaktKopplingSpara_(k); throw httpError_(409, k.fel); }
+    throw httpError_(502, 'Google lämnade ingen nyckel till kontakterna (' + svar.fel + ')');
+  }
+  cache.put('kontakt:token', svar.d.access_token, Math.max(60, (svar.d.expires_in || 3600) - 180));
+  return svar.d.access_token;
+}
+
+/** Ett anrop till Googles People API. Felet bär Googles orsak i .orsak, aldrig innehållet i kontakten. */
+function kontaktAnrop_(metod, vag, kropp, igen) {
+  var opts = { method: metod, headers: { Authorization: 'Bearer ' + kontaktToken_() }, muteHttpExceptions: true };
+  if (kropp) { opts.contentType = 'application/json'; opts.payload = JSON.stringify(kropp); }
+  var res = UrlFetchApp.fetch(KONTAKT_API_ + vag, opts), kod = res.getResponseCode(), d = {};
+  try { d = JSON.parse(res.getContentText('UTF-8') || '{}'); } catch (e) { /* inte JSON */ }
+  if (kod >= 200 && kod < 300) return d;
+  if (kod === 401 && !igen) { CacheService.getScriptCache().remove('kontakt:token'); return kontaktAnrop_(metod, vag, kropp, true); }
+  var f = d.error || {}, text = JSON.stringify(f), fel;
+  if (kod === 403 && /SERVICE_DISABLED|has not been used|accessNotConfigured/.test(text)) fel = httpError_(502, 'People API är inte påslaget i Google-projektet än. Slå på det, vänta ett par minuter och försök igen.');
+  else if (kod === 404) fel = httpError_(404, 'Kontakten finns inte längre hos Google');
+  else if (kod === 429) fel = httpError_(503, 'Google vill ha en paus. Försök igen om en minut.');
+  else fel = httpError_(502, 'Google svarade ' + kod + ' för kontakterna');
+  fel.orsak = f.status || ''; fel.kod = kod;
+  return (function () { throw fel; })();
+}
+
+/* ---------- Läsa ---------- */
+function kontaktFraga_(extra) { return 'personFields=' + KONTAKT_FALT_.concat(['photos', 'metadata'], extra || []).join(',') + '&sources=READ_SOURCE_TYPE_CONTACT'; }
+
+function kontaktAlla_() {
+  var ut = [], sida = '', varv = 0;
+  do {
+    var d = kontaktAnrop_('get', 'people/me/connections?pageSize=1000&' + kontaktFraga_() + (sida ? '&pageToken=' + encodeURIComponent(sida) : ''));
+    (d.connections || []).forEach(function (p) { if (kontaktKalla_(p)) ut.push(kontaktVy_(p)); });
+    sida = d.nextPageToken;
+  } while (sida && ++varv < 20);
+  return ut;
+}
+
+function kontaktRn_(id) {
+  if (!/^c\d{1,30}$/.test(String(id || ''))) throw httpError_(400, 'Ogiltig kontakt');
+  return 'people/' + id;
+}
+function kontaktHamta_(id, allt) {
+  var p = kontaktAnrop_('get', kontaktRn_(id) + '?' + kontaktFraga_(allt ? KONTAKT_OVRIGT_ : []));
+  if (!kontaktKalla_(p)) throw httpError_(404, 'Kontakten finns inte längre hos Google');
+  return p;
+}
+/** Källan CONTACT: id och etag för just kontakten. */
+function kontaktKalla_(p) { return ((p.metadata && p.metadata.sources) || []).filter(function (s) { return s.type === 'CONTACT'; })[0] || null; }
+
+/** Det webben visar. i = platsen i Googles lista, så att etiketter och annat som inte visas kan behållas när raden ändras. */
+function kontaktVy_(p) {
+  function lista(falt, fn) { return (p[falt] || []).map(function (x, i) { var o = fn(x); o.i = i; o.t = x.type || ''; return o; }); }
+  var n = (p.names || [])[0] || {}, o = (p.organizations || [])[0] || {}, f = (p.birthdays || [])[0] || {}, bild = (p.photos || []).filter(function (x) { return !x.default && x.url; })[0];
+  return {
+    id: String(p.resourceName).slice(7), e: (kontaktKalla_(p) || {}).etag || '',
+    namn: { f: n.givenName || '', m: n.middleName || '', e: n.familyName || '' }, smek: ((p.nicknames || [])[0] || {}).value || '',
+    tel: lista('phoneNumbers', function (x) { return { v: x.value || '' }; }), mejl: lista('emailAddresses', function (x) { return { v: x.value || '' }; }),
+    adr: lista('addresses', function (x) { return { g: x.streetAddress || (x.postalCode || x.city ? '' : x.formattedValue || ''), p: x.postalCode || '', o: x.city || '', l: x.country || '' }; }),
+    jobb: { f: o.name || '', b: o.title || '' }, fodd: f.date && f.date.month && f.date.day ? [f.date.year || 0, f.date.month, f.date.day].join('-') : '',
+    lank: lista('urls', function (x) { return { v: x.value || '' }; }), ant: ((p.biographies || [])[0] || {}).value || '',
+    stj: kontaktGrupper_(p).indexOf(KONTAKT_STJARNA_) >= 0, bild: bild ? bild.url : ''
+  };
+}
+function kontaktGrupper_(p) {
+  return (p.memberships || []).map(function (m) { return m.contactGroupMembership && m.contactGroupMembership.contactGroupResourceName; }).filter(Boolean);
+}
+function kontaktMed_(g) { return { contactGroupMembership: { contactGroupResourceName: g } }; }
+
+/* ---------- Ändra ---------- */
+/** För lång text avvisas i stället för att kortas, så att inget försvinner utan att det märks. */
+function kontaktText_(v, max) {
+  var t = String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
+  if (t.length > max) throw httpError_(400, 'Texten är för lång: ' + t.slice(0, 30) + '…');
+  return t;
+}
+function kontaktTvatta_(k) {
+  k = k || {};
+  function rader(l, fn) {
+    if (l != null && !Array.isArray(l) || l && l.length > 100) throw httpError_(400, 'Ogiltig kontakt');
+    return (l || []).map(function (x) {
+      var o = fn(x || {});
+      o.t = kontaktText_(x.t, 200);
+      if (typeof x.i === 'number' && x.i >= 0) o.i = Math.floor(x.i);
+      return o;
+    }).filter(function (o) { return o.v || o.g || o.p || o.o || o.l; });
+  }
+  function varde(max) { return function (x) { return { v: kontaktText_(x.v, max) }; }; }
+  var n = k.namn || {}, j = k.jobb || {}, fodd = kontaktText_(k.fodd, 12), d = /^(\d{1,4})-(\d{1,2})-(\d{1,2})$/.exec(fodd);
+  if (fodd && !(d && +d[2] >= 1 && +d[2] <= 12 && +d[3] >= 1 && +d[3] <= new Date(+d[1] || 2000, +d[2], 0).getDate())) throw httpError_(400, 'Födelsedagen ser inte rätt ut');
+  return {
+    namn: { f: kontaktText_(n.f, 200), m: kontaktText_(n.m, 200), e: kontaktText_(n.e, 200) }, smek: kontaktText_(k.smek, 200),
+    tel: rader(k.tel, varde(200)), mejl: rader(k.mejl, varde(320)), lank: rader(k.lank, varde(2000)),
+    adr: rader(k.adr, function (x) { return { g: kontaktText_(x.g, 500), p: kontaktText_(x.p, 40), o: kontaktText_(x.o, 200), l: kontaktText_(x.l, 100) }; }),
+    jobb: { f: kontaktText_(j.f, 300), b: kontaktText_(j.b, 300) }, fodd: d ? [+d[1], +d[2], +d[3]].join('-') : '', ant: kontaktText_(k.ant, 45000), stj: !!k.stj
+  };
+}
+
+/** En del av kontakten som text att jämföra, utan i. */
+function kontaktLika_(a, b) {
+  function platt(v) { return Array.isArray(v) ? v.map(function (x) { return [x.v, x.g, x.p, x.o, x.l, x.t].map(function (y) { return y || ''; }); }) : v; }
+  return JSON.stringify(platt(a)) === JSON.stringify(platt(b));
+}
+
+/** Kopia utan det som Google räknar ut själv. */
+function kontaktRen_(x) {
+  var o = JSON.parse(JSON.stringify(x || {})), forst = o.metadata && o.metadata.sourcePrimary;
+  ['metadata', 'formattedType', 'canonicalForm', 'displayName', 'displayNameLastFirst', 'unstructuredName'].forEach(function (k) { delete o[k]; });
+  if (forst) o.metadata = { sourcePrimary: true };
+  return o;
+}
+
+/** Googles fält för de delar som skiljer sig mellan personen p och det önskade k. Allt annat i fälten behålls. */
+function kontaktSkillnad_(p, k) {
+  var nu = kontaktTvatta_(kontaktVy_(p)), ut = { delar: [], falt: {} };   // blanksteg i kanterna är ingen ändring
+  function rader(falt, fn) {
+    return function (l) {
+      return l.map(function (x) {
+        var gammal = (p[falt] || [])[x.i], o = kontaktRen_(gammal);
+        fn(o, x, gammal);
+        if (x.t) o.type = x.t; else delete o.type;
+        return o;
+      });
+    };
+  }
+  function varde(o, x) { if (String(o.value || '').trim() !== x.v) o.value = x.v; }
+  function forsta(falt, varden, tomt) {
+    var l = (p[falt] || []).map(kontaktRen_), o = l[0] || {};
+    Object.keys(varden).forEach(function (n) { if (varden[n]) o[n] = varden[n]; else delete o[n]; });
+    l[0] = o;
+    return tomt(o) ? l.slice(1) : l;
+  }
+  var bygg = {
+    namn: function (v) { return forsta('names', { givenName: v.f, middleName: v.m, familyName: v.e }, function (o) { return !o.givenName && !o.middleName && !o.familyName; }).slice(0, 1); },
+    smek: function (v) { return forsta('nicknames', { value: v }, function (o) { return !o.value; }); },
+    tel: rader('phoneNumbers', varde), mejl: rader('emailAddresses', varde), lank: rader('urls', varde),
+    adr: rader('addresses', function (o, x, gammal) {
+      var fore = gammal && kontaktTvatta_({ adr: [kontaktVy_({ resourceName: '', addresses: [gammal] }).adr[0]] }).adr[0];
+      if (fore && ['g', 'p', 'o', 'l'].every(function (n) { return fore[n] === x[n]; })) return;
+      delete o.formattedValue; delete o.countryCode;
+      [['streetAddress', x.g], ['postalCode', x.p], ['city', x.o], ['country', x.l]].forEach(function (y) { if (y[1]) o[y[0]] = y[1]; else delete o[y[0]]; });
+    }),
+    jobb: function (v) { return forsta('organizations', { name: v.f, title: v.b }, function (o) { return !o.name && !o.title && !o.department; }); },
+    fodd: function (v) {
+      if (!v) return [];
+      var d = v.split('-').map(Number), datum = { month: d[1], day: d[2] };
+      if (d[0]) datum.year = d[0];
+      return [{ date: datum }];
+    },
+    ant: function (v) { return v ? [{ value: v, contentType: 'TEXT_PLAIN' }] : []; },
+    stj: function (v) {
+      var g = kontaktGrupper_(p).filter(function (x) { return x !== KONTAKT_STJARNA_; });
+      if (g.indexOf(KONTAKT_MINA_) < 0) g.push(KONTAKT_MINA_);   // Google kräver att kontakten ligger i minst en grupp
+      return g.concat(v ? [KONTAKT_STJARNA_] : []).map(kontaktMed_);
+    }
+  };
+  Object.keys(KONTAKT_DELAR_).forEach(function (del) {
+    if (kontaktLika_(nu[del], k[del])) return;
+    ut.delar.push(del);
+    ut.falt[KONTAKT_DELAR_[del]] = bygg[del](k[del]);
+  });
+  return ut;
+}
+
+function kontaktSkriv_(p, falt) {
+  var kalla = kontaktKalla_(p), kropp = Object.assign({ resourceName: p.resourceName, etag: p.etag, metadata: { sources: [{ type: 'CONTACT', id: kalla.id, etag: kalla.etag }] } }, falt);
+  return kontaktAnrop_('patch', p.resourceName + ':updateContact?updatePersonFields=' + Object.keys(falt).join(',') + '&' + kontaktFraga_(), kropp);
+}
+/** Google nekar när kontakten hunnit ändras. Då skrivs inget, och webben får kontakten som den är nu. */
+function kontaktKrock_(e) { return e && e.kod === 400 && e.orsak === 'FAILED_PRECONDITION'; }
+
+function kontaktAndra_(params) {
+  var k = kontaktTvatta_(params.kontakt), p = kontaktHamta_(params.id);
+  if (!params.e || kontaktKalla_(p).etag !== params.e) return { krock: kontaktVy_(p) };
+  var s = kontaktSkillnad_(p, k), ny;
+  if (!s.delar.length) return { kontakt: kontaktVy_(p), delar: [] };
+  try { ny = kontaktSkriv_(p, s.falt); } catch (e) {
+    if (kontaktKrock_(e)) return { krock: kontaktVy_(kontaktHamta_(params.id)) };
+    throw e;
+  }
+  var fore = {}, efter = kontaktVy_(ny);
+  Object.keys(s.falt).forEach(function (f) { fore[f] = f === 'memberships' ? kontaktGrupper_(p).map(kontaktMed_) : (p[f] || []).map(kontaktRen_); });
+  var rad = { id: kontaktNr_(), t: Date.now(), gor: 'andra', k: params.id, namn: kontaktNamn_(efter), delar: s.delar, fore: fore, efter: kontaktDelar_(efter, s.delar) };
+  return { kontakt: efter, delar: s.delar, logg: kontaktLoggForsok_(rad) };
+}
+
+function kontaktNy_(params) {
+  var k = kontaktTvatta_(params.kontakt), s = kontaktSkillnad_({ resourceName: 'people/' }, k);
+  if (!s.delar.filter(function (d) { return d !== 'stj'; }).length) throw httpError_(400, 'Fyll i något först');
+  var ny = kontaktVy_(kontaktAnrop_('post', 'people:createContact?' + kontaktFraga_(), s.falt));
+  return { kontakt: ny, logg: kontaktLoggForsok_({ id: kontaktNr_(), t: Date.now(), gor: 'ny', k: ny.id, namn: kontaktNamn_(ny), e: ny.e }) };
+}
+
+/** Allt i kontakten sparas först. Går det inte att spara tas den inte bort. */
+function kontaktBort_(params) {
+  var p = kontaktHamta_(params.id, true), vy = kontaktVy_(p);
+  if (!params.e || vy.e !== params.e) return { krock: vy };
+  var rad = { id: kontaktNr_(), t: Date.now(), gor: 'bort', k: params.id, namn: kontaktNamn_(vy), fore: {} };
+  KONTAKT_FALT_.concat(KONTAKT_OVRIGT_).forEach(function (f) { if (p[f] && p[f].length) rad.fore[f] = p[f].map(kontaktRen_); });
+  if (rad.fore.memberships) rad.fore.memberships = kontaktGrupper_(p).map(kontaktMed_);
+  if (vy.bild) rad.bild = kontaktBildUndan_(rad.id, vy.bild);
+  kontaktLoggSpara_(rad);
+  try { kontaktAnrop_('delete', kontaktRn_(params.id) + ':deleteContact'); } catch (e) {
+    kontaktLoggAndra_(function (l) { return l.filter(function (x) { return x.id !== rad.id; }); });
+    throw e;
+  }
+  return { borta: params.id, logg: kontaktLoggRad_(rad) };
+}
+
+function kontaktNamn_(v) { return [v.namn.f, v.namn.m, v.namn.e].filter(Boolean).join(' ') || v.smek || v.jobb.f || (v.tel[0] || v.mejl[0] || {}).v || 'Utan namn'; }
+function kontaktDelar_(v, delar) { var o = {}; delar.forEach(function (d) { o[d] = v[d]; }); return o; }
+
+/* ---------- Loggen och Ångra ---------- */
+function kontaktNr_() { return Utilities.getUuid().replace(/-/g, '').slice(0, 12); }
+function kontaktLoggFil_() { return partFile_({ cacheKey: 'kontakter:logg', dir: 'kontakter', name: 'andringar.json' }); }
+function kontaktLogg_() {
+  var fran = Date.now() - KONTAKT_DAGAR_ * 86400000;
+  return (driveJson_(kontaktLoggFil_()).logg || []).filter(function (x) { return x.t > fran; });
+}
+/** fn får raderna, nyast först, och svarar med de som ska vara kvar. Bilder till rader som faller bort slängs. */
+function kontaktLoggAndra_(fn) {
+  var fil = kontaktLoggFil_(), alla = driveJson_(fil).logg || [], fran = Date.now() - KONTAKT_DAGAR_ * 86400000;
+  var kvar = fn(alla.slice()).filter(function (x) { return x.t > fran; }).slice(0, KONTAKT_LOGG_MAX_), text = JSON.stringify({ logg: kvar });
+  if (fil) fil.setContent(text); else dataFolder_('kontakter').createFile('andringar.json', text, 'application/json');
+  alla.forEach(function (x) {
+    if (x.bild && !kvar.some(function (y) { return y.id === x.id; })) try { DriveApp.getFileById(x.bild).setTrashed(true); } catch (e) { /* redan borta */ }
+  });
+}
+function kontaktLoggSpara_(rad) { kontaktLoggAndra_(function (l) { return [rad].concat(l); }); }
+/** Kontakten är redan sparad hos Google: går loggen inte att skriva svarar den null, och webben säger att ändringen inte går att ångra här. */
+function kontaktLoggForsok_(rad) {
+  try { kontaktLoggSpara_(rad); return kontaktLoggRad_(rad); } catch (e) { console.error('Kontakter: loggen kunde inte skrivas'); return null; }
+}
+function kontaktLoggRad_(x) { return { id: x.id, t: x.t, gor: x.gor, k: x.k, namn: x.namn, delar: x.delar || [], angrad: !!x.angrad }; }
+
+function kontaktBildUndan_(id, url) {
+  try {
+    var res = UrlFetchApp.fetch(url.replace(/=s\d+[^\/]*$/, '=s720'), { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) return '';
+    return dataFolder_('kontakter').createFile('bild-' + id + '.txt', Utilities.base64Encode(res.getContent()), 'text/plain').getId();
+  } catch (e) { return ''; }
+}
+
+/** Ångrar en rad i loggen. Har samma uppgifter ändrats igen sedan dess svarar den { nyare } och gör inget, om inte params.anda är satt. */
+function kontaktAngra_(params) {
+  var rad = kontaktLogg_().filter(function (x) { return x.id === params.id; })[0], svar;
+  if (!rad || rad.angrad) throw httpError_(404, 'Ändringen går inte att ångra längre');
+  if (rad.gor === 'bort') {
+    svar = { kontakt: kontaktVy_(kontaktAnrop_('post', 'people:createContact?' + kontaktFraga_(), rad.fore)) };
+    if (rad.bild) try {
+      var b = kontaktAnrop_('patch', kontaktRn_(svar.kontakt.id) + ':updateContactPhoto', { photoBytes: DriveApp.getFileById(rad.bild).getBlob().getDataAsString(), personFields: KONTAKT_FALT_.concat(['photos', 'metadata']).join(',') });
+      if (b.person && kontaktKalla_(b.person)) svar.kontakt = kontaktVy_(b.person);
+    } catch (e) { svar.utanBild = true; }
+  } else {
+    var p = kontaktHamta_(rad.k), vy = kontaktVy_(p);
+    if (rad.gor === 'ny') {
+      if (vy.e !== rad.e && !params.anda) return { nyare: true };
+      svar = kontaktBort_({ id: rad.k, e: vy.e });   // får en egen rad i loggen, så att även det går att ångra
+      if (svar.krock) return { nyare: true };
+    } else {
+      if (!params.anda && rad.delar.some(function (d) { return !kontaktLika_(vy[d], rad.efter[d]); })) return { nyare: true };
+      try { svar = { kontakt: kontaktVy_(kontaktSkriv_(p, rad.fore)) }; } catch (e) {
+        if (kontaktKrock_(e)) return { nyare: true };
+        throw e;
+      }
+    }
+  }
+  kontaktLoggAndra_(function (l) { l.forEach(function (x) { if (x.id === rad.id) x.angrad = true; }); return l; });
+  svar.logg = kontaktLogg_().map(kontaktLoggRad_);
+  return svar;
+}
+
 // ===== Main.js =====
 /**
  * Savidden Hub backend. Ett JSON-API som läser data. Ägaren kan dessutom ändra användare och nycklar (Admin.js).
@@ -13230,6 +13627,7 @@ function feedDatorvakt_(req) {
  *  - "datorvakt" är vakten på byggdatorn (Dator.js). Egen hemlighet, kan inte beställa något.
  *  - "ronnyrapport" får hubben att läsa Ronnys felrapporter ur hans ark (Felrapport.js). Öppen, men tar inte emot eller lämnar ut något.
  *  - Automationsregler (Regler.js) styr bara via nedisSet_; att stänga av en stickpropp kräver ägarens kryss per regel.
+ *  - "hubbKontakter" (Kontakter.js) ändrar bara ägarens egna Google-kontakter, och bara ägaren kommer åt den. Har ingen feednyckel.
  *  - Endast åtgärderna i OWNER_ACTIONS_ finns. Inget styr Victron eller Tibber.
  *  - Interna funktioner slutar på "_" så att de inte kan köras som publika funktioner.
  */
@@ -13358,6 +13756,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   // Den interaktiva bujon (Bujon.js, Niklas 2026-12-29): var och en ser och ändrar bara sin egen bok.
   hubbBujo: function (params, session) { return apiHubbBujo_(params, session); },
   hubbBujoWidget: function (params, session) { return apiHubbBujoWidget_(params, session); },
+  // Ägarens Google-kontakter (Kontakter.js, Niklas 2027-01-01): bara ägaren.
+  hubbKontakter: function (params, session) { return apiHubbKontakter_(params, session); },
   // Automation (Regler.js, Niklas 2026-12-18): bara ägaren. Reglerna styr bara via nedisSet_ (ikryssade enheter).
   reglerLista: function (params, session) { requireOwner_(session); return reglerLista_(); },
   reglerSpara: function (params, session) { requireOwner_(session); return reglerSpara_(params, session); },
@@ -13379,6 +13779,8 @@ function doPost(e) {
       !(body.length <= 60000 && /^\{"action":"overtid"/.test(body)) &&
       // Hela hubbens layout, alla flikar (Layout.js)
       !(body.length <= 210000 && /^\{"action":"layout"/.test(body)) &&
+      // En kontakt med långa anteckningar (Kontakter.js)
+      !(body.length <= 60000 && /^\{"action":"hubbKontakter"/.test(body)) &&
       !(body.length <= 450000 && /^\{"action":"kameraBildUpp"/.test(body)) &&
       // Hjälpappens svar kan vara en skärmbild eller en logg
       !(body.length <= 700000 && /^\{"action":"fjarrhjalp"/.test(body))) throw httpError_(413, 'För stort anrop');

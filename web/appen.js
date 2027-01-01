@@ -56,7 +56,7 @@
      Saknas något gäller det som står här. */
   var VALNYCKEL = 'hub:app:val', FLIKAR = {
     el: ['el', 'El'], smart: ['lampa', 'Hemma'], kameror: ['annat', 'Annat'], recept: ['recept', 'Recept'], jessi: ['jessi', 'Mina'], ekonomi: ['ekonomi', 'Ekonomi'], launcher: ['admin', 'Admin']
-  }, UNDER = { elanalys: 'el', solceller: 'el', regler: 'smart', ekoanalys: 'ekonomi', inkop: 'recept', bujobok: 'jessi', bujo: 'jessi', fjarrhjalp: 'launcher', savidden: 'launcher', installningar: 'launcher' };
+  }, UNDER = { elanalys: 'el', solceller: 'el', regler: 'smart', ekoanalys: 'ekonomi', inkop: 'recept', bujobok: 'jessi', bujo: 'jessi', fjarrhjalp: 'launcher', kontakter: 'launcher', savidden: 'launcher', installningar: 'launcher' };
   var VAL = lasVal();
   function lasVal() {
     var v = {}; try { v = JSON.parse(localStorage.getItem(VALNYCKEL)) || {}; } catch (e) { /* trasigt */ }
@@ -90,7 +90,7 @@
   })();
 
   /* ---------- Raden längst ner ---------- */
-  var ADMINVYER = ['launcher', 'fjarrhjalp', 'savidden', 'installningar'], rad = null, ritad = '', grepp = null;
+  var ADMINVYER = ['launcher', 'fjarrhjalp', 'kontakter', 'savidden', 'installningar'], rad = null, ritad = '', grepp = null;
   /* Menyn (alla flikar, avdelningar, tema) dras upp ur raden. Strecket visar var, och går också att trycka på (Niklas 2026-12-27). */
   function ritaRad() {
     if (!rad) {
@@ -457,7 +457,7 @@
   function ritaAdmin(host) {
     if (!agare) { host.replaceChildren(); return; }
     var l = ronny && ronny.lage;
-    var flikar = el('div', 'ap-val', [['launcher', 'Enheter'], ['fjarrhjalp', 'Fjärrhjälp'], ['savidden', 'Appen'], ['installningar', 'Hubben']].map(function (x) {
+    var flikar = el('div', 'ap-val', [['launcher', 'Enheter'], ['fjarrhjalp', 'Fjärrhjälp'], ['kontakter', 'Kontakter'], ['savidden', 'Appen'], ['installningar', 'Hubben']].map(function (x) {
       var b = knapp(null, x[1], function () { tillFlik(x[0]); }); b.setAttribute('aria-pressed', String(vy === x[0])); return b;
     }));
     var delar = [flikar];

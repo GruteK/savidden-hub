@@ -1,0 +1,76 @@
+/* Kontakter, underflik i Mobilkontroll (kontakter.js, Niklas 2027-01-01) */
+.ko { container: ko / inline-size; }
+.ko p { margin: 0 0 12px; max-width: 70ch; }
+.ko-yta { --ko-h: clamp(460px, calc(100dvh - 270px), 1000px); display: grid; grid-template-columns: minmax(250px, 330px) minmax(0, 1fr); gap: 0 26px; transition: opacity .2s; }
+.ko-yta.hamtar { opacity: .7; }
+.ko-vanster { display: flex; flex-direction: column; min-width: 0; height: var(--ko-h); }
+/* Kortet klipper sitt innehåll, så sticky fungerar inte: kontakten rullar för sig, och det som ändras ligger alltid synligt under */
+.ko-hoger { display: flex; flex-direction: column; min-width: 0; height: var(--ko-h); }
+.ko-form { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 0 -8px 0 -4px; padding: 0 8px 4px 4px; }
+.ko :is(input, select, textarea), .ko-dlg input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 38px; padding: 8px 11px; border: 1px solid var(--meny-kant); border-radius: 10px; background: var(--falt); color: var(--text); font: 400 14px/1.4 Inter, sans-serif; }
+.ko select option { background: var(--yta); color: var(--text); }
+.ko textarea { resize: vertical; field-sizing: content; }
+.ko :is(input, select, textarea):focus-visible { outline: none; border-color: var(--accent); }
+.ko :is(.ko-rad, .ko-ny, .ko-x, .ko-stj, .ko-bak, .ko-lank):focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.ko-ik { display: inline-grid; flex: none; } .ko-ik svg { width: 18px; height: 18px; }
+.ko .knapp .ko-ik svg { width: 15px; height: 15px; }
+
+.ko-sok { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; }
+.ko-sokf { position: relative; flex: 1; min-width: 0; } .ko-sokf .ko-ik { position: absolute; left: 10px; top: 10px; color: var(--dov); pointer-events: none; } .ko-sokf input { padding-left: 35px; }
+.ko-lista { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 0 -6px; padding: 0 6px; }
+.ko-bokstav { padding: 10px 8px 4px; font: 600 12px Inter, sans-serif; color: var(--accent); }
+.ko-rad { all: unset; box-sizing: border-box; display: flex; gap: 11px; align-items: center; width: 100%; min-height: 50px; padding: 6px 8px; border-radius: 12px; cursor: pointer; content-visibility: auto; contain-intrinsic-height: auto 50px; }
+.ko-rad:hover { background: rgb(var(--ink) / .05); }
+.ko-rad[aria-current] { background: color-mix(in srgb, var(--accent) 17%, transparent); }
+.ko-rad > .ko-ik { color: var(--accent); } .ko-rad > .ko-ik svg { width: 14px; height: 14px; fill: currentColor; }
+.ko-vem { flex: 1; display: grid; gap: 1px; min-width: 0; } .ko-vem > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ko-vem b { font: 500 14px Inter, sans-serif; color: var(--stark); } .ko-vem span { font-size: 12px; color: var(--dov); }
+.ko-bild { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--stark); font: 500 12.5px Inter, sans-serif; }
+.ko-bild img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ko-bild.stor { width: 60px; height: 60px; font-size: 20px; }
+.ko-fot { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding-top: 10px; border-top: 1px solid var(--kant); } .ko-fot > span { margin-right: auto; }
+.ko-lank { all: unset; cursor: pointer; padding: 4px 0; font-size: 12.5px; color: var(--accent); } .ko-lank:hover { text-decoration: underline; }
+
+.ko-huv { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+.ko-huv > strong { flex: 1; min-width: 120px; font: 400 24px/1.2 Inter, sans-serif; color: var(--stark); overflow-wrap: anywhere; }
+html[data-kort] .ko-huv > strong { font-family: "Barlow Condensed", Inter, sans-serif; font-size: 30px; }
+.ko-stj, .ko-x, .ko-bak { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 50%; color: var(--dov); cursor: pointer; }
+:is(.ko-stj, .ko-x, .ko-bak):hover { color: var(--stark); background: rgb(var(--ink) / .08); }
+.ko-stj[aria-pressed="true"] { color: var(--accent); } .ko-stj[aria-pressed="true"] svg { fill: currentColor; }
+.ko-bak { display: none; }
+.ko-tom { display: grid; place-items: center; align-content: center; gap: 6px; min-height: 300px; text-align: center; }
+
+.ko-del h3, .ko-skillnad h3 { margin: 0 0 8px; font: 600 12.5px Inter, sans-serif; color: var(--dov); }
+.ko-namn { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 24px; }
+.ko-falt { display: grid; gap: 5px; } .ko-falt > span { font-size: 12.5px; font-weight: 600; color: var(--dov); }
+.ko-delar { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 28px; align-items: start; }
+.ko-bred { grid-column: 1 / -1; }
+.ko-rader { display: grid; gap: 8px; }
+.ko-post { display: grid; grid-template-columns: 118px minmax(0, 1fr) 34px; gap: 6px; align-items: start; }
+.ko-adr { display: grid; grid-template-columns: 2fr 3fr; gap: 6px; } .ko-adr > :is(:first-child, :last-child) { grid-column: 1 / -1; }
+.ko-tva { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ko-fodd { display: grid; grid-template-columns: 64px minmax(0, 1fr) 84px; gap: 6px; }
+.ko-ny { all: unset; display: inline-flex; gap: 7px; align-items: center; margin-top: 4px; padding: 8px 10px 8px 4px; border-radius: 10px; cursor: pointer; font: 500 13px Inter, sans-serif; color: var(--accent); } .ko-ny:hover { background: rgb(var(--ink) / .05); }
+
+.ko-spara { flex: none; margin-top: 12px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 14px; background: linear-gradient(var(--yta2), var(--yta2)), var(--bg); }
+.ko-spara[hidden] { display: none; }
+.ko-spara p { margin: 0; } .ko-spara p + * { margin-top: 12px; }
+.ko-skillnad dl { display: grid; gap: 5px; margin: 0; max-height: 26dvh; overflow: auto; }
+.ko-skillnad dl > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; font-size: 13.5px; } .ko-skillnad dt { color: var(--dov); } .ko-skillnad dd { margin: 0; overflow-wrap: anywhere; }
+.ko-skillnad del { margin-right: 10px; color: var(--dov); } .ko-skillnad ins { color: var(--stark); text-decoration: none; font-weight: 500; }
+.ko-knappar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 14px; }
+
+.ko-steg { margin: 0; padding-left: 22px; display: grid; gap: 14px; max-width: 70ch; line-height: 1.5; } .ko-steg a { color: var(--accent); }
+.ko-adress { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; } .ko-adress code { padding: 7px 10px; border-radius: 8px; background: var(--falt); user-select: all; overflow-wrap: anywhere; }
+.ko-nyckel { display: grid; gap: 10px; margin-top: 10px; max-width: 460px; justify-items: start; } .ko-nyckel label { width: 100%; }
+
+.ko-dlg p { margin: 0 0 10px; }
+.ba-lista li.ko-logg { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+
+@container ko (max-width: 980px) { .ko-delar { grid-template-columns: 1fr; } }
+@container ko (max-width: 680px) {
+  .ko-yta { --ko-h: max(380px, calc(100dvh - 290px)); grid-template-columns: 1fr; } .ko-hoger { display: none; }
+  .ko-yta.en .ko-vanster { display: none; } .ko-yta.en .ko-hoger { display: flex; } .ko-bak { display: grid; margin-left: -8px; }
+  .ko-huv { gap: 10px; } .ko-bild.stor { width: 46px; height: 46px; font-size: 16px; }
+  .ko-post { grid-template-columns: 104px minmax(0, 1fr) 34px; } .ko-post.adr { grid-template-columns: minmax(0, 1fr) 34px; } .ko-post.adr .ko-adr { grid-row: 2; grid-column: 1 / -1; }
+}
