@@ -41,6 +41,8 @@ public class Remsa extends BroadcastReceiver {
     private static boolean adbPa;
     /** Färgen på det som visas nu, 0 när inget visas. */
     private static int farg;
+    /** Det som visas nu håller skärmen tänd. */
+    private static boolean tand;
     private static Context app;
     private static WindowManager fonster;
     private static final List<View> VYER = new ArrayList<>();
@@ -64,7 +66,11 @@ public class Remsa extends BroadcastReceiver {
         long nu = SystemClock.elapsedRealtime(), slut = Math.max(hjalpTill, datorTill);
         H.removeCallbacks(BORT);
         int ny = slut > nu ? Ram.ROD : adbPa ? Ram.ORANGE : 0;
-        if (ny != farg) bort();
+        // Skärmen släcks inte av sig själv medan ADB medvetet är på (Niklas 2027-01-01). Appens egna arbeten och hjälpen från hubben räknas inte,
+        // så Jessis och Ronnys skärmar påverkas inte av dem. Det tänder aldrig en släckt skärm, och strömknappen släcker som vanligt.
+        boolean hall = adbPa || datorTill > nu;
+        if (ny != farg || hall != tand) bort();
+        tand = hall;
         if (ny == 0) return true;
         if (ny == Ram.ORANGE) return !VYER.isEmpty() || oppna(ny, null);
         String text = hjalpTill > nu ? "Niklas hjälper till" : "Datorn arbetar på enheten";
@@ -99,6 +105,7 @@ public class Remsa extends BroadcastReceiver {
     static WindowManager.LayoutParams fonster(int bredd, int hojd, int plats) {
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(bredd, hojd, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
+        if (tand) p.flags |= WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
         p.gravity = plats;
         p.alpha = 0.8f;   // över 0,8 stoppar Android tryck som går igenom rutan
         return p;
