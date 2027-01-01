@@ -59,17 +59,22 @@
   function idag() { var d = new Date().toLocaleDateString('sv-SE'); return C.dailyRows().filter(function (r) { return r.date === d; })[0] || null; }
 
   /* ---------- Energiflödet ---------- */
-  // Platserna i bred och smal bild. Ledningarna är punkter.
+  // Platserna i bred och smal bild. Ledningarna är punkter. Växelströmmen: nl och ll. Likströmmen ritas som röda och svarta kablar (Niklas 2027-01-01):
+  // vr/vs Lynx till växelriktaren, br/bs batteriet, lr/ls solcellsladdaren till Lynx undersida, pr/ps panelerna. Minus (svart) går genom shunten, plus (röd) förbi den.
   // Enheterna är [x, y, skala]. Likströmmen går ihop i Lynx Distributor, och batteriet är kopplat dit genom SmartShunten.
   // Cerbon går på 12 V från Lynx. Den har ingen egen mätare, 12 W är snittet Niklas har sett när allt annat är avstängt (2027-01-01).
   var CERBO_W = 12;
   var BRED = {
-    b: 1100, h: 572, nat: [10, 46, 240, 88], vx: [430, 6, 1], vt: [586, 150], last: [850, 46, 240, 88], ce: [282, 196, .7], ck: [[452, 356], [452, 312], [365, 312], [365, 250]], cl: [[[388, 225], [680, 225], [680, 330]], [[335, 252], [335, 374]]], cn: [[430, 225], [680, 328], [335, 370]], ds: [294, 178, 0], ct: [374, 290], dt: [314, 180], bat: [10, 284, 240, 234], sh: [281, 364, .72], ly: [416, 352, .95], la: [640, 326, .95], lt: [733, 312, 'middle'], sol: [880, 292, 210, 186], solt: [985, 508, 'middle'], dc: [290, 482, 170, 84],
-    nl: [[250, 90], [430, 90]], ll: [[570, 90], [850, 90]], vl: [[500, 262], [500, 354]], bl: [[250, 401], [300, 401]], bl2: [[372, 401], [430, 401]], sl: [[583, 401], [645, 401]], pl: [[824, 401], [880, 401]], dl: [[500, 440], [500, 520], [460, 520]]
+    b: 1100, h: 572, nat: [10, 46, 240, 88], vx: [430, 6, 1], vt: [586, 150], last: [850, 46, 240, 88], ce: [282, 196, .7], ck: [[452, 356], [452, 312], [365, 312], [365, 250]], cl: [[[388, 225], [680, 225], [680, 330]], [[335, 252], [335, 388]]], cn: [[430, 225], [680, 328], [335, 388]], ds: [294, 178, 0], ct: [374, 290], dt: [314, 180], bat: [10, 284, 240, 234], sh: [281, 374, .72], ly: [416, 352, .95], la: [640, 326, .95], lt: [733, 312, 'middle'], sol: [880, 292, 210, 186], solt: [985, 508, 'middle'], dc: [290, 482, 170, 84],
+    nl: [[250, 90], [430, 90]], ll: [[570, 90], [850, 90]], dl: [[481, 447], [481, 520], [460, 520]],
+    vr: [[491, 264], [491, 356]], vs: [[509, 264], [509, 356]], br: [[157.4, 386], [157.4, 368], [421, 368]], bs: [[214.6, 393], [214.6, 378], [264, 378], [264, 427], [421, 427]],
+    lr: [[547, 447], [547, 490], [712, 490], [712, 466]], ls: [[533, 447], [533, 501], [725.5, 501], [725.5, 466]], pr: [[752, 466], [752, 488], [846, 488], [846, 395], [884, 395]], ps: [[738.8, 466], [738.8, 499], [857, 499], [857, 406], [884, 406]]
   };
   var SMAL = {
-    b: 380, h: 724, nat: [6, 6, 172, 74], vx: [41, 104, .72], vt: [102, 311], last: [202, 6, 172, 74], ce: [241, 94, .62], ck: [[150, 340], [200, 340], [200, 135], [243, 135]], cl: [[[289, 144], [289, 174]], [[243, 118], [14, 118], [14, 446], [62, 446]]], cn: [[289, 173], [142, 118], [61, 446]], ds: [350, 119, 90], ct: [297, 164], bat: [6, 492, 172, 226], sh: [45, 418, .62], ly: [28, 324, .72], la: [209, 172, .82], lt: [309, 322], sol: [204, 478, 170, 160], solt: [289, 672, 'middle'], dc: [184, 386, 106, 76],
-    nl: [[92, 80], [92, 106]], ll: [[141, 152], [189, 152], [189, 43], [202, 43]], vl: [[92, 290], [92, 326]], bl: [[92, 492], [92, 470]], bl2: [[92, 424], [92, 388]], sl: [[150, 361], [265, 361], [265, 298]], pl: [[300, 298], [300, 512]], dl: [[140, 385], [140, 426], [184, 426]]
+    b: 380, h: 742, nat: [6, 6, 172, 74], vx: [41, 104, .72], vt: [102, 311], last: [202, 6, 172, 74], ce: [241, 94, .62], ck: [[150, 340], [200, 340], [200, 135], [243, 135]], cl: [[[289, 144], [289, 174]], [[243, 118], [14, 118], [14, 462], [62, 462]]], cn: [[289, 173], [142, 118], [61, 462]], ds: [350, 119, 90], ct: [297, 164], bat: [6, 508, 172, 226], sh: [45, 434, .62], ly: [28, 324, .72], la: [209, 172, .82], lt: [378, 322, 'end'], sol: [204, 494, 170, 160], solt: [289, 688, 'middle'], dc: [180, 400, 106, 76],
+    nl: [[92, 80], [92, 106]], ll: [[141, 152], [189, 152], [189, 43], [202, 43]], dl: [[114, 395], [114, 418], [180, 418]],
+    vr: [[86, 288], [86, 328]], vs: [[98, 288], [98, 328]], br: [[146, 510], [146, 428], [102, 428], [102, 390]], bs: [[98, 510], [98, 480], [74, 480], [74, 394]],
+    lr: [[131, 395], [131, 403], [164, 403], [164, 362], [271.3, 362], [271.3, 294]], ls: [[122, 395], [122, 411], [172, 411], [172, 370], [282.8, 370], [282.8, 294]], pr: [[305.8, 294], [305.8, 528]], ps: [[294.3, 294], [294.3, 528]]
   };
   var IK = {
     nat: 'M12 2 7 21M12 2l5 19M4 8h16M6 13h12M9.500 11.500l6.500 9.500M14.500 11.500 8 21',  last: 'M3 11 12 4l9 7M5 10v10h14V10M12.700 11 10 15h3l-.700 3', bat: 'M2 7h17v10H2zM22 11v2M6 10v4M10 10v4', dc: 'M13 2 4 14h7l-1 8 9-12h-7z'
@@ -208,12 +213,12 @@
     text(g, x + b - 13, y + 25.500, 'so-u', batText(m), 'end');
     text(g, x + b - 13, y + 72, 'so-u', finns(m.bat) && Math.abs(m.bat) >= 10 ? watt(Math.abs(m.bat)) : '', 'end');
     text(g, x + b / 2, y + 216, 'so-u', b > 200 ? '2 × AGM 150 Ah, parallellt' : '2 × AGM 150 Ah', 'middle');
-    R(g, x + 13 + n * .78, y + 104, n + 10, 4, 2, '#c0392b'); R(g, x + 13 + n * .22, y + 97, n + 10, 4, 2, '#1b2026');   // kablarna mellan polerna
+    R(g, x + 13 + n * .22, y + 97, n + 10, 4, 2, '#c0392b'); R(g, x + 13 + n * .78, y + 104, n + 10, 4, 2, '#1b2026');   // kablarna mellan polerna
     [0, 1].forEach(function (i) {
       var bx = x + 13 + i * (n + 10), by = y + 112, k;
       R(g, bx + n * .22 - 7, by - 9, 14, 11, 2, '#8a949e'); R(g, bx + n * .78 - 7, by - 9, 14, 11, 2, '#8a949e');
       R(g, bx, by, n, 86, 2, 'url(#so-gra)', 'so-skal'); R(g, bx, by, n, 15, 1.5, '#3a444f');
-      text(g, bx + n * .22, by + 11.500, 'so-plint', '−', 'middle'); text(g, bx + n * .78, by + 11.500, 'so-plint', '+', 'middle');
+      text(g, bx + n * .22, by + 11.500, 'so-plint', '+', 'middle'); text(g, bx + n * .78, by + 11.500, 'so-plint', '−', 'middle');
       for (k = 0; k < 5; k++) {
         var tand = del * 5 - k, cy = by + 72 - k * 12.500;
         R(g, bx + 9, cy, n - 18, 9.500, 1, 'rgba(255,255,255,.08)');
@@ -231,12 +236,28 @@
     if (lugn.matches || !e.animate) return;
     e.animate(steg, { duration: ms, iterations: Infinity }).startTime = -(skjut || 0);
   }
-  /** En ledning. w över noll går från första punkten till sista, under noll åt andra hållet. */
+  /** En likströmskabel med rundade böjar. slag: rod eller svart. */
+  function kabel(g, p, slag, w) {
+    var d = 'M' + p[0].join(' '), i;
+    for (i = 1; i < p.length; i++) {
+      var a = p[i - 1], q = p[i], n = p[i + 1];
+      if (!n) { d += 'L' + q.join(' '); break; }
+      var l1 = Math.hypot(q[0] - a[0], q[1] - a[1]), l2 = Math.hypot(n[0] - q[0], n[1] - q[1]), r = Math.min(8, l1 / 2, l2 / 2);
+      d += 'L' + (q[0] - (q[0] - a[0]) / l1 * r) + ' ' + (q[1] - (q[1] - a[1]) / l1 * r) + 'Q' + q.join(' ') + ' ' + (q[0] + (n[0] - q[0]) / l2 * r) + ' ' + (q[1] + (n[1] - q[1]) / l2 * r);
+    }
+    ['kant', 'karna', 'glans'].forEach(function (del, k) { var e = s('path', { d: d, 'class': 'so-kabel ' + slag + ' ' + del }); e.style.strokeWidth = [w + 1.6, w, w * .28][k]; g.appendChild(e); });
+  }
+  /** Samma väg flyttad d åt sidan, för de tunna paren. Vägen har bara räta vinklar. */
+  function bredvid(p, d) {
+    var nr = p.slice(1).map(function (q, i) { var a = p[i]; return [-Math.sign(q[1] - a[1]) * d, Math.sign(q[0] - a[0]) * d]; });
+    return p.map(function (q, i) { var a = nr[i - 1] || [0, 0], c = nr[i] || [0, 0]; return [q[0] + a[0] + c[0], q[1] + a[1] + c[1]]; });
+  }
+  /** En ledning. Utan bana ritas bara prickarna, för då ligger en kabel under. w över noll går från första punkten till sista, under noll åt andra hållet. */
   function ledning(bana, strom, ror, p, w, cls, minst) {
     var d = 'M' + p.map(function (x) { return x.join(' '); }).join('L');
-    bana.appendChild(s('path', { d: d, 'class': 'so-bana' }));
+    if (bana) bana.appendChild(s('path', { d: d, 'class': 'so-bana' }));
     if (!finns(w) || Math.abs(w) < minst) return;
-    strom.appendChild(s('path', { d: d, 'class': 'so-strom ' + cls }));
+    if (bana) strom.appendChild(s('path', { d: d, 'class': 'so-strom ' + cls }));
     if (w < 0) p = p.slice().reverse();
     var langd = [0], i;
     for (i = 1; i < p.length; i++) langd.push(langd[i - 1] + Math.abs(p[i][0] - p[i - 1][0]) + Math.abs(p[i][1] - p[i - 1][1]));
@@ -276,18 +297,24 @@
       var batF = m.bat > 0 ? (sol > Math.max(0, m.vdc || 0) ? 'solar' : 'grid') : 'battery', ut = finns(m.bat) ? -m.bat : null;
       // Datakablarna, där går ingen el. Cerbon läser av växelriktaren, laddaren och shunten. Lynx har ingen datakoppling. En kabel kan gå bakom växelriktaren.
       P.cl.forEach(function (k) { bana.appendChild(s('path', { d: 'M' + k.map(function (q) { return q.join(' '); }).join('L'), 'class': 'so-data' })); });
-      ledning(bana, strom, ror, P.ck, m.finns ? CERBO_W : 0, sol >= 3 ? 'solar' : likstrom, 3);   // solens första watt går till Cerbon (Niklas 2027-01-01)
       ledning(bana, strom, ror, P.nl, nat, 'grid', 5);
       ledning(bana, strom, ror, P.ll, m.last, fran, 5);
-      ledning(bana, strom, ror, P.vl, m.vdc, m.vdc > 0 ? 'grid' : likstrom, 5);
-      ledning(bana, strom, ror, P.bl, ut, batF, 10); ledning(bana, strom, ror, P.bl2, ut, batF, 10);
-      ledning(bana, strom, ror, P.sl, -sol, 'solar', 3);
-      ledning(bana, strom, ror, P.pl, -sol, 'solar', 3);
-      ledning(bana, strom, ror, P.dl, m.dc > 0 ? m.dc : 0, likstrom, 5);
       knapp(ruta(svg, P.nat, 'grid', 'nat', gen ? 'Generator' : 'Nät', watt(nat), P === BRED ? 'växelström' : ''), 'nat', 'nätet');
       knapp(ruta(svg, P.last, 'house', 'last', 'Egenförbrukning', watt(m.last), P === BRED ? 'växelström' : ''), 'last', 'förbrukningen');
       ruta(svg, P.dc, 'house', 'dc', P === BRED ? 'DC-effekt' : 'DC', watt(m.dc), P === BRED ? 'likström' : '');
-      ritaCerbo(svg, ror, P.ce, m); ritaLynx(svg, ror, P.ly, m); ritaShunt(svg, ror, P.sh, m); ritaVaxel(svg, ror, P.vx, m); ritaLaddare(svg, ror, P.la, m); ritaPanel(svg, ror, P.sol, m); ritaBatteri(svg, ror, P.bat, m);
+      ritaBatteri(svg, ror, P.bat, m);
+      var kab = s('g'), w = P === BRED ? 5 : 3.6, tunn = w * .6, sida = w * .45; svg.appendChild(kab);
+      kabel(kab, P.vs, 'svart', w); kabel(kab, P.vr, 'rod', w); kabel(kab, P.bs, 'svart', w); kabel(kab, P.br, 'rod', w); kabel(kab, P.ls, 'svart', w); kabel(kab, P.lr, 'rod', w);
+      kabel(kab, P.ps, 'svart', tunn); kabel(kab, P.pr, 'rod', tunn);
+      var cr = bredvid(P.ck, -sida), dr = bredvid(P.dl, -sida);
+      kabel(kab, bredvid(P.ck, sida), 'svart', tunn); kabel(kab, cr, 'rod', tunn); kabel(kab, bredvid(P.dl, sida), 'svart', tunn); kabel(kab, dr, 'rod', tunn);
+      // Energin visas i pluskablarna
+      ledning(null, kab, ror, P.vr, m.vdc, m.vdc > 0 ? 'grid' : likstrom, 5);
+      ledning(null, kab, ror, P.br, ut, batF, 10);
+      ledning(null, kab, ror, P.lr, -sol, 'solar', 3); ledning(null, kab, ror, P.pr, -sol, 'solar', 3);
+      ledning(null, kab, ror, cr, m.finns ? CERBO_W : 0, sol >= 3 ? 'solar' : likstrom, 3);   // solens första watt går till Cerbon (Niklas 2027-01-01)
+      ledning(null, kab, ror, dr, m.dc > 0 ? m.dc : 0, likstrom, 5);
+      ritaCerbo(svg, ror, P.ce, m); ritaLynx(svg, ror, P.ly, m); ritaShunt(svg, ror, P.sh, m); ritaVaxel(svg, ror, P.vx, m); ritaLaddare(svg, ror, P.la, m); ritaPanel(svg, ror, P.sol, m);
       P.cn.forEach(function (q) { R(svg, q[0] - 3.5, q[1] - 3.5, 7, 7, 1.5, 'currentColor', 'so-datand'); });
       var ds = s('g', { transform: 'translate(' + P.ds[0] + ' ' + P.ds[1] + ') rotate(' + P.ds[2] + ')', 'class': 'so-sand' }); ds.append(s('title', {}, 'Cerbon samlar in data från enheterna och skickar den till VRM'), s('path', { d: 'M-4.5 -4.5a6.4 6.4 0 0 1 9 0M-8.5 -8.5a12 12 0 0 1 17 0M-12.5 -12.5a17.7 17.7 0 0 1 25 0' }), s('circle', { r: 2.2 })); svg.appendChild(ds);
       if (m.finns) text(svg, P.ct[0], P.ct[1], 'so-u', 'ca ' + CERBO_W + ' W');

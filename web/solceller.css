@@ -23,6 +23,7 @@ html[data-kort] .so-bild .so-v { font-family: var(--smal); font-weight: 500; fon
 .so-bana { fill: none; stroke: rgb(var(--ink) / .16); stroke-width: 6; stroke-linejoin: round; }
 .so-strom { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; opacity: .55; }
 .so-pil { fill: currentColor; }
+.so-kabel { fill: none; stroke-linejoin: round; } .so-kabel.rod { stroke: #cf3a31; } .so-kabel.svart { stroke: #040607; } .so-kabel.rod.kant { stroke: #6d1713; } .so-kabel.svart.kant { stroke: #7f8d9a; } .so-kabel.glans { stroke: rgb(255 255 255 / .3); } .so-kabel.svart.glans { stroke: #30383f; }
 .so-prick { left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle, #fff 0 22%, currentColor 48%); box-shadow: 0 0 12px 3px currentColor; }
 /* Enheterna */
 .so-skal { stroke: rgb(0 0 0 / .35); }
