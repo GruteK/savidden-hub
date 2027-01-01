@@ -337,6 +337,62 @@
     g.classList.add('mk-appen');
     return g;
   }
+  /* ---------- Avinstallera, installera om och återställ (Niklas 2027-01-01) ----------
+     "logga alla inställningar, men installera utan inställningar, när det fungerar kan man pröva att återställa inställningarna igen".
+     Fjärrhjälp gör det från 1.28 (Om.java), hubben minns läget i APP_OM. Samtals inställningar sparas bara på telefonen, utan nummer. */
+  var OMHJALP = 28, OMKOPIA = 24, FORSVINNER = {
+    telefon: 'Kategorierna, dina egna listor och inställningarna i appen försvinner. Kontakterna och samtalsloggen ligger i telefonen och rörs inte.',
+    savidden: 'Du behöver logga in igen, och ordningen på korten blir som från början. Allt i hubben finns kvar.'
+  };
+  /** En liten ruta med kryss i hörnet. knappar: [text, klass, funktion]. */
+  function fragaRuta(rubrik, stycken, knappar) {
+    var d = C.el('dialog', 'rc-dlg mk-fraga'), h = C.el('h2', null, rubrik), x = C.el('button', 'kp-stang', '×');
+    h.id = 'mk-fraga-rubrik'; d.setAttribute('aria-labelledby', h.id);
+    x.type = 'button'; x.setAttribute('aria-label', 'Stäng'); x.addEventListener('click', function () { d.close(); });
+    d.append(nod('div', 'mk-dlg-topp', [h, x]), nod('div', 'mk-fraga-text', stycken.filter(Boolean).map(function (s) { return C.el('p', null, s); })),
+      nod('div', 'adm-knappar', knappar.concat([['Avbryt', '', null]]).map(function (k) { return knapp(k[0], k[1], function () { d.close(); if (k[2]) k[2](); }); })));
+    d.addEventListener('click', function (ev) { if (ev.target === d) d.close(); });
+    d.addEventListener('close', function () { d.remove(); });
+    document.body.appendChild(d); d.showModal();
+  }
+  function appOm(p, a, vad, klart, utan) { return gor({ gor: 'appOm', app: a.id, device: p.id, vad: vad, utan: !!utan }, klart); }
+  function fragaBort(p, a, lage, satt) {
+    var kan = lage['se.grutek.hjalp'] >= OMHJALP, behall = ['Behåll appen', '', function () { satt(false); }];
+    fragaRuta('Avinstallera ' + a.namn + ' också?', [
+      kan ? a.namn + ' tas bort från ' + p.name + '. ' + FORSVINNER[a.id] : 'Att avinstallera härifrån kräver Fjärrhjälp 1.' + OMHJALP + ' på ' + p.name + '. Den kommer av sig själv.',
+      'Behåller du appen ligger den kvar som den är, men får inga fler uppdateringar.'
+    ], kan ? [['Avinstallera', 'fara', function () { appOm(p, a, 'bort', 'Skickat. ' + a.namn + ' avinstalleras inom ett par minuter om enheten är på och har wifi.'); }], behall] : [behall]);
+  }
+  function fragaOm(p, a, utan, gammal) {
+    var tel = a.id === 'telefon';
+    fragaRuta('Installera om ' + a.namn + '?', [
+      tel && !utan ? 'Först sparas inställningarna, kategorierna och dina egna listor på telefonen. Sedan avinstalleras appen och läggs in helt ren. Fungerar den kan du trycka på Återställ inställningar här.'
+        : a.namn + ' avinstalleras och läggs in helt ren. ' + (tel ? 'Inget sparas. ' : '') + FORSVINNER[a.id],
+      tel && !utan ? 'Det här sparas inte: nummer du har märkt som jobb eller privat, och vilket SIM och nummer som används för varje kontakt. Kontakterna och samtalsloggen rörs inte.' : null,
+      gammal ? 'Från Samtal 1.' + OMKOPIA + ' går inställningarna att spara först och återställa efteråt.' : null,
+      'Android frågar om appens behörigheter igen när den öppnas på ' + p.name + '.'
+    ], [['Installera om', 'prim', function () { appOm(p, a, 'om', 'Skickat. Det tar ett par minuter om enheten är på och har wifi.', utan); }]]);
+  }
+  /** Raden under krysset: knappen Installera om, hur det går och Återställ inställningar. */
+  function omRad(p, a, e, lage, har, vald) {
+    var r = e && e.om && e.om[a.id], nu = Date.now(), tel = a.id === 'telefon', namn = a.namn;
+    if (r && r.d !== p.id) r = null;
+    if (!(lage['se.grutek.hjalp'] >= OMHJALP)) return null;
+    var vantar = r && r.n && !r.svar && nu - r.n < (r.ut ? 300000 : 900000), text = '', knappar = [], kan = vald && har;
+    if (vantar) text = !r.ut ? 'Väntar på att enheten hämtar uppdraget.' : { bort: namn + ' avinstalleras …', om: namn + ' installeras om …', ater: 'Inställningarna återställs …' }[r.gor];
+    else if (r && r.n && !r.svar && r.gor !== 'behall') text = r.ut ? 'Enheten har inte svarat hur det gick.' : 'Enheten hämtade inte uppdraget i tid. Den måste vara på och ha wifi.';
+    else if (r && r.svar && !r.ok && !(r.gor === 'om' && r.vila && !r.forut && har)) text = 'Det gick inte: ' + r.text + '.';
+    else if (r && r.svar && r.gor === 'om' && (r.sparat || r.vila)) text = namn + ' är installerad utan inställningar. ' + (r.sparat ? 'Prova den först. Listorna från hubben väntar tills du har valt.' : 'Listorna från hubben väntar.');
+    else if (r && r.svar && r.gor === 'ater') text = 'Inställningarna är återställda. Blir det fel igen kan du installera om, så är appen ren på nytt.';
+    else if (r && r.svar && r.gor === 'bort' && !har) text = namn + ' är avinstallerad.';
+    if (!vantar) {
+      if (r && r.sparat && har) knappar.push(knapp('Återställ inställningar', 'prim', function () { appOm(p, a, 'ater', 'Skickat. Appen startar om med dina inställningar inom ett par minuter.'); }));
+      if (r && (r.sparat || r.vila) && har) knappar.push(knapp('Behåll ren app', null, function () { var k = this; bekrafta(k, 'Ja, behåll den ren', r.sparat ? 'De sparade inställningarna går inte att återställa sedan.' : 'Listorna från hubben hämtas igen.', function () { appOm(p, a, 'behall', 'Sparat. Listorna från hubben hämtas igen.'); }); }));
+      if (kan) knappar.push(knapp('Installera om…', null, function () { fragaOm(p, a, tel && har < OMKOPIA, tel && har < OMKOPIA); }));
+      if (kan && tel && r && r.svar && !r.ok && r.gor === 'om' && !r.sparat) knappar.push(knapp('Installera om utan att spara…', null, function () { fragaOm(p, a, true); }));
+    }
+    return text || knappar.length ? nod('div', 'mk-sida mk-om', [text ? C.el('span', 'muted small', text) : null].concat(knappar)) : null;
+  }
   /** Krysset, versionen och Uppdatera nu. etikett: enhetens namn när raden står för sig själv. */
   function appRad(p, etikett, a) {
     var vald = p[a.falt], VER = a.ver(), utskick = p[a.falt + 'Ut'];
@@ -355,8 +411,14 @@
     ]);
     var c = C.el('input'); c.type = 'checkbox'; c.checked = vald; c.disabled = last();
     c.setAttribute('aria-label', a.rubrik + ' på ' + p.name);
-    c.addEventListener('change', function () { gor({ gor: 'appen', app: a.id, device: p.id, pa: c.checked }, c.checked ? 'Sparat. Appen läggs in när skärmen är släckt.' : 'Sparat. Appen skickas inte till enheten.'); });
-    return [nod('div', etikett ? 'sv-enhet' : 'mk-delar', [nod('label', null, [c, nod('span', null, [C.el(etikett ? 'b' : 'span', null, etikett || 'Ska finnas på enheten'), C.el('span', 'muted small', ' ' + text)])])]), vantar || null];
+    function satt(pa) { return gor({ gor: 'appen', app: a.id, device: p.id, pa: pa }, pa ? 'Sparat. Appen läggs in när skärmen är släckt.' : 'Sparat. Appen ligger kvar på enheten men uppdateras inte mer.'); }
+    c.addEventListener('change', function () {
+      if (c.checked || !har) { satt(c.checked); return; }
+      c.checked = true;   // krysset ändras först när du har svarat
+      if (!last()) fragaBort(p, a, lage, satt);
+    });
+    var om = omRad(p, a, e, lage, har, vald);
+    return [nod('div', etikett ? 'sv-enhet' : 'mk-delar', [nod('label', null, [c, nod('span', null, [C.el(etikett ? 'b' : 'span', null, etikett || 'Ska finnas på enheten'), C.el('span', 'muted small', ' ' + text)])])]), vantar || null, om];
   }
   /* Korten Telefoner på sidorna Savidden-appen och Samtal-appen: samma kryss som i enhetens ruta. */
   function ritaAppen() {
@@ -365,7 +427,7 @@
   }
   function ritaAppkort(a, host, flik, kort) {
     var h = $(host), VER = a.ver();
-    if (!h || !C || !D || !HubKort.visad(flik, kort)) return;
+    if (!h || !C || !D || !HubKort.visad(flik, kort) || h.querySelector('.mk-ja')) return;   // en bekräftelse är framme
     var rader = telefoner().map(function (p) { var r = appRad(p, p.name, a); return r && nod('div', 'sv-rad', r); }).filter(Boolean);
     if (!rader.length) rader = [C.el('p', 'muted small', 'Ingen enhet går att välja än.')];
     if (VER) rader.unshift(C.el('p', 'muted small', 'Senaste versionen är 1.' + VER.kod + '. Fjärrhjälp lägger in den på enheterna du kryssar i.'));
@@ -594,7 +656,7 @@
     var fore = JSON.stringify(HJ), sparadHj = HJT; HJ = enheter || []; HJT = 0;
     byggen();
     if (sparadHj || JSON.stringify(HJ) !== fore) spara();
-    if (D && !skriver() && !fraga && (sparadHj || JSON.stringify(HJ) !== fore)) ritaEnheter();
+    if (D && !skriver() && !fraga && (sparadHj || JSON.stringify(HJ) !== fore)) { ritaEnheter(); ritaAppen(); }
   }
   function paKnappar(p, fore) {
     return adbTider(p).map(function (t) { return knapp(fore + t[1], null, function () { gor({ gor: 'felsok', device: p.id, hjalp: hjalpId(p), pa: true, min: t[0] }, begard(p)); }); });

@@ -10938,6 +10938,11 @@ function apiMobil_(session, params) {
     logJob_('mobil', 'OK', inlagdApp_(params.app).namn + '-appen uppdateras nu (' + session.user + ')');
     return { configured: true, mobil: saviddenMarkera_(nuMobil), nya: parVy_() };
   }
+  if (gor === 'appOm') {   // avinstallera, installera om, återställ eller behåll ren (appomBe_ i Savidden.js)
+    var omMobil = appomBe_(String(params.device || ''), params.app, String(params.vad || ''), params.utan === true);
+    logJob_('mobil', 'OK', inlagdApp_(params.app).namn + '-appen: ' + String(params.vad) + ' (' + session.user + ')');
+    return { configured: true, mobil: saviddenMarkera_(omMobil), nya: parVy_(), hjalp: hjalpVy_().enheter };
+  }
   if (gor === 'prio') {   // rutan Prioriterad Beta i kortet Enheter (Savidden.js)
     var prioMobil = prioSatt_(String(params.device || ''), params.pa);
     logJob_('mobil', 'OK', 'prioriterad beta ' + (params.pa === true ? 'på' : 'av') + ' (' + session.user + ')');
@@ -11321,6 +11326,8 @@ function hjalpSvara_(req, id, e, cache, nu) {
   // Aldrig medan någon hjälper till. Att enheten bara är öppnad i Fjärrhjälp (hj:a) räknas inte: då dröjde b314 i tio minuter (Niklas 2026-12-27).
   var hjalps = cacheText_('hj:u:' + id) || req.styr === 'hjalp' || req.styr === 'dator';
   if (ny && !jobb && req.wifi && !hjalps) ut.ny = ny;
+  if (req.om) appomSvar_(id, req.om, las, nu);
+  if (!jobb && !ut.ny) { var om = appomUt_(id, e, req, las, nu); if (om) { ut.om = om; return ut; } }   // avinstallera eller installera om en app: ägaren har tryckt själv, inget annat samtidigt
   if (!jobb && !ut.ny) { var tv = hjalpTvinga_(id, e, req, nu); if (tv) ut.launcher = tv; }   // Installera nu, även mitt i en hjälp: ägaren har tryckt själv
   if (!jobb && !ut.ny && !ut.launcher && !hjalps) { var gk = hjalpLauncher_(id, e, req, las, nu); if (gk) ut.launcher = gk; }
   if (!jobb && !ut.ny) { var rh = hjalpRonny_(id, e, req, las, nu); if (rh && (rh.direkt || !hjalps)) ut.ronnyhub = rh; }
@@ -11593,7 +11600,7 @@ function hjalpSvar_(id, n) {
 }
 
 function hjalpVy_() {
-  var las = hjalpLasAlla_(), alla = las('HJALP_ENHETER', {}), ko = las('HJALP_KO', []), appar = las('APPAR_LAGE', {}), nu = Date.now(), nycklar = [];
+  var las = hjalpLasAlla_(), alla = las('HJALP_ENHETER', {}), ko = las('HJALP_KO', []), appar = las('APPAR_LAGE', {}), om = las('APP_OM', {}), nu = Date.now(), nycklar = [];
   Object.keys(alla).forEach(function (id) { nycklar.push('hj:s:' + id, 'hj:y:' + id, 'hj:i:' + id); });
   var cachat = nycklar.length ? CacheService.getScriptCache().getAll(nycklar) : {};
   return {
@@ -11603,7 +11610,7 @@ function hjalpVy_() {
       try { s = JSON.parse(cachat['hj:s:' + id] || 'null'); } catch (x) { /* visas som okänt */ }
       var inst = null;
       try { inst = JSON.parse(cachat['hj:i:' + id] || 'null'); } catch (x) { /* inget på väg */ }
-      return { id: id, inst: inst, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', kanal: e.kanal || 'stabil', normal: e.normal || null, modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, rh: e.rh || 0, kand: e.kand || {}, lage: s, styr: cachat['hj:y:' + id] ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
+      return { id: id, inst: inst, om: om[id] || null, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', kanal: e.kanal || 'stabil', normal: e.normal || null, modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, rh: e.rh || 0, kand: e.kand || {}, lage: s, styr: cachat['hj:y:' + id] ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
         ko: ko.filter(function (j) { return j.id === id && j.t > nu; }).map(function (j) { return { n: j.n, typ: j.typ, t: j.t }; }),
         applista: Object.keys(appar).filter(function (k) { return k.split('.')[0] === id; }).sort().map(function (k) { return appar[k].d; }).join() };
     })
@@ -12389,6 +12396,82 @@ function saviddenSatt_(device, pa, vilken) {
   if (pa === true) PropertiesService.getScriptProperties().deleteProperty(a.ut);
   CacheService.getScriptCache().remove('hj:gv');   // enheternas förval läses om
   return mobil;
+}
+
+/**
+ * Avinstallera, installera om och återställ (Niklas 2027-01-01: "logga alla inställningar, men installera utan inställningar, när det fungerar kan man
+ * pröva att återställa inställningarna igen"). Ägaren trycker i Mobilkontroll, Fjärrhjälp från 1.28 gör det (Om.java) och svarar hur det gick.
+ * Samtals inställningar sparas bara på telefonen. Hubben minns bara vad som hänt, APP_OM: { fjärrhjälpens id: { app: { d: launcherns enhets-id, gor, utan,
+ * n: trycket, ut: när enheten fick det, svar: när den svarade, ok, text, sparat: en kopia finns på telefonen, vila } } }.
+ * vila = Samtal är nyss inlagd helt ren: listorna i hubben lämnas inte till den telefonen förrän Niklas har återställt eller valt att behålla den ren.
+ */
+var APPOM_HJALP_ = 28, APPOM_KOPIA_ = 24, APPOM_MS_ = 900000;   // APPOM_KOPIA_ = första Samtal som kan lämna ut sina inställningar
+
+function appomBe_(device, vilken, gor, utan) {
+  var a = inlagdApp_(vilken), mobil = mobilHook_('mobil').mobil, p = (mobil.phones || []).filter(function (x) { return x.id === device; })[0], enheter = hjalpLas_('HJALP_ENHETER', {});
+  if (!p) throw httpError_(404, 'Enheten finns inte kvar');
+  if (['bort', 'om', 'ater', 'behall'].indexOf(gor) < 0) throw httpError_(400, 'Okänd åtgärd');
+  if (p.sekundar) throw httpError_(400, 'Gör det från ägarens konto på enheten');
+  var ids = saviddenHjalp_(p, enheter), id = ids[0];
+  if (!id) throw httpError_(400, 'Fjärrhjälp är inte igång på enheten');
+  if (ids.length > 1) throw httpError_(400, 'Flera enheter av samma modell har Fjärrhjälp');
+  var kand = enheter[id].kand || {}, fore = (hjalpLas_('APP_OM', {})[id] || {})[vilken] || {};
+  if (gor === 'behall') {
+    hjalpAndra_('APP_OM', {}, function (o) { if (o[id] && o[id][vilken]) { o[id][vilken].vila = 0; o[id][vilken].sparat = 0; } });
+    return mobil;
+  }
+  if (!(kand[HJALP_APP_] >= APPOM_HJALP_)) throw httpError_(400, 'Fjärrhjälp 1.' + APPOM_HJALP_ + ' behövs på enheten');
+  if (fore.n && !fore.svar && Date.now() - fore.n < (fore.ut ? 300000 : 0)) throw httpError_(400, 'Något är redan på väg till enheten');
+  if (gor === 'om') {
+    if (!inlagdVald_(a, hjalpLas_(a.val, {}), p)) throw httpError_(400, 'Kryssa först i att appen ska finnas på enheten');
+    if (vilken === 'telefon' && !utan && kand[a.paket] && !(kand[a.paket] >= APPOM_KOPIA_)) throw httpError_(400, 'Samtal 1.' + APPOM_KOPIA_ + ' behövs på telefonen för att inställningarna ska gå att spara');
+    if (!saviddenVersion_(a)) throw httpError_(502, 'Den senaste versionen går inte att hämta just nu');
+  }
+  if (gor === 'ater' && !fore.sparat) throw httpError_(400, 'Det finns inga sparade inställningar');
+  if (gor === 'bort') mobil = saviddenSatt_(device, false, vilken);
+  hjalpAndra_('APP_OM', {}, function (o) {
+    Object.keys(o).forEach(function (k) { if (!enheter[k]) delete o[k]; });
+    (o[id] = o[id] || {})[vilken] = { d: device, gor: gor, utan: utan ? 1 : 0, n: Math.max(Date.now(), (fore.n || 0) + 1), vila: fore.vila || 0, sparat: fore.sparat || 0 };
+  });
+  fbVack_(id, true);
+  return mobil;
+}
+
+/** Det Fjärrhjälp ska göra nu, eller null. Skickas en gång, även med skärmen tänd. */
+function appomUt_(id, e, req, las, nu) {
+  var rader = las('APP_OM', {})[id];
+  if (!rader || e.grupp !== 'vara' || !(Number((req.appar || {})[HJALP_APP_]) >= APPOM_HJALP_) || !req.wifi || !req.behorig) return null;
+  var vilken = Object.keys(rader).filter(function (k) { return HJALP_INLAGDA_[k] && rader[k].n && !rader[k].ut && nu - rader[k].n < APPOM_MS_; })[0];
+  if (!vilken) return null;
+  var a = HJALP_INLAGDA_[vilken], r = rader[vilken], v = r.gor === 'om' ? saviddenVersion_(a) : null;
+  if (r.gor === 'om' && !v) return null;
+  var ren = r.gor === 'om' && vilken === 'telefon';
+  hjalpAndra_('APP_OM', {}, function (o) { var x = (o[id] || {})[vilken]; if (x && x.n === r.n) { x.ut = nu; x.forut = x.vila; if (ren) x.vila = 1; } });
+  // Går den nya inte in efter avinstallationen ska den vanliga vägen försöka igen, i stället för att tro att någon tog bort appen för hand
+  if (r.gor === 'om') hjalpAndra_(a.ut, {}, function (u) { u[id] = { k: v.kod, n: 0, i: 0, t: 0 }; });
+  if (ren) samvRensa_(r.d);
+  logJob_('fjärrhjälp', 'OK', a.namn + ': ' + { bort: 'avinstalleras', om: 'installeras om', ater: 'inställningarna återställs' }[r.gor] + ' på ' + id);
+  var ut = { app: vilken, gor: r.gor, n: r.n, utan: !!r.utan };
+  return v ? Object.assign(ut, { url: v.url, sha256: v.sha256 }) : ut;
+}
+
+/** Svaret följer med i varje fråga, så bara det första räknas. */
+function appomSvar_(id, s, las, nu) {
+  var r = s && typeof s === 'object' && Object.prototype.hasOwnProperty.call(HJALP_INLAGDA_, s.app) && (las('APP_OM', {})[id] || {})[s.app];
+  if (!r || r.n !== Number(s.n) || r.svar) return;
+  hjalpAndra_('APP_OM', {}, function (o) {
+    var x = (o[id] || {})[s.app];
+    if (!x || x.n !== r.n || x.svar) return;
+    x.svar = nu; x.ok = s.ok === true ? 1 : 0; x.text = hjalpText_(s.text, 200); x.sparat = s.sparat === true && !(x.gor === 'ater' && x.ok) ? 1 : 0;
+    if (x.gor === 'om' && s.borta !== true) x.vila = x.forut || 0;   // appen rördes aldrig
+    if (x.ok && x.gor !== 'om') x.vila = 0;
+  });
+}
+
+/** Ligger Samtal helt ren på telefonen just nu? device = launcherns id. */
+function appomVila_(device) {
+  var o = hjalpLas_('APP_OM', {});
+  return Object.keys(o).some(function (id) { var r = o[id].telefon; return r && r.d === device && !!r.vila; });
 }
 
 /** farsk = någon väntar på nästa version: fråga om efter två minuter i stället för tio, och förbi Pages eget lager. */
@@ -13812,7 +13895,9 @@ function kontaktListorForsok_() { try { return kontaktListor_(); } catch (e) { r
 /** Action "kontaktListor" från launchern. params: { enhet, andrat }. Tål att skickas igen. */
 function feedKontaktListor_(params, enhet) {
   params = params && typeof params === 'object' ? params : {};
-  return kontaktListorAndra_(delatEnhetId_(params, enhet), params.andrat);
+  var id = delatEnhetId_(params, enhet);
+  if (appomVila_(id)) throw httpError_(409, 'Samtal är nyss inlagd utan inställningar på telefonen, så listorna väntar');
+  return kontaktListorAndra_(id, params.andrat);
 }
 
 /**
@@ -16182,6 +16267,11 @@ function apiSamtalval_(params, session) {
   return { enheter: ut };
 }
 
+/** Samtal läggs in helt ren på telefonen: ändringar som väntade på den gamla ska inte dyka upp i den nya. */
+function samvRensa_(enhet) {
+  if (samvKom_(delatLas_('samtalval')).some(function (k) { return k.e === enhet; })) delatAndra_('samtalval', enhet, function (o) { o.kom = samvKom_(o).filter(function (k) { return k.e !== enhet; }); }, true);
+}
+
 /**
  * Launchern (sync/SamtalSynk.kt) lämnar hur Samtal står: { enhet, andrat: { kod, klar: sista numret Samtal har utfört, ratt: { kontakter, logg, ring }, val } }.
  * Svaret är ändringarna som väntar på den telefonen, { v, kom: [{ nr, id, v }] }. När Samtal har utfört dem kommer ett nytt läge.
@@ -16195,9 +16285,9 @@ function feedSamtalval_(params, enhet) {
     var ny = { kod: Math.round(Number(l.kod)) || 0, klar: Math.round(Number(l.klar)) || 0, ratt: { kontakter: r.kontakter === true, logg: r.logg === true, ring: r.ring === true }, val: val };
     d = delatAndra_('samtalval', id, function (o) {
       var alla = o.enheter = o.enheter || {}, har = alla[id], nu = Date.now();
+      if (har && ny.klar < har.klar) ny.klar = har.klar;   // ett försenat svar, eller appen är installerad om
       function bild(e) { return JSON.stringify([e.kod, e.klar, e.ratt, e.val]); }
       if (har && bild(har) === bild(ny)) return false;
-      if (har && ny.klar < har.klar) ny.klar = har.klar;   // ett försenat svar
       Object.keys(alla).forEach(function (k) { if (nu - alla[k].t > SAMV_GLOM_MS_) delete alla[k]; });
       ny.t = nu; alla[id] = ny;
       o.kom = samvKom_(o).filter(function (k) { return k.e !== id || k.nr > ny.klar; });

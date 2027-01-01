@@ -534,7 +534,9 @@ function kontaktListorForsok_() { try { return kontaktListor_(); } catch (e) { r
 /** Action "kontaktListor" från launchern. params: { enhet, andrat }. Tål att skickas igen. */
 function feedKontaktListor_(params, enhet) {
   params = params && typeof params === 'object' ? params : {};
-  return kontaktListorAndra_(delatEnhetId_(params, enhet), params.andrat);
+  var id = delatEnhetId_(params, enhet);
+  if (appomVila_(id)) throw httpError_(409, 'Samtal är nyss inlagd utan inställningar på telefonen, så listorna väntar');
+  return kontaktListorAndra_(id, params.andrat);
 }
 
 /**

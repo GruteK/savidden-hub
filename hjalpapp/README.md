@@ -50,6 +50,7 @@ Android kräver wifi för trådlös felsökning. På ett nytt wifi måste någon
 
 11. Från 1.20 lägger appen också in och uppdaterar **Savidden**, hubbens egen app, på enheter där den är ikryssad i Mobilkontroll (`backend/Savidden.js`).
    Från 1.27 gäller samma sak telefonappen **Samtal**. Det är de enda apparna som får läggas in på en enhet som saknar dem, och filen måste vara signerad med samma nyckel som Fjärrhjälp.
+   Från 1.28 kan ägaren också **avinstallera** de två apparna eller **installera om** dem från Mobilkontroll (`Om.java`). Den nya filen hämtas och kollas innan den gamla tas bort. Samtals inställningar sparas först, bara här på telefonen och utan nummer, och läggs tillbaka först när ägaren trycker på Återställ. Inga andra appar går att ta bort den vägen, inte heller launchern eller Fjärrhjälp.
 
 12. Reglagen Ljud, ljus och text och knappen Gör allt normalt igen är vanliga `adb`-uppdrag (`stall` i `web/hjalp.js`). Svaret slutar med enhetens verkliga
    värden efter `@@`. Från 1.21 ställer `Ljud.java` medieljudet och lämnar ljudlöst läge, eftersom Android nekar ADB det. Rätten till Stör ej ges

@@ -58,6 +58,11 @@ function apiSamtalval_(params, session) {
   return { enheter: ut };
 }
 
+/** Samtal läggs in helt ren på telefonen: ändringar som väntade på den gamla ska inte dyka upp i den nya. */
+function samvRensa_(enhet) {
+  if (samvKom_(delatLas_('samtalval')).some(function (k) { return k.e === enhet; })) delatAndra_('samtalval', enhet, function (o) { o.kom = samvKom_(o).filter(function (k) { return k.e !== enhet; }); }, true);
+}
+
 /**
  * Launchern (sync/SamtalSynk.kt) lämnar hur Samtal står: { enhet, andrat: { kod, klar: sista numret Samtal har utfört, ratt: { kontakter, logg, ring }, val } }.
  * Svaret är ändringarna som väntar på den telefonen, { v, kom: [{ nr, id, v }] }. När Samtal har utfört dem kommer ett nytt läge.
@@ -71,9 +76,9 @@ function feedSamtalval_(params, enhet) {
     var ny = { kod: Math.round(Number(l.kod)) || 0, klar: Math.round(Number(l.klar)) || 0, ratt: { kontakter: r.kontakter === true, logg: r.logg === true, ring: r.ring === true }, val: val };
     d = delatAndra_('samtalval', id, function (o) {
       var alla = o.enheter = o.enheter || {}, har = alla[id], nu = Date.now();
+      if (har && ny.klar < har.klar) ny.klar = har.klar;   // ett försenat svar, eller appen är installerad om
       function bild(e) { return JSON.stringify([e.kod, e.klar, e.ratt, e.val]); }
       if (har && bild(har) === bild(ny)) return false;
-      if (har && ny.klar < har.klar) ny.klar = har.klar;   // ett försenat svar
       Object.keys(alla).forEach(function (k) { if (nu - alla[k].t > SAMV_GLOM_MS_) delete alla[k]; });
       ny.t = nu; alla[id] = ny;
       o.kom = samvKom_(o).filter(function (k) { return k.e !== id || k.nr > ny.klar; });

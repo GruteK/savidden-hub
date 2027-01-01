@@ -116,6 +116,8 @@ function hjalpSvara_(req, id, e, cache, nu) {
   // Aldrig medan någon hjälper till. Att enheten bara är öppnad i Fjärrhjälp (hj:a) räknas inte: då dröjde b314 i tio minuter (Niklas 2026-12-27).
   var hjalps = cacheText_('hj:u:' + id) || req.styr === 'hjalp' || req.styr === 'dator';
   if (ny && !jobb && req.wifi && !hjalps) ut.ny = ny;
+  if (req.om) appomSvar_(id, req.om, las, nu);
+  if (!jobb && !ut.ny) { var om = appomUt_(id, e, req, las, nu); if (om) { ut.om = om; return ut; } }   // avinstallera eller installera om en app: ägaren har tryckt själv, inget annat samtidigt
   if (!jobb && !ut.ny) { var tv = hjalpTvinga_(id, e, req, nu); if (tv) ut.launcher = tv; }   // Installera nu, även mitt i en hjälp: ägaren har tryckt själv
   if (!jobb && !ut.ny && !ut.launcher && !hjalps) { var gk = hjalpLauncher_(id, e, req, las, nu); if (gk) ut.launcher = gk; }
   if (!jobb && !ut.ny) { var rh = hjalpRonny_(id, e, req, las, nu); if (rh && (rh.direkt || !hjalps)) ut.ronnyhub = rh; }
@@ -388,7 +390,7 @@ function hjalpSvar_(id, n) {
 }
 
 function hjalpVy_() {
-  var las = hjalpLasAlla_(), alla = las('HJALP_ENHETER', {}), ko = las('HJALP_KO', []), appar = las('APPAR_LAGE', {}), nu = Date.now(), nycklar = [];
+  var las = hjalpLasAlla_(), alla = las('HJALP_ENHETER', {}), ko = las('HJALP_KO', []), appar = las('APPAR_LAGE', {}), om = las('APP_OM', {}), nu = Date.now(), nycklar = [];
   Object.keys(alla).forEach(function (id) { nycklar.push('hj:s:' + id, 'hj:y:' + id, 'hj:i:' + id); });
   var cachat = nycklar.length ? CacheService.getScriptCache().getAll(nycklar) : {};
   return {
@@ -398,7 +400,7 @@ function hjalpVy_() {
       try { s = JSON.parse(cachat['hj:s:' + id] || 'null'); } catch (x) { /* visas som okänt */ }
       var inst = null;
       try { inst = JSON.parse(cachat['hj:i:' + id] || 'null'); } catch (x) { /* inget på väg */ }
-      return { id: id, inst: inst, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', kanal: e.kanal || 'stabil', normal: e.normal || null, modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, rh: e.rh || 0, kand: e.kand || {}, lage: s, styr: cachat['hj:y:' + id] ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
+      return { id: id, inst: inst, om: om[id] || null, kod: parKod_(e.h), namn: e.namn || '', grupp: e.grupp || '', kanal: e.kanal || 'stabil', normal: e.normal || null, modell: e.modell, status: e.status, av: !!e.av, rsa: e.rsa, sedd: s ? s.tid : e.sedd, rh: e.rh || 0, kand: e.kand || {}, lage: s, styr: cachat['hj:y:' + id] ? 'hjalp' : s && nu - s.tid < (s.nasta || 180) * 1000 + 180000 ? s.styr || '' : '',
         ko: ko.filter(function (j) { return j.id === id && j.t > nu; }).map(function (j) { return { n: j.n, typ: j.typ, t: j.t }; }),
         applista: Object.keys(appar).filter(function (k) { return k.split('.')[0] === id; }).sort().map(function (k) { return appar[k].d; }).join() };
     })
