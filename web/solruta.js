@@ -8,7 +8,12 @@
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function s(tag, a, text) { var e = document.createElementNS(NS, tag); Object.keys(a || {}).forEach(function (k) { e.setAttribute(k, a[k]); }); if (text != null) e.textContent = text; return e; }
   /** Två decimaler under en kilowattimme: på vintern ger panelerna bara några wattimmar. */
-  function kwh(v, dec) { if (dec === 1 && v < .995) dec = 2; return v == null ? '–' : v.toLocaleString('sv-SE', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + ' kWh'; }
+  /** Under en hel kWh visas Wh (Niklas 2027-01-01), i steg om 10 som solcellsladdaren räknar. wh tvingar enheten, så att allt i ett diagram har samma. */
+  function kwh(v, dec, wh) {
+    if (v == null) return '–';
+    if (wh === undefined ? v < .995 : wh) return v > 0 && v < .005 ? 'under 10 Wh' : (Math.round(v * 100) * 10).toLocaleString('sv-SE') + ' Wh';
+    return v.toLocaleString('sv-SE', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + ' kWh';
+  }
   function summa(l) { return l.reduce(function (a, b) { return a + (b || 0); }, 0); }
   function tva(i) { return (i < 10 ? '0' : '') + i + ':00'; }
   function timme(r) { return Number(r.from.slice(11, 13)); }   // from står i svensk tid
@@ -36,14 +41,14 @@
     var box = el('div', 'so-dia'), B = innerWidth < 560 ? 350 : 640, H = B < 400 ? 220 : 250, V = B < 400 ? 40 : 46, O = 26, N = 26, hojd = H - O - N, kb = (B - V - 6) / 24, nu = nuTimme(), vald = nu;
     var svg = s('svg', { viewBox: '0 0 ' + B + ' ' + H, role: 'img', 'aria-label': d.titel }), rub = el('div', 'dov small'), leg = el('div', 'so-leg');
     var tot = Array.from({ length: 24 }, function (x, i) { return summa(d.serier ? d.serier.map(function (q) { return q.v[i]; }) : [0]) + (d.prognos ? d.prognos.v[i] : 0); });
-    var max = d.linje ? d.linje.max : Math.max.apply(null, tot.concat(.001)), st = d.linje ? max / 4 : steg(max), topp = d.linje ? max : Math.ceil(max / st - 1e-9) * st, dec = Math.max(0, Math.min(4, Math.ceil(-Math.log10(st) + (String(+(st / Math.pow(10, Math.floor(Math.log10(st)))).toFixed(2)).length > 1 ? 1 : 0))));
+    var max = d.linje ? d.linje.max : Math.max.apply(null, tot.concat(.001)), st = d.linje ? max / 4 : steg(max), topp = d.linje ? max : Math.ceil(max / st - 1e-9) * st, wh = !d.linje && max < .995, dec = Math.max(0, Math.min(4, Math.ceil(-Math.log10(st) + (String(+(st / Math.pow(10, Math.floor(Math.log10(st)))).toFixed(2)).length > 1 ? 1 : 0))));
     var y = function (v) { return O + hojd - v / topp * hojd; }, X = function (i) { return V + i * kb; };
     var id = 'so-str-' + (d.prognos ? d.prognos.cls : 'x'), mark, punkt, grupper, yta = el('div', 'so-diayta'), delar = Array.from({ length: 24 }, function () { return []; }), defs = s('defs');
     svg.appendChild(defs);
     (d.linje ? [d.linje] : d.serier).forEach(function (q) { toning(defs, q.cls); });
     if (d.prognos) { var p = s('pattern', { id: id, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }); p.appendChild(s('rect', { width: 2.6, height: 6, 'class': 'so-fyll ' + d.prognos.cls })); defs.appendChild(p); }
-    svg.appendChild(s('text', { x: 0, y: 12, 'class': 'so-ax' }, d.linje ? d.linje.enhet : 'kWh'));
-    for (var t = 0; t <= topp + st / 2; t += st) { svg.appendChild(s('path', { d: 'M' + V + ' ' + y(t) + 'H' + B, 'class': 'so-rut' })); svg.appendChild(s('text', { x: V - 7, y: y(t) + 4, 'text-anchor': 'end', 'class': 'so-ax' }, t.toLocaleString('sv-SE', { maximumFractionDigits: dec }))); }
+    svg.appendChild(s('text', { x: 0, y: 12, 'class': 'so-ax' }, d.linje ? d.linje.enhet : wh ? 'Wh' : 'kWh'));
+    for (var t = 0; t <= topp + st / 2; t += st) { svg.appendChild(s('path', { d: 'M' + V + ' ' + y(t) + 'H' + B, 'class': 'so-rut' })); svg.appendChild(s('text', { x: V - 7, y: y(t) + 4, 'text-anchor': 'end', 'class': 'so-ax' }, (wh ? t * 1000 : t).toLocaleString('sv-SE', { maximumFractionDigits: wh ? 1 : dec }))); }
     svg.appendChild(s('rect', { x: X(nu), y: O, width: kb, height: hojd, 'class': 'so-nu' }));
     svg.appendChild(s('text', { x: X(nu) + kb / 2, y: 16, 'text-anchor': 'middle', 'class': 'so-ax nu' }, 'Nu'));
     svg.appendChild(mark = s('rect', { x: X(vald), y: O, width: kb, height: hojd, 'class': 'so-vald' }));
@@ -79,7 +84,7 @@
       if (punkt) { var pv = d.linje.v[n]; punkt.hidden = pv == null; if (pv != null) flytta(punkt, X(n) + kb / 2, y(pv)); }
       vald = n; mark.setAttribute('x', X(n)); rub.textContent = tva(n) + '–' + (n === 23 ? '24:00' : tva(n + 1));
       var rader = d.linje ? [[d.linje.namn, d.linje.cls, d.linje.v[n] == null ? '–' : d.linje.v[n].toLocaleString('sv-SE', { maximumFractionDigits: 1 }) + ' ' + d.linje.enhet]]
-        : d.serier.map(function (q) { return [q.namn, q.cls, n > nu ? '–' : kwh(q.v[n] || 0, 2)]; }).concat(d.prognos ? [[d.prognos.namn, d.prognos.cls + ' prognos', n < nu ? '–' : kwh(d.prognos.v[n], 2)]] : []);
+        : d.serier.map(function (q) { return [q.namn, q.cls, n > nu ? '–' : kwh(q.v[n] || 0, 2, wh)]; }).concat(d.prognos ? [[d.prognos.namn, d.prognos.cls + ' prognos', n < nu ? '–' : kwh(d.prognos.v[n], 2, wh)]] : []);
       leg.replaceChildren.apply(leg, rader.map(function (r) { var e = el('div'); e.append(el('i', r[1]), el('span', null, r[0]), el('b', null, r[2])); return e; }));
     }
     function peka(e) { var r = svg.getBoundingClientRect(), n = Math.floor(((e.clientX - r.left) / r.width * B - V) / kb); if (n >= 0 && n < 24 && n !== vald) valj(n); }
