@@ -223,22 +223,28 @@
   }
 
   /* ---------- Budgeten ---------- */
+  /** Vad månadens rörliga utgifter landar på om ni fortsätter som hittills. b.takt är något annat: vad som borde vara använt i dag.
+      Räknas på dagarna som finns i kontoutdragen, annars ser en månad med gamla uppgifter för billig ut. null = för få dagar (under 5) att räkna på. */
+  function landar(b) {
+    var d = b.dagarGatt, s = b.senastData;
+    if (s && s.slice(0, 7) <= b.manad) d = s.slice(0, 7) === b.manad ? Math.min(d, +s.slice(8, 10)) : 0;
+    return d >= 5 ? { kr: b.utfall / d * b.dagar, dagar: d } : null;
+  }
   function ritaBudget(h) {
     var b = data && data.budget;
     if (!data) return tomt(h, 'Hämtar budgeten …');
     if (!b) return tomt(h, data.fel && data.fel.budget ? data.fel.budget + '.' : 'Ingen budget ännu. Lägg in den under Ekonomi.');
-    var over = b.kvar < 0, takt = b.takt, kr0 = function (x) { return C.kr(x).replace(',00', ''); };
+    var over = b.kvar < 0, prognos = landar(b), kr0 = function (x) { return C.kr(x).replace(',00', ''); };
     var varde = kr0(Math.abs(b.kvar)), under = (over ? 'över' : 'kvar') + ' av rörliga ' + kr0(b.budget) + ' i ' +
       new Date(b.manad + '-15').toLocaleDateString('sv-SE', { month: 'long' });
     var andel = b.budget ? b.utfall / b.budget : 0, borde = b.dagar ? b.dagarGatt / b.dagar : 0;
     HubTema.krans(h, andel);
     var rader = [];
     if (b.kvarPerDag != null && !over && b.dagar > b.dagarGatt) radObj(rader, 'ins-bra', 'Per dag', kr0(b.kvarPerDag) + ' kvar att använda per dag', (b.dagar - b.dagarGatt) + ' dagar kvar av månaden');
-    if (takt != null && b.budget) {
-      var mot = takt - b.budget;
-      if (mot > b.budget * 0.05) radObj(rader, 'ins-varning', 'Takt', 'I nuvarande takt landar månaden på ' + kr0(takt), kr0(mot) + ' över budgeten');
-      else radObj(rader, 'ins-bra', 'Takt', 'I nuvarande takt landar månaden på ' + kr0(takt), 'Inom budgeten');
-    }
+    if (prognos && b.budget) {
+      var land = Math.round(prognos.kr), mot = land - b.budget;
+      radObj(rader, mot > 0 ? 'ins-varning' : 'ins-bra', 'Takt', 'I nuvarande takt landar månaden på ' + kr0(land), mot > 0 ? kr0(mot) + ' över budgeten' : 'Inom budgeten');
+    } else if (b.budget) radObj(rader, '', 'Takt', 'Prognosen kommer när fem dagar finns med i kontoutdragen');
     (b.over || []).slice(0, 3).forEach(function (o) { radObj(rader, 'ins-varning', 'Över', o.k + ': ' + kr0(o.over) + ' över'); });
     if (b.fasta && b.fasta.budget) radObj(rader, '', 'Fasta', 'Fasta kostnader ' + kr0(b.fasta.utfall) + ' av ' + kr0(b.fasta.budget));
     var delar = [{ namn: 'Använt', v: Math.max(0, b.utfall || 0), text: kr0(b.utfall || 0), cls: over ? 'f-exp' : 'f1' }, { namn: 'Kvar', v: Math.max(0, b.kvar || 0), text: kr0(Math.max(0, b.kvar || 0)), cls: 'f0' }];
@@ -351,7 +357,7 @@
     var over = b.over || [];
     return {
       tal: [[kr0(b.kvar), 'kvar', b.kvar < 0 ? 'fel' : ''], [kr0(b.utfall), 'använt av ' + kr0(b.budget)], [String(b.dagar - b.dagarGatt), 'dagar kvar']],
-      rader: [b.kvarPerDag != null && b.kvar > 0 ? ['Kvar per dag', kr0(b.kvarPerDag)] : null, b.takt != null ? ['Borde vara använt i dag', kr0(b.takt), b.utfall > b.takt ? 'obs' : 'bra'] : null,
+      rader: [b.kvarPerDag != null && b.kvar > 0 ? ['Kvar per dag', kr0(b.kvarPerDag)] : null, b.takt != null ? ['Borde vara använt i dag', kr0(b.takt), b.utfall > b.takt ? 'obs' : 'bra'] : null, landar(b) ? ['Månaden landar på', kr0(landar(b).kr), landar(b).kr > b.budget ? 'obs' : 'bra'] : null,
         b.fasta && b.fasta.budget ? ['Fasta kostnader', kr0(b.fasta.utfall) + ' av ' + kr0(b.fasta.budget)] : null, ['Kategorier över budget', over.length ? over.map(function (o) { return o.k; }).join(', ') : 'Ingen', over.length ? 'obs' : 'bra'],
         b.senastData ? ['Kontoutdrag till och med', new Date(b.senastData + 'T12:00').toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })] : null]
     };
