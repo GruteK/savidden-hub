@@ -11,7 +11,8 @@
  * Script Property DELAT_ENHETER: { enhetens id: { a: [ämnen], f: push-adress, t: senast anmäld } }
  */
 var DELAT_AMNEN_ = Object.freeze({ lappar: 'lappar', inkop: 'inkop', tema: 'lappar', musik: 'lappar', hogtalare: 'lappar',
-  lastNiklas: 'lappar', lastJessi: 'lappar' });   // ämne -> delen i MOBIL_DELAR_ som krävs
+  lastNiklas: 'lappar', lastJessi: 'lappar', listorNiklas: 'lappar' });   // ämne -> delen i MOBIL_DELAR_ som krävs
+// listorNiklas: Niklas kontaktlistor i Samtal (Kontakter.js)
 var DELAT_LAUNCHER_ = 'se.grutek.launcher', DELAT_MAX_ = 12, DELAT_GLOM_MS_ = 60 * 86400000;
 
 /** Filens id ligger i cachen (partFile_ i Store.js), så att den inte letas upp på namn vid varje ändring. */

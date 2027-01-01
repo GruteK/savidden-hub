@@ -23,6 +23,7 @@
  *  - "ronnyrapport" får hubben att läsa Ronnys felrapporter ur hans ark (Felrapport.js). Öppen, men tar inte emot eller lämnar ut något.
  *  - Automationsregler (Regler.js) styr bara via nedisSet_; att stänga av en stickpropp kräver ägarens kryss per regel.
  *  - "hubbKontakter" (Kontakter.js) ändrar bara ägarens egna Google-kontakter, och bara ägaren kommer åt den. Har ingen feednyckel.
+ *  - "kontaktListor" kräver FEED_KEY och läser/skriver bara vilka av Googles kontakt-id som ligger i Niklas listor (Kontakter.js).
  *  - Endast åtgärderna i OWNER_ACTIONS_ finns. Inget styr Victron eller Tibber.
  *  - Interna funktioner slutar på "_" så att de inte kan köras som publika funktioner.
  */
@@ -176,6 +177,8 @@ function doPost(e) {
       !(body.length <= 210000 && /^\{"action":"layout"/.test(body)) &&
       // En kontakt med långa anteckningar (Kontakter.js)
       !(body.length <= 60000 && /^\{"action":"hubbKontakter"/.test(body)) &&
+      // Alla listor första gången telefonen skickar dem
+      !(body.length <= 250000 && /^\{"action":"kontaktListor"/.test(body)) &&
       !(body.length <= 450000 && /^\{"action":"kameraBildUpp"/.test(body)) &&
       // Hjälpappens svar kan vara en skärmbild eller en logg
       !(body.length <= 700000 && /^\{"action":"fjarrhjalp"/.test(body))) throw httpError_(413, 'För stort anrop');
@@ -302,6 +305,12 @@ function doPost(e) {
       var laser = requireFeedKey_(req.feedKey, 'lappar');
       feedRateLimit_('nyhetlast', 600);
       return json_({ ok: true, data: feedNyhetLast_(req.params, laser) });
+    }
+    if (action === 'kontaktListor') {
+      // Niklas kontaktlistor i appen Samtal, genom launchern (Kontakter.js, Niklas 2027-01-01). Bara listornas namn och Googles id, aldrig namn eller nummer.
+      var listor = requireFeedKey_(req.feedKey, 'lappar');
+      feedRateLimit_('kontaktlistor', 300);
+      return json_({ ok: true, data: feedKontaktListor_(req.params, listor) });
     }
     if (action === 'musik') {
       // Telefonen styr plattans musik direkt över wifi (Musik.js, Niklas 2026-12-31). Här byts bara adress och nyckel. Delen lappar = familjens egna enheter.

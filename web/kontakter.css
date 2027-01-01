@@ -2,11 +2,27 @@
 .ko { container: ko / inline-size; }
 .ko p { margin: 0 0 12px; max-width: 70ch; }
 .ko-flikar { width: fit-content; margin-bottom: 14px; }
-.ko :is(.ko-yta, .ko-korg)[hidden] { display: none; }
+.ko :is(.ko-yta, .ko-korg, .ko-listor, .ko-vemlista)[hidden] { display: none; }
 .ko-papper { list-style: none; margin: 0; padding: 0; }
 .ko-papper li { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--kant); } .ko-papper li:last-child { border-bottom: 0; }
 .ko-papper .ko-vem { flex: 1 1 200px; } .ko-nar { display: grid; gap: 1px; font-size: 12px; color: var(--dov); text-align: right; }
 .ko-korg > p { margin: 0 0 6px; } .ko-korg > .fara { margin-top: 12px; } .ko-stopp { margin: 10px 0; }
+.ko-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.ko-chip { all: unset; box-sizing: border-box; display: inline-flex; gap: 8px; align-items: center; min-height: 38px; padding: 6px 16px; border: 1px solid var(--meny-kant); border-radius: 12px; cursor: pointer; font: 500 14px Inter, sans-serif; color: var(--text); transition: background .15s, border-color .15s; }
+.ko-chip span { font-size: 12px; color: var(--dov); } .ko-chip:hover { background: rgb(var(--ink) / .06); }
+.ko-chip[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--stark); }
+.ko-chips.tar .ko-chip { border-style: dashed; border-color: color-mix(in srgb, var(--accent) 60%, transparent); } .ko-chips.tar .ko-chip > * { pointer-events: none; }
+.ko-chips .ko-chip.over { border-style: solid; background: color-mix(in srgb, var(--accent) 38%, transparent); }
+.ko-chips .ko-ny { margin: 0; padding: 8px 10px; }
+.ko-listor .ko-sokf { max-width: 420px; } .ko-lverk { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.ko-listor .ko-lank { margin-left: 8px; }
+.ko-rutor { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 8px; align-content: start; height: clamp(300px, calc(100dvh - 480px), 860px); overflow: auto; overscroll-behavior: contain; padding: 2px; }
+.ko-ruta { all: unset; -webkit-user-drag: element; user-select: none; box-sizing: border-box; display: flex; gap: 11px; align-items: center; min-width: 0; min-height: 56px; padding: 8px 12px; border: 1px solid var(--kant); border-radius: 12px; cursor: pointer; content-visibility: auto; contain-intrinsic-height: auto 56px; }
+.ko-ruta:hover { background: rgb(var(--ink) / .05); }
+.ko-ruta[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.ko :is(.ko-chip, .ko-ruta):focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.ko-placera { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 42px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--kant); }
+.ko-vemlista { margin-bottom: 24px; } .ko-vemlista .ko-chips { margin: 0; }
 .ko-yta { --ko-h: clamp(460px, calc(100dvh - 318px), 1000px); display: grid; grid-template-columns: minmax(250px, 330px) minmax(0, 1fr); gap: 0 26px; transition: opacity .2s; }
 .ko-yta.hamtar { opacity: .7; }
 .ko-vanster { display: flex; flex-direction: column; min-width: 0; height: var(--ko-h); }
@@ -77,6 +93,7 @@ html[data-kort] .ko-huv > strong { font-family: "Barlow Condensed", Inter, sans-
 @container ko (max-width: 680px) {
   .ko-yta { --ko-h: max(380px, calc(100dvh - 340px)); grid-template-columns: 1fr; } .ko-hoger { display: none; }
   .ko-yta.en .ko-vanster { display: none; } .ko-yta.en .ko-hoger { display: flex; } .ko-bak { display: grid; margin-left: -8px; }
+  .ko-rutor { grid-template-columns: 1fr; height: max(240px, calc(100dvh - 590px)); }
   .ko-papper .ko-vem { flex-basis: calc(100% - 60px); } .ko-nar { flex: 1; padding-left: 50px; text-align: left; }
   .ko-huv { gap: 10px; } .ko-bild.stor { width: 46px; height: 46px; font-size: 16px; }
   .ko-post { grid-template-columns: 104px minmax(0, 1fr) 34px; } .ko-post.adr { grid-template-columns: minmax(0, 1fr) 34px; } .ko-post.adr .ko-adr { grid-row: 2; grid-column: 1 / -1; }

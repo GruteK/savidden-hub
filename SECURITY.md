@@ -177,7 +177,7 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
    nätverksadress (MAC), som bara vakten kan lämna. Datorns pinkod finns ingenstans.
 15. **Installera nu i kortet Enheter** (`backend/Fjarrhjalp.js`, hjalpTvinga_). Bara ägaren. Enheten får sitt nästa bygge av GK Launcher även med skärmen tänd. Inget signerat uppdrag
    krävs, som för de automatiska uppdateringarna: Fjärrhjälp godtar bara ett nyare bygge med vår signatur. Kanal och spärr gäller, trycket gäller i en kvart, och Ronnys platta ingår inte.
-16. **Kontakter** (`backend/Kontakter.js`, `web/kontakter.js`, Mobilkontroll > Kontakter). Bara ägaren, och servern kontrollerar varje anrop. Ingen feednyckel når dem.
+16. **Kontakter** (`backend/Kontakter.js`, `web/kontakter.js`, Mobilkontroll > Kontakter). Bara ägaren, och servern kontrollerar varje anrop. Ingen feednyckel når kontakterna.
    - Behörigheten är en egen OAuth-koppling med bara rätten till kontakter, skild från skriptets egna rättigheter. Förnyelsenyckeln och klienthemligheten ligger i Script Properties och
      lämnar aldrig servern. Godkännandet är bundet till inloggningen som startade det, gäller i tio minuter och en gång. Koppla från på sidan drar in nyckeln hos Google.
    - Det som visas hämtas från Google varje gång. Kontakterna sparas inte i webbläsaren, loggas aldrig och går aldrig i en push.
@@ -185,4 +185,6 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
    - För att kunna ångra ligger det som fanns före en ändring i `data/kontakter/` i ägarens Drive i 30 dagar, eller längre om inget nytt ändras.
    - Där ligger också papperskorgen och en kopia av alla kontakter, som tas en gång per dygn (Niklas 2027-01-01). Filerna delas inte. Borttagna ligger kvar tills ägaren rensar dem på sidan.
      Då försvinner de ur filerna direkt, men Drive behåller äldre versioner av filerna och slängda bilder i upp till ungefär 30 dagar. Koppla från tar inte bort kopian.
+   - Listorna (Privat, Jobb med flera) är desamma som i telefonappen Samtal. Den har ingen INTERNET, så launchern bär över dem med feednyckeln (action `kontaktListor`).
+     Där finns bara listornas namn och Googles id på kontakterna, aldrig namn, nummer eller samtal. Familjens launchernyckel kan alltså ändra listorna men inte läsa kontakterna.
    - En misslyckad, tom eller ovanligt kort lista från Google tolkas aldrig som att kontakter är borttagna. Varje saknad kontakt kontrolleras för sig.
