@@ -25,6 +25,12 @@ html:is([data-tema="dyn"], [data-tema="jessi"]) .stapel-rad { -webkit-backdrop-f
 .stapel-namn:first-child { margin-left: auto; } .stapel-namn:last-child { margin-right: auto; }
 .stapel-namn:hover { color: var(--stark); }
 .stapel-namn.aktiv { color: var(--stapel-vald, var(--gul, #d6b47a)); } /* det valda är beige, de andra grå (Niklas 2026-12-27) */
+/* Det valda namnet ligger i en egen fylld ruta i temats färg, färgen på texten räckte inte (Niklas 2027-01-01). Jessis äldre tema är som förut. */
+html:not([data-tema="jessi"]:not([data-ny])) .stapel-namn { position: relative; isolation: isolate; padding: 0 13px; }
+html:not([data-tema="jessi"]:not([data-ny])) .stapel-namn::before { content: ""; position: absolute; z-index: -1; inset: 4px 1px; border-radius: 12px; opacity: 0; transition: opacity .2s;
+  background: color-mix(in srgb, var(--stapel-vald, var(--gul, #d6b47a)) 26%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--stapel-vald, var(--gul, #d6b47a)) 75%, transparent); }
+html:not([data-tema="jessi"]:not([data-ny])) .stapel-namn.aktiv { color: var(--stark); }
+html:not([data-tema="jessi"]:not([data-ny])) .stapel-namn.aktiv::before { opacity: 1; }
 html[data-tema="jessi"] .stapel-rad { --stapel-namn: #c9a6ff; --stapel-vald: var(--stark); } /* Jessis färger ändras inte utan att fråga */
 html[data-tema="skiffer"] .stapel-rad { --meny: #141d26; --stapel-vald: var(--accent); }
 html[data-tema="grafit"] .stapel-rad { --meny: #26272a; } /* mörkare än korten, som i Bonway */
@@ -62,7 +68,7 @@ html[data-tema="grafit"] .stapel-rad { --meny: #26272a; } /* mörkare än korten
 .kp-ordning button { border: 0; background: none; color: var(--dov); cursor: pointer; padding: 7px 9px; border-radius: 9px; font: 600 12px Inter, sans-serif; display: grid; place-items: center; }
 .kp-ordning button:hover:not(:disabled) { color: var(--stark); background: rgb(var(--ink) / .07); } .kp-ordning button:disabled { opacity: .3; cursor: default; }
 .kp-ordning button svg { width: 15px; height: 15px; } .kp-ordning .upp svg { transform: rotate(180deg); }
-@media (prefers-reduced-motion: reduce) { .stapel, .stapel-namn { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .stapel, .stapel-namn, html .stapel-namn.stapel-namn::before { transition: none; } }
 
 /* Små steg för bredd och höjd i kugghjulet. Här och inte i styles.css, eftersom GK Admin bara laddar den här filen */
 .kp-stegar { display: inline-flex; align-items: center; } .kp-stegar span { min-width: 40px; }
