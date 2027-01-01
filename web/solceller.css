@@ -9,7 +9,8 @@
 .so-ror { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; pointer-events: none; }
 .so-ror > * { position: absolute; }
 .so-ruta { fill: rgb(var(--ink) / .045); stroke: rgb(var(--ink) / .13); }
-html[data-kort] .so-ruta { fill: var(--kr); stroke: rgb(var(--ka) / .22); }
+.so-kant { color: var(--c); } .so-nod { --c: var(--dov); } .so-nod.grid { --c: var(--grid); } .so-nod.battery { --c: var(--battery); } .so-nod.house { --c: var(--house); }
+html[data-kort] .so-ruta { fill: color-mix(in srgb, var(--c) 9%, rgb(var(--ka) / .05)); stroke: color-mix(in srgb, var(--c) 42%, transparent); } html[data-kort] .so-kant { filter: drop-shadow(0 0 5px var(--c)); }
 .so-nod text, .so-bild text { font-family: Inter, sans-serif; }
 .so-namn { fill: var(--so-dov); font-size: 14px; font-weight: 500; }
 .so-v { fill: var(--stark); font-size: 25px; font-weight: 600; letter-spacing: -.3px; }
@@ -33,19 +34,44 @@ html[data-kort] .so-bild .so-v { font-family: var(--smal); font-weight: 500; fon
 .so-sken { border-radius: 50%; background: radial-gradient(circle, var(--f), transparent 68%); opacity: .8; }
 .so-sol { border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--solar) 65%, transparent), transparent 68%); }
 .so-pafyll { border-radius: 2.5px; background: var(--battery); opacity: 0; }
-/* Korten under */
-.so-batt { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
-.so-celler { position: relative; display: flex; gap: 5px; width: 190px; height: 78px; margin-right: 9px; padding: 9px; box-sizing: border-box; border: 2.5px solid rgb(var(--ink) / .28); border-radius: 14px; flex: 0 1 auto; }
-.so-celler::after { content: ""; position: absolute; right: -9px; top: 50%; width: 6px; height: 26px; margin-top: -13px; border-radius: 0 4px 4px 0; background: rgb(var(--ink) / .28); }
-.so-celler i { position: relative; flex: 1; border-radius: 5px; overflow: hidden; background: color-mix(in srgb, var(--battery) 18%, transparent); }
-.so-celler b { position: absolute; inset: auto 0 0 0; background: var(--battery); } .so-celler.lag b { background: var(--exp); }
+/* Korten: mätare av streck, rutor i sin färg och enheten ritad i sitt kort */
+.so, .so-kropp { container: so-kort / inline-size; }
+.so-kort, .so-summor, .so-mix { --c: var(--house); }
+:is(.so-mat, .so-bricka, .so-summa, .so-steg, .so-mix i).solar { --c: var(--solar); } :is(.so-mat, .so-bricka, .so-summa, .so-steg, .so-mix i).battery { --c: var(--battery); } :is(.so-mat, .so-bricka, .so-summa, .so-mix i).grid { --c: var(--grid); } :is(.so-mat, .so-bricka, .so-summa).house { --c: var(--house); } :is(.so-mat, .so-bricka).lag { --c: var(--exp); }
+.so-kort { display: grid; grid-template-columns: minmax(130px, 200px) minmax(0, 1fr); gap: 14px 22px; align-items: center; }
+.so-kort.enhet { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+.so-vanster { display: flex; align-items: center; justify-content: center; gap: 14px; min-width: 0; } .so-vanster > * { flex: 0 1 190px; min-width: 0; }
+.so-fig { position: relative; max-height: 230px; } .so-fig > .so-bild { position: absolute; inset: 0; }
+.so-hoger > p { margin: 9px 0 11px; } .so-modellrad { grid-column: 1 / -1; margin: 0; text-align: right; opacity: .8; }
+.so-mat { display: block; width: 100%; overflow: visible; } .so-mat path { stroke: rgb(var(--ink) / .13); stroke-width: 3.2; } .so-mat .pa { stroke: var(--c); } .so-mat .sist { stroke: var(--stark); stroke-width: 4; }
+.so-mat-v { fill: var(--stark); font: 600 42px Inter, sans-serif; letter-spacing: -1px; } .so-mat-u { fill: var(--dov); font: 500 14px Inter, sans-serif; }
+.so-brickor { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; }
+.so-bricka { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 9px 10px 9px 17px; border-radius: 12px; background: rgb(var(--ink) / .045); border: 1px solid rgb(var(--ink) / .1); }
+.so-bricka::before, .so-summa::before { content: ""; position: absolute; left: 7px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--c); }
+.so-bricka span { font-size: .75rem; line-height: 1.2; color: var(--dov); } .so-bricka b { font-size: 1.1rem; font-weight: 600; line-height: 1.1; white-space: nowrap; }
+.so-steg { display: flex; gap: 6px; } .so-steg span { flex: 1 1 auto; padding: 6px 8px; border-radius: 999px; text-align: center; font-size: .76rem; font-weight: 500; white-space: nowrap; color: var(--dov); background: rgb(var(--ink) / .05); border: 1px solid rgb(var(--ink) / .1); }
+.so-steg .pa { color: var(--stark); border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, transparent); }
+.so-mix { margin-bottom: 12px; } .so-mix-topp { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 7px; font-size: .84rem; color: var(--dov); } .so-mix-topp b { font-size: 1.3rem; color: var(--stark); }
+.so-mix-band { display: flex; gap: 3px; height: 14px; } .so-mix-band i { flex: 1 1 0; min-width: 4px; border-radius: 3px; background: var(--c); }
 .so-summor { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; }
-.so-summa { display: flex; flex-direction: column; gap: 5px; padding: 12px 14px; border-radius: 14px; background: rgb(var(--ink) / .045); border: 1px solid rgb(var(--ink) / .1); border-left: 3px solid var(--house); }
+.so-summa { position: relative; display: flex; flex-direction: column; gap: 5px; padding: 12px 14px 12px 19px; border-radius: 14px; background: rgb(var(--ink) / .045); border: 1px solid rgb(var(--ink) / .1); }
 button.so-summa { font: inherit; color: inherit; text-align: left; cursor: pointer; }
 button.so-summa:hover { border-color: rgb(var(--ink) / .3); }
 .so-summa span { font-size: .8rem; color: var(--dov); } .so-summa b { font-size: 1.3rem; font-weight: 600; white-space: nowrap; }
-html[data-kort] .so-summa { background: var(--kr); } html[data-kort] .so-summa b { font-family: var(--smal); font-size: 1.6rem; font-weight: 500; line-height: 1; }
-.so-summa.solar { border-left-color: var(--solar); } .so-summa.battery { border-left-color: var(--battery); } .so-summa.grid { border-left-color: var(--grid); }
+.so-rad { display: block; height: 7px; margin-top: 3px; border-radius: 3px; background: rgb(var(--ink) / .1); overflow: hidden; } .so-rad i { display: block; height: 100%; background: var(--c); }
+@container so-kort (max-width: 470px) { .so-kort.enhet { grid-template-columns: minmax(0, 1fr); } .so-steg span { padding-inline: 5px; } }
+@container so-kort (max-width: 300px) { .so-kort { grid-template-columns: minmax(0, 1fr); justify-items: center; } .so-kort > .so-mat { max-width: 190px; } .so-kort > .so-brickor { width: 100%; } }
+/* De nya korten (Skiffer, Jessis tema+): smala siffror, streck och ljus i varje rutas egen färg */
+html[data-kort] :is(.so-summa, .so-bricka) { border-color: color-mix(in srgb, var(--c) 30%, transparent); background: radial-gradient(ellipse 90% 120% at 12% 105%, color-mix(in srgb, var(--c) 24%, transparent), transparent 72%), var(--kr); }
+html[data-kort] :is(.so-summa, .so-bricka)::before { box-shadow: 0 0 9px var(--c); }
+html[data-kort] .so-summa b { font-family: var(--smal); font-size: 1.75rem; font-weight: 500; line-height: 1; } html[data-kort] .so-bricka b { font: 500 1.4rem/1 var(--smal); } html[data-kort] .so-mix-topp b { font: 500 1.75rem/1 var(--smal); }
+html[data-kort] button.so-summa:hover { border-color: var(--c); box-shadow: 0 0 16px color-mix(in srgb, var(--c) 35%, transparent); }
+html[data-kort] :is(.so-rad, .so-mix-band i) { border-radius: 0; } html[data-kort] .so-rad { height: 9px; background: repeating-linear-gradient(90deg, rgb(var(--ka) / .17) 0 3px, transparent 3px 6px); }
+html[data-kort] :is(.so-rad i, .so-mix-band i) { -webkit-mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 6px); mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 6px); background: linear-gradient(90deg, rgb(0 0 0 / .42), transparent 55%, transparent calc(100% - 14px), rgb(255 255 255 / .8)), var(--c); }
+html[data-kort] .so-mix-band { height: 20px; filter: drop-shadow(0 0 7px rgb(var(--ka) / .35)); }
+html[data-kort] .so-mat { filter: drop-shadow(0 0 7px color-mix(in srgb, var(--c) 50%, transparent)); } html[data-kort] .so-mat path { stroke: rgb(var(--ka) / .2); } html[data-kort] .so-mat .pa { stroke: var(--c); } html[data-kort] .so-mat .sist { stroke: #fff; }
+html[data-kort] .so-mat-v { font: 400 56px var(--smal); letter-spacing: 0; } html[data-kort] .so-steg span { border-color: rgb(var(--ka) / .16); background: var(--kr); font: 500 15px/1.1 var(--smal); letter-spacing: .3px; }
+html[data-kort] .so-steg .pa { color: #fff; border-color: var(--c); background: color-mix(in srgb, var(--c) 28%, transparent); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 45%, transparent); }
 .so-tryck { cursor: pointer; outline: none; }
 .so-tryck .so-ruta, .so-tryck .so-skal, .so-tryck .so-ramen { transition: stroke .2s; }
 .so-tryck:is(:hover, :focus-visible) :is(.so-ruta, .so-skal, .so-ramen) { stroke: var(--stark); stroke-opacity: .6; }
