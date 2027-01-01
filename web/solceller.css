@@ -76,12 +76,14 @@ html[data-kort] .so-steg .pa { color: #fff; border-color: var(--c); background: 
 .so-tryck .so-ruta, .so-tryck .so-skal, .so-tryck .so-ramen { transition: stroke .2s; }
 .so-tryck:is(:hover, :focus-visible) :is(.so-ruta, .so-skal, .so-ramen) { stroke: var(--stark); stroke-opacity: .6; }
 /* Rutorna (solruta.js) */
-.so-dlg { width: min(720px, calc(100vw - 24px)); max-height: min(88vh, 900px); padding: 18px 22px 20px; box-sizing: border-box; overflow: auto; overscroll-behavior: contain; }
+/* height: rutan är aldrig högre än sitt innehåll (Niklas 2027-01-01), .rc-dlg har annars en fast höjd */
+.rc-dlg.so-dlg { width: min(720px, calc(100vw - 24px)); height: fit-content; max-height: min(92dvh, 1000px); border-radius: 18px; padding: 18px 22px 20px; box-sizing: border-box; overflow: auto; overscroll-behavior: contain; }
 .so-huv { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 14px; } .so-huv h2 { margin: 0 0 3px; font: 600 19px/1.2 Inter, sans-serif; } .so-huv p { margin: 0; } .so-huv .kp-stang { flex: none; }
 .so-kropp { display: flex; flex-direction: column; gap: 12px; } .so-kropp > p { margin: 4px 0 0; }
 .so-rub { margin: 8px 0 -2px; font: 600 14px/1.2 Inter, sans-serif; color: var(--rubrik); }
 .so-dia { padding: 14px; border: 1px solid rgb(var(--ink) / .1); border-radius: 14px; background: rgb(var(--ink) / .03); }
-.so-dia svg { display: block; width: 100%; height: auto; margin-bottom: 8px; outline-offset: 4px; touch-action: pan-y; }
+.so-diayta { position: relative; margin-bottom: 8px; } .so-glans { display: none; }
+.so-dia svg { display: block; width: 100%; height: auto; outline-offset: 4px; touch-action: pan-y; }
 .so-ax { fill: var(--dov); font: 500 12px Inter, sans-serif; } .so-ax.nu { fill: var(--stark); font-weight: 600; }
 .so-rut { stroke: rgb(var(--ink) / .09); } .so-nu { fill: rgb(var(--ink) / .09); } .so-vald { fill: rgb(var(--ink) / .08); }
 .so-dlg .solar { --c: var(--solar); } .so-dlg .battery { --c: var(--battery); } .so-dlg .grid { --c: var(--grid); } .so-dlg .house { --c: var(--house); }
@@ -91,4 +93,26 @@ html[data-kort] .so-steg .pa { color: #fff; border-color: var(--c); background: 
 .so-over { padding: 12px 14px; border-radius: 14px; background: rgb(var(--ink) / .045); border: 1px solid rgb(var(--ink) / .1); }
 .so-over-rad { display: flex; justify-content: space-between; gap: 12px; font-size: .88rem; } .so-stapel { height: 5px; margin: 6px 0 12px; border-radius: 3px; background: rgb(var(--ink) / .12); overflow: hidden; } .so-stapel:last-child { margin-bottom: 2px; } .so-stapel i { display: block; height: 100%; background: var(--c); }
 .so-battopp { display: flex; align-items: center; gap: 10px; } .so-battopp > b { flex: 1; } .so-battopp strong { font-size: 1.4rem; }
-@media (max-width: 560px) { .so-dlg { padding: 16px 14px 18px; } .so-dlg .so-summa b { white-space: normal; } .so-dlg .so-summa:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .rc-dlg.so-dlg { padding: 16px 14px 18px; } .so-dlg .so-summa b { white-space: normal; } .so-dlg .so-summa:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+/* Rutorna i Skiffer och Jessis tema+ (Niklas 2027-01-01: "använd HDR och gloweffekter som resten av temat"). Allt står stilla.
+   .so-glans är ljuset på kanterna: ett vanligt sken, och vitt på 1000 cd/m2 (hdr-ljus.png, som i laddringen) på skärmar som klarar HDR. */
+html[data-kort] .so-dia { border-color: rgb(var(--ka) / .2); background: radial-gradient(ellipse 80% 70% at 50% 108%, rgb(var(--ka) / .16), transparent 75%), var(--kr); }
+html[data-kort] .so-over { border-color: rgb(var(--ka) / .2); background: var(--kr); }
+html[data-kort] .so-staplar { filter: drop-shadow(0 0 7px color-mix(in srgb, var(--c) 85%, transparent)); }
+html[data-kort] .so-dlg .stapel { opacity: .82; } html[data-kort] .so-dlg .stapel.vald { opacity: 1; }
+html[data-kort] .stapel.solar { fill: url(#so-ton-solar) var(--c); } html[data-kort] .stapel.battery { fill: url(#so-ton-battery) var(--c); } html[data-kort] .stapel.grid { fill: url(#so-ton-grid) var(--c); }
+.so-kant { fill: none; } html[data-kort] .so-kant { fill: color-mix(in srgb, var(--c) 45%, #fff); } html[data-kort] .so-kant.vald { fill: #fff; }
+html[data-kort] .so-yta.battery { fill: url(#so-tonyta-battery) var(--c); opacity: 1; }
+html[data-kort] .so-linje { stroke: color-mix(in srgb, var(--c) 75%, #fff); filter: drop-shadow(0 0 3px var(--c)) drop-shadow(0 0 9px var(--c)); }
+html[data-kort] .so-streck { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c) 45%, transparent)); }
+html[data-kort] .so-nu { fill: rgb(var(--ka) / .1); } html[data-kort] .so-vald { fill: rgb(var(--ka) / .17); }
+html[data-kort] .so-glans:not([hidden]) { display: block; position: absolute; transform: translate(-50%, -50%); pointer-events: none; opacity: .5; background: radial-gradient(closest-side, #fff, color-mix(in srgb, var(--c) 70%, #fff) 30%, color-mix(in srgb, var(--c) 45%, transparent) 60%, transparent); }
+html[data-kort] .so-glans.vald { opacity: 1; }
+html[data-kort] .so-leg i:not(.prognos) { box-shadow: 0 0 9px var(--c); } html[data-kort] .so-leg b { font: 500 1.15rem/1 var(--smal); } html[data-kort] .so-over-rad b { font: 500 1.3rem/1 var(--smal); }
+html[data-kort] .so-stapel { position: relative; height: 9px; border-radius: 0; overflow: visible; background: repeating-linear-gradient(90deg, rgb(var(--ka) / .17) 0 3px, transparent 3px 6px); }
+html[data-kort] .so-stapel i { background: linear-gradient(90deg, rgb(0 0 0 / .42), transparent 55%), var(--c); -webkit-mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 6px); mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 6px); }
+html[data-kort] .so-stapel .so-glans { top: 50%; width: 12px; height: 26px; opacity: .9; }
+html[data-kort] .so-battopp strong { font: 500 2.1rem/1 var(--smal); color: #fff; text-shadow: 0 0 14px var(--battery); }
+@media (dynamic-range: high) {
+  html[data-kort] .so-dlg .so-glans { dynamic-range-limit: no-limit; background: url(icons/hdr-ljus.png) center / 100% 100% no-repeat; }
+}
