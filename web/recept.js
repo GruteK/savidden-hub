@@ -458,6 +458,17 @@
   /** Nya uppgifter från hubben väntar medan ett recept visas stort, annars byts kortet ut under musen. */
   function rita() { if (storKort) { ritaSen = true; return; } ritaSen = false; ritaSok(); ritaSparade(); }
 
+  /* Samlad info bakom kortens ikon (kortinfo.js) */
+  HubKortInfo.reg(['recept.rsparade', 'recept.rsok'], function () {
+    var per = {};
+    (lista || []).forEach(function (r) { var k = r.kategori || 'Utan kategori'; per[k] = (per[k] || 0) + 1; });
+    return {
+      tal: lista ? [[String(lista.length), 'sparade recept']].concat(sok.svar ? [[String(ord().length), 'varor i sökningen']] : []) : [],
+      rader: Object.keys(per).sort(function (a, b) { return per[b] - per[a]; }).slice(0, 6).map(function (k) { return [k, String(per[k])]; }),
+      kallor: [HubKortInfo.kalla('Receptsamlingen', lista && senast, fel)]
+    };
+  });
+
   window.HubRecept = {
     ritaOm: function () { hamta(true); },
     render: function (core) {

@@ -614,6 +614,18 @@
     spara(lista, function () { redigerar = null; });
   }
 
+  /* Samlad info bakom kortens ikon (kortinfo.js) */
+  HubKortInfo.reg(['regler.regler', 'regler.rlogg', 'regler.grupper'], function () {
+    var l = regler(), pa = l.filter(function (r) { return r.aktiv; }).length, st = data && data.status || {}, logg = data && data.logg || [], sist = null;
+    l.forEach(function (r) { var t = (st[r.id] || {}).korde; if (t && (!sist || t > sist.t)) sist = { t: t, namn: r.namn }; });
+    return {
+      tal: data ? [[pa + ' av ' + l.length, 'regler på'], [String(grupper().length), 'grupper'], [String(styrbara().length), 'enheter går att styra']] : [],
+      rader: data ? [sist ? ['Körde senast', sist.namn + ', ' + klock(sist.t)] : ['Körde senast', 'Inte än'], pa < l.length ? ['Pausade', l.filter(function (r) { return !r.aktiv; }).map(function (r) { return r.namn; }).join(', ')] : null,
+        ['Händelser i loggen', String(logg.length)]] : [],
+      kallor: [HubKortInfo.kalla('Hubben och Smart Life', data && senast, fel)]
+    };
+  });
+
   window.HubRegler = {
     render: function (core, agare) {
       C = core; agareNu = !!agare;

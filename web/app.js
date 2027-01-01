@@ -107,6 +107,7 @@
     if (window.HubByggdator) window.HubByggdator.glom();
     if (window.HubMobil) { window.HubMobil.glom(); window.HubMobil.stang(); }   // en öppen popup får inte ligga över inloggningen
     clearTimeout(nowTimer); nowTimer = null;
+    HubKortInfo.stang(); synkad = 0;
     // Nästa som loggar in är kanske inte ägaren: visa inget av ägarens förrän servern har svarat
     agareNu = kameror = false; visaAgareFlikar(false); laddade = {};
     showLogin(true, message);
@@ -189,12 +190,13 @@
         if (res.keys.indexOf(k) === -1) { delete parts[k]; localStorage.removeItem(LS_PREFIX + k); }
       });
       setStatus(changed.length ? changed.length + ' uppdaterade' : 'Aktuell');
+      synkad = Date.now(); synkFel = '';
       if (res.now) gotNow(res.now);
       else if (withNow) refreshNow(); // äldre backend utan withNow
       if (changed.length) renderAll();
       HubTema.kolla(res.tema);
       if (!withNow) HubLayout.kolla(res.layout, res.appLayout); // vid start sköts det när vi vet vem som är inloggad (checkOwner)
-    }).catch(function (e) { setStatus('Offline: visar sparad data'); console.warn(e); });
+    }).catch(function (e) { synkFel = e && e.message || 'Hubben svarar inte'; setStatus('Offline: visar sparad data'); console.warn(e); });
   }
 
   /*
@@ -221,6 +223,7 @@
     });
   }
 
+  var synkad = 0, synkFel = '';   // när hubbens sparade data senast jämfördes med servern
   function setStatus(text) {
     $('sync-status').textContent = text + ' · ' + new Date().toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
   }
@@ -821,6 +824,78 @@
   };
 
   window.HubByggdator.start(core.api);
+
+  /* ---------- Samlad info bakom elkortens ikon (kortinfo.js) ---------- */
+  function hubbKalla() { return HubKortInfo.kalla('Hubben', synkad, synkFel); }
+  /** Tibbers priser täcker stunden just nu, annars har de slutat komma. */
+  function tibberKalla() {
+    var s = prices(), sist = s[s.length - 1];
+    if (!sist) return { namn: 'Tibber', ton: '', text: 'Inga priser hämtade än' };
+    var slut = Date.parse(sist.t) + 36e5, ok = slut > Date.now();
+    return { namn: 'Tibber', ton: ok ? 'bra' : 'fel', text: (ok ? 'Priser till och med ' : 'Nya priser saknas, de sista gäller ') + dayName(sist.t) };
+  }
+  function spann(x) { return x ? ore(x.avg) + ' öre, ' + (new Date(x.start).toDateString() === new Date().toDateString() ? 'i dag ' : 'i morgon ') + hhmm(x.start) + '–' + hhmm(x.end) : 'Inga kommande priser'; }
+  function infoPris() {
+    var p = localParts().prices || { today: [], tomorrow: [] }, cur = currentSlot(prices()), s = prices();
+    function snitt(l) { return l.length ? l.reduce(function (a, x) { return a + x.p; }, 0) / l.length : null; }
+    function ytter(hog) { var x = p.today.reduce(function (a, b) { return !a || (hog ? b.p > a.p : b.p < a.p) ? b : a; }, null); return x ? ore(x.p) + ' öre kl ' + hhmm(x.t) : '–'; }
+    return {
+      tal: cur ? [[ore(cur.p) + ' öre', 'just nu'], [ore(snitt(p.today)) + ' öre', 'snitt i dag'], [p.tomorrow.length ? ore(snitt(p.tomorrow)) + ' öre' : '–', 'snitt i morgon']] : [],
+      rader: cur ? [['Nivå', LEVEL[cur.l] || '–'], ['Lägst i dag', ytter(false)], ['Högst i dag', ytter(true)], ['Billigaste timmen', spann(window_(s, 1, true))], ['Billigaste 3 timmarna', spann(window_(s, 3, true))], ['Dyraste 3 timmarna', spann(window_(s, 3, false))],
+        ['Morgondagens priser', p.tomorrow.length ? 'Har kommit' : 'Brukar komma strax efter 13']] : [],
+      kallor: [tibberKalla(), hubbKalla()]
+    };
+  }
+  function infoIdag() {
+    var r = todayDaily(), nu = new Date().toLocaleDateString('sv-SE'), man = dailyRows().filter(function (x) { return x.date.slice(0, 7) === nu.slice(0, 7); });
+    var igar = dailyRows().filter(function (x) { return x.date < nu; }).pop();
+    function summa(k) { return man.reduce(function (a, x) { return a + (x[k] || 0); }, 0); }
+    return {
+      tal: r ? [[kr(r.cost), 'köpt el i dag'], [kwh(r.kwh), 'köpt'], [r.kwh ? ore(r.cost / r.kwh) + ' öre' : '–', 'snittpris']] : [],
+      rader: [igar ? ['I går', kr(igar.cost) + ', ' + kwh(igar.kwh)] : null, man.length ? ['Denna månad', kr(summa('cost')) + ', ' + kwh(summa('kwh'), 0)] : null, r && r.solar != null ? ['Sol i dag', kwh(r.solar)] : null],
+      kallor: [tibberKalla(), hubbKalla()]
+    };
+  }
+  function infoSol() {
+    var v = state.now && state.now.vrm, r = todayDaily(), bat = v && v.batteryPower, t = v && Date.parse(v.dataAt || state.now.version), k = HubKortInfo.kalla('Victron VRM', t, state.now && state.now.vrmError);
+    if (k.ton === 'bra') k.text = 'Svarar, anläggningen rapporterade ' + HubKortInfo.nar(t); else if (k.ton === 'obs') k.text = 'Anläggningen rapporterade senast ' + HubKortInfo.nar(t);
+    return {
+      tal: v ? [[v.batterySoc == null ? '–' : Math.round(v.batterySoc) + ' %', 'batteri', v.batterySoc != null && v.batterySoc <= 30 ? 'obs' : ''], [kw(v.pvPower), 'sol just nu'], [kw(v.consumptionPower), 'last just nu']] : [],
+      rader: v ? [bat == null ? null : ['Batteriet', Math.abs(bat) < 50 ? 'Vilar' : (bat > 0 ? 'Laddar med ' : 'Laddar ur med ') + kw(Math.abs(bat))], typeof v.dcLoadPower === 'number' ? ['DC-last', nf(0).format(v.dcLoadPower) + ' W'] : null,
+        r && r.solar != null ? ['Sol i dag', kwh(r.solar)] : null, r ? ['Förbrukat i dag', kwh((r.gridToHouse || 0) + (r.solarToHouse || 0) + (r.batteryToHouse || 0))] : null] : [],
+      kallor: [k, hubbKalla()]
+    };
+  }
+  /** Historiken följer valet 7 dagar, 30 dagar eller 12 månader i sidhuvudet. dagar: fast antal för kort som inte gör det. */
+  function infoHistorik(dagar) {
+    var n = dagar || state.historyDays, fran = new Date(Date.now() - n * 864e5).toLocaleDateString('sv-SE'), l = dailyRows().filter(function (r) { return r.date >= fran; });
+    var idag = new Date().toLocaleDateString('sv-SE'), hela = l.filter(function (r) { return r.date < idag && r.cost != null; });
+    function summa(k) { return l.reduce(function (a, r) { return a + (r[k] || 0); }, 0); }
+    function dag(hog) { var x = hela.reduce(function (a, b) { return !a || (hog ? b.cost > a.cost : b.cost < a.cost) ? b : a; }, null); return x ? kr(x.cost) + ', ' + dagMan(x.date + 'T12:00') : '–'; }
+    var kop = summa('kwh'), cost = summa('cost');
+    return {
+      tal: l.length ? [[nf(0).format(cost) + ' kr', n >= 300 ? 'senaste 12 månaderna' : 'senaste ' + n + ' dagarna'], [kwh(kop, 0), 'köpt'], [kop ? ore(cost / kop) + ' öre' : '–', 'snittpris']] : [],
+      rader: l.length ? [hela.length ? ['Snitt per dag', kr(hela.reduce(function (a, r) { return a + r.cost; }, 0) / hela.length)] : null, ['Dyraste dagen', dag(true)], ['Billigaste dagen', dag(false)], ['Sol i ösystemet', kwh(summa('solar'), 0)],
+        ['Såld el', kwh(summa('soldKwh'), 0)], ['Dagar med uppgifter', String(l.length)]] : [],
+      kallor: [tibberKalla(), hubbKalla()]
+    };
+  }
+  function infoManadspris() {
+    var l = manadsPriser(), k = l.filter(function (x) { return x.p != null; });
+    function ytter(hog) { var x = k.reduce(function (a, b) { return (hog ? b.p > a.p : b.p < a.p) ? b : a; }); return ore(x.p) + ' öre, ' + dagMan(x.t) + ' kl ' + hhmm(x.t); }
+    return {
+      tal: k.length ? [[ore(k.reduce(function (a, x) { return a + x.p; }, 0) / k.length) + ' öre', 'snitt denna månad']] : [],
+      rader: k.length ? [['Lägst', ytter(false)], ['Högst', ytter(true)], ['Timmar under 1 kr', nf(0).format(k.filter(function (x) { return x.p < BILLIGT; }).length / k.length * 100) + ' %'], ['Timmar med pris', k.length + ' av ' + l.length]] : [],
+      kallor: [tibberKalla(), hubbKalla()]
+    };
+  }
+  HubKortInfo.reg(['pris', 'psnitt', 'pc1', 'pc3', 'pe3', 'prisdiagram', 'pdiagram', 'insikt', 'an6', 'an0', 'ap-pris', 'ap-tid', 'ap-dygn'].map(function (x) { return 'el.' + x; }), infoPris);
+  HubKortInfo.reg(['el.kostnad', 'el.idag'], infoIdag);
+  HubKortInfo.reg(['el.frys', 'elanalys.an3', 'elanalys.an4'], infoSol);
+  HubKortInfo.reg(['elanalys.pmanad', 'elanalys.insikt-pris'], infoManadspris);
+  HubKortInfo.reg(['hkopt', 'hsnitt', 'hsald', 'hsol', 'hspar', 'hdiagram', 'htabell', 'insikt-hist', 'insikt-analys'].map(function (x) { return 'elanalys.' + x; }), function () { return infoHistorik(); });
+  HubKortInfo.reg(['elanalys.dag30', 'elanalys.an5'], function () { return infoHistorik(30); });
+  HubKortInfo.reg(['elanalys.an1', 'elanalys.an2'], function () { return infoHistorik(365); });
 
   /* ---------- Navigering ---------- */
   // Flikarna som gick upp i El (gamla bokmärken och sparade adresser)

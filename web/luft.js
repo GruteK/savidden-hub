@@ -292,7 +292,23 @@
     ladda();
   }
 
+  function kalla() { return !data && !fel || data && data.konfigurerad === false ? null : HubKortInfo.kalla('Airthings', data && data.t, fel || data && data.gammal && 'Svarar inte just nu'); }
+  /* Samlad info bakom kortets ikon (kortinfo.js) */
+  HubKortInfo.reg(['smart.luft'], function () {
+    var l = data && data.enheter || [], svaga = l.filter(function (d) { return typeof d.batteri === 'number' && d.batteri <= 15; }), rader = [];
+    var bra = l.filter(function (d) { var b = samlat(matvarden(d)); return b === 'good'; }).length;
+    MATT.slice(0, 7).forEach(function (m) {
+      var x = l.filter(function (d) { return d.v && d.v[m.k] && typeof d.v[m.k].v === 'number'; }).sort(function (a, b) { return b.v[m.k].v - a.v[m.k].v; });
+      if (!x.length) return;
+      var hog = x[0].v[m.k].v, lag = x[x.length - 1].v[m.k].v, b = betyg(m, hog);
+      rader.push(m.g ? [m.namn + ', högst', tal(hog, m.dec) + ' ' + m.enh + ' i ' + x[0].namn, b === 'poor' ? 'fel' : b === 'fair' ? 'obs' : ''] : [m.namn, (lag === hog ? '' : tal(lag, m.dec) + ' till ') + tal(hog, m.dec) + ' ' + m.enh]);
+    });
+    if (l.length) rader.push(['Batterier', svaga.length ? 'Lågt i ' + svaga.map(function (d) { return d.namn; }).join(', ') : 'Alla räcker', svaga.length ? 'obs' : 'bra']);
+    return { tal: l.length ? [[String(l.length), 'mätare'], [bra + ' av ' + l.length, 'har bra luft', bra < l.length ? 'obs' : 'bra']] : [], rader: rader, kallor: [kalla()] };
+  });
+
   window.HubLuft = {
+    kalla: kalla,
     historik: historik,
     enheter: somEnheter,
     render: function (core) {
