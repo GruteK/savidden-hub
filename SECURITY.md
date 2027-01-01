@@ -177,6 +177,7 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
    nätverksadress (MAC), som bara vakten kan lämna. Datorns pinkod finns ingenstans.
 15. **Installera nu i kortet Enheter** (`backend/Fjarrhjalp.js`, hjalpTvinga_). Bara ägaren. Enheten får sitt nästa bygge av GK Launcher även med skärmen tänd. Inget signerat uppdrag
    krävs, som för de automatiska uppdateringarna: Fjärrhjälp godtar bara ett nyare bygge med vår signatur. Kanal och spärr gäller, trycket gäller i en kvart, och Ronnys platta ingår inte.
+   - Prioriterad Beta (`backend/Savidden.js`, prioDirekt_) gör samma sak utan tryck, för launchern, Savidden och Samtal. Bara ägaren kryssar i den, och den verkar bara på våra enheter som står på Beta medan ADB är på.
 16. **Kontakter** (`backend/Kontakter.js`, `web/kontakter.js`, Mobilkontroll > Kontakter). Bara ägaren, och servern kontrollerar varje anrop. Ingen feednyckel når kontakterna.
    - Behörigheten är en egen OAuth-koppling med bara rätten till kontakter, skild från skriptets egna rättigheter. Förnyelsenyckeln och klienthemligheten ligger i Script Properties och
      lämnar aldrig servern. Godkännandet är bundet till inloggningen som startade det, gäller i tio minuter och en gång. Koppla från på sidan drar in nyckeln hos Google.

@@ -10938,6 +10938,11 @@ function apiMobil_(session, params) {
     logJob_('mobil', 'OK', inlagdApp_(params.app).namn + '-appen uppdateras nu (' + session.user + ')');
     return { configured: true, mobil: saviddenMarkera_(nuMobil), nya: parVy_() };
   }
+  if (gor === 'prio') {   // rutan Prioriterad Beta i kortet Enheter (Savidden.js)
+    var prioMobil = prioSatt_(String(params.device || ''), params.pa);
+    logJob_('mobil', 'OK', 'prioriterad beta ' + (params.pa === true ? 'på' : 'av') + ' (' + session.user + ')');
+    return { configured: true, mobil: saviddenMarkera_(prioMobil), nya: parVy_() };
+  }
   if (gor === 'tvinga') {   // knappen Installera nu i kortet Enheter (hjalpTvingaNu_)
     var tv = hjalpTvingaNu_(String(params.device || ''));
     logJob_('mobil', 'OK', 'installera b' + tv.kod + ' nu (' + session.user + ')');
@@ -11368,6 +11373,7 @@ function hjalpNy_(e, req, har, las, nu) {
  * Övriga enheter (Niklas 2026-12-27: någon annans telefon) får aldrig betor, bara det stabila bygget, och Fjärrhjälp när versionen gått ett dygn hos oss.
  * Beta är förvalt, som i launchern. Appen är en och samma för alla konton på enheten, så ägarens konto bestämmer.
  * Knappen Skicka ut nu i Mobilkontroll skickar ut det stabila bygget direkt: så fort skärmen är släckt, i ett dygn. HJALP_NU: { k: bygge, t: gäller till, d: { enhet: försök } }.
+ * Prioriterad Beta: med ADB på kommer bygget direkt, även med skärmen tänd (Niklas 2027-01-01, prioDirekt_ i Savidden.js). Spärren och tre försök gäller.
  * Att bara göra ett bygge stabilt skickar aldrig ut det direkt (Niklas 2026-12-27). Görs det under helgen, när utskicket redan pågår, väntar
  * det till nästa fredag. HJALP_STABIL: { k: bygge, t: när det gjordes stabilt }.
  */
@@ -11521,7 +11527,13 @@ function hjalpTvinga_(id, e, req, nu) {
 function hjalpLauncher_(id, e, req, las, nu) {
   if (cacheText_('hj:i:' + id)) return null;   // Installera nu är på väg, samma bygge ska inte skickas två gånger
   var har = Number((req.appar || {})[HJALP_GK_]) || 0, app = Number((req.appar || {})[HJALP_APP_]) || 0;
-  if (!har || app < 15 || e.grupp !== 'vara' && e.grupp !== 'ovriga' || req.skarm !== false || !req.wifi || !req.behorig || !(req.laddar || Number(req.batteri) >= 30)) return null;
+  if (!har || app < 15 || e.grupp !== 'vara' && e.grupp !== 'ovriga' || !req.wifi || !req.behorig) return null;
+  var slackt = req.skarm === false && (req.laddar || Number(req.batteri) >= 30), adb = !slackt && prioDirekt_(e, req, las);   // Prioriterad Beta: direkt, även med skärmen tänd
+  if (!slackt && !adb) return null;
+  if (adb) try {
+    var cache = CacheService.getScriptCache();
+    if (!cache.get('hj:gn')) { cache.put('hj:gn', '1', 120); hjalpByggen_(mobilHook_('mobil').mobil); }   // någon väntar på bygget: listan får vara högst två minuter gammal
+    var bygge = hjalpBeta_(id, e, har, las, app); if (bygge) bygge.direkt = true; return bygge || null; } catch (x) { return null; }   // på Stabil gäller fredagen och Skicka ut nu som vanligt
   var ut = las('HJALP_NU', {}), direkt = ut.k > har && ut.t > nu && !((ut.d || {})[id] >= 3);
   if (!direkt) {
     if (e.grupp === 'vara') try { var beta = hjalpBeta_(id, e, har, las, app); if (beta !== null) return beta || null; } catch (x) {
@@ -12269,8 +12281,34 @@ var SAVIDDEN_HJALP_ = 20;   // första Fjärrhjälp som kan lägga in appen på 
 var HJALP_INLAGDA_ = {
   savidden: { paket: SAVIDDEN_APP_, namn: 'Savidden', fil: 'Savidden-', mapp: 'app/', hjalp: SAVIDDEN_HJALP_, val: 'SAVIDDEN_VAL', ut: 'SAVIDDEN_UT', cache: 'sv', falt: 'appen', forval: function () { return false; } },
   // "du kan lägga in den automatiskt på min mobil" (Niklas 2027-01-01). Alla andra enheter är urkryssade.
-  telefon: { paket: 'se.grutek.telefon', namn: 'Samtal', fil: 'Samtal-', mapp: 'telefon/', hjalp: 27, val: 'TELEFON_VAL', ut: 'TELEFON_UT', cache: 'te', falt: 'telefon', forval: function (p) { return /^niklas (telefon|mobil)$/i.test(String(p.name || '').trim()) && !p.sekundar; } }
+  telefon: { paket: 'se.grutek.telefon', namn: 'Samtal', fil: 'Samtal-', mapp: 'telefon/', hjalp: 27, val: 'TELEFON_VAL', ut: 'TELEFON_UT', cache: 'te', falt: 'telefon', forval: niklasMobil_ }
 };
+function niklasMobil_(p) { return /^niklas (telefon|mobil)$/i.test(String(p.name || '').trim()) && !p.sekundar; }
+
+/**
+ * Prioriterad Beta (Niklas 2027-01-01): "När ADB är påslaget på telefonen kan appen tryckas in automatiskt direkt den är klar, då behöver den inte vänta på
+ * skärm av". En ruta per enhet i kortet Enheter, ikryssad från början på Niklas mobil och platta. Verkar bara medan enheten står på Beta och ADB är på.
+ * req.adb är sant bara när någon medvetet har slagit på ADB, aldrig vid Fjärrhjälps egna korta arbeten. PRIO_VAL: { launcherns enhets-id: true | false }.
+ */
+function prioVald_(val, p) { return val[p.id] === undefined ? niklasMobil_(p) || /^(niklas (surf)?platta|surfplatta \(niklas\))$/i.test(String(p.name || '').trim()) && !p.sekundar : val[p.id] === true; }
+function prioDirekt_(e, req, las) {
+  if (req.adb !== true || e.grupp !== 'vara') return false;
+  var modell = String(e.modell || '').trim().toLowerCase(), val = las('PRIO_VAL', {});
+  try {
+    var lika = modell ? hjalpByggen_().enheter.filter(function (p) { return p.m === modell; }) : [];
+    return lika.length > 0 && lika.every(function (p) { return p.beta && prioVald_(val, { id: p.id, name: p.namn }); });
+  } catch (x) { return false; }   // launcherns backend svarar inte: då väntar det på släckt skärm som vanligt
+}
+function prioSatt_(device, pa) {
+  var mobil = mobilHook_('mobil').mobil, finns = {};
+  (mobil.phones || []).forEach(function (p) { if (!p.sekundar) finns[p.id] = true; });
+  if (!Object.prototype.hasOwnProperty.call(finns, device)) throw httpError_(404, 'Enheten finns inte kvar');
+  hjalpAndra_('PRIO_VAL', {}, function (v) {
+    Object.keys(v).forEach(function (id) { if (!finns[id]) delete v[id]; });
+    v[device] = pa === true;
+  });
+  return mobil;
+}
 function inlagdApp_(vilken) {
   vilken = vilken || 'savidden';
   if (!Object.prototype.hasOwnProperty.call(HJALP_INLAGDA_, vilken)) throw httpError_(400, 'Okänd app');
@@ -12309,6 +12347,8 @@ function saviddenMarkera_(mobil) {
       if (u && u.k) p[a.falt + 'Ut'] = { k: u.k, n: u.n, t: u.t || 0 };
     });
   });
+  var prio = hjalpLas_('PRIO_VAL', {});
+  (mobil.phones || []).forEach(function (p) { if (!p.sekundar) p.prio = prioVald_(prio, p); });
   return kanalMarkera_(mobil);
 }
 
@@ -12351,16 +12391,18 @@ function saviddenSatt_(device, pa, vilken) {
   return mobil;
 }
 
-function saviddenVersion_(a) {
+/** farsk = någon väntar på nästa version: fråga om efter två minuter i stället för tio, och förbi Pages eget lager. */
+function saviddenVersion_(a, farsk) {
   a = a || HJALP_INLAGDA_.savidden;
   var cache = CacheService.getScriptCache(), text = cacheText_(a.cache + ':ny');
+  if (farsk) { if (cache.get(a.cache + ':nf')) farsk = false; else { cache.put(a.cache + ':nf', '1', 120); text = null; } }
   if (text === null) {
     text = '';
     var bast = null;
     [SAVIDDEN_SIDA_, SAVIDDEN_REPO_].forEach(function (bas) {
       bas = bas.replace(/app\/$/, a.mapp);
       try {
-        var r = UrlFetchApp.fetch(bas + 'version.json', { muteHttpExceptions: true });
+        var r = UrlFetchApp.fetch(bas + 'version.json' + (farsk ? '?t=' + Date.now() : ''), { muteHttpExceptions: true });
         var v = r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : {};
         if (v.kod > (bast ? bast.kod : 0) && /^[0-9a-f]{64}$/.test(v.sha256)) bast = { kod: Number(v.kod), sha256: v.sha256, url: bas + a.fil + Number(v.kod) + '.apk' };
       } catch (x) { /* den andra adressen, eller nytt försök om tio minuter */ }
@@ -12373,19 +12415,19 @@ function saviddenVersion_(a) {
 }
 
 /**
- * Det Fjärrhjälp ska installera nu, eller null. Skärmen ska vara släckt, utom efter Uppdatera nu. Enheten säger inte om det gick, det syns först på
+ * Det Fjärrhjälp ska installera nu, eller null. Skärmen ska vara släckt, utom efter Uppdatera nu och med Prioriterad Beta. Enheten säger inte om det gick, det syns först på
  * versionen den har nästa gång. Tre försök görs med tio minuter emellan, sedan ett var sjätte timme: en enhet som används mycket hann förr
  * göra slut på försöken och fick aldrig versionen (Niklas telefon 2026-12-27).
  */
 function hjalpSavidden_(id, e, req, las, vilken) {
   var a = inlagdApp_(vilken), appar = req.appar || {}, har = Number(appar[a.paket]) || 0;
   if (e.grupp !== 'vara' || !(Number(appar[HJALP_APP_]) >= a.hjalp) || !req.wifi || !req.behorig) return null;
-  var direkt = !!cacheText_(a.cache + ':nu:' + id);
+  var adb = prioDirekt_(e, req, las), direkt = adb || !!cacheText_(a.cache + ':nu:' + id);
   if (!direkt && (req.skarm !== false || !(req.laddar || Number(req.batteri) >= 30))) return null;
   var cache = CacheService.getScriptCache(), rad = las(a.ut, {})[id] || {};
   if (har && !rad.i) hjalpAndra_(a.ut, {}, function (u) { u[id] = { k: rad.k || 0, n: rad.n || 0, i: 1, t: rad.t || 0 }; });
   if (!har && rad.i) return null;   // borttagen för hand på enheten: kommer inte tillbaka förrän krysset sätts igen
-  var v = saviddenVersion_(a);
+  var v = saviddenVersion_(a, adb);
   if (!v || har >= v.kod || rad.k === v.kod && rad.n >= 3 && Date.now() - (rad.t || 0) < 6 * 3600000 || cacheText_(a.cache + ':p:' + id)) return null;
   try {
     var modell = String(e.modell || '').trim().toLowerCase(), val = las(a.val, {});

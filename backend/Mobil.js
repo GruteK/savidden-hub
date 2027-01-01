@@ -257,6 +257,11 @@ function apiMobil_(session, params) {
     logJob_('mobil', 'OK', inlagdApp_(params.app).namn + '-appen uppdateras nu (' + session.user + ')');
     return { configured: true, mobil: saviddenMarkera_(nuMobil), nya: parVy_() };
   }
+  if (gor === 'prio') {   // rutan Prioriterad Beta i kortet Enheter (Savidden.js)
+    var prioMobil = prioSatt_(String(params.device || ''), params.pa);
+    logJob_('mobil', 'OK', 'prioriterad beta ' + (params.pa === true ? 'på' : 'av') + ' (' + session.user + ')');
+    return { configured: true, mobil: saviddenMarkera_(prioMobil), nya: parVy_() };
+  }
   if (gor === 'tvinga') {   // knappen Installera nu i kortet Enheter (hjalpTvingaNu_)
     var tv = hjalpTvingaNu_(String(params.device || ''));
     logJob_('mobil', 'OK', 'installera b' + tv.kod + ' nu (' + session.user + ')');

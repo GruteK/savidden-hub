@@ -1449,7 +1449,7 @@ html[data-tema="jessi"] :is(.rc-dlg, .rc-stor) { background: rgba(28,16,46,.95);
 .mk-enhetsrad .mk-utan { padding-right: 0; }
 .mk-enhetsrad .mk-utan .mk-vem { padding-right: 0; }
 .mk-enhetsrad .mk-telefon { padding-right: var(--listor, 116px); } .mk-enhetsrad:has(.mk-adb + .mk-adb) { --listor: 202px; --vem: 168px; }
-.mk-listor { position: absolute; right: 30px; top: 50%; transform: translateY(-50%); display: flex; gap: 8px; }
+.mk-listor { position: absolute; right: 30px; top: calc(50% - var(--prio, 0px)); transform: translateY(-50%); display: flex; gap: 8px; }
 .mk-adb { position: relative; box-sizing: border-box; flex: none; width: 78px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 5px 2px; font: inherit; background: var(--falt); border: 1px solid var(--meny-kant); border-radius: 12px; cursor: pointer; }
 .mk-adb select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font: 500 14px Inter, sans-serif; background: var(--yta); color: var(--text); }
 .mk-adb:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -1459,6 +1459,11 @@ html[data-tema="jessi"] :is(.rc-dlg, .rc-stor) { background: rgba(28,16,46,.95);
 .mk-adb.pa { border-color: var(--warn); } .mk-adb.pa .mk-adb-lage { color: var(--warn); }
 /* Installera nu: egen rad under enheten, bara när ett bygge väntar (Niklas 2026-12-31) */
 .mk-enhetsrad:has(.mk-tvinga) .mk-telefon { border-bottom-color: transparent; }
+.mk-enhetsrad:has(.mk-prio) .mk-telefon { border-bottom-color: transparent; }
+.mk-enhetsrad:has(.mk-prio) { --prio: 24px; }
+.mk-prio { display: flex; padding: 0 30px 12px 0; border-bottom: 1px solid var(--kant); } .mk-prio:has(+ .mk-tvinga) { border-bottom: 0; }
+.mk-prio label { display: flex; align-items: center; gap: 10px; cursor: pointer; } .mk-prio label > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 10px; }
+.mk-enhetsrad:is(.ring-adb, .ring-styrs) .mk-prio { padding-left: 12px; border-bottom: 0; }
 .mk-tvinga { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; padding: 0 30px 14px 12px; border-bottom: 1px solid var(--kant); }
 .mk-tvinga .warn { color: var(--warn); }
 /* Orange: ADB är på. Röd: någon styr enheten. Samma röda som ringen på enhetens skärm (Ram.java). */
@@ -1699,7 +1704,8 @@ html[data-tema="ljus"] #launcher-cards .value.mk-klar, html[data-tema="ljus"] .m
 [data-vald="kort"] .mk-enhetsrad:is(.ring-adb, .ring-styrs) { border-color: var(--ring); box-shadow: inset 0 0 0 1px var(--ring); }
 [data-vald="kort"] .mk-enhetsrad:is(.ring-adb, .ring-styrs):hover { border-color: var(--ring); box-shadow: inset 0 0 0 1px var(--ring), var(--lyft, 0 10px 22px rgba(0, 0, 0, .32)); }
 [data-vald="kort"] .mk-enhetsrad .mk-telefon { flex-flow: column; align-items: stretch; gap: 10px; min-width: 0; padding: 12px; border: 0; border-radius: inherit; }
-[data-vald="kort"] .mk-enhetsrad:has(.mk-tvinga) { flex-direction: column; } [data-vald="kort"] .mk-enhetsrad:has(.mk-tvinga) .mk-telefon { flex-grow: 1; }
+[data-vald="kort"] .mk-enhetsrad:has(.mk-tvinga, .mk-prio) { flex-direction: column; } [data-vald="kort"] .mk-enhetsrad:has(.mk-tvinga, .mk-prio) .mk-telefon { flex-grow: 1; }
+[data-vald="kort"] .mk-enhetsrad .mk-prio { align-items: flex-start; min-height: 52px; padding: 0 12px 12px; border: 0; }
 [data-vald="kort"] .mk-tvinga { flex-direction: column; align-items: stretch; text-align: center; padding: 0 12px 12px; border: 0; } [data-vald="kort"] .mk-tvinga .knapp { justify-content: center; text-align: center; }
 [data-vald="kort"] .mk-telefon::after { display: none; }
 [data-vald="kort"] .mk-telefon .mk-bild { align-self: flex-start; justify-content: flex-start; width: auto; height: 56px; }
