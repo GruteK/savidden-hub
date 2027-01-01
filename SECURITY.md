@@ -180,6 +180,9 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
 16. **Kontakter** (`backend/Kontakter.js`, `web/kontakter.js`, Mobilkontroll > Kontakter). Bara ägaren, och servern kontrollerar varje anrop. Ingen feednyckel når dem.
    - Behörigheten är en egen OAuth-koppling med bara rätten till kontakter, skild från skriptets egna rättigheter. Förnyelsenyckeln och klienthemligheten ligger i Script Properties och
      lämnar aldrig servern. Godkännandet är bundet till inloggningen som startade det, gäller i tio minuter och en gång. Koppla från på sidan drar in nyckeln hos Google.
-   - Kontakterna hämtas från Google varje gång. De sparas inte i webbläsaren, loggas aldrig och går aldrig i en push.
+   - Det som visas hämtas från Google varje gång. Kontakterna sparas inte i webbläsaren, loggas aldrig och går aldrig i en push.
    - Inget skrivs över: har kontakten ändrats på annat håll sedan den lästes nekas sparningen. Bara de delar som ändrats skickas.
-   - För att kunna ångra ligger det som fanns före en ändring eller borttagning i `data/kontakter/` i ägarens Drive i högst 30 dagar, eller längre om inget nytt ändras.
+   - För att kunna ångra ligger det som fanns före en ändring i `data/kontakter/` i ägarens Drive i 30 dagar, eller längre om inget nytt ändras.
+   - Där ligger också papperskorgen och en kopia av alla kontakter, som tas en gång per dygn (Niklas 2027-01-01). Filerna delas inte. Borttagna ligger kvar tills ägaren rensar dem på sidan.
+     Då försvinner de ur filerna direkt, men Drive behåller äldre versioner av filerna och slängda bilder i upp till ungefär 30 dagar. Koppla från tar inte bort kopian.
+   - En misslyckad, tom eller ovanligt kort lista från Google tolkas aldrig som att kontakter är borttagna. Varje saknad kontakt kontrolleras för sig.

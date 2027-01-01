@@ -1,14 +1,16 @@
 /**
  * Niklas egna Google-kontakter på hubben (Niklas 2027-01-01, web/kontakter.js). Telefonen får ändringarna genom Googles vanliga synk.
  *
- * Bara ägaren, och det kontrolleras här för varje anrop. Kontakterna hämtas från Google varje gång och sparas inte i hubben, loggas aldrig
- * och följer inte med i launcher-feeden.
+ * Bara ägaren, och det kontrolleras här för varje anrop. Det som visas hämtas från Google varje gång. Kontakterna loggas aldrig och följer inte
+ * med i launcher-feeden. Utanför Google finns de bara i data/kontakter/ i ägarens Drive:
+ *  - andringar.json: det som fanns innan, för Ångra (KONTAKT_DAGAR_ dagar), och papperskorgen (tills Niklas tömmer den, 2027-01-01).
+ *  - kopia.json och bild-*.txt: en kopia av alla kontakter en gång per dygn, så att även det som tas bort i telefonen går att få tillbaka (kontaktKoll_).
  *
  * Behörigheten är en egen Google-koppling (OAuth) som bara gäller kontakter. Den ligger medvetet INTE i appsscript.json: en ny rättighet där
  * stoppar hela hubben, även självuppdateringen, tills den är godkänd. Kopplingen går att ta bort här eller i Google-kontot utan att något annat märker det.
  *
- * Script Properties: GOOGLE_KONTAKT_ID och GOOGLE_KONTAKT_HEMLIG (OAuth-klienten, sätts på sidan), KONTAKT_GOOGLE { r: förnyelsenyckel, e: kontots adress, t, fel }.
- * Ändringsloggen med det som fanns innan, för Ångra: data/kontakter/andringar.json i ägarens Drive, KONTAKT_DAGAR_ dagar.
+ * Script Properties: GOOGLE_KONTAKT_ID och GOOGLE_KONTAKT_HEMLIG (OAuth-klienten, sätts på sidan), KONTAKT_GOOGLE { r: förnyelsenyckel, e: kontots adress, t, fel },
+ * KONTAKT_KOPIA { koll: senaste jämförelsen, t: kopian, antal, stopp }.
  */
 var KONTAKT_API_ = 'https://people.googleapis.com/v1/', KONTAKT_SIDA_ = 'https://grutek.github.io/savidden-hub/';
 var KONTAKT_RATT_ = 'https://www.googleapis.com/auth/contacts';
@@ -20,7 +22,7 @@ var KONTAKT_OVRIGT_ = ['calendarUrls', 'clientData', 'events', 'externalIds', 'g
 /** Delarna i kontaktVy_ och Googles fält för dem. */
 var KONTAKT_DELAR_ = { namn: 'names', smek: 'nicknames', tel: 'phoneNumbers', mejl: 'emailAddresses', adr: 'addresses', jobb: 'organizations', fodd: 'birthdays', lank: 'urls', ant: 'biographies', stj: 'memberships' };
 
-/** Action "hubbKontakter". params.gor: lage | start | klar | franka | las | en | spara | bort | logg | angra. */
+/** Action "hubbKontakter". params.gor: lage | start | klar | franka | las | en | spara | bort | logg | angra | koll | rensa. */
 function apiHubbKontakter_(params, session) {
   requireOwner_(session);
   var gor = String(params.gor || '');
@@ -30,7 +32,7 @@ function apiHubbKontakter_(params, session) {
   if (gor === 'franka') return kontaktFranka_(session);
   if (gor === 'las') return { kontakter: kontaktAlla_(), konto: kontaktKoppling_().e || '' };
   if (gor === 'en') return { kontakt: kontaktVy_(kontaktHamta_(params.id)) };
-  if (gor === 'logg') return { logg: kontaktLogg_().map(kontaktLoggRad_) };
+  if (gor === 'logg') return kontaktLoggSvar_();
   // En ändring i taget: Google vill ha dem i följd, och loggen ska inte skrivas av två samtidigt
   var lock = LockService.getUserLock();
   if (!lock.tryLock(15000)) throw httpError_(503, 'Upptaget, försök igen');
@@ -38,6 +40,8 @@ function apiHubbKontakter_(params, session) {
     if (gor === 'spara') return params.id ? kontaktAndra_(params) : kontaktNy_(params);
     if (gor === 'bort') return kontaktBort_(params);
     if (gor === 'angra') return kontaktAngra_(params);
+    if (gor === 'koll') return kontaktKoll_({ anda: !!params.anda });
+    if (gor === 'rensa') return kontaktRensa_(params);
   } finally { lock.releaseLock(); }
   throw httpError_(400, 'Okänd åtgärd för kontakterna');
 }
@@ -148,13 +152,15 @@ function kontaktAnrop_(metod, vag, kropp, igen) {
 /* ---------- Läsa ---------- */
 function kontaktFraga_(extra) { return 'personFields=' + KONTAKT_FALT_.concat(['photos', 'metadata'], extra || []).join(',') + '&sources=READ_SOURCE_TYPE_CONTACT'; }
 
-function kontaktAlla_() {
+function kontaktAlla_() { return kontaktPersoner_().map(kontaktVy_); }
+function kontaktPersoner_(extra) {
   var ut = [], sida = '', varv = 0;
   do {
-    var d = kontaktAnrop_('get', 'people/me/connections?pageSize=1000&' + kontaktFraga_() + (sida ? '&pageToken=' + encodeURIComponent(sida) : ''));
-    (d.connections || []).forEach(function (p) { if (kontaktKalla_(p)) ut.push(kontaktVy_(p)); });
+    if (++varv > 20) throw httpError_(502, 'Google lämnade aldrig hela listan med kontakter');
+    var d = kontaktAnrop_('get', 'people/me/connections?pageSize=1000&' + kontaktFraga_(extra) + (sida ? '&pageToken=' + encodeURIComponent(sida) : ''));
+    ut = ut.concat((d.connections || []).filter(kontaktKalla_));
     sida = d.nextPageToken;
-  } while (sida && ++varv < 20);
+  } while (sida);
   return ut;
 }
 
@@ -313,14 +319,20 @@ function kontaktNy_(params) {
   return { kontakt: ny, logg: kontaktLoggForsok_({ id: kontaktNr_(), t: Date.now(), gor: 'ny', k: ny.id, namn: kontaktNamn_(ny), e: ny.e }) };
 }
 
+/** Allt i kontakten, så att den går att skapa igen. */
+function kontaktFore_(p) {
+  var ut = {};
+  KONTAKT_FALT_.concat(KONTAKT_OVRIGT_).forEach(function (f) { if (p[f] && p[f].length) ut[f] = p[f].map(kontaktRen_); });
+  if (ut.memberships) ut.memberships = kontaktGrupper_(p).map(kontaktMed_);
+  return ut;
+}
+
 /** Allt i kontakten sparas först. Går det inte att spara tas den inte bort. */
 function kontaktBort_(params) {
   var p = kontaktHamta_(params.id, true), vy = kontaktVy_(p);
   if (!params.e || vy.e !== params.e) return { krock: vy };
-  var rad = { id: kontaktNr_(), t: Date.now(), gor: 'bort', k: params.id, namn: kontaktNamn_(vy), fore: {} };
-  KONTAKT_FALT_.concat(KONTAKT_OVRIGT_).forEach(function (f) { if (p[f] && p[f].length) rad.fore[f] = p[f].map(kontaktRen_); });
-  if (rad.fore.memberships) rad.fore.memberships = kontaktGrupper_(p).map(kontaktMed_);
-  if (vy.bild) rad.bild = kontaktBildUndan_(rad.id, vy.bild);
+  var rad = { id: kontaktNr_(), t: Date.now(), gor: 'bort', k: params.id, namn: kontaktNamn_(vy), fore: kontaktFore_(p) };
+  if (vy.bild) { rad.bild = kontaktBildUndan_(rad.id, vy.bild); rad.utanBild = !rad.bild; }
   kontaktLoggSpara_(rad);
   try { kontaktAnrop_('delete', kontaktRn_(params.id) + ':deleteContact'); } catch (e) {
     kontaktLoggAndra_(function (l) { return l.filter(function (x) { return x.id !== rad.id; }); });
@@ -335,25 +347,34 @@ function kontaktDelar_(v, delar) { var o = {}; delar.forEach(function (d) { o[d]
 /* ---------- Loggen och Ångra ---------- */
 function kontaktNr_() { return Utilities.getUuid().replace(/-/g, '').slice(0, 12); }
 function kontaktLoggFil_() { return partFile_({ cacheKey: 'kontakter:logg', dir: 'kontakter', name: 'andringar.json' }); }
-function kontaktLogg_() {
-  var fran = Date.now() - KONTAKT_DAGAR_ * 86400000;
-  return (driveJson_(kontaktLoggFil_()).logg || []).filter(function (x) { return x.t > fran; });
-}
-/** fn får raderna, nyast först, och svarar med de som ska vara kvar. Bilder till rader som faller bort slängs. */
+/** Papperskorgen: borttagna som inte är återställda. De ligger kvar tills de rensas, allt annat i loggen i KONTAKT_DAGAR_ dagar. */
+function kontaktKorg_(x) { return x.gor === 'bort' && !x.angrad; }
+function kontaktKvar_(l) { var fran = Date.now() - KONTAKT_DAGAR_ * 86400000; return l.filter(function (x) { return kontaktKorg_(x) || x.t > fran; }); }
+function kontaktLogg_() { return kontaktKvar_(driveJson_(kontaktLoggFil_()).logg || []); }
+function kontaktLoggSvar_() { return { logg: kontaktLogg_().map(kontaktLoggRad_), kopia: hjalpLas_('KONTAKT_KOPIA', {}) }; }
+/** fn får raderna, nyast först, och svarar med de som ska vara kvar. Av det som inte ligger i papperskorgen sparas de senaste. Bilder till rader som faller bort slängs. */
 function kontaktLoggAndra_(fn) {
-  var fil = kontaktLoggFil_(), alla = driveJson_(fil).logg || [], fran = Date.now() - KONTAKT_DAGAR_ * 86400000;
-  var kvar = fn(alla.slice()).filter(function (x) { return x.t > fran; }).slice(0, KONTAKT_LOGG_MAX_), text = JSON.stringify({ logg: kvar });
+  var n = 0, fil = kontaktLoggFil_(), alla = driveJson_(fil).logg || [];
+  var kvar = kontaktKvar_(fn(alla.slice())).filter(function (x) { return kontaktKorg_(x) || ++n <= KONTAKT_LOGG_MAX_; }), text = JSON.stringify({ logg: kvar });
   if (fil) fil.setContent(text); else dataFolder_('kontakter').createFile('andringar.json', text, 'application/json');
   alla.forEach(function (x) {
-    if (x.bild && !kvar.some(function (y) { return y.id === x.id; })) try { DriveApp.getFileById(x.bild).setTrashed(true); } catch (e) { /* redan borta */ }
+    if (x.bild && !kvar.some(function (y) { return y.id === x.id; })) kontaktSlang_(x.bild);
   });
 }
+function kontaktSlang_(fil) { try { DriveApp.getFileById(fil).setTrashed(true); } catch (e) { /* redan borta */ } }
 function kontaktLoggSpara_(rad) { kontaktLoggAndra_(function (l) { return [rad].concat(l); }); }
 /** Kontakten är redan sparad hos Google: går loggen inte att skriva svarar den null, och webben säger att ändringen inte går att ångra här. */
 function kontaktLoggForsok_(rad) {
   try { kontaktLoggSpara_(rad); return kontaktLoggRad_(rad); } catch (e) { console.error('Kontakter: loggen kunde inte skrivas'); return null; }
 }
-function kontaktLoggRad_(x) { return { id: x.id, t: x.t, gor: x.gor, k: x.k, namn: x.namn, delar: x.delar || [], angrad: !!x.angrad }; }
+function kontaktLoggRad_(x) {
+  var ut = { id: x.id, t: x.t, gor: x.gor, k: x.k, namn: x.namn, delar: x.delar || [], angrad: !!x.angrad };
+  if (x.gor === 'bort') {   // det papperskorgen visar
+    ut.utanBild = !!x.utanBild; ut.annan = !!x.annan;
+    ut.info = [(x.fore.phoneNumbers || [])[0], (x.fore.emailAddresses || [])[0]].map(function (y) { return y && y.value; }).filter(Boolean);
+  }
+  return ut;
+}
 
 function kontaktBildUndan_(id, url) {
   try {
@@ -363,13 +384,27 @@ function kontaktBildUndan_(id, url) {
   } catch (e) { return ''; }
 }
 
+/** En egen grupp kan ha tagits bort sedan dess, och då nekar Google allt. Då skapas kontakten utan de egna grupperna. */
+function kontaktSkapaIgen_(fore) {
+  var vag = 'people:createContact?' + kontaktFraga_();
+  try { return kontaktAnrop_('post', vag, fore); } catch (e) {
+    var g = kontaktGrupper_(fore), kvar = g.filter(function (x) { return x === KONTAKT_MINA_ || x === KONTAKT_STJARNA_; });
+    if (e.kod !== 400 && e.kod !== 404 || kvar.length === g.length) throw e;
+    return kontaktAnrop_('post', vag, Object.assign({}, fore, { memberships: kvar.map(kontaktMed_) }));
+  }
+}
+
 /** Ångrar en rad i loggen. Har samma uppgifter ändrats igen sedan dess svarar den { nyare } och gör inget, om inte params.anda är satt. */
 function kontaktAngra_(params) {
   var rad = kontaktLogg_().filter(function (x) { return x.id === params.id; })[0], svar;
   if (!rad || rad.angrad) throw httpError_(404, 'Ändringen går inte att ångra längre');
   if (rad.gor === 'bort') {
-    svar = { kontakt: kontaktVy_(kontaktAnrop_('post', 'people:createContact?' + kontaktFraga_(), rad.fore)) };
-    if (rad.bild) try {
+    // Den kan vara tillbaka redan, ur Googles egen papperskorg: då ska det inte bli två. Googles svar släpar en stund efter en borttagning.
+    var finns = null;
+    if (Date.now() - rad.t > 600000) try { finns = kontaktHamta_(rad.k); } catch (e) { if (e.status !== 404) throw e; }
+    if (finns && finns.resourceName !== 'people/' + rad.k) finns = null;   // hopslagen med en annan kontakt
+    svar = finns ? { kontakt: kontaktVy_(finns), fanns: true } : { kontakt: kontaktVy_(kontaktSkapaIgen_(rad.fore)) };
+    if (rad.bild && !finns) try {
       var b = kontaktAnrop_('patch', kontaktRn_(svar.kontakt.id) + ':updateContactPhoto', { photoBytes: DriveApp.getFileById(rad.bild).getBlob().getDataAsString(), personFields: KONTAKT_FALT_.concat(['photos', 'metadata']).join(',') });
       if (b.person && kontaktKalla_(b.person)) svar.kontakt = kontaktVy_(b.person);
     } catch (e) { svar.utanBild = true; }
@@ -388,6 +423,94 @@ function kontaktAngra_(params) {
     }
   }
   kontaktLoggAndra_(function (l) { l.forEach(function (x) { if (x.id === rad.id) x.angrad = true; }); return l; });
-  svar.logg = kontaktLogg_().map(kontaktLoggRad_);
-  return svar;
+  return Object.assign(svar, kontaktLoggSvar_());
+}
+
+/* ---------- Kopian av alla kontakter (Niklas 2027-01-01) ---------- */
+function kontaktKopiaFil_() { return partFile_({ cacheKey: 'kontakter:kopia', dir: 'kontakter', name: 'kopia.json' }); }
+function kontaktKopiaSpara_(fil, d) { if (fil) fil.setContent(JSON.stringify(d)); else dataFolder_('kontakter').createFile('kopia.json', JSON.stringify(d), 'application/json'); }
+
+/** En gång per dygn, från jobImport. Går det inte försöker den igen nästa timme. */
+function kontaktNatt_() {
+  var k = kontaktKoppling_();
+  if (!k.r || k.fel || Date.now() - (hjalpLas_('KONTAKT_KOPIA', {}).koll || 0) < 23 * 3600000) return;
+  var lock = LockService.getUserLock();
+  if (!lock.tryLock(15000)) return;
+  try { kontaktKoll_({ natt: true }); } finally { lock.releaseLock(); }
+}
+
+/**
+ * Jämför Googles kontakter med kopian från förra gången. Det som försvunnit läggs i papperskorgen ur kopian, och sedan tas en ny kopia.
+ *
+ * En misslyckad eller ofullständig hämtning betyder aldrig att något är borttaget: varje kontakt som saknas i listan frågas det efter för sig, och bara
+ * Googles besked att just den inte finns räknas. Är listan tom eller saknas ovanligt många rörs varken kopian eller papperskorgen förrän Niklas säger till (anda).
+ */
+function kontaktKoll_(p) {
+  var nu = Date.now(), lage = hjalpLas_('KONTAKT_KOPIA', {});
+  if (!p.natt && !p.anda && nu - (lage.koll || 0) < 600000) return kontaktLoggSvar_();
+  var fil = kontaktKopiaFil_(), gammal = driveJson_(fil), ny = { konto: kontaktKoppling_().e || '', t: nu, k: {}, b: {}, glom: {} }, slang = [], nya = [];
+  var fore = gammal.k || {}, bilder = gammal.b || {}, glom = gammal.glom || {};
+  if (gammal.konto && ny.konto && gammal.konto !== ny.konto) fore = {};   // ett annat Google-konto: inget är borttaget
+  Object.keys(glom).forEach(function (id) { if (nu - glom[id] < 3 * 86400000) ny.glom[id] = glom[id]; });
+  kontaktPersoner_(KONTAKT_OVRIGT_).forEach(function (x) {
+    var id = String(x.resourceName).slice(7), url = kontaktVy_(x).bild, b = bilder[id];
+    if (ny.glom[id]) return;
+    ny.k[id] = kontaktFore_(x);
+    if (url) ny.b[id] = b && b.u === url ? b : { u: url, f: b ? b.f : '' };
+  });
+  var hanterade = {}, antal = Object.keys(fore).length;
+  kontaktLogg_().forEach(function (x) { if (x.gor === 'bort' && (!x.angrad || nu - x.t < 86400000)) hanterade[x.k] = true; });
+  var saknas = Object.keys(fore).filter(function (id) { return !ny.k[id] && !hanterade[id] && !ny.glom[id]; });
+  if (!p.anda && saknas.length && (!Object.keys(ny.k).length || saknas.length >= 10 && saknas.length > antal / 4)) {
+    lage.koll = nu; lage.stopp = saknas.length; kontaktKopiaLage_(lage);
+    return kontaktLoggSvar_();
+  }
+  var paus = false, rader = [];
+  saknas.forEach(function (id, i) {
+    var borta = false, x = null;
+    if (i >= 100) paus = true;
+    if (!paus) try { x = kontaktAnrop_('get', kontaktRn_(id) + '?' + kontaktFraga_()); } catch (e) { if (e.kod === 404) borta = true; else paus = true; }
+    if (x && x.resourceName !== 'people/' + id) return;   // hopslagen med en annan kontakt
+    if (!borta) { ny.k[id] = fore[id]; if (bilder[id]) ny.b[id] = bilder[id]; return; }   // kvar i kopian, prövas igen nästa gång
+    var b = bilder[id], rad = { id: kontaktNr_(), t: nu, gor: 'bort', annan: true, k: id, namn: kontaktNamn_(kontaktVy_(Object.assign({ resourceName: 'people/' + id }, fore[id]))), fore: fore[id] };
+    if (b) { rad.bild = b.f || kontaktBildUndan_(rad.id, b.u); rad.utanBild = !rad.bild; }
+    rader.push(rad); nya.push(id);
+  });
+  if (rader.length) kontaktLoggAndra_(function (l) { return rader.concat(l); });
+  // Bilderna tas några i taget på natten. En som inte går att hämta prövas tre gånger.
+  var n = 0;
+  if (p.natt) Object.keys(ny.b).forEach(function (id) {
+    var b = ny.b[id];
+    if (b.ok || (b.n || 0) >= 3 || n >= 15) return;
+    n++;
+    var f = kontaktBildUndan_(id, b.u);
+    if (!f) { b.n = (b.n || 0) + 1; return; }
+    if (b.f) slang.push(b.f);
+    ny.b[id] = { u: b.u, f: f, ok: 1 };
+  });
+  Object.keys(bilder).forEach(function (id) { if (bilder[id].f && !ny.b[id] && !rader.some(function (r) { return r.bild === bilder[id].f; })) slang.push(bilder[id].f); });
+  kontaktKopiaSpara_(fil, ny);
+  kontaktKopiaLage_({ koll: nu, t: nu, antal: Object.keys(ny.k).length });
+  slang.forEach(kontaktSlang_);
+  return Object.assign(kontaktLoggSvar_(), { nya: nya });
+}
+function kontaktKopiaLage_(l) { PropertiesService.getScriptProperties().setProperty('KONTAKT_KOPIA', JSON.stringify(l)); }
+
+/** Tar bort poster ur papperskorgen för gott, också ur kopian. De glöms i tre dygn, eftersom Googles lista kan visa dem en stund till. */
+function kontaktRensa_(params) {
+  var ids = Array.isArray(params.ids) ? params.ids.map(String) : [], valda = {}, fil = kontaktKopiaFil_(), d = driveJson_(fil), slang = [];
+  kontaktLogg_().forEach(function (x) { if (kontaktKorg_(x) && ids.indexOf(x.id) >= 0) valda[x.id] = x.k; });
+  if (fil && Object.keys(valda).length) {
+    d.glom = d.glom || {};
+    Object.keys(valda).forEach(function (rid) {
+      var id = valda[rid];
+      if (d.b && d.b[id]) { if (d.b[id].f) slang.push(d.b[id].f); delete d.b[id]; }
+      if (d.k) delete d.k[id];
+      d.glom[id] = Date.now();
+    });
+    kontaktKopiaSpara_(fil, d);
+  }
+  kontaktLoggAndra_(function (l) { return l.filter(function (x) { return !valda[x.id]; }); });
+  slang.forEach(kontaktSlang_);
+  return kontaktLoggSvar_();
 }

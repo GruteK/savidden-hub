@@ -1,11 +1,11 @@
 /* Kontakter, underflik i Mobilkontroll (Niklas 2027-01-01): Niklas egna Google-kontakter, att söka, ändra, lägga till och ta bort från datorn.
  *
  * Bara ägaren, och servern kontrollerar det (backend/Kontakter.js). Kontakterna finns bara i minnet här: de sparas aldrig i webbläsaren och glöms
- * vid utloggning. Innan något sparas står det vad som ändras, och allt går att ångra i Ändringar i trettio dagar.
+ * vid utloggning. Innan något sparas står det vad som ändras, och allt går att ångra i Ändringar i trettio dagar. Borttagna ligger i papperskorgen tills den töms.
  * Har kontakten ändrats på telefonen under tiden skrivs inget över: det nya läggs ihop med det man skrivit, och man sparar en gång till. */
 (function () {
   'use strict';
-  var C = null, lage = null, lista = null, hamtad = 0, fel = '', hamtar = false, sok = '', bara = false, v = null, not = '', notFel = false, upptagen = false, R = null, farska = {};
+  var C = null, lage = null, lista = null, hamtad = 0, fel = '', hamtar = false, sok = '', bara = false, v = null, not = '', notFel = false, upptagen = false, R = null, farska = {}, flik = 'alla', papper = null, papperFel = '', papperNot = '', tar = '', kopian = {};
   var GAMMAL = 10 * 60000, TROG = 15 * 60000;   // Googles lista kan visa det gamla en stund efter en ändring: då gäller det vi just fick tillbaka
   var DELAR = { namn: 'Namn', smek: 'Smeknamn', tel: 'Telefon', mejl: 'E-post', adr: 'Adress', jobb: 'Arbete', fodd: 'Födelsedag', lank: 'Webbplats', ant: 'Anteckning', stj: 'Favorit' };
   var ETIKETT = {
@@ -202,9 +202,71 @@
     var id = v.id, namn = heter(v.bas);
     gor('Tar bort…', { gor: 'bort', id: id, e: v.bas.e }, function (d) {
       if (d.krock) { krock(d.krock); return; }
-      taUr(id); v = null; ritaVald(); ritaLista();
-      sag(namn + ' är borttagen. Den går att få tillbaka under Ändringar i 30 dagar.');
+      if (papper) papper.unshift(d.logg);
+      taUr(id); v = null; ritaVald(); ritaLista(); ritaFlikar();
+      sag(namn + ' är borttagen och ligger i papperskorgen.');
     });
+  }
+
+  /* ---------- Papperskorgen (Niklas 2027-01-01) ---------- */
+  /* Borttagna kontakter ligger i Niklas egen Drive tills han rensar dem. Det som tas bort i telefonen hittas när servern jämför Google med sin kopia:
+     en gång per dygn, och när fliken öppnas. */
+  function bytFlik(f) { flik = f; papperNot = ''; ritaFlikar(); if (f === 'papper') hamtaPapper(); ritaPapper(); layout(); }
+  function hamtaPapper() {
+    api({ gor: 'logg' }).then(function (d) { sattPapper(d); papperFel = ''; ritaFlikar(); ritaPapper(); jamforKopian(); }, function (e) { papperFel = text(e); ritaPapper(); });
+  }
+  function jamforKopian(anda) {
+    if (tar || !anda && Date.now() - (kopian.koll || 0) < GAMMAL) return;
+    if (anda) tar = 'koll';
+    papperNot = 'Jämför med Google…'; ritaPapper();
+    api({ gor: 'koll', anda: !!anda }).then(function (d) { (d.nya || []).forEach(taUr); sattPapper(d); if (d.nya && d.nya.length) ritaLista(); }, function (e) { papperFel = text(e); })
+      .then(function () { if (anda) tar = ''; if (/^Jämför/.test(papperNot)) papperNot = ''; ritaFlikar(); ritaPapper(); });
+  }
+  function sattPapper(d) { papper = d.logg.filter(function (x) { return x.gor === 'bort' && !x.angrad; }); kopian = d.kopia || {}; }
+  function rensa(l, sagt) {
+    if (tar) return;
+    tar = 'rensa'; papperFel = ''; papperNot = 'Tar bort…'; ritaPapper();
+    api({ gor: 'rensa', ids: l.map(function (x) { return x.id; }) }).then(function (d) { sattPapper(d); papperNot = sagt; }, function (e) { papperNot = ''; papperFel = text(e); })
+      .then(function () { tar = ''; ritaFlikar(); ritaPapper(); });
+  }
+  function nar(t) { return new Date(t).toLocaleString('sv-SE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); }
+  function aterstall(x) {
+    if (tar) return;
+    tar = x.id; papperFel = ''; papperNot = 'Återställer ' + x.namn + '…'; ritaPapper();
+    api({ gor: 'angra', id: x.id }).then(function (s) {
+      tar = ''; satt(s.kontakt); sattPapper(s);
+      papperNot = s.fanns ? x.namn + ' fanns redan hos Google igen, så ingen ny skapades.' : x.namn + ' är tillbaka bland kontakterna, och i telefonen vid nästa synk.' + (s.utanBild || x.utanBild ? ' Bilden gick inte att få tillbaka.' : '');
+      ritaLista(); ritaFlikar(); ritaPapper();
+    }, function (e) { tar = ''; papperNot = ''; papperFel = text(e); ritaPapper(); });
+  }
+  function ritaFlikar() {
+    if (!R) return;
+    R.flikar.replaceChildren.apply(R.flikar, [['alla', 'Kontakter'], ['papper', 'Papperskorg' + (papper && papper.length ? ' ' + papper.length : '')]].map(function (x) {
+      var b = knapp(x[1], flik === x[0] ? 'active' : '', function () { bytFlik(x[0]); }); b.setAttribute('aria-pressed', String(flik === x[0])); return b;
+    }));
+    R.rot.hidden = flik !== 'alla'; R.papper.hidden = flik !== 'papper';
+  }
+  function ritaPapper() {
+    if (!R || flik !== 'papper') return;
+    var inf = nod('p', 'small ' + (papperFel ? 'error' : 'muted'), papperFel || papperNot); inf.setAttribute('role', 'status');
+    var tomma = knapp('Töm papperskorgen…', 'knapp fara', function () { var l = papper.slice(); window.HubMobil.bekrafta(tomma, l.length === 1 ? 'Ja, ta bort den för gott' : 'Ja, ta bort alla ' + l.length + ' för gott', 'Hubbens kopior försvinner också.', function () { rensa(l, 'Papperskorgen är tömd.'); }); });
+    tomma.disabled = !!tar;
+    R.papper.replaceChildren(
+      nod('p', 'muted small', 'Kontakter som tagits bort här på sidan eller i telefonen. De ligger i din egen Drive tills du tar bort dem här.'),
+      nod('p', 'muted small', kopian.t ? 'Senaste kopian av alla kontakter: ' + nar(kopian.t) + ', ' + kopian.antal + ' stycken.' : 'Ingen kopia av alla kontakter är tagen än. Det som tas bort i telefonen syns här först när den finns.'),
+      kopian.stopp ? nod('div', 'ko-stopp', [nod('p', 'small error', kopian.stopp + ' kontakter saknas i Googles svar. Det kan vara ett tillfälligt fel, så kopian är orörd och inget är flyttat hit.'),
+        knapp('Jämför igen och lägg de borttagna här', 'knapp', function () { papperFel = ''; jamforKopian(true); })]) : '',
+      inf.textContent ? inf : '',
+      !papper ? papperFel ? knapp('Försök igen', 'knapp', hamtaPapper) : nod('p', 'muted', 'Hämtar…')
+        : !papper.length ? nod('p', 'muted', 'Papperskorgen är tom.')
+          : nod('ul', 'ko-papper', papper.map(function (x) {
+            var ord = x.namn.split(' '), b = knapp('Återställ', 'knapp', function () { aterstall(x); }, 'Återställ ' + x.namn);
+            var g = knapp(ikon('bort'), 'ko-x', function () { window.HubMobil.bekrafta(g, 'Ja, ta bort för gott', x.namn + ' går inte att få tillbaka sedan.', function () { rensa([x], x.namn + ' är borttagen för gott.'); }); }, 'Ta bort ' + x.namn + ' för gott');
+            b.disabled = g.disabled = !!tar;
+            return nod('li', '', [bild({ namn: { f: ord[0], e: ord.length > 1 ? ord[ord.length - 1] : '' } }), nod('span', 'ko-vem', [nod('b', '', x.namn), nod('span', '', (x.info || []).filter(function (y) { return y !== x.namn; }).join(', '))]),
+              nod('span', 'ko-nar', [nod('span', '', x.annan ? 'Borttagen i telefonen eller hos Google' : 'Borttagen här på sidan'), nod('span', '', (x.annan ? 'Upptäckt ' : '') + nar(x.t))]), b, g]);
+          })), papper && papper.length ? tomma : '');
+    layout();
   }
 
   /* ---------- Ändringar ---------- */
@@ -213,6 +275,7 @@
     info.setAttribute('role', 'status');
     d.append(nod('div', 'mk-dlg-topp', [nod('div', '', [nod('strong', '', 'Ändringar'), nod('div', 'muted small', 'Gjorda på den här sidan, senaste 30 dagarna')]), stang(d), info]), kropp);
     function rita2(l) {
+      l = l.filter(function (x) { return !x.annan && Date.now() - x.t < 30 * 864e5; });
       kropp.replaceChildren(!l.length ? nod('p', 'muted', 'Inget är ändrat härifrån än.') : nod('ul', 'ba-lista', l.map(function (x) {
         var vad = x.gor === 'bort' ? 'Togs bort' : x.gor === 'ny' ? 'Lades till' : 'Ändrat: ' + x.delar.map(function (y) { return DELAR[y].toLowerCase(); }).join(', ');
         var b = x.angrad ? nod('span', 'muted small', 'Ångrad') : knapp(x.gor === 'bort' ? 'Ta tillbaka' : 'Ångra', 'knapp', function () {
@@ -233,7 +296,7 @@
         info.textContent = (x.gor === 'bort' ? x.namn + ' är tillbaka.' : 'Ångrat.') + (s.utanBild ? ' Bilden gick inte att få tillbaka.' : '');
         if (s.borta) { taUr(s.borta); if (v && v.id === s.borta) v = null; }
         if (s.kontakt) { satt(s.kontakt); if (v && v.id === s.kontakt.id) laggIhop(s.kontakt); }
-        rita2(s.logg); not = ''; ritaVald(); ritaLista();
+        rita2(s.logg); sattPapper(s); not = ''; ritaVald(); ritaLista(); ritaFlikar(); ritaPapper();
       }, function (e) { kor = false; info.className = 'small error'; info.textContent = text(e); });
     }
     visaDlg(d);
@@ -342,7 +405,7 @@
     R.rubrik = rub;
     R.form.replaceChildren(
       nod('div', 'ko-huv', [knapp(ikon('bak'), 'ko-bak', function () { byt(function () { v = null; not = ''; ritaVald(); ritaLista(); }); }, 'Tillbaka till listan'), bild(f, 'stor'), rub, stj,
-        v.id ? knapp('Ta bort…', 'knapp fara', function () { window.HubMobil.bekrafta(this, 'Ja, ta bort ' + heter(v.bas), 'Den försvinner från telefonen också. Går att ångra i 30 dagar.', taBort); }) : null]),
+        v.id ? knapp('Ta bort…', 'knapp fara', function () { window.HubMobil.bekrafta(this, 'Ja, ta bort ' + heter(v.bas), 'Den försvinner från telefonen också, men går att återställa från papperskorgen.', taBort); }) : null]),
       nod('section', 'ko-del ko-namn', [
         falt('Förnamn', f.namn.f, function (x) { f.namn.f = x; }), falt('Efternamn', f.namn.e, function (x) { f.namn.e = x; }),
         falt('Mellannamn', f.namn.m, function (x) { f.namn.m = x; }), falt('Smeknamn', f.smek, function (x) { f.smek = x; })]),
@@ -387,14 +450,15 @@
     s.addEventListener('keydown', function (e) { if (e.key === 'Enter') { var f = R.lista.querySelector('.ko-rad'); if (f) f.click(); } });
     var st = knapp(ikon('stj'), 'ko-stj', function () { bara = !bara; st.setAttribute('aria-pressed', String(bara)); ritaLista(); }, 'Visa bara favoriter');
     st.setAttribute('aria-pressed', String(bara));
-    R = { rot: nod('div', 'ko-yta'), lista: nod('div', 'ko-lista'), antal: nod('span', 'muted small'), form: nod('div', 'ko-form'), rad: nod('div', 'ko-spara'), info: nod('p', 'small error') };
+    R = { rot: nod('div', 'ko-yta'), lista: nod('div', 'ko-lista'), antal: nod('span', 'muted small'), form: nod('div', 'ko-form'), rad: nod('div', 'ko-spara'), flikar: nod('div', 'seg ko-flikar'), papper: nod('div', 'ko-korg'), info: nod('p', 'small error') };
     R.rad.setAttribute('role', 'status'); R.info.hidden = true;
     R.rot.append(
       nod('div', 'ko-vanster', [nod('div', 'ko-sok', [nod('label', 'ko-sokf', [ikon('sok'), s]), st, knapp([ikon('ny'), 'Ny'], 'knapp', function () { byt(function () { oppna(tom()); fokusNamn(); }); }, 'Ny kontakt')]),
         R.lista, nod('div', 'ko-fot', [R.antal, knapp('Ändringar', 'ko-lank', visaLogg), knapp('Hämta igen', 'ko-lank', hamta), knapp('Koppling', 'ko-lank', visaKoppling)])]),
       nod('div', 'ko-hoger', [R.form, R.rad]));
-    h.replaceChildren(R.info, R.rot);
-    ritaLista(); ritaVald();
+    R.flikar.setAttribute('role', 'group'); R.flikar.setAttribute('aria-label', 'Visa');
+    h.replaceChildren(R.info, R.flikar, R.rot, R.papper);
+    ritaFlikar(); ritaLista(); ritaVald(); if (flik === 'papper') ritaPapper();
   }
   function visaKoppling() {
     var d = nod('dialog', 'rc-dlg mk-dlg ba-dlg ko-dlg');
@@ -452,7 +516,7 @@
     } else if (lage && !lage.kopplad && !hamtar) vagledning(h);
     else { R = null; h.replaceChildren(nod('p', fel && !hamtar ? 'small error' : 'muted small', fel && !hamtar ? [fel + ' ', knapp('Försök igen', 'knapp', hamta)] : 'Hämtar kontakterna …')); layout(); }
   }
-  function glom() { lista = lage = v = R = null; hamtad = 0; fel = not = sok = ''; bara = upptagen = hamtar = false; farska = {}; var h = document.querySelector('.ko'); if (h) h.replaceChildren(); document.querySelectorAll('.ko-dlg').forEach(function (d) { d.close(); }); }
+  function glom() { lista = lage = v = R = null; hamtad = 0; fel = not = sok = ''; bara = upptagen = hamtar = false; farska = {}; flik = 'alla'; papper = null; papperFel = papperNot = tar = ''; kopian = {}; var h = document.querySelector('.ko'); if (h) h.replaceChildren(); document.querySelectorAll('.ko-dlg').forEach(function (d) { d.close(); }); }
 
   window.addEventListener('beforeunload', function (e) { if (andrade().length) e.preventDefault(); });
 
