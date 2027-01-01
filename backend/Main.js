@@ -15,6 +15,7 @@
  *  - "lappar" kräver FEED_KEY och läser/skriver bara lapparna mellan Niklas och Jessi (Lappar.js).
  *  - "bujowidget" kräver FEED_KEY och dessutom widgetens egen nyckel till en enda bok (Bujon.js).
  *  - "kalenderDela" kräver FEED_KEY och skriver bara kalendern som en telefon delar med de andra (Kalender.js).
+ *  - "nyhetLast" kräver FEED_KEY och läser/skriver bara vilka nyheter Niklas eller Jessi har läst (Nyheter.js).
  *  - "inkop" kräver FEED_KEY och läser/skriver bara den gemensamma inköpslistan (Inkop.js).
  *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
  *  - "fjarrhjalp" är hjälpappens brevlåda (Fjarrhjalp.js). Uppdragen signeras i ägarens webbläsare, inte här.
@@ -295,6 +296,12 @@ function doPost(e) {
       var temat = requireFeedKey_(req.feedKey, 'lappar');
       feedRateLimit_('tema', 300);
       return json_({ ok: true, data: feedTema_(req.params, temat) });
+    }
+    if (action === 'nyhetLast') {
+      // Lästa nyheter följer personen mellan enheterna (Nyheter.js, Niklas 2027-01-01). Skriver bara data/delat/last<person>.json.
+      var laser = requireFeedKey_(req.feedKey, 'lappar');
+      feedRateLimit_('nyhetlast', 600);
+      return json_({ ok: true, data: feedNyhetLast_(req.params, laser) });
     }
     if (action === 'musik') {
       // Telefonen styr plattans musik direkt över wifi (Musik.js, Niklas 2026-12-31). Här byts bara adress och nyckel. Delen lappar = familjens egna enheter.

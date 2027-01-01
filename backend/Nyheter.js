@@ -98,6 +98,36 @@ function nyheterBild_(it) {
   return bild || null;
 }
 
+/**
+ * Lästa nyheter följer personen (Niklas 2027-01-01: "synka det över kontot så att det även försvinner på plattan"). Niklas och Jessi har varsin
+ * lista, data/delat/lastNiklas.json och lastJessi.json: { v, ids: [artiklarnas id, senast läst sist] }. Bara de senaste 200 sparas, flödet
+ * har högst 40 åt gången.
+ */
+var NYHET_LAST_ = Object.freeze({ niklas: 'lastNiklas', jessi: 'lastJessi' }), NYHET_LAST_MAX_ = 200;
+
+function nyhetIds_(l) {
+  return (Array.isArray(l) ? l : []).filter(function (id) { return typeof id === 'string' && /^[a-z]{1,8}:[0-9a-f]{10}$/.test(id); }).slice(-NYHET_LAST_MAX_);
+}
+
+/**
+ * Action "nyhetLast" från launchern. params: { enhet, vem: 'niklas' | 'jessi', last: [id], olast: [id] }, olast = Ångra och Visa lästa igen.
+ * Utan id:n läses listan bara. Tål att skickas igen. Svarar med ämnets nummer och hela listan.
+ */
+function feedNyhetLast_(params, enhet) {
+  params = params && typeof params === 'object' ? params : {};
+  var vem = String(params.vem || ''), last = nyhetIds_(params.last), olast = nyhetIds_(params.olast), o;
+  if (LAPP_VEM_.indexOf(vem) < 0) throw httpError_(400, 'Okänd person');
+  if (!last.length && !olast.length) o = delatLas_(NYHET_LAST_[vem]);
+  else o = delatAndra_(NYHET_LAST_[vem], delatEnhetId_(params, enhet), function (o) {
+    var fore = o.ids || [], ny = fore.filter(function (id) { return olast.indexOf(id) < 0; });
+    last.forEach(function (id) { if (ny.indexOf(id) < 0) ny.push(id); });
+    ny = ny.slice(-NYHET_LAST_MAX_);
+    if (ny.join() === fore.join()) return false;
+    o.ids = ny;
+  }, true);
+  return { v: Number(o.v) || 0, ids: o.ids || [] };
+}
+
 /** Launcherns flöde (include "nyheter"). */
 function feedNyheter_() {
   if ((prop_('FEED_NYHETER') || '1') !== '1') return null;
