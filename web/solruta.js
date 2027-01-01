@@ -146,7 +146,7 @@
       [['Spänning', H.enhet(m.ba.v, 'V', 2)], ['Ström', H.enhet(m.ba.a, 'A', 1)], ['Effekt', H.watt(m.bat)]].forEach(function (x) { var d = el('div', 'so-summa battery'); d.append(el('span', null, x[0]), el('b', null, x[1])); h.appendChild(d); });
       return [topp, diagram({ titel: 'Batteriets laddning per timme', linje: { namn: 'Laddning, snitt', cls: 'battery', v: soc, max: 100, enhet: '%' } }), h].concat(rutor('I dag', [['battery', 'Laddat', kwh(ladd, 1)], ['battery', 'Urladdat', kwh(ur, 1)]]), el('p', 'dov small', 'På batteriet sitter en Smart Battery Sense. Den skickar spänning och temperatur till solcellsladdaren med Bluetooth.' + (H.lage().ba.temp == null ? ' Temperaturen har inte kommit fram till VRM.' : '')));
     } },
-    vaxel: { namn: 'Växelriktaren', under: 'Gör batteriets likström till vanlig ström, och laddar batteriet från nätet', rita: function (H, m) { return [H.vaxel(m)]; } },
+    vaxel: { namn: 'Växelriktaren', under: 'Gör batteriets likström till vanlig ström, och laddar batteriet från nätet', rita: function (H, m) { return [H.vaxel(m), allt('vebus', H)]; } },
     laddare: { namn: 'Solcellsladdaren', under: 'Laddar batteriet med solen', rita: function (H, m) { return [H.laddare(m), allt('solarcharger', H)]; } }
   };
 
