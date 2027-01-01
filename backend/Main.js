@@ -16,6 +16,7 @@
  *  - "bujowidget" kräver FEED_KEY och dessutom widgetens egen nyckel till en enda bok (Bujon.js).
  *  - "kalenderDela" kräver FEED_KEY och skriver bara kalendern som en telefon delar med de andra (Kalender.js).
  *  - "nyhetLast" kräver FEED_KEY och läser/skriver bara vilka nyheter Niklas eller Jessi har läst (Nyheter.js).
+ *  - "missade" kräver FEED_KEY och läser/skriver bara Niklas missade samtal, utan nummer (Missade.js).
  *  - "inkop" kräver FEED_KEY och läser/skriver bara den gemensamma inköpslistan (Inkop.js).
  *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
  *  - "fjarrhjalp" är hjälpappens brevlåda (Fjarrhjalp.js). Uppdragen signeras i ägarens webbläsare, inte här.
@@ -307,6 +308,12 @@ function doPost(e) {
       var laser = requireFeedKey_(req.feedKey, 'lappar');
       feedRateLimit_('nyhetlast', 600);
       return json_({ ok: true, data: feedNyhetLast_(req.params, laser) });
+    }
+    if (action === 'missade') {
+      // Niklas missade samtal till hans konto på plattan (Missade.js, Niklas 2027-01-01). Namn, kategori och tid, aldrig numret.
+      var ringd = requireFeedKey_(req.feedKey, 'lappar');
+      feedRateLimit_('missade', 300);
+      return json_({ ok: true, data: feedMissade_(req.params, ringd) });
     }
     if (action === 'kontaktListor') {
       // Niklas kontaktlistor i appen Samtal, genom launchern (Kontakter.js, Niklas 2027-01-01). Bara listornas namn och Googles id, aldrig namn eller nummer.

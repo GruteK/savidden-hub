@@ -13848,6 +13848,7 @@ function kontaktListorFlytta_(svar) {
  *  - "bujowidget" kräver FEED_KEY och dessutom widgetens egen nyckel till en enda bok (Bujon.js).
  *  - "kalenderDela" kräver FEED_KEY och skriver bara kalendern som en telefon delar med de andra (Kalender.js).
  *  - "nyhetLast" kräver FEED_KEY och läser/skriver bara vilka nyheter Niklas eller Jessi har läst (Nyheter.js).
+ *  - "missade" kräver FEED_KEY och läser/skriver bara Niklas missade samtal, utan nummer (Missade.js).
  *  - "inkop" kräver FEED_KEY och läser/skriver bara den gemensamma inköpslistan (Inkop.js).
  *  - "styr" kräver FEED_KEY och styr bara Nedis-enheter som ägaren kryssat i (Nedis.js, feedStyr_). FEED_STYR=0 stänger av.
  *  - "fjarrhjalp" är hjälpappens brevlåda (Fjarrhjalp.js). Uppdragen signeras i ägarens webbläsare, inte här.
@@ -14139,6 +14140,12 @@ function doPost(e) {
       var laser = requireFeedKey_(req.feedKey, 'lappar');
       feedRateLimit_('nyhetlast', 600);
       return json_({ ok: true, data: feedNyhetLast_(req.params, laser) });
+    }
+    if (action === 'missade') {
+      // Niklas missade samtal till hans konto på plattan (Missade.js, Niklas 2027-01-01). Namn, kategori och tid, aldrig numret.
+      var ringd = requireFeedKey_(req.feedKey, 'lappar');
+      feedRateLimit_('missade', 300);
+      return json_({ ok: true, data: feedMissade_(req.params, ringd) });
     }
     if (action === 'kontaktListor') {
       // Niklas kontaktlistor i appen Samtal, genom launchern (Kontakter.js, Niklas 2027-01-01). Bara listornas namn och Googles id, aldrig namn eller nummer.
@@ -15075,7 +15082,7 @@ function fbKollaVidByte_() {
 // ===== Delat.js =====
 /**
  * Sådant som familjens launchers delar med varandra (Niklas 2026-12-29): lapparna (Lappar.js), inköpslistan (Inkop.js), temat (Tema.js), var musiken går att styra (Musik.js), högtalarna (Hogtalare.js), Samtals inställningar (Samtalval.js)
- * och vilka nyheter Niklas och Jessi har läst, ett ämne var så att bara den egna personens enheter väcks (Nyheter.js).
+ * Niklas missade samtal (Missade.js) och vilka nyheter Niklas och Jessi har läst, ett ämne var så att bara den egna personens enheter väcks (Nyheter.js).
  *
  * Varje ämne är en fil i Drive, data/delat/<ämne>.json, med ett nummer (v) som höjs vid varje ändring. Launchern (sync/Delat.kt) frågar
  * efter numren med action "delat" och hämtar innehållet bara när numret är nytt. Enheter som följer ett ämne väcks dessutom med en push
@@ -15086,7 +15093,7 @@ function fbKollaVidByte_() {
  * Script Property DELAT_ENHETER: { enhetens id: { a: [ämnen], f: push-adress, t: senast anmäld } }
  */
 var DELAT_AMNEN_ = Object.freeze({ lappar: 'lappar', inkop: 'inkop', tema: 'lappar', musik: 'lappar', hogtalare: 'lappar', samtalval: 'lappar',
-  lastNiklas: 'lappar', lastJessi: 'lappar', listorNiklas: 'lappar' });   // ämne -> delen i MOBIL_DELAR_ som krävs
+  lastNiklas: 'lappar', lastJessi: 'lappar', missadeNiklas: 'lappar', listorNiklas: 'lappar' });   // ämne -> delen i MOBIL_DELAR_ som krävs
 // listorNiklas: Niklas kontaktlistor i Samtal (Kontakter.js)
 var DELAT_LAUNCHER_ = 'se.grutek.launcher', DELAT_MAX_ = 12, DELAT_GLOM_MS_ = 60 * 86400000;
 
@@ -15181,6 +15188,50 @@ function feedDelat_(params, enhet) {
 /** Värdena launchern behöver för att kunna ta emot push, eller null när Firebase inte är inställt för den. */
 function delatPush_() {
   try { return prop_('FIREBASE_NYCKEL') ? fbPush_(null, DELAT_LAUNCHER_) : null; } catch (e) { return null; }
+}
+
+// ===== Missade.js =====
+/**
+ * Niklas missade samtal i launcherns Dagen, från telefonen till Niklas konto på plattan (Niklas 2027-01-01: "ja skicka det dit").
+ * Det som svepts bort på den ena enheten släcks på den andra.
+ *
+ * Telefonen skickar namn, kategori och tid, ALDRIG numret. Allt som ser ut som ett nummer tas bort även här. Samtalen slängs så fort de
+ * är sedda, och annars efter sju dagar. data/delat/missadeNiklas.json: { v, sett: ms, lista: [{ id, tid, antal, namn, slag }] }.
+ * sett = alla samtal till och med den tiden är sedda.
+ */
+var MISSADE_AMNE_ = 'missadeNiklas', MISSADE_MAX_ = 20, MISSADE_MS_ = 7 * 86400000;
+
+function missadeRad_(r) {
+  r = r && typeof r === 'object' ? r : {};
+  var id = Number(r.id), tid = Number(r.tid), antal = Number(r.antal);
+  if (!(id >= 0 && id % 1 === 0 && tid > 0 && tid % 1 === 0)) return null;
+  var namn = typeof r.namn === 'string' ? r.namn.trim().slice(0, 80) : '';
+  if (!namn || namn.replace(/\D/g, '').length >= 5) namn = null;
+  return { id: id, tid: tid, antal: antal >= 1 && antal <= 999 ? Math.floor(antal) : 1, namn: namn, slag: String(r.slag || '').replace(/\d/g, '').slice(0, 30) || 'Okänt nummer' };
+}
+
+function missadeKvar_(lista, sett) {
+  var fran = Math.max(sett, Date.now() - MISSADE_MS_);
+  return (lista || []).filter(function (r) { return r.tid > fran; });
+}
+
+/**
+ * Action "missade" från launchern. params: { enhet, sett: ms, lista: [...] }. Utan sett och lista läses det bara. lista ersätter den förra.
+ * Tiden går aldrig bakåt, så det gör inget om ett gammalt anrop kommer fram sent eller två gånger.
+ */
+function feedMissade_(params, enhet) {
+  params = params && typeof params === 'object' ? params : {};
+  var sett = Number(params.sett) || 0, ny = Array.isArray(params.lista) ? params.lista.slice(0, MISSADE_MAX_).map(missadeRad_).filter(Boolean) : null, o;
+  // En tid långt fram skulle dölja alla kommande samtal.
+  if (sett < 0 || sett % 1 || sett > Date.now() + 600000) throw httpError_(400, 'Ogiltig tid');
+  if (!sett && !ny) o = delatLas_(MISSADE_AMNE_);
+  else o = delatAndra_(MISSADE_AMNE_, delatEnhetId_(params, enhet), function (o) {
+    var fore = JSON.stringify([Number(o.sett) || 0, o.lista || []]);
+    var tid = Math.max(Number(o.sett) || 0, sett), lista = missadeKvar_(ny || o.lista, tid);
+    if (JSON.stringify([tid, lista]) === fore) return false;
+    o.sett = tid; o.lista = lista;
+  }, true);
+  return { v: Number(o.v) || 0, sett: Number(o.sett) || 0, lista: missadeKvar_(o.lista, Number(o.sett) || 0) };
 }
 
 // ===== Lappar.js =====
