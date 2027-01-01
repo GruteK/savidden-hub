@@ -358,13 +358,17 @@
     c.addEventListener('change', function () { gor({ gor: 'appen', app: a.id, device: p.id, pa: c.checked }, c.checked ? 'Sparat. Appen läggs in när skärmen är släckt.' : 'Sparat. Appen skickas inte till enheten.'); });
     return [nod('div', etikett ? 'sv-enhet' : 'mk-delar', [nod('label', null, [c, nod('span', null, [C.el(etikett ? 'b' : 'span', null, etikett || 'Ska finnas på enheten'), C.el('span', 'muted small', ' ' + text)])])]), vantar || null];
   }
-  /* Kortet Telefoner och plattor på sidan Savidden-appen: samma kryss som i enhetens ruta. */
+  /* Korten Telefoner på sidorna Savidden-appen och Samtal-appen: samma kryss som i enhetens ruta. */
   function ritaAppen() {
-    var h = $('sv-telefoner');
-    if (!h || !C || !D || !HubKort.visad('savidden', 'sv3')) return;
-    var rader = telefoner().map(function (p) { var r = appRad(p, p.name, SAVIDDEN); return r && nod('div', 'sv-rad', r); }).filter(Boolean);
+    ritaAppkort(SAVIDDEN, 'sv-telefoner', 'savidden', 'sv3');
+    ritaAppkort(SAMTAL, 'sa-telefoner', 'samtalsappen', 'sa2');
+  }
+  function ritaAppkort(a, host, flik, kort) {
+    var h = $(host), VER = a.ver();
+    if (!h || !C || !D || !HubKort.visad(flik, kort)) return;
+    var rader = telefoner().map(function (p) { var r = appRad(p, p.name, a); return r && nod('div', 'sv-rad', r); }).filter(Boolean);
     if (!rader.length) rader = [C.el('p', 'muted small', 'Ingen enhet går att välja än.')];
-    if (APPVER) rader.unshift(C.el('p', 'muted small', 'Senaste versionen är 1.' + APPVER.kod + '. Fjärrhjälp lägger in den på enheterna du kryssar i.'));
+    if (VER) rader.unshift(C.el('p', 'muted small', 'Senaste versionen är 1.' + VER.kod + '. Fjärrhjälp lägger in den på enheterna du kryssar i.'));
     function bild(l) { return l.map(function (r) { return r.outerHTML + Array.prototype.map.call(r.querySelectorAll('input'), function (i) { return i.checked; }).join(); }).join(''); }
     if (bild(Array.prototype.slice.call(h.children)) !== bild(rader)) h.replaceChildren.apply(h, rader);
   }
@@ -1433,7 +1437,9 @@
   });
 
   window.HubMobil = {
-    /* Till sidan Savidden-appen: enheterna och krysset, utan resten av Mobilkontroll. */
+    /* Launcherns namn på en enhet, när listan är hämtad. */
+    namn: function (id) { var p = D && enhet(id); return p ? p.name : ''; },
+    /* Till sidorna Savidden-appen och Samtal-appen: enheterna och krysset, utan resten av Mobilkontroll. */
     appen: function (core) {
       C = core; synlig = true;
       lasSparat();

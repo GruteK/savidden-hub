@@ -188,3 +188,5 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
    - Listorna (Privat, Jobb med flera) är desamma som i telefonappen Samtal. Den har ingen INTERNET, så launchern bär över dem med feednyckeln (action `kontaktListor`).
      Där finns bara listornas namn och Googles id på kontakterna, aldrig namn, nummer eller samtal. Familjens launchernyckel kan alltså ändra listorna men inte läsa kontakterna.
    - En misslyckad, tom eller ovanligt kort lista från Google tolkas aldrig som att kontakter är borttagna. Varje saknad kontakt kontrolleras för sig.
+17. **Samtals inställningar** (`backend/Samtalval.js`, `web/samtalsida.js`, Mobilkontroll > Samtal-appen). Bara ägaren ser och ändrar. Launchern når dem med familjens feednyckel (delen lappar).
+   - Telefonappen Samtal har ingen INTERNET-rätt. Den lämnar bara sina utseendeval, versionen och vilka rättigheter den har. Namn, nummer, listor och samtal tas aldrig emot, och servern släpper bara igenom kända fält.

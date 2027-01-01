@@ -99,6 +99,7 @@
     if (window.HubOppnaData) window.HubOppnaData.glom();
     if (window.HubHjalp) window.HubHjalp.las();
     if (window.HubKontakter) window.HubKontakter.glom();
+    if (window.HubSamtal) window.HubSamtal.glom();
     if (window.HubLappar) window.HubLappar.glom();
     if (window.HubJessi) window.HubJessi.glom();
     if (window.HubBujobok) window.HubBujobok.glom();
@@ -815,7 +816,8 @@
     [['launcher', function () { loadLauncher(); window.HubMobil.load(core); }, function () { clearTimeout(launcherTimer); launcherTimer = null; window.HubMobil.stang(); }],
       ['fjarrhjalp', function () { window.HubHjalp.load(core); }, function () { window.HubHjalp.stang(); }],
       ['kontakter', function () { window.HubKontakter.load(core); }, function () {}],
-      ['savidden', function () { window.HubSavidden.load(core); }, function () { window.HubSavidden.stang(!!laddade.launcher); }],
+      ['samtalsappen', function () { window.HubSamtal.load(core); }, function () { window.HubSamtal.stang(!!(laddade.launcher || laddade.savidden)); }],
+      ['savidden', function () { window.HubSavidden.load(core); }, function () { window.HubSavidden.stang(!!(laddade.launcher || laddade.samtalsappen)); }],
       ['installningar', function () { if (window.HubAdmin) window.HubAdmin.load(core); }, function () { $('adm-fel').hidden = true; }]].forEach(function (x) {
       var pa = HubKort.syns(x[0]);
       if (pa === !!laddade[x[0]]) return;
