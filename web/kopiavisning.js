@@ -9,7 +9,8 @@
   var WIDGETAR = { clock: 'Klocka', weather: 'Väder', solar: 'Solceller', tibber: 'Elpris', energy: 'Månadsanalys', elstund: 'Bästa elstunden', elprognos: 'Månadsprognos el',
     budget: 'Budget', todo: 'Att göra', kalender: 'Kalender', ronny: 'Ronnys platta', matlista: 'Ronnys mat', dag: 'Dagen', styrning: 'Styrning', forbrukning: 'Förbrukning',
     kamera: 'Kameror', smarthub: 'Hemmet', hemel: 'Elen i hemmet', garden: 'Gården', luft: 'Luftkvalitet', lufthistorik: 'Lufthistorik', recept_sparade: 'Sparade recept',
-    eltips: 'Bästa eltider', eltext: 'Elråd', vrmanalysis: 'Victron-analys', tibberanalysis: 'Tibber-analys', enheter: 'Enheter', bujjo: 'Bujjo', arbetsdag: 'Arbetsdagen', logga: 'Savidden', lappar: 'Lappar', inkop: 'Inköpslista' };
+    eltips: 'Bästa eltider', eltext: 'Elråd', vrmanalysis: 'Victron-analys', tibberanalysis: 'Tibber-analys', enheter: 'Enheter', bujjo: 'Bujjo', arbetsdag: 'Arbetsdagen', logga: 'Savidden', lappar: 'Lappar', inkop: 'Inköpslista',
+    vic_system: 'Hela solcellsinstallationen', vic_batteri: 'Solcellsbatteriet', vic_sol: 'Solcellerna', vic_forbrukning: 'Solcellernas egenförbrukning', vic_enheter: 'Victron-enheterna', vic_prognos: 'Solprognosen', vic_manad: 'Solel i månaden' };
   var KORT = { lampor: 'Smart hem', recept: 'Recept', musik: 'Musik', billigast: 'Billigaste timmarna', morgon: 'Morgonvy', radar: 'Väderradar', paket: 'Paket', luft: 'Luftkvalitet', nyheter: 'Nyheter',
     'sol:nu': 'Sol: just nu', 'sol:idag': 'Sol: idag', 'sol:sparat': 'Sol: sparade pengar', 'sol:dagar': 'Sol: senaste dagarna', 'sol:prognos': 'Sol: prognos', 'sol:analys': 'Sol: analys', 'sol:dc': 'Sol: DC-förbrukning',
     'eko:stora': 'Största utgifterna', 'eko:flode': 'Inkomster och utgifter', 'eko:stallen': 'Vanligaste ställena',
@@ -20,8 +21,8 @@
     ['HEM', 'Hem', [['tal:EL_IDAG', 1, 1], ['tal:ELPRIS_NU', 1, 1], ['tal:SOL_IDAG', 1, 1], ['tal:SMART_EFFEKT', 1, 1], ['widget:styrning', 2, 2], ['widget:dag', 1, 2], ['widget:budget', 1, 2]]],
     ['LAMPOR', 'Smart hem', [['lampor', 3, 3], ['tal:SMART_EFFEKT', 1, 1], ['widget:forbrukning', 1, 2]]],
     ['KAMEROR', 'Kameror', [['widget:kamera', 4, 3]]],
-    ['EL', 'El', [['tal:ELPRIS_NU', 1, 1], ['tal:EL_IDAG', 1, 1], ['tal:ELKOSTNAD_MANAD', 1, 1], ['tal:SOL_IDAG', 1, 1], ['widget:tibber', 2, 2], ['widget:solar', 1, 2], ['widget:elstund', 1, 2]]],
-    ['SOL', 'Sol', [['sol:nu', 2, 1], ['sol:idag', 2, 1], ['sol:prognos', 2, 1], ['sol:sparat', 2, 1], ['sol:dagar', 2, 1], ['sol:analys', 1, 1], ['sol:dc', 1, 1]]],
+    ['EL', 'El', [['tal:ELPRIS_NU', 1, 1], ['tal:EL_IDAG', 1, 1], ['tal:ELKOSTNAD_MANAD', 1, 1], ['tal:SOL_IDAG', 1, 1], ['widget:tibber', 2, 2], ['widget:vic_system', 1, 2], ['widget:elstund', 1, 2]]],
+    ['SOL', 'Sol', [['widget:vic_system', 2, 2], ['widget:vic_sol', 2, 1], ['widget:vic_forbrukning', 2, 1], ['widget:vic_batteri', 1, 1], ['widget:vic_enheter', 1, 1], ['widget:vic_prognos', 1, 1], ['widget:vic_manad', 1, 1]]],
     ['EKONOMI', 'Ekonomi', [['tal:BUDGET_KVAR', 1, 1], ['tal:ELKOSTNAD_MANAD', 1, 1], ['widget:elprognos', 2, 1], ['widget:budget', 4, 2], ['eko:stora', 2, 2], ['eko:flode', 1, 2], ['eko:stallen', 1, 2]]],
     ['RECEPT', 'Recept', [['recept', 6, 3]]]
   ];

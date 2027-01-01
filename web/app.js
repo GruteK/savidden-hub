@@ -467,23 +467,23 @@
       todayRow && todayRow.kwh != null ? kwh(todayRow.kwh) + ' köpt' : 'Köpt el från Tibber', '', null,
       { items: dagSerie(dailyRows().slice(-14), function (r) { return r.cost; }), form: 'staplar' });
     var vrmCards = [
-      sourceCard('src-solar', 'Sol', v ? kw(v.pvPower) : '–', todayRow && todayRow.solar != null ? 'Idag ' + kwh(todayRow.solar) : 'Solceller'),
+      sourceCard('src-solar', 'Sol', v ? solW(v.pvPower) : '–', todayRow && todayRow.solar != null ? 'Idag ' + kwh(todayRow.solar) : 'Solceller'),
       sourceCard('src-battery', 'Batteri', v && v.batterySoc != null ? Math.round(v.batterySoc) + ' %' : '–',
-        bat == null ? '' : Math.abs(bat) < 50 ? 'Vilar' : (bat >= 0 ? 'Laddar ' : 'Laddar ur ') + kw(Math.abs(bat)),
+        bat == null ? '' : Math.abs(bat) < 50 ? 'Vilar' : (bat >= 0 ? 'Laddar ' : 'Laddar ur ') + solW(Math.abs(bat)),
         v && v.batterySoc != null ? meter(v.batterySoc) : null),
-      sourceCard('src-load', dc != null ? 'AC-last' : 'Förbrukning', v ? kw(load) : '–', 'Just nu')
+      sourceCard('src-load', dc != null ? 'AC-last' : 'Förbrukning', v ? solW(load) : '–', 'Just nu')
     ];
     // DC-last (direkt på batteriet), bara om anläggningen rapporterar den (integrationstråden PR #78)
-    if (dc != null) vrmCards.push(sourceCard('src-load', 'DC-last', dc < 1000 ? nf(0).format(dc) + ' W' : kw(dc), v.dcTodayKwh != null ? 'Idag ' + kwh(v.dcTodayKwh) : 'Just nu'));
+    if (dc != null) vrmCards.push(sourceCard('src-load', 'DC-last', dc < 1000 ? nf(0).format(dc) + ' W' : solW(dc), v.dcTodayKwh != null ? 'Idag ' + kwh(v.dcTodayKwh) : 'Just nu'));
     // Bara om systemet faktiskt har nätanslutning (annars är värdet tomt)
-    if (grid != null && Math.abs(grid) >= 1) {
-      vrmCards.push(sourceCard('src-grid', 'AC-ingång', kw(Math.abs(grid)), grid >= 0 ? 'Tar in' : 'Matar ut'));
+    if (grid >= 1) {
+      vrmCards.push(sourceCard('src-grid', 'AC-ingång', solW(grid), 'Tar in'));
     }
     // Litet kort (1×1): bara batteriet stort, sol och last som text
     var solKort = $('vrm-cards').closest('.kort');
     if (solKort && solKort.dataset.storlek === 'liten') {
       vrmCards = [sourceCard('src-battery', 'Batteri', v && v.batterySoc != null ? Math.round(v.batterySoc) + ' %' : '–',
-        v ? 'Sol ' + kw(v.pvPower) + ' · last ' + kw(load) + (dc != null ? ' · DC ' + nf(0).format(dc) + ' W' : '') : '', v && v.batterySoc != null ? meter(v.batterySoc) : null)];
+        v ? 'Sol ' + solW(v.pvPower) + ' · last ' + solW(load) + (dc != null ? ' · DC ' + nf(0).format(dc) + ' W' : '') : '', v && v.batterySoc != null ? meter(v.batterySoc) : null)];
     }
     if (v && v.batterySoc != null) HubTema.krans(solKort, v.batterySoc / 100);
     if (!solVisning(v, todayRow, load, bat, dc, grid)) { $('vrm-cards').classList.add('nt-rad'); fill('vrm-cards', vrmCards); }
@@ -497,25 +497,28 @@
     renderToday(todayRow);
   }
 
-  /* Solcellskortets visningar (kugghjulet): Auto | Flöde | Nyckeltal | Staplar | Växlande */
+  /* Solcellskortets visningar (kugghjulet): Auto | Systemet (solceller.js) | Flöde | Nyckeltal | Staplar | Växlande */
+  /** Solcellsinstallationens effekt: i watt under en kilowatt, annars står det 0,0 kW hela vintern. */
+  function solW(v) { return v != null && Math.abs(v) < 999.5 ? nf(0).format(v) + ' W' : kw(v); }
   function solVisning(v, todayRow, load, bat, dc, grid) {
     var host = $('vrm-cards'), k = host.closest('.kort'), val = k && k.dataset.vald;
     if (!val || val === 'auto' || !window.HubVisning) { if (window.HubDiagram) HubDiagram.stoppaVaxla(host); return false; }
     host.classList.remove('nt-rad');
+    if (val === 'systemet' && window.HubSolceller) { if (window.HubDiagram) HubDiagram.stoppaVaxla(host); HubSolceller.system(host, core); return true; }
     if (val === 'flöde') { if (window.HubDiagram) HubDiagram.stoppaVaxla(host); solFlode(host, v, load, bat, dc, grid); return true; }
     var soc = v && v.batterySoc != null ? Math.round(v.batterySoc) : null, pv = v ? v.pvPower || 0 : 0;
     var rader = [];
     if (v) {
-      rader.push({ cls: pv > 50 ? 'ins-bra' : '', tagg: 'Sol', text: pv > 50 ? 'Solcellerna ger ' + kw(pv) + ' just nu' : 'Ingen sol just nu', detalj: todayRow && todayRow.solar != null ? 'Idag ' + kwh(todayRow.solar) : '' });
-      if (bat != null) rader.push({ cls: bat < -50 && soc != null && soc < 30 ? 'ins-varning' : '', tagg: 'Batteri', text: Math.abs(bat) < 50 ? 'Batteriet vilar på ' + soc + ' %' : (bat >= 0 ? 'Laddar med ' : 'Laddar ur med ') + kw(Math.abs(bat)), detalj: soc != null ? soc + ' % laddat' : '' });
-      rader.push({ cls: '', tagg: 'Last', text: 'Egenförbrukning ' + kw(load) + (dc != null ? ' + DC ' + nf(0).format(dc) + ' W' : ''), detalj: dc != null && v.dcTodayKwh != null ? 'DC idag ' + kwh(v.dcTodayKwh) : '' });
-      if (grid != null && Math.abs(grid) >= 1) rader.push({ cls: '', tagg: 'AC', text: (grid >= 0 ? 'Tar in ' : 'Matar ut ') + kw(Math.abs(grid)) + ' på AC-ingången' });
+      rader.push({ cls: pv >= 3 ? 'ins-bra' : '', tagg: 'Sol', text: pv >= 3 ? 'Solcellerna ger ' + solW(pv) + ' just nu' : 'Ingen sol just nu', detalj: todayRow && todayRow.solar != null ? 'Idag ' + kwh(todayRow.solar) : '' });
+      if (bat != null) rader.push({ cls: bat < -50 && soc != null && soc < 30 ? 'ins-varning' : '', tagg: 'Batteri', text: Math.abs(bat) < 50 ? 'Batteriet vilar på ' + soc + ' %' : (bat >= 0 ? 'Laddar med ' : 'Laddar ur med ') + solW(Math.abs(bat)), detalj: soc != null ? soc + ' % laddat' : '' });
+      rader.push({ cls: '', tagg: 'Last', text: 'Egenförbrukning ' + solW(load) + (dc != null ? ' + DC ' + nf(0).format(dc) + ' W' : ''), detalj: dc != null && v.dcTodayKwh != null ? 'DC idag ' + kwh(v.dcTodayKwh) : '' });
+      if (grid >= 1) rader.push({ cls: '', tagg: 'AC', text: 'Tar in ' + solW(grid) + ' på AC-ingången' });
     }
-    var delar = [{ namn: 'Sol', v: pv, text: kw(pv), cls: 'solar' }, { namn: 'Last', v: load || 0, text: kw(load), cls: 'house' }];
+    var delar = [{ namn: 'Sol', v: pv, text: solW(pv), cls: 'solar' }, { namn: 'Last', v: load || 0, text: solW(load), cls: 'house' }];
     if (dc != null) delar.push({ namn: 'DC-last', v: dc, text: nf(0).format(dc) + ' W', cls: 'house' });
-    if (bat != null) delar.push({ namn: bat >= 0 ? 'Batteri laddar' : 'Batteri laddar ur', v: Math.abs(bat), text: kw(Math.abs(bat)), cls: 'battery' });
-    if (grid != null && Math.abs(grid) >= 1) delar.push({ namn: 'AC-ingång', v: Math.abs(grid), text: kw(Math.abs(grid)), cls: 'grid' });
-    return window.HubVisning.rita(host, { varde: soc == null ? '–' : soc + ' %', under: 'batteri · sol ' + kw(pv) + ' · last ' + kw(load), cls: 'c-battery',
+    if (bat != null) delar.push({ namn: bat >= 0 ? 'Batteri laddar' : 'Batteri laddar ur', v: Math.abs(bat), text: solW(Math.abs(bat)), cls: 'battery' });
+    if (grid >= 1) delar.push({ namn: 'AC-ingång', v: Math.abs(grid), text: solW(grid), cls: 'grid' });
+    return window.HubVisning.rita(host, { varde: soc == null ? '–' : soc + ' %', under: 'batteri · sol ' + solW(pv) + ' · last ' + solW(load), cls: 'c-battery',
       matare: soc == null ? null : { andel: soc / 100 }, rader: rader, delar: delar }, val);
   }
   /** Flöde: sol, batteri och last som noder med animerade linjer åt det håll elen går. */
@@ -526,7 +529,7 @@
     var svg = s('svg', { viewBox: '0 0 320 210', class: 'flode', role: 'img', 'aria-label': 'Elflöde' });
     var N = { sol: [60, 40], bat: [60, 168], last: [262, 70], ac: [262, 172] };
     function linje(a, b, w, cls) {
-      var aktiv = w > 30, d = 'M' + N[a][0] + ' ' + N[a][1] + ' L' + N[b][0] + ' ' + N[b][1];
+      var aktiv = w >= 3, d = 'M' + N[a][0] + ' ' + N[a][1] + ' L' + N[b][0] + ' ' + N[b][1];
       svg.appendChild(s('path', { d: d, class: 'flode-bana' }));
       if (aktiv) {
         var p = s('path', { d: d, class: 'flode-strom ' + cls });
@@ -535,10 +538,10 @@
       }
     }
     var tillLast = Math.min(pv, load || 0);
-    if (pv > 30) linje('sol', 'last', tillLast, 'solar');
+    if (pv >= 3) linje('sol', 'last', tillLast, 'solar');
     if (bat != null && bat > 30) linje('sol', 'bat', bat, 'battery');
     if (bat != null && bat < -30) linje('bat', 'last', -bat, 'battery');
-    if (grid != null && Math.abs(grid) >= 1) linje(grid >= 0 ? 'ac' : 'last', grid >= 0 ? 'last' : 'ac', Math.abs(grid), 'grid');
+    if (grid >= 1) linje('ac', 'last', grid, 'grid');
     function nod(n, cls, rub, varde) {
       var g = s('g', { class: 'flode-nod ' + cls });
       g.appendChild(s('circle', { cx: N[n][0], cy: N[n][1], r: 30 }));
@@ -546,10 +549,10 @@
       g.appendChild(s('text', { x: N[n][0], y: N[n][1] + 12, 'text-anchor': 'middle', class: 'flode-r' }, rub));
       svg.appendChild(g);
     }
-    nod('sol', 'solar', 'Sol', kw(pv));
-    nod('bat', 'battery', soc == null ? 'Batteri' : 'Batteri ' + soc + ' %', bat == null ? '–' : kw(Math.abs(bat)));
-    nod('last', 'house', dc != null ? 'Last + DC' : 'Last', kw((load || 0) + (dc || 0)));
-    if (grid != null && Math.abs(grid) >= 1) nod('ac', 'grid', 'AC-ingång', kw(Math.abs(grid)));
+    nod('sol', 'solar', 'Sol', solW(pv));
+    nod('bat', 'battery', soc == null ? 'Batteri' : 'Batteri ' + soc + ' %', bat == null ? '–' : solW(Math.abs(bat)));
+    nod('last', 'house', dc != null ? 'Last + DC' : 'Last', solW((load || 0) + (dc || 0)));
+    if (grid >= 1) nod('ac', 'grid', 'AC-ingång', solW(grid));
     host.replaceChildren(svg);
   }
 

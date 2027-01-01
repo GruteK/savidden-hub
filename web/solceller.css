@@ -21,14 +21,14 @@ html[data-kort] .so-bild .so-v { font-family: var(--smal); font-weight: 500; fon
 .so-cell.lag { color: var(--exp); }
 .so-bana { fill: none; stroke: rgb(var(--ink) / .16); stroke-width: 6; stroke-linejoin: round; }
 .so-strom { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; opacity: .55; }
-.so-pil { fill: currentColor; } .so-knut { fill: var(--so-dov); }
+.so-pil { fill: currentColor; }
 .so-prick { left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle, #fff 0 22%, currentColor 48%); box-shadow: 0 0 12px 3px currentColor; }
 /* Enheterna */
-.so-skal { stroke: rgb(0 0 0 / .35); } .so-skarm { stroke: rgb(255 255 255 / .14); }
-.so-bild .so-marke { fill: #fff; font-size: 13px; font-weight: 600; } .so-bild .so-modell { fill: rgb(255 255 255 / .85); font-size: 11.5px; }
-.so-bild .so-skarmtext { fill: #9fe0ff; font-size: 11.5px; font-weight: 500; } .so-bild .so-lamptext { fill: rgb(255 255 255 / .8); font-size: 8.5px; } .so-bild .so-plint { fill: #fff; font-size: 11px; font-weight: 600; }
+.so-skal { stroke: rgb(0 0 0 / .35); }
+.so-bild .so-etikett { fill: #fff; } .so-bild .so-etikett.fet { font-weight: 600; } .so-bild .so-plint { fill: #fff; font-size: 11px; font-weight: 600; }
+.so-schema { fill: none; stroke: rgb(255 255 255 / .38); stroke-width: 1.2; stroke-linejoin: round; } .so-data { fill: none; stroke: rgb(var(--ink) / .4); stroke-width: 2; stroke-dasharray: 5 5; }
 .so-ramen { stroke: rgb(0 0 0 / .3); } .so-solen { fill: var(--solar); } .so-stralar { stroke: var(--solar); stroke-width: 2.5; stroke-linecap: round; } .so-mane { fill: none; stroke: var(--so-dov); stroke-width: 1.4; }
-.so-fonster { overflow: hidden; } .so-fonster svg { display: block; width: 208px; height: 26px; fill: none; stroke: #5fc8ff; stroke-width: 2; }
+.so-fonster { overflow: hidden; }
 .so-reflex { position: absolute; inset: 0 auto 0 0; width: 34px; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .38), transparent); transform: translateX(-60px); }
 .so-sken { border-radius: 50%; background: radial-gradient(circle, var(--f), transparent 68%); opacity: .8; }
 .so-sol { border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--solar) 65%, transparent), transparent 68%); }
