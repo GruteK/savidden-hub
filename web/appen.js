@@ -494,15 +494,16 @@
     var flik = window.HubKort.sidans().map(function (s) { return s.vy; }).filter(function (v) { var s = document.querySelector('main .view[data-view="' + v + '"]'); return s && !s.hidden; })[0];
     function rita() {
       lista.replaceChildren.apply(lista, window.HubKort.korten(flik, agare).map(function (k) {
-        var b = knapp('ap-kortpost', [el('span', null, k.namn), el('span', 'ap-vaxel')], function () { window.HubKort.visa(flik, k.id, k.dold); rita(); });
+        var b = knapp('ap-kortpost', [el('span', null, k.namn), el('span', 'ap-vaxel')], function () { window.HubKort.visa(flik, k.id, k.dold); rita(); tomma.rita(); });
         b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(!k.dold));
         return b;
       }));
     }
+    var tomma = window.HubKort.tomKnappar(flik, rita);
     rita();
     var x = knapp('kp-stang', '×', stang); x.setAttribute('aria-label', 'Stäng');
     var r = el('div', 'kp', [el('div', 'kp-huv', [el('b', null, 'Välj kort'), x]), el('p', 'dov', 'Gäller bara i appen på den här enheten. Datorn ändras inte.'), lista,
-      el('div', 'kp-fot', [fler ? knapp('knapp', 'Hämta kort från andra flikar', function () { stang(); window.HubKort.laggTill(flik); }) : null, knapp('knapp prim', 'Klar', stang)])]);
+      el('div', 'kp-fot', [fler ? knapp('knapp', 'Hämta kort från andra flikar', function () { stang(); window.HubKort.laggTill(flik); }) : null, tomma.nod, knapp('knapp prim', 'Klar', stang)])]);
     r.setAttribute('role', 'dialog'); r.setAttribute('aria-label', 'Välj kort');
     bg.append(r); bg.addEventListener('click', function (e) { if (e.target === bg) stang(); });
     document.addEventListener('keydown', esc); document.body.append(bg);

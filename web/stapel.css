@@ -56,6 +56,7 @@ html[data-tema="grafit"] .stapel-rad { --meny: #26272a; } /* mörkare än korten
 .stapla-tips { position: absolute; z-index: 31; transform: translate(-50%, -50%); pointer-events: none; padding: 9px 14px; border-radius: 999px; background: var(--meny); border: 1px solid rgb(var(--ink) / .3); box-shadow: 0 10px 30px rgba(0,0,0,.5); color: var(--stark); font: 600 12px Inter, sans-serif; white-space: nowrap; }
 
 /* Val av sort, ordning i stapeln */
+.kp-tom { display: contents; } .kp-tom p { order: -1; flex-basis: 100%; margin: 0; }
 .kp-sorter { display: flex; flex-direction: column; gap: 8px; }
 .kp-sort { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--meny-kant); border-radius: 14px; background: rgb(var(--ink) / .03); color: var(--text); text-align: left; cursor: pointer; font: 500 13px Inter, sans-serif; }
 .kp-sort:hover { border-color: rgb(var(--ink) / .3); } .kp-sort.aktiv { border-color: rgb(var(--ink) / .5); }
