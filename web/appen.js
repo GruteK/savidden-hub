@@ -143,6 +143,10 @@
     kameror: [['ap-varning', 'Vädervarningar', 'varning'], ['ap-vader', 'Väderprognos', 'sol']]
   };
   function egnaKort(flik, sek) {
+    if (flik === 'smart') {
+      // Appen har egna Lampor och Stickproppar. Favoriterna ligger först, de är till för telefonen och plattan (Niklas 2027-01-02)
+      ['lampor', 'uttag'].forEach(function (id) { var k = sek.querySelector('.kort[data-id="' + id + '"]'); if (k) k.remove(); });
+    }
     (EGNA[flik] || []).slice().reverse().forEach(function (x) {
       var k = el('article', 'kort ap-kort', [el('h2', null, [x[1], el('small', 'dov')]), el('div', 'ap-kropp')]);
       k.dataset.id = x[0]; k.dataset.ikon = x[2]; k.dataset.w = 2; k.dataset.h = 'a';
@@ -150,6 +154,8 @@
       if (x[4]) k.dataset.layouter = x[4];
       sek.prepend(k);
     });
+    var fav = flik === 'smart' && sek.querySelector('.kort[data-id="favoriter"]');
+    if (fav) sek.prepend(fav);
   }
   /** Fyller ett av appens kort. barn = null: kortet har inget att visa nu, till exempel inga stickproppar. */
   function fyll(id, info, barn) {
@@ -310,7 +316,7 @@
     var alla = SM.enheter(), fel = SM.fel();
     if (!alla) { EGNA.smart.forEach(function (x, i) { fyll(x[0], '', i ? null : el('p', 'dov', fel || 'Hämtar enheterna …')); }); return; }
     function av(t) { return alla.filter(function (d) { return SM.typ(d) === t; }); }
-    var lampor = av('lampa'), uttag = av('uttag').concat(av('varme').filter(function (d) { return SM.pa(d) != null; })), kameror = av('kamera');
+    var lampor = av('lampa'), uttag = av('uttag'), kameror = av('kamera');
     var tanda = lampor.filter(function (d) { return d.online && SM.pa(d); }), slackbara = tanda.filter(SM.styrbar);
     var nu = alla.reduce(function (s, d) { return s + (SM.watt(d) || 0); }, 0);
     var idag = alla.filter(function (d) { return d.todayKwh > 0; }).sort(function (a, b) { return b.todayKwh - a.todayKwh; }), sumIdag = idag.reduce(function (s, d) { return s + d.todayKwh; }, 0);
@@ -514,6 +520,22 @@
     localStorage.setItem('hub:app:ny', '1');   // layout.js: en ny installation får ägarens standard, när den finns
   }
   try { forstaGangen(); } catch (e) { /* fullt lager */ }
+  /* Kortet Favoriter kom 2027-01-02. Där korten redan har sparade platser läggs det överst en gång, resten ligger kvar i sin ordning under. */
+  function favoriterOverst() {
+    if (localStorage.getItem('hub:app:fav')) return;
+    Object.keys(localStorage).forEach(function (k) {
+      if (k.indexOf('hub:kort2:smart:') !== 0) return;
+      var s = JSON.parse(localStorage.getItem(k)) || {};
+      Object.keys(s).forEach(function (id) { if (s[id] && s[id].y != null) s[id].y += 100; });
+      ['sensorer', 'varme', 'ovrigt'].forEach(function (id, i) { if (!s[id]) s[id] = { x: 0, y: 1000 + i * 100 }; });
+      s.favoriter = { x: 0, y: 0 }; s._packa = true;
+      localStorage.setItem(k, JSON.stringify(s));
+    });
+    var n = 'hub:kortval:smart', g = JSON.parse(localStorage.getItem(n) || 'null');
+    if (g && g._ordning) { g._ordning.unshift('favoriter'); localStorage.setItem(n, JSON.stringify(g)); }
+    localStorage.setItem('hub:app:fav', '1');
+  }
+  try { favoriterOverst(); } catch (e) { /* trasigt: kortet hamnar där det är ledigt */ }
 
   /* ---------- Androids bakåtknapp: stäng det som ligger överst, annars till Översikt. false = appen går till bakgrunden. ---------- */
   function bak() {
