@@ -237,6 +237,7 @@ tr.nu td { color: var(--stark); font-weight: 700; }
 .calc { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .calc label { display: inline-flex; gap: 6px; align-items: center; color: var(--dov); font-size: 12px; }
 .calc input { width: 6.5em; font-weight: 500; }
+.calc input[type=checkbox] { width: auto; }
 .calc select { font-weight: 500; }
 
 /* ---------- Kortpanelen (kugghjulet) och Lägg till kort ---------- */
