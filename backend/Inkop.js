@@ -10,6 +10,7 @@
  *   { gor: 'klar', id }      bocka av
  *   { gor: 'angra', id }     tillbaka i listan
  *   { gor: 'bort', id }      ta bort utan att räkna den som köpt, även en som redan är avbockad
+ *   Ordningen i butiken har egna ändringar, se InkopOrdning.js.
  *   { gor: 'glom', t }       ta bort ur förslagen (felskrivet), tills den skrivs eller köps igen
  *
  * inkop.json: { v, poster: [{ id, t, s: tillagd, k: avbockad eller 0, b: borttagen, r: ur ett recept }], vanor: [[namn, antal, senast]],
@@ -48,6 +49,8 @@ function inkopAndra_(d, andra, nu) {
       if (d.vanor.length + d.skrivet.length !== fore) nytt = true;
       return;
     }
+    var ordning = inkopOrdna_(d, a);
+    if (ordning !== null) { nytt = nytt || ordning; return; }
     if (!/^[\w-]{8,40}$/.test(id)) return;
     if (a.gor === 'ny') {
       var t = inkopText_(a.t);
@@ -81,11 +84,12 @@ function inkopVana_(d, t, steg, nu) {
   d.vanor = d.vanor.filter(function (v) { return v[1] > 0; }).sort(function (a, b) { return b[1] - a[1] || b[2] - a[2]; }).slice(0, INKOP_VANOR_);
 }
 
-/** Det enheten får: listan i den ordning den skrevs, det som bockats av senaste dygnet (för Ångra) och det som köps oftast. */
+/** Det enheten får: listan i butikens ordning (InkopOrdning.js), det som bockats av senaste dygnet (för Ångra) och det som köps oftast. */
 function inkopSvar_(d, nu) {
+  var ordnad = inkopSorterad_(d, d.poster.filter(function (p) { return !p.k && !p.b; }));
   return {
     v: d.v,
-    lista: d.poster.filter(function (p) { return !p.k && !p.b; }).map(function (p) { return { id: p.id, t: p.t }; }),
+    lista: ordnad.lista, avd: ordnad.avd, butiker: ordnad.butiker, butik: ordnad.butik,
     klara: d.poster.filter(function (p) { return p.k && !p.b && nu - p.k < 86400000; }).sort(function (a, b) { return b.k - a.k; }).slice(0, 20)
       .map(function (p) { return { id: p.id, t: p.t }; }),
     vanliga: d.vanor.slice(0, 40).map(function (v) { return v[0]; }),
