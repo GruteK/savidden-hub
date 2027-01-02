@@ -2,7 +2,7 @@
  * (Niklas 2027-01-02). Ingen bild byts ut: det är loggans egen kontur som följer en mittlinje, och mittlinjen böjs från S till en dubbel spiral.
  * Böjningen ritas på en duk. Själva snurren är en vanlig css-rotation av den färdiga bollen, så den går jämnt även när sidan arbetar hårt.
  *   var b = SaviddenBoll(holje, svg);  b.start();  b.klar().then(...);
- * holje ska vara position: relative och lika stort som svg (logo-anim.svg). Färger: --b1 (svansen), --b2, --b3 (spetsen), --bs (skenet) på holje. */
+ * Används av logga.js i temat Dynamisk 2.0+, utseendet står sist i dyn2.css. holje ska vara position: relative och lika stort som svg (logo-anim.svg). Färger: --b1 (svansen), --b2, --b3 (spetsen), --bs (skenet) på holje. */
 (function () {
   'use strict';
   // Samma mittlinje som pennans första bokstav i logga.js. Byts formen i tools/skylttext.json måste den ritas om.

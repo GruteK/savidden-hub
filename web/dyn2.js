@@ -223,7 +223,7 @@
     if (!graf) { gtid = performance.now(); graf = requestAnimationFrame(ritaGnistor); }
   }
   function ritaGnistor(nu) {
-    var dt = Math.min(.05, (nu - gtid) / 1000); gtid = nu; graf = 0;
+    var dt = Math.max(0, Math.min(.05, (nu - gtid) / 1000)); gtid = nu; graf = 0;   // första bilden kan ha en tid före trycket
     gc.globalCompositeOperation = 'source-over'; gc.clearRect(0, 0, gd.width, gd.height); gc.globalCompositeOperation = 'lighter'; gc.lineCap = 'round';
     gnistor = gnistor.filter(function (g) { g.l -= dt * g.d; return g.l > 0; });
     cirklar = cirklar.filter(function (c) { c.l -= dt * 1.7; return c.l > 0; });

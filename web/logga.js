@@ -52,6 +52,20 @@
     return bage(s.p[i - 1], s.p[i], kl((l - s.l[i - 1]) / (s.l[i] - s.l[i - 1] || 1)), 0);
   }
 
+  /* S:et rullar ihop sig till en boll medan sidan jobbar (loggaboll.js, hämtas av tema.js med Dynamisk 2.0+). laddar.js frågar här först och
+   * visar ringen när svaret är nej: annat tema, rörelser av, eller ingen logga på skärmen. */
+  var loggor = [], jobbar = null, rot = document.documentElement;
+  window.HubLogga = {
+    jobbar: function () {
+      if (jobbar) return true;
+      if (!window.SaviddenBoll || !rot.hasAttribute('data-dyn2') || !rot.hasAttribute('data-d2ror')) return false;
+      jobbar = loggor.filter(function (l) { return l.syns(); })[0] || null;
+      if (jobbar) jobbar.rulla();
+      return !!jobbar;
+    },
+    klar: function () { var l = jobbar; jobbar = null; if (l) l.veckla(); }
+  };
+
   var skrivna, vagen, hela, gnistor;
   function forbered() {
     if (skrivna) return;
@@ -201,16 +215,28 @@
     }
     function stopp() { cancelAnimationFrame(id); }
     function spela(fran) {
+      if (boll && boll.igang()) return;
       stopp(); farger(); matt(); spelat = true; holje.dataset.lage = 'spelar';
       start = performance.now() - fran * 1000; id = requestAnimationFrame(bild);
     }
     function iGang() { return performance.now() - start < SLUT * 1000; }
 
+    var boll = null, vill = false, vanta = 0;
+    /** Väntar tills namnet är skrivet, eller tills S:et från förra gången är tillbaka. */
+    function rulla() {
+      clearTimeout(vanta); vill = true;
+      if (!boll) boll = window.SaviddenBoll(holje, svg);
+      var kvar = holje.dataset.lage === 'spelar' ? (TILL + SVALNAR) * 1000 - (performance.now() - start) : holje.dataset.lage === 'vantar' ? 300 : 0;
+      if (kvar > 0) { vanta = setTimeout(rulla, kvar + 20); return; }
+      boll.klar().then(function () { if (!vill) return; stopp(); holje.dataset.lage = 'vila'; c.clearRect(X - B, Y - H, 3 * B, 3 * H); boll.start(); });
+    }
+    loggor.push({ syns: function () { return syns; }, rulla: rulla, veckla: function () { vill = false; clearTimeout(vanta); if (boll) boll.klar(); } });
+
     new IntersectionObserver(function (l) {
       var s = l[l.length - 1].isIntersecting;
       if (s === syns) return;
       syns = s;
-      if (!s) stopp(); else if (!spelat) spela(0); else { matt(); id = requestAnimationFrame(bild); }
+      if (!s) stopp(); else if (!spelat) spela(0); else if (!boll || !boll.igang()) { matt(); id = requestAnimationFrame(bild); }
     }).observe(holje);
     new ResizeObserver(function () { if (syns && spelat) { matt(); rita(performance.now()); } }).observe(svg);
     // Nytt tema medan loggan spelas: läs färgerna igen. I vila behövs de inte, spela() läser dem själv. Html byter klass vid varje flikbyte.
