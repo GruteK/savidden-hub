@@ -305,6 +305,12 @@ function doPost(e) {
       feedRateLimit_('tema', 300);
       return json_({ ok: true, data: feedTema_(req.params, temat) });
     }
+    if (action === 'favoriter') {
+      // Favoriterna i Smarta hem, och högtalarna bland dem (Favoriter.js, Niklas 2027-01-02). Skriver data/delat/favoriter.json, och hogtalare.json från ägarens enheter.
+      var valjer = requireFeedKey_(req.feedKey, 'lappar');
+      feedRateLimit_('favoriter', 600);
+      return json_({ ok: true, data: feedFavoriter_(req.params, valjer) });
+    }
     if (action === 'nyhetLast') {
       // Lästa nyheter följer personen mellan enheterna (Nyheter.js, Niklas 2027-01-01). Skriver bara data/delat/last<person>.json.
       var laser = requireFeedKey_(req.feedKey, 'lappar');

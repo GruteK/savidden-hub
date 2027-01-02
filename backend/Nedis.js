@@ -302,6 +302,9 @@ function nedisSet_(params) {
  */
 var NEDIS_LAMP_CATEGORIES_ = ['dj', 'dd', 'xdd', 'fwd', 'dc', 'tyndj', 'tgq', 'tgkg', 'gyd', 'sxd'];
 
+/** Värme. Bara för vilken widget de hör till (samma som VARME i web/smart.js), styrs aldrig härifrån. */
+var NEDIS_VARME_CATEGORIES_ = ['qn', 'wk', 'wkf', 'rs', 'kt', 'dbl', 'wkcz', 'qt'];
+
 /**
  * Stickproppar och brytare (Niklas 2026-12-18): får styras (bara av/på) OM ägaren själv kryssat i dem i
  * Smarta hem-inställningarna. Inget är styrbart förrän det valts; sidan varnar för frysar och värme.
@@ -507,6 +510,15 @@ function feedNedis_() {
       if (s.battery_percentage !== undefined) e.batt = Number(s.battery_percentage);
       else if (s.battery_state) e.batt = { low: 10, middle: 50, high: 100 }[s.battery_state] || null;
     }
+    // Kategorin i launcherns widgetar för typen "annat", med samma regler som web/smart.js (2027-01-02), och mätvärdena som text
+    if (e.typ === 'annat') {
+      if (NEDIS_VARME_CATEGORIES_.indexOf(d.category) !== -1 || /element|värm|radiator|termostat/i.test(d.name)) e.kat = 'varme';
+      else if ('va_temperature' in s || 'temp_current' in s || 'va_humidity' in s || 'humidity_value' in s) e.kat = 'sensor';
+      else if (onKod) e.kat = 'uttag';
+    }
+    var grader = typeof s.va_temperature === 'number' ? s.va_temperature / 10 : s.temp_current, fukt = s.va_humidity !== undefined ? s.va_humidity : s.humidity_value;
+    if (typeof grader === 'number') e.grader = Math.round(grader * 10) / 10;
+    if (typeof fukt === 'number') e.fukt = Math.round(fukt > 100 ? fukt / 10 : fukt);
     if (d.powerW !== undefined && d.powerW !== null) {
       e.w = d.powerW;
       e.idagKwh = d.todayKwh;

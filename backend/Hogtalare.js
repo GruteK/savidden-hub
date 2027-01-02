@@ -20,23 +20,31 @@ function hogtText_(v, max) { return String(v == null ? '' : v).replace(/[\u0000-
 
 /** Webben. params: { gor: 'las' } eller { gor: 'styr', id, g: 'volym' | 'tyst' | 'paus' | 'spela', v }. Alla inloggade ser, bara ägaren styr. */
 function apiHogtalare_(params, session) {
-  var lage = hogtLage_(), cache = CacheService.getScriptCache(), nu = Date.now(), nr;
-  if (params.gor === 'styr') {
-    requireOwner_(session);
-    var g = String(params.g || ''), v = params.v, id = String(params.id || '');
-    if (!lage || !lage.enheter.some(function (e) { return e.id === id; })) throw httpError_(404, 'Högtalaren syns inte just nu');
-    if (g === 'volym') { v = Number(v); if (!(v >= 0 && v <= 100)) throw httpError_(400, 'Ogiltig volym'); v = Math.round(v); }
-    else if (g === 'tyst') v = v === true;
-    else if (g === 'paus' || g === 'spela') v = true;
-    else throw httpError_(400, 'Okänd åtgärd');
-    delatAndra_('hogtalare', '', function (d) {
-      nr = (Number(d.v) || 0) + 1;
-      // Bara det senaste av varje sort gäller, så att tre drag i följd blir en ändring
-      d.kom = hogtKom_(d).filter(function (k) { return k.id !== id || hogtSort_(k.g) !== hogtSort_(g); }).concat({ nr: nr, id: id, g: g, v: v, t: nu }).slice(-HOGT_MAX_);
-    });
-    cache.put(HOGT_VACKT_, String(nu), 60);
-    return { nr: nr };
-  }
+  if (params.gor !== 'styr') return hogtSe_();
+  requireOwner_(session);
+  return hogtStyr_(params);
+}
+
+/** Ett kommando till plattan. Den som anropar har redan kontrollerat att det är ägaren. */
+function hogtStyr_(params) {
+  var lage = hogtLage_(), cache = CacheService.getScriptCache(), nu = Date.now(), nr, g = String(params.g || ''), v = params.v, id = String(params.id || '');
+  if (!lage || !lage.enheter.some(function (e) { return e.id === id; })) throw httpError_(404, 'Högtalaren syns inte just nu');
+  if (g === 'volym') { v = Number(v); if (!(v >= 0 && v <= 100)) throw httpError_(400, 'Ogiltig volym'); v = Math.round(v); }
+  else if (g === 'tyst') v = v === true;
+  else if (g === 'paus' || g === 'spela') v = true;
+  else throw httpError_(400, 'Okänd åtgärd');
+  delatAndra_('hogtalare', '', function (d) {
+    nr = (Number(d.v) || 0) + 1;
+    // Bara det senaste av varje sort gäller, så att tre drag i följd blir en ändring
+    d.kom = hogtKom_(d).filter(function (k) { return k.id !== id || hogtSort_(k.g) !== hogtSort_(g); }).concat({ nr: nr, id: id, g: g, v: v, t: nu }).slice(-HOGT_MAX_);
+  });
+  cache.put(HOGT_VACKT_, String(nu), 60);
+  return { nr: nr };
+}
+
+/** Läget, och plattan väcks om det är gammalt. */
+function hogtSe_() {
+  var lage = hogtLage_(), cache = CacheService.getScriptCache(), nu = Date.now();
   if ((!lage || nu - lage.t > HOGT_FARSK_MS_) && !cache.get(HOGT_VACKT_)) {
     cache.put(HOGT_VACKT_, String(nu), 25);
     // lugn: ingen brådska, och Google sänker prioriteten för appar som väcks ofta utan att visa något
