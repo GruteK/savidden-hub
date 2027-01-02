@@ -1,0 +1,8 @@
+/* S:et som boll medan sidan jobbar, loggaboll.js (Niklas 2027-01-02) */
+.sboll { position: absolute; aspect-ratio: 1; pointer-events: none; }
+.sboll[hidden] { display: none; }
+.sboll b { position: absolute; inset: 0; will-change: transform; }
+.logga-liv .sboll canvas, .sboll canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.sboll > i { position: absolute; inset: 8%; border-radius: 50%; opacity: 0; background: radial-gradient(closest-side, color-mix(in srgb, var(--bs) 50%, transparent), color-mix(in srgb, var(--bs) 20%, transparent) 55%, transparent); }
+.sboll u { display: none; position: absolute; width: 34%; aspect-ratio: 1; transform: translate(-50%, -50%); background: url(icons/hdr-ljus.png) center / contain no-repeat; }
+@media (dynamic-range: high) { html:not([data-tema="ljus"]) .sboll b { dynamic-range-limit: no-limit; } html:not([data-tema="ljus"]) .sboll u { display: block; } }
