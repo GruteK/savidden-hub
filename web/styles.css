@@ -715,12 +715,13 @@ html:is([data-tema="skiffer"], [data-tema="jessi"][data-ny]) body :is(.rc-dlg, .
 .tema-skiffer .tema-prov { background: linear-gradient(135deg, #4d6a83, #18212a); }
 .tema-ljus .tema-prov { background: linear-gradient(135deg, #ffffff, #e3e6ea); }
 .tema-dyn .tema-prov { background: conic-gradient(#3CC8B4, #6AA6FF, #B06AFF, #F5B83D, #3CC8B4); }
+.tema-dyn2 .tema-prov { background: conic-gradient(#00E5FF, #2F6BFF, #9B3DFF, #FF2E93, #FF8A1F, #00E5FF); box-shadow: 0 0 10px 2px rgb(155 61 255 / .7); }
 .tema-jessi2 .tema-prov { box-shadow: 0 0 0 1.5px #ffe4f3, 0 0 9px 2px rgb(255 133 219 / .7); }
 :is(.tema-jessi, .tema-jessi2) .tema-prov { background: conic-gradient(#8B5CF6, #C77DFF, #E08AC8, #6D5AE6, #8B5CF6); }
 .aktiv > .tema-prov { box-shadow: 0 0 0 2px var(--meny), 0 0 0 3.5px var(--stark); }
 .tema-farger { padding: 8px 12px 6px; border-top: 1px solid var(--meny-kant); margin-top: 6px; }
 .tema-farger-rub { display: block; margin-bottom: 8px; font: 600 10px Inter, sans-serif; letter-spacing: 1.4px; text-transform: uppercase; color: var(--dov); }
-.tema-farger-rad { display: flex; align-items: center; gap: 8px; }
+.tema-farger-rad { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tema-farg { position: relative; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; cursor: pointer; border: 1px solid rgb(var(--ink) / .2); }
 .tema-farg input { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); border: 0; padding: 0; cursor: pointer; background: none; }
 .tema-farg:focus-within { outline: 2px solid var(--stark); outline-offset: 2px; }

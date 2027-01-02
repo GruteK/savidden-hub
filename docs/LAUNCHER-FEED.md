@@ -327,9 +327,9 @@ då 401 "Fel nyckel" och webben loggar ut.
 
 ## Temat följer kontot: action `tema` (2026-12-30)
 
-`{action:"tema", feedKey, params:{enhet, vem, gor, tema}}`, delen `lappar` (familjens egna enheter). `vem` = niklas|jessi, `gor` = `las` eller
-`satt` (`tema` = grafit|skiffer|jessi, de som finns både i launchern och hubben). Svarar `{v, val:{vem, t, n}}`. `n` höjs bara när just den
-personens tema byts, och är 0 med `t` = null innan någon valt. Samma tema igen ändrar inget. Högst 300 anrop i timmen.
+`{action:"tema", feedKey, params:{enhet, vem, gor, tema, farger}}`, delen `lappar` (familjens egna enheter). `vem` = niklas|jessi, `gor` = `las` eller
+`satt` (`tema` = grafit|skiffer|jessi|jessi2|dyn2, de som finns både i launchern och hubben). Svarar `{v, val:{vem, t, n, f}}`. `n` höjs bara när just den
+personens tema byts, och är 0 med `t` = null innan någon valt. Samma tema igen ändrar inget. `farger` = fem "#RRGGBB" för Dynamisk 2.0+, `f` i svaret när de är ändrade. Högst 300 anrop i timmen.
 Hubben använder `hubbTema` med inloggningen, och får valet i `tema` i svaren från `me` och `sync`.
 
 ## Gemensam inköpslista: action `inkop` (2026-12-29)

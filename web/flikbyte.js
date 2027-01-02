@@ -6,7 +6,9 @@
  *
  * Datorn: linjen går från menyn och nedåt, eftersom det är där man klickar (Niklas 2026-12-31), och den nya fliken kommer fram bakom den (View Transitions, saknas det byts fliken direkt som förut).
  *
- * Bara transform och opacity rör sig i appen, och inget ligger kvar när bytet är klart. Valet finns bland temana (HubTema.flikbyte). */
+ * Dynamisk 2.0+ (dyn2.js, dyn2.css) har egna byten: i appen backar båda sidorna undan mitt i bytet, på datorn öppnas den nya fliken som en portal ur klicket.
+ *
+ * Bara transform, scale och opacity rör sig i appen, och inget ligger kvar när bytet är klart. Valet finns bland temana (HubTema.flikbyte). */
 (function () {
   'use strict';
   var app = !!window.HubAppen, rot = document.documentElement, main = document.getElementById('app');
@@ -16,6 +18,10 @@
   function pa() { return window.HubTema.flikbyte() && !main.hidden && !document.hidden && !!main.animate; }
   function el(cls, barn) { var e = document.createElement('div'); e.className = cls; [].concat(barn || []).forEach(function (b) { e.append(b); }); return e; }
   function flytta(x) { return 'translateX(' + x + 'px)'; }
+
+  /** Dynamisk 2.0+, annars null */
+  function d2() { return rot.hasAttribute('data-dyn2') ? window.HubDyn2 : null; }
+  function djup(del) { var d = d2(); return d ? 1 - d.DJUP * styrka(del) : 1; }
 
   /* ---------- Ordningen: framåt = åt höger i raden eller menyn. Underflikar kommer efter sin flik. ---------- */
   function flikAv(vy) { var s = document.querySelector('main .view[data-view="' + vy + '"]'); return s && s.dataset.under || vy; }
@@ -88,8 +94,11 @@
     nu = { r: r, W: innerWidth, H: innerHeight, l: l, x: 0, ror: [] };
     main.classList.add('fb-ror'); rot.classList.add('fb-byter');
     document.body.append(l.rot);
+    if (d2()) { mitten(); l.rot.style.transformOrigin = nu.W / 2 + 'px ' + nu.H / 2 + 'px'; }
     return nu;
   }
+  /** Sidan backar mot skärmens mitt, hur långt ner man än har rullat. */
+  function mitten() { var r = main.getBoundingClientRect(); main.style.transformOrigin = innerWidth / 2 - r.left + 'px ' + (innerHeight / 2 - r.top) + 'px'; }
   function skarv(b, x) { return b.r > 0 ? b.W + GLAPP / 2 + x : x - GLAPP / 2; }
   function andel(b, x) { return 1 - (skarv(b, x) + GLAPP / 2) / (b.W + GLAPP); }
   function lage(b, x) {
@@ -97,16 +106,18 @@
     var d = andel(b, x);
     main.style.transform = flytta(x);
     b.l.rot.style.transform = flytta(skarv(b, x) - LJUSBREDD / 2); b.l.rot.style.opacity = styrka(d);
+    if (d2()) main.style.scale = b.l.rot.style.scale = djup(d);
     b.l.punkt.style.transform = punktY(d, b.l.rot.offsetHeight || b.H);
     if (b.namn) { b.namn.style.transform = flytta(x + b.r * (b.W + GLAPP)); b.namn.style.opacity = Math.min(1, Math.abs(x) / b.W * 2.4); }
   }
   /** Rörelsen från där sidan står till x. Allt får samma tid, så att skarven, ljuset och sidorna följs åt. */
   function glid(b, till, tid, hopp) {   // hopp: sidan är redan den nya och ligger ett steg längre fram
-    var fran = b.x, val = { duration: tid, easing: MJUK, fill: 'both' }, h = b.l.rot.offsetHeight || b.H, o = [], i;
-    for (i = 0; i <= 10; i++) o.push(styrka(andel(b, fran + (till - fran) * i / 10)));
+    var fran = b.x, val = { duration: tid, easing: MJUK, fill: 'both' }, h = b.l.rot.offsetHeight || b.H, o = [], z = [], i;
+    for (i = 0; i <= 10; i++) { o.push(styrka(andel(b, fran + (till - fran) * i / 10))); z.push(djup(andel(b, fran + (till - fran) * i / 10))); }
     b.sida = main.animate({ transform: [flytta(fran + (hopp || 0)), flytta(till + (hopp || 0))] }, val);
     b.ror = [b.sida, b.l.rot.animate({ transform: [flytta(skarv(b, fran) - LJUSBREDD / 2), flytta(skarv(b, till) - LJUSBREDD / 2)], opacity: o }, val),
       b.l.punkt.animate({ transform: [punktY(andel(b, fran), h), punktY(andel(b, till), h)] }, val)];
+    if (d2()) b.ror.push(b.dipp = main.animate({ scale: z }, val), b.l.rot.animate({ scale: z }, val));
     if (b.namn) b.ror.push(b.namn.animate({ transform: [flytta(fran + b.r * (b.W + GLAPP)), flytta(till + b.r * (b.W + GLAPP))] }, val));
   }
   /** Var skarven är just nu på skärmen: rörelsen har gått vidare medan sidan räknade, men tiden i sidan är bildrutans. */
@@ -120,7 +131,7 @@
     clearTimeout(b.klocka);
     b.ror.forEach(function (a) { a.cancel(); });
     [b.l.rot, b.namn, b.kopia].forEach(function (e) { if (e) e.remove(); });
-    main.style.transform = '';
+    main.style.transform = main.style.scale = main.style.transformOrigin = '';
     main.classList.remove('fb-ror'); rot.classList.remove('fb-byter');
     if (nu === b) nu = null;
   }
@@ -149,9 +160,11 @@
       var g = b.gor, k; b.gor = null;
       // Kopian mäts utan rörelsen
       b.sida.cancel(); main.style.transform = 'none';
+      if (b.dipp) { b.dipp.cancel(); main.style.scale = ''; }
       k = b.kopia = kopia();
       try { g(); } finally {
         scrollTo(0, 0);
+        if (d2()) { mitten(); d2().byte(b.r, innerWidth / 2, innerHeight * .5); }
         k.style.transform = flytta(-steg);
         main.append(k); k.rulla();
         b.x = nuX(b);
@@ -240,19 +253,24 @@
     rot.classList.add('fb-dator'); rot.classList.toggle('fb-upp', upp);
     rot.style.setProperty('--fb-meny', Math.round(Math.max(0, upp ? innerHeight - m.top : m.bottom)) + 'px');
     rot.style.setProperty('--fb-x', Math.round(k && k.width ? Math.max(20, Math.min(innerWidth - 20, k.left + k.width / 2)) : innerWidth / 2) + 'px');
+    if (d2()) {
+      var py = k && k.width ? k.top + k.height / 2 : innerHeight / 2, px = parseFloat(rot.style.getPropertyValue('--fb-x')), radie = Math.hypot(Math.max(px, innerWidth - px), Math.max(py, innerHeight - py)) * 1.04;
+      rot.style.setProperty('--fb-klick', py + 'px'); rot.style.setProperty('--fb-radie', radie + 'px'); rot.style.setProperty('--fb-skala', radie / 294);
+    }
     vantar = { till: till, gor: gor };
     var t = nu = document.startViewTransition(function () {
       // Kortens egen intoning hade gjort sidan tom bakom linjen. Klassen ligger kvar tills fliken göms, annars börjar intoningen då.
-      document.querySelectorAll('main > .view').forEach(function (v) { v.classList.toggle('fb-stilla', v.dataset.view === till); });
+      document.querySelectorAll('main > .view').forEach(function (v) { v.classList.toggle('fb-stilla', v.dataset.view === till && !d2()); });
       if (vantar && vantar.gor === gor) { vantar = null; gor(); }
-      l = ljus().rot; document.body.append(l); });
+      l = ljus().rot; document.body.append(l);
+      if (d2()) d2().byte(plats(till) >= plats(fran) ? 1 : -1, px, py); });
     function hoppa() { t.skipTransition(); }
     window.addEventListener('pointerdown', hoppa, true); window.addEventListener('wheel', hoppa, { passive: true });
     t.ready.catch(function () { /* hoppades över */ });
     function slut() {
       if (l) l.remove();
       window.removeEventListener('pointerdown', hoppa, true); window.removeEventListener('wheel', hoppa);
-      if (nu === t) { nu = null; rot.classList.remove('fb-dator', 'fb-upp'); rot.style.removeProperty('--fb-meny'); rot.style.removeProperty('--fb-x'); }
+      if (nu === t) { nu = null; rot.classList.remove('fb-dator', 'fb-upp'); rot.style.removeProperty('--fb-meny'); ['--fb-x', '--fb-klick', '--fb-radie', '--fb-skala'].forEach(function (p) { rot.style.removeProperty(p); }); }
     }
     t.finished.then(slut, slut);
   }
