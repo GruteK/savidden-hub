@@ -10,6 +10,7 @@
     budget: 'Budget', todo: 'Att göra', kalender: 'Kalender', ronny: 'Ronnys platta', matlista: 'Ronnys mat', dag: 'Dagen', styrning: 'Styrning', forbrukning: 'Förbrukning',
     kamera: 'Kameror', smarthub: 'Hemmet', hemel: 'Elen i hemmet', garden: 'Gården', luft: 'Luftkvalitet', lufthistorik: 'Lufthistorik', recept_sparade: 'Sparade recept',
     eltips: 'Bästa eltider', eltext: 'Elråd', vrmanalysis: 'Victron-analys', tibberanalysis: 'Tibber-analys', enheter: 'Enheter', bujjo: 'Bujjo', arbetsdag: 'Arbetsdagen', logga: 'Savidden', lappar: 'Lappar', inkop: 'Inköpslista', mestpratat: 'Mest pratat',
+    favoriter: 'Favoriter', smartlampor: 'Lampor', smartuttag: 'Stickproppar', smartvarme: 'Värme', smartsensorer: 'Sensorer', smartovrigt: 'Övrigt i hemmet',
     vic_system: 'Hela solcellsinstallationen', vic_batteri: 'Solcellsbatteriet', vic_sol: 'Solcellerna', vic_forbrukning: 'Solcellernas egenförbrukning', vic_enheter: 'Victron-enheterna', vic_prognos: 'Solprognosen', vic_manad: 'Solel i månaden' };
   var KORT = { lampor: 'Smart hem', recept: 'Recept', musik: 'Musik', billigast: 'Billigaste timmarna', morgon: 'Morgonvy', radar: 'Väderradar', paket: 'Paket', luft: 'Luftkvalitet', nyheter: 'Nyheter',
     'sol:nu': 'Sol: just nu', 'sol:idag': 'Sol: idag', 'sol:sparat': 'Sol: sparade pengar', 'sol:dagar': 'Sol: senaste dagarna', 'sol:prognos': 'Sol: prognos', 'sol:analys': 'Sol: analys', 'sol:dc': 'Sol: DC-förbrukning',

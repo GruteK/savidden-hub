@@ -3672,6 +3672,9 @@ function nedisSet_(params) {
  */
 var NEDIS_LAMP_CATEGORIES_ = ['dj', 'dd', 'xdd', 'fwd', 'dc', 'tyndj', 'tgq', 'tgkg', 'gyd', 'sxd'];
 
+/** Värme. Bara för vilken widget de hör till (samma som VARME i web/smart.js), styrs aldrig härifrån. */
+var NEDIS_VARME_CATEGORIES_ = ['qn', 'wk', 'wkf', 'rs', 'kt', 'dbl', 'wkcz', 'qt'];
+
 /**
  * Stickproppar och brytare (Niklas 2026-12-18): får styras (bara av/på) OM ägaren själv kryssat i dem i
  * Smarta hem-inställningarna. Inget är styrbart förrän det valts; sidan varnar för frysar och värme.
@@ -3877,6 +3880,15 @@ function feedNedis_() {
       if (s.battery_percentage !== undefined) e.batt = Number(s.battery_percentage);
       else if (s.battery_state) e.batt = { low: 10, middle: 50, high: 100 }[s.battery_state] || null;
     }
+    // Kategorin i launcherns widgetar för typen "annat", med samma regler som web/smart.js (2027-01-02), och mätvärdena som text
+    if (e.typ === 'annat') {
+      if (NEDIS_VARME_CATEGORIES_.indexOf(d.category) !== -1 || /element|värm|radiator|termostat/i.test(d.name)) e.kat = 'varme';
+      else if ('va_temperature' in s || 'temp_current' in s || 'va_humidity' in s || 'humidity_value' in s) e.kat = 'sensor';
+      else if (onKod) e.kat = 'uttag';
+    }
+    var grader = typeof s.va_temperature === 'number' ? s.va_temperature / 10 : s.temp_current, fukt = s.va_humidity !== undefined ? s.va_humidity : s.humidity_value;
+    if (typeof grader === 'number') e.grader = Math.round(grader * 10) / 10;
+    if (typeof fukt === 'number') e.fukt = Math.round(fukt > 100 ? fukt / 10 : fukt);
     if (d.powerW !== undefined && d.powerW !== null) {
       e.w = d.powerW;
       e.idagKwh = d.todayKwh;
@@ -14281,6 +14293,12 @@ function doPost(e) {
       feedRateLimit_('tema', 300);
       return json_({ ok: true, data: feedTema_(req.params, temat) });
     }
+    if (action === 'favoriter') {
+      // Favoriterna i Smarta hem, och högtalarna bland dem (Favoriter.js, Niklas 2027-01-02). Skriver data/delat/favoriter.json, och hogtalare.json från ägarens enheter.
+      var valjer = requireFeedKey_(req.feedKey, 'lappar');
+      feedRateLimit_('favoriter', 600);
+      return json_({ ok: true, data: feedFavoriter_(req.params, valjer) });
+    }
     if (action === 'nyhetLast') {
       // Lästa nyheter följer personen mellan enheterna (Nyheter.js, Niklas 2027-01-01). Skriver bara data/delat/last<person>.json.
       var laser = requireFeedKey_(req.feedKey, 'lappar');
@@ -15239,8 +15257,9 @@ function fbKollaVidByte_() {
  * Script Property DELAT_ENHETER: { enhetens id: { a: [ämnen], f: push-adress, t: senast anmäld } }
  */
 var DELAT_AMNEN_ = Object.freeze({ lappar: 'lappar', inkop: 'inkop', tema: 'lappar', musik: 'lappar', hogtalare: 'lappar', samtalval: 'lappar',
-  lastNiklas: 'lappar', lastJessi: 'lappar', missadeNiklas: 'lappar', listorNiklas: 'lappar' });   // ämne -> delen i MOBIL_DELAR_ som krävs
+  lastNiklas: 'lappar', lastJessi: 'lappar', missadeNiklas: 'lappar', listorNiklas: 'lappar', favoriter: 'lappar' });   // ämne -> delen i MOBIL_DELAR_ som krävs
 // listorNiklas: Niklas kontaktlistor i Samtal (Kontakter.js)
+// favoriter: favoriterna i Smarta hem (Favoriter.js)
 var DELAT_LAUNCHER_ = 'se.grutek.launcher', DELAT_MAX_ = 12, DELAT_GLOM_MS_ = 60 * 86400000;
 
 /** Filens id ligger i cachen (partFile_ i Store.js), så att den inte letas upp på namn vid varje ändring. */
@@ -15609,23 +15628,31 @@ function hogtText_(v, max) { return String(v == null ? '' : v).replace(/[\u0000-
 
 /** Webben. params: { gor: 'las' } eller { gor: 'styr', id, g: 'volym' | 'tyst' | 'paus' | 'spela', v }. Alla inloggade ser, bara ägaren styr. */
 function apiHogtalare_(params, session) {
-  var lage = hogtLage_(), cache = CacheService.getScriptCache(), nu = Date.now(), nr;
-  if (params.gor === 'styr') {
-    requireOwner_(session);
-    var g = String(params.g || ''), v = params.v, id = String(params.id || '');
-    if (!lage || !lage.enheter.some(function (e) { return e.id === id; })) throw httpError_(404, 'Högtalaren syns inte just nu');
-    if (g === 'volym') { v = Number(v); if (!(v >= 0 && v <= 100)) throw httpError_(400, 'Ogiltig volym'); v = Math.round(v); }
-    else if (g === 'tyst') v = v === true;
-    else if (g === 'paus' || g === 'spela') v = true;
-    else throw httpError_(400, 'Okänd åtgärd');
-    delatAndra_('hogtalare', '', function (d) {
-      nr = (Number(d.v) || 0) + 1;
-      // Bara det senaste av varje sort gäller, så att tre drag i följd blir en ändring
-      d.kom = hogtKom_(d).filter(function (k) { return k.id !== id || hogtSort_(k.g) !== hogtSort_(g); }).concat({ nr: nr, id: id, g: g, v: v, t: nu }).slice(-HOGT_MAX_);
-    });
-    cache.put(HOGT_VACKT_, String(nu), 60);
-    return { nr: nr };
-  }
+  if (params.gor !== 'styr') return hogtSe_();
+  requireOwner_(session);
+  return hogtStyr_(params);
+}
+
+/** Ett kommando till plattan. Den som anropar har redan kontrollerat att det är ägaren. */
+function hogtStyr_(params) {
+  var lage = hogtLage_(), cache = CacheService.getScriptCache(), nu = Date.now(), nr, g = String(params.g || ''), v = params.v, id = String(params.id || '');
+  if (!lage || !lage.enheter.some(function (e) { return e.id === id; })) throw httpError_(404, 'Högtalaren syns inte just nu');
+  if (g === 'volym') { v = Number(v); if (!(v >= 0 && v <= 100)) throw httpError_(400, 'Ogiltig volym'); v = Math.round(v); }
+  else if (g === 'tyst') v = v === true;
+  else if (g === 'paus' || g === 'spela') v = true;
+  else throw httpError_(400, 'Okänd åtgärd');
+  delatAndra_('hogtalare', '', function (d) {
+    nr = (Number(d.v) || 0) + 1;
+    // Bara det senaste av varje sort gäller, så att tre drag i följd blir en ändring
+    d.kom = hogtKom_(d).filter(function (k) { return k.id !== id || hogtSort_(k.g) !== hogtSort_(g); }).concat({ nr: nr, id: id, g: g, v: v, t: nu }).slice(-HOGT_MAX_);
+  });
+  cache.put(HOGT_VACKT_, String(nu), 60);
+  return { nr: nr };
+}
+
+/** Läget, och plattan väcks om det är gammalt. */
+function hogtSe_() {
+  var lage = hogtLage_(), cache = CacheService.getScriptCache(), nu = Date.now();
   if ((!lage || nu - lage.t > HOGT_FARSK_MS_) && !cache.get(HOGT_VACKT_)) {
     cache.put(HOGT_VACKT_, String(nu), 25);
     // lugn: ingen brådska, och Google sänker prioriteten för appar som väcks ofta utan att visa något
@@ -16328,19 +16355,48 @@ function feedSamtalval_(params, enhet) {
  */
 var FAV_MAX_ = 60;
 
+/** Sparar listan för en person. enhet = launchern som ändrade, tomt från hubbens sida: den väcks inte själv. */
+function favSatt_(nyckel, lista, enhet) {
+  var ids = Array.isArray(lista) ? lista.map(String) : null;
+  if (!ids || ids.length > FAV_MAX_) throw httpError_(400, 'Högst ' + FAV_MAX_ + ' favoriter');
+  ids = ids.filter(function (id, i) { return ids.indexOf(id) === i; });
+  if (ids.some(function (id) { return !/^[\w:.-]{1,80}$/.test(id); })) throw httpError_(400, 'Ogiltigt enhets-id');
+  return delatAndra_('favoriter', enhet, function (d) {
+    d.u = d.u || {};
+    if (JSON.stringify(d.u[nyckel]) === JSON.stringify(ids)) return false;
+    d.u[nyckel] = ids;
+  }, true);
+}
+
 /** Action "smartFavoriter". params: { gor: 'las' } eller { gor: 'satt', ids }. Vem det gäller kommer ur inloggningen, aldrig ur anropet. */
 function apiSmartFavoriter_(params, session) {
-  var vem = 'u_' + session.user, o;
-  if (String(params.gor || 'las') === 'satt') {
-    var ids = Array.isArray(params.ids) ? params.ids.map(String) : null;
-    if (!ids || ids.length > FAV_MAX_) throw httpError_(400, 'Högst ' + FAV_MAX_ + ' favoriter');
-    ids = ids.filter(function (id, i) { return ids.indexOf(id) === i; });
-    if (ids.some(function (id) { return !/^[\w:.-]{1,80}$/.test(id); })) throw httpError_(400, 'Ogiltigt enhets-id');
-    o = delatAndra_('favoriter', '', function (d) {
-      d.u = d.u || {};
-      if (JSON.stringify(d.u[vem]) === JSON.stringify(ids)) return false;
-      d.u[vem] = ids;
-    }, true);
-  } else o = delatLas_('favoriter');
+  var vem = 'u_' + session.user, o = String(params.gor || 'las') === 'satt' ? favSatt_(vem, params.ids, '') : delatLas_('favoriter');
   return { ids: o.u && o.u[vem] || [] };
+}
+
+/** Nyckeln i filen för launcherns "niklas" eller "jessi". Inloggningens namn är det som gäller, samma som hubbens sida använder. */
+function favNyckel_(vem) {
+  if (vem === 'niklas') return 'u_' + hubOwner_();
+  var namn = Object.keys(PropertiesService.getScriptProperties().getProperties()).filter(function (k) { return /^HUB_HASH_jess/.test(k); }).sort()[0];
+  if (!namn) throw httpError_(404, 'Personen har ingen inloggning');
+  return 'u_' + namn.slice('HUB_HASH_'.length);
+}
+
+/**
+ * Action "favoriter" från launchern (Niklas 2027-01-02: samma favoriter som widget på telefonen och kort på plattan).
+ * params: { enhet, vem: 'niklas' | 'jessi', gor: 'las' | 'satt' | 'hogtalare' | 'styr', ids }. Svarar med ämnets nummer och personens val.
+ * 'hogtalare' ger också högtalarnas läge (och väcker plattan, se hogtSe_). 'styr' ändrar en högtalare { id, g, v } och får bara komma
+ * från ägarens egna enheter: de som har Enheternas status ikryssad, vilket aldrig ingår i "allt" (MOBIL_VALJS_).
+ */
+function feedFavoriter_(params, enhet) {
+  params = params && typeof params === 'object' ? params : {};
+  var vem = String(params.vem || ''), gor = String(params.gor || 'las'), far = !!(enhet && enhet.delar && enhet.delar.indexOf('enheter') >= 0);
+  if (LAPP_VEM_.indexOf(vem) < 0) throw httpError_(400, 'Okänd person');
+  if (gor === 'styr') {
+    if (!far) throw httpError_(403, 'Högtalarna styrs bara från Niklas enheter');
+    return hogtStyr_({ id: params.id, g: params.g, v: params.v });
+  }
+  if (gor === 'hogtalare') { var h = hogtSe_(); return { t: h.t, styr: far, enheter: h.enheter }; }
+  var o = gor === 'satt' ? favSatt_(favNyckel_(vem), params.ids, delatEnhetId_(params, enhet)) : delatLas_('favoriter');
+  return { v: Number(o.v) || 0, ids: o.u && o.u[favNyckel_(vem)] || [] };
 }
