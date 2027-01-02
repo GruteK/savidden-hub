@@ -902,15 +902,15 @@
   /** Så gör man, steg för steg (Niklas 2026-12-29). Visas i kortet och på sidan som skrivs ut. sidor = antalet A5-sidor. */
   function steg(papper, sidor, bara, tom) {
     if (bara !== 'losa') return steg_(papper, sidor, bara, tom);
-    var S = steg_(papper, sidor, true, false), hal = S.steg[S.steg.length - 1];   // alla blad är lika, så ordningen spelar ingen roll
+    var S = steg_(papper, sidor, 'losa', false), hal = S.steg[S.steg.length - 1];   // alla blad är lika, så ordningen spelar ingen roll
     S.steg = [S.steg[0], S.steg[1].split('. ')[0].replace(' och låt dem ligga kvar i ordning', '').replace(/\.$/, '') + (papper === 'enkel' ? '. Varje ark blir två blad med tom baksida.' : '. Sidan kommer på båda sidor av bladet' + (papper === 'a5' ? ', och inget behöver klippas.' : '.'))]
       .concat(papper === 'a5' ? [] : ['Klipp arken i mitten, vid de små strecken i kanten.'], hal);
     S.info = 'Alla blad är likadana, så ordningen spelar ingen roll.' + (papper === 'a4' && sidor % 4 ? ' Ena halvan av det sista arket blir tom.' : ''); return S;
   }
   function steg_(papper, sidor, bara, tom) {   // bara = årsöversikten för sig, tom = första och sista sidan är tomma
     var blad = sidor / 2, ark = papper === 'a5' ? blad : papper === 'enkel' ? blad - (tom ? 1 : 0) : Math.ceil(blad / 2), alla = ark === 1 ? 'arket' : 'alla ' + ark + ' ark';
-    if (papper === 'a5') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A5, stående, dubbelsidigt, vänd längs långsidan, skala 100\u00a0%.', 'Skriv ut ' + alla + '. ' + (bara ? 'Sidorna' : 'Veckorna') + ' kommer i rätt ordning och inget behöver klippas.', 'Gör hål, om pappret inte redan har det, och sätt in bladen i pärmen.'], info: '', halrubrik: 'Papper som redan har hål', halad: [   // höger: provat av Niklas på deras skrivare 2026-12-29
-      'Lägg hålen till höger i skrivaren.',
+    if (papper === 'a5') return { ark: ark, steg: ['Välj i skrivarens ruta: papper A5, stående, dubbelsidigt, vänd längs långsidan, skala 100\u00a0%.', 'Skriv ut ' + alla + '. ' + (bara ? 'Sidorna' : 'Veckorna') + ' kommer i rätt ordning och inget behöver klippas.', 'Gör hål, om pappret inte redan har det, och sätt in bladen i pärmen.'], info: '', halrubrik: 'Papper som redan har hål', halad: [   // provat av Niklas på deras skrivare: höger för vanliga sidor 2026-12-29, vänster för årsöversikten 2027-01-02
+      'Lägg hålen till ' + (bara === true ? 'vänster' : 'höger') + ' i skrivaren.',
       'Bocka ur Ringar där hålen ska sitta, så att de inte skrivs ut.',
       'Prova ett ark först om du byter skrivare. Hamnar texten över hålen vänder du bunten så att hålen kommer på andra sidan.'
     ].concat(tom ? ['Första sidan är tom så när som på en liten prick. Pricken är till för att skrivaren inte ska hoppa över sidan, för då hamnar resten på fel sida av pappret.'] : [], ['Alla skrivare kan inte skriva ut dubbelsidigt på A5 av sig själva. Skriv då ut udda sidor först, lägg tillbaka bunten och skriv ut de jämna.']) };

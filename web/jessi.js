@@ -289,10 +289,10 @@
     url.readAsDataURL(fil);
   }
 
-  /** Den stora knappen: i mobilen skriver den ut det man tittar på, på datorn alltid den valda tiden. */
+  /** Den stora knappen: i mobilen skriver den ut det man tittar på, på datorn alltid den valda tiden. Stegen gäller alltid det man tittar på. */
   function ritaKnapp(antal) {
-    var e = (mobil() || visa === 'mod') && egen(), S = e && (e === 'losa' ? Bujo.steg(val.papper, val.blad * 2, 'losa') : Bujo.steg(val.papper, Bujo.arsplan(aret(), arval()).length, true, !val.forsatt && !val.anteck));
-    delar.skriv.textContent = e === 'losa' ? 'Skriv ut lösa sidor' : e === 'mod' ? 'Skriv ut tiderna' : e ? 'Skriv ut årsöversikten' : 'Skriv ut'; if (S) antal = (e === 'losa' ? val.blad + ' blad, ' : aret() + ', ') + S.ark + (val.papper === 'a5' ? ' A5-ark' : ' A4-ark');
+    var v = egen(), e = (mobil() || visa === 'mod') && v, S = v && (v === 'losa' ? Bujo.steg(val.papper, val.blad * 2, 'losa') : Bujo.steg(val.papper, Bujo.arsplan(aret(), arval()).length, true, !val.forsatt && !val.anteck));
+    delar.skriv.textContent = e === 'losa' ? 'Skriv ut lösa sidor' : e === 'mod' ? 'Skriv ut tiderna' : e ? 'Skriv ut årsöversikten' : 'Skriv ut'; if (e) antal = (e === 'losa' ? val.blad + ' blad, ' : aret() + ', ') + S.ark + (val.papper === 'a5' ? ' A5-ark' : ' A4-ark');
     delar.skriv.dataset.antal = delar.antal.textContent = antal; return S;
   }
   function andrad() {
