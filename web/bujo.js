@@ -808,10 +808,18 @@
   /** Årsöversikten kan ha en egen bild överst (o.sidor.ta), annars följer den månaderna. */
   function artema(o) { return o.sidor && o.sidor.ta ? Object.assign({}, o, { tema: o.sidor.ta, sidor: { as: o.sidor.as } }) : o; }
   /** Månader i spalter, en rad per dag. S: helg = lördag och söndag tonade, tider = streck för timmarna och en rad för summan. */
+  /** Arbetad tid i minuter med rasten avdragen (Niklas 2027-01-02, kontrollerat mot ett riktigt schema): under 5 timmar ingen rast, 5 till och med 7 timmar
+      30 minuter, över 7 timmar 1 timme. null när passet inte går att räkna. */
+  function arbetstid(f, t) {
+    function m(s) { var a = /^(\d\d):(\d\d)$/.exec(s || ''); return a ? +a[1] * 60 + +a[2] : NaN; }
+    var langd = m(t) - m(f); if (!(langd > 0)) return null;
+    var rast = langd > 420 ? 60 : langd >= 300 ? 30 : 0; return { tid: langd - rast, rast: rast };
+  }
+  function timmar(x) { return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); }
   function spalter(ar, forsta, antal, x, o, S) {
     var smal = antal > 3, y0 = 30, h = (Y1 - 1 - y0) / (S.tider ? 32 : 31), gl = smal ? 1 : 1.5, w = (LB - gl * (antal + 1)) / antal, s = '', tunn = '', tjock = '', ton = '';
     for (var k = 0; k < antal; k++) {
-      var man = forsta + k, a = x + gl + k * (w + gl), id = valtTema(o, man), T = temat(id), egen = id === 'egen', sist = del(dag(ar, man + 1, 1) - DYGN).d;
+      var man = forsta + k, a = x + gl + k * (w + gl), id = valtTema(o, man), T = temat(id), egen = id === 'egen', sist = del(dag(ar, man + 1, 1) - DYGN).d, sum = 0;
       s += '<rect x="' + n(a) + '" y="' + (INNER + 1.5) + '" width="' + n(w) + '" height="6.8" fill="' + (egen ? '#dddddd' : T.farg[0]) + '"/>' + text(a + w / 2, INNER + 6.2, (smal ? MAN[man - 1].slice(0, 3) : MAN[man - 1]).toUpperCase(), 3.4, { a: 'middle', w: 600, l: .3, f: egen ? SVART : T.text });
       for (var i = 1; i <= 31; i++) {
         var y = y0 + i * h, v = del(dag(ar, man, i)).v, f = dagen(dag(ar, man, i)).rod ? ROD : SVART;
@@ -819,9 +827,11 @@
         if (S.helg && v > 4) ton += '<rect x="' + n(a) + '" y="' + n(y - h) + '" width="' + n(w) + '" height="' + n(h) + '" fill="#efefef"/>';
         s += text(a + (smal ? 3.6 : 4.4), y - 1.3, i, smal ? 2.9 : 3.5, { a: 'end', f: f }) + text(a + (smal ? 4 : 4.8), y - 1.3, DAGAR[v].slice(0, 2).toUpperCase(), smal ? 1.5 : 1.8, { f: f });
         s += dagyta(dag(ar, man, i), a, y - h, w, h, [a + (smal ? 7 : 8.6), y - 1.1, w - (smal ? 7.4 : 9.2) - (S.tider ? 10 : 0), h, 1, smal ? 3 : 3.9]);
+        var P = S.tider && o.tider && o.tider[iso(dag(ar, man, i))], A = P && arbetstid(P[0], P[1]);   // modifierad årsöversikt: tiderna är ifyllda
+        if (A) { sum += A.tid; s += text(a + 9.2, y - 1.4, P[0] + '–' + P[1], 2.9) + text(a + w - .9, y - 1.4, timmar(A.tid), 2.6, { a: 'end', w: 650 }); }
         if (v === 6) tjock += rad(a, y, w); else tunn += rad(a, y, w);
       }
-      if (S.tider) { tunn += 'M' + n(a + w - 9.5) + ' ' + y0 + 'V' + n(Y1 - 1); tjock += rad(a, y0 + 31 * h, w); s += text(a + .8, Y1 - 2.4, 'Summa', 2.4, { w: 600 }); }
+      if (S.tider) { tunn += 'M' + n(a + w - 9.5) + ' ' + y0 + 'V' + n(Y1 - 1); tjock += rad(a, y0 + 31 * h, w); s += text(a + .8, Y1 - 2.4, 'Summa', 2.4, { w: 600 }) + (sum ? text(a + w - .9, Y1 - 2.4, timmar(sum), 2.5, { a: 'end', w: 650 }) : ''); }
     }
     return ton + s + linjer(tunn, .13, '#999') + linjer(tjock, .25);
   }
@@ -942,7 +952,7 @@
     FIGURER: { kanin: function () { return kanin('#a58266'); }, kanin2: function () { return kanin('#8f8a93'); }, hare: function () { return hare('#b9a48f', '#fff'); }, rav: rav, igelkott: igelkott, ekorre: ekorre, uggla: uggla, fagel: function () { return fagel('#5d636e', '#d8453f'); }, kyckling: kyckling,
       fjaril: function () { return pa(0, -2, 1.6, fjaril('#8a5bd6', '#f2b52a')); }, bi: function () { return pa(0, -2, 1.6, bi()); }, svamp: function () { return svamp(7); }, gran: function () { return gran(8, '#4f7d86'); }, tomte: function () { return tomte('#c8323c'); }, tarta: tarta, ballong: function () { return ballong('#e0457b', 0); },
       hjarta: function () { return pa(0, -3, 1, hjarta(3, '#e0457b')); }, stjarna: function () { return pa(0, -3, 1, femudd(3, '#f2b52a')); }, ringar: parringar, ljus: minnesljus, blomma: function () { return pa(0, -3, 1, blomma(3.2, '#f58fb0', '#ffd55e', 6, .3)); }, blad: function () { return pa(0, -1, 1, kvist(7, 4, 2.6, .8, 45, '#6a9a48')); } },
-    SORTER: SORTER, VECKOR: VECKOR, passar: passar, losa: losa, lossort: lossort, losplan: losplan, arsplan: arsplan, arlag: arlag, ARLAG: ARLAG, FORSATT: FORSATT, FORVAL: FORVAL, plan: plan,
+    SORTER: SORTER, VECKOR: VECKOR, passar: passar, losa: losa, lossort: lossort, losplan: losplan, arsplan: arsplan, arlag: arlag, ARLAG: ARLAG, FORSATT: FORSATT, FORVAL: FORVAL, plan: plan, arbetstid: arbetstid, timmar: timmar,
     sidor: function (o, p) {
       var manar = o.manen ? manen(mandag(o.fran), o.till + 7 * DYGN) : null;
       return (p || plan(o)).map(function (s) {
