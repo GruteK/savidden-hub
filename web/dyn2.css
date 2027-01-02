@@ -1,0 +1,87 @@
+/* Dynamisk 2.0+ (Niklas 2027-01-02). Hämtas av tema.js först när temat väljs, se dyn2.js. På html står också data-tema="dyn", så Dynamisks regler ligger i botten.
+   --ka och --kb är färgen just nu och nästa (r g b), --d2-1 till --d2-5 alla fem. De byts en gång var tjugonde sekund, inte i varje bildruta.
+   REGEL: det som rör sig hela tiden rör bara transform och opacity. */
+html[data-dyn2][data-tema="dyn"] {
+  --ka: 0 229 255; --kb: 86 130 255; --d2-ram: conic-gradient(from var(--pop-varv), var(--d2-1), var(--d2-2), var(--d2-3), var(--d2-4), var(--d2-5), var(--d2-1));
+  --meny: rgb(9 9 20 / .8); --meny-glas: rgb(9 9 20 / .9); --yta: rgb(22 22 40 / .72); --yta2: rgb(36 36 60 / .76); --meny-kant: rgb(var(--ka) / .26); --kant: rgb(255 255 255 / .1);
+  --text: #f1f3fb; --dov: #b4b9cf; --ljus: #8d93ad; --meny-text: #b4b9cf; --meny-hover: #fff; --rubrik: #e6e9f7; --gron: rgb(var(--ka)); --accent: rgb(var(--ka)); --normal: #56607a;
+  --bygg-ton: linear-gradient(90deg, rgb(var(--kb) / .5), rgb(var(--kb)) 30%, rgb(var(--ka)) 88%, #fff); --bygg-sken: var(--ka); --bygg-topp: #fff;
+  --fb-f: rgb(var(--ka)); --fb-y: rgb(var(--kb)); --fb-k: #fff; --platta: var(--meny);
+  background: #05050c; transition: none;
+}
+html[data-dyn2][data-d2gl]::before, html[data-dyn2][data-d2gl].appen body::before { content: none; }
+.d2-duk { position: fixed; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.d2-gnistor { position: fixed; z-index: 120; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+@media print { .d2-duk, .d2-gnistor, .d2-kant { display: none; } }
+html[data-dyn2].appen { --ap-grund: #05050c; --meny: rgb(11 11 24 / .84); --yta: #181830; --yta2: #262644; --meny-glas: #0c0c1a; --meny-kant: rgb(var(--ka) / .28); --kant: rgb(255 255 255 / .11); --falt: #0d0d1c; }
+
+/* ---------- Korten ---------- */
+html[data-dyn2][data-kort] { --ky: linear-gradient(165deg, rgb(20 20 40 / .8), rgb(10 10 24 / .84) 60%, rgb(8 8 18 / .88)); --kr: rgb(var(--ka) / .085); --kr2: rgb(var(--ka) / .2); }
+html[data-dyn2][data-tema="dyn"] :is(.kort, .meny, .rull, .svep-panel) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-dyn2] .kort { border-color: rgb(var(--ka) / .38); box-shadow: 0 14px 34px rgb(0 0 0 / .42), 0 0 26px rgb(var(--ka) / .16), inset 0 1px 0 rgb(255 255 255 / .1); }
+html[data-dyn2] .stapel:is([data-typ="kortlek"], [data-typ="karusell"]) .kort { --ky: linear-gradient(165deg, #17172c, #0e0e1e 60%, #0a0a16); background-color: #0e0e1e; }
+html[data-dyn2] .kort .hj-enhet { background: #14142a; }
+html[data-dyn2] .kort-rub { background: linear-gradient(90deg, #fff, rgb(var(--ka))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.d2-kant, .d2-kant > * { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.d2-kant { z-index: 3; }
+.d2-kant i { padding: 2.5px; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.d2-kant b { position: absolute; left: 50%; top: 50%; border-radius: 50%; will-change: transform; animation: d2-varv 7s linear infinite;
+  background: conic-gradient(transparent 0 6%, var(--d2-1) 18%, var(--d2-2) 30%, #fff 35%, transparent 36% 40%, transparent 56%, var(--d2-3) 66%, var(--d2-4) 76%, var(--d2-5) 82%, #fff 85%, transparent 86%); }
+.d2-kant u { opacity: 0; background: linear-gradient(107deg, transparent 30%, rgb(var(--ka) / .5) 44%, rgb(255 255 255 / .6) 50%, rgb(var(--kb) / .5) 56%, transparent 70%); }
+@keyframes d2-varv { to { transform: rotate(1turn); } }
+html[data-d2ror] .kort { transition: left .45s cubic-bezier(.2,1.3,.35,1), top .45s cubic-bezier(.2,1.3,.35,1), width .35s cubic-bezier(.2,.8,.2,1), height .35s cubic-bezier(.2,.8,.2,1), transform .5s cubic-bezier(.2,.8,.2,1), box-shadow .4s; }
+html[data-d2ror] .kort.d2-lutar { transition: transform .12s ease-out, box-shadow .3s; z-index: 4; box-shadow: 0 30px 60px rgb(0 0 0 / .55), 0 0 54px rgb(var(--ka) / .42), inset 0 1px 0 rgb(255 255 255 / .18); }
+html[data-d2ror] .kort:is(.flyttas, .andras) { transition: none; }
+
+/* Korten flyger in från djupet */
+html[data-d2ror][data-dyn2] .view.rut > .kort:not(.flyttas, .andras), html[data-d2ror][data-dyn2] .view.rut > .stapel { animation: d2-in .9s cubic-bezier(.16,1.18,.3,1) backwards; }
+html[data-d2ror] .view.rut > :nth-child(2) { animation-delay: .05s; } html[data-d2ror] .view.rut > :nth-child(3) { animation-delay: .1s; } html[data-d2ror] .view.rut > :nth-child(4) { animation-delay: .15s; }
+html[data-d2ror] .view.rut > :nth-child(5) { animation-delay: .2s; } html[data-d2ror] .view.rut > :nth-child(6) { animation-delay: .25s; } html[data-d2ror] .view.rut > :nth-child(n+7) { animation-delay: .3s; }
+@keyframes d2-in { from { opacity: 0; transform: perspective(900px) translate3d(0, 110px, -420px) rotateX(-52deg); } 55% { opacity: 1; } }
+
+/* ---------- Menyn, knappar och mätare ---------- */
+html[data-dyn2] :is(.meny, .rull) { border-color: rgb(var(--ka) / .4); box-shadow: 0 14px 34px rgb(0 0 0 / .5), 0 0 28px rgb(var(--ka) / .2); }
+html[data-dyn2][data-tema="dyn"] :is(.rull, .kp, .hj-lista) { background: #0c0c1c; }
+html[data-dyn2][data-tema="dyn"] :is(.rc-dlg, .rc-stor) { background: #0e0e20; }
+html[data-dyn2] .mv.aktiv { text-shadow: 0 0 16px rgb(var(--ka)), 0 0 4px rgb(var(--ka) / .7); }
+html[data-dyn2] #side .mv[data-view].aktiv { background: linear-gradient(90deg, transparent, rgb(var(--ka)), #fff, rgb(var(--kb)), transparent) 50% 100% / 100% 2px no-repeat; }
+html[data-d2ror] #side .mv[data-view].aktiv { animation: d2-streck .7s cubic-bezier(.16,1.2,.3,1); }
+@keyframes d2-streck { from { background-size: 0 2px; letter-spacing: 3px; } }
+html[data-d2ror] :is(.knapp, .mv, .ikb, .ap-flik, .seg button, .filter button) { transition: background .2s, border-color .2s, color .2s, box-shadow .25s, scale .35s cubic-bezier(.2,1.9,.4,1); }
+html[data-d2ror] :is(.knapp, .mv, .ikb, .ap-flik, .seg button, .filter button):active { scale: .88; transition-duration: .08s; }
+html[data-dyn2] .knapp:not(.prim, .fara):hover { border-color: rgb(var(--ka)); box-shadow: 0 0 20px rgb(var(--ka) / .45); }
+html[data-dyn2] .knapp.prim { background: linear-gradient(100deg, rgb(var(--ka)), rgb(var(--kb))); border-color: transparent; color: #05050c; box-shadow: 0 0 22px rgb(var(--ka) / .4); }
+html[data-dyn2] .bygg-stapel { overflow: visible; }
+html[data-dyn2] .bygg-stapel i { background: var(--bygg-ton); box-shadow: 0 0 9px rgb(var(--bygg-sken) / .5); }
+html[data-dyn2] .bygg-stapel i::after { content: ""; position: absolute; right: 0; top: 50%; width: 7px; height: 7px; margin: -3.5px -2px 0 0; border-radius: 50%; background: #fff; box-shadow: 0 0 10px 3px rgb(var(--bygg-sken) / .75); }
+html[data-dyn2] .laddar { --l1: rgb(var(--kb) / .7); --l2: rgb(var(--ka)); --l3: #fff; --ls: rgb(var(--ka)); }
+html[data-dyn2] .tema-knapp-prov { background: conic-gradient(var(--d2-1), var(--d2-2), var(--d2-3), var(--d2-4), var(--d2-5), var(--d2-1)); }
+html[data-d2ror] .tema-knapp-prov { animation: d2-varv 6s linear infinite; }
+html[data-dyn2].appen body nav.ap-rad { border-image: linear-gradient(90deg, var(--d2-1), var(--d2-2), var(--d2-3), var(--d2-4), var(--d2-5)) 1; }
+
+/* ---------- Popuper: ramen med alla fem färgerna går runt så länge rutan är öppen, och rutan slår upp ur djupet ---------- */
+html[data-dyn2][data-tema="dyn"] body :is(.rc-dlg, .eko-dlg, .kp) { border: 2px solid transparent; background: linear-gradient(#0e0e20, #0e0e20) padding-box, var(--d2-ram) border-box; -webkit-backdrop-filter: none; backdrop-filter: none;
+  --d2-ram: conic-gradient(from var(--pop-varv), var(--d2-1), var(--d2-2), var(--d2-3), var(--d2-4), var(--d2-5), var(--d2-1));
+  box-shadow: 0 0 0 4px rgb(var(--ka) / .16), 0 0 60px rgb(var(--ka) / .42), 0 30px 90px rgb(0 0 0 / .7); }
+html[data-dyn2].appen body .svep-panel { border: 2px solid transparent; border-bottom: 0; background: linear-gradient(#0c0c1a, #0c0c1a) padding-box, linear-gradient(90deg, var(--d2-1), var(--d2-2), var(--d2-3), var(--d2-4), var(--d2-5)) border-box; }
+html[data-d2ror][data-dyn2] body :is(.rc-dlg[open], .eko-dlg[open], .kp) { animation: d2-ruta .62s cubic-bezier(.16,1.25,.3,1) backwards, d2-ram 6s linear infinite; }
+html[data-d2ror] body .rc-dlg[open]::backdrop { animation: rc-bak .4s both; }
+@keyframes d2-ruta { from { opacity: 0; transform: perspective(900px) translateZ(-500px) rotateX(38deg) rotateZ(-4deg); } 50% { opacity: 1; } }
+@keyframes d2-ram { to { --pop-varv: 360deg; } }
+
+/* ---------- Flikbytet ----------
+   Datorn: den gamla sidan sjunker undan i mörkret och den nya öppnas som en portal ur klicket, med en ring i alla färger. Appen: sidorna backar, se flikbyte.js. */
+html[data-dyn2].fb-dator::view-transition-old(root) { transform-origin: var(--fb-x) var(--fb-klick); animation: d2-sjunk .95s cubic-bezier(.3,.1,.3,1) both; }
+html[data-dyn2].fb-dator::view-transition-new(root) { transform-origin: var(--fb-x) var(--fb-klick); animation: d2-portal .95s cubic-bezier(.45,.02,.25,1) both; }
+html[data-dyn2].fb-dator::view-transition-group(fb-ljus) { animation: d2-ring .95s cubic-bezier(.45,.02,.25,1) both; }
+html[data-dyn2].fb-dator .fb-ljus { left: 0; top: 0; width: 600px; height: 600px; border-radius: 50%;
+  background: conic-gradient(var(--d2-1), #fff 6%, var(--d2-2) 20%, var(--d2-3) 40%, #fff 52%, var(--d2-4) 64%, var(--d2-5) 82%, var(--d2-1));
+  -webkit-mask: radial-gradient(closest-side, transparent 80%, rgb(0 0 0 / .25) 92%, #000 97%, #000 98.5%, transparent); mask: radial-gradient(closest-side, transparent 80%, rgb(0 0 0 / .25) 92%, #000 97%, #000 98.5%, transparent); }
+html[data-dyn2].fb-dator .fb-ljus > * { display: none; }
+@keyframes d2-sjunk { to { transform: scale(.82); filter: brightness(.25); } }
+@keyframes d2-portal { from { clip-path: circle(0 at var(--fb-x) var(--fb-klick)); transform: scale(1.25); } to { clip-path: circle(var(--fb-radie) at var(--fb-x) var(--fb-klick)); transform: none; } }
+@keyframes d2-ring { from { transform: translate(calc(var(--fb-x) - 300px), calc(var(--fb-klick) - 300px)) scale(0); } to { transform: translate(calc(var(--fb-x) - 300px), calc(var(--fb-klick) - 300px)) scale(var(--fb-skala)) rotate(140deg); } }
+html[data-dyn2] .fb-linje { background: linear-gradient(var(--d2-1), var(--d2-2), #fff 45%, var(--d2-4), var(--d2-5)) 50% 0 / 3px 100% no-repeat, linear-gradient(90deg, transparent, rgb(var(--ka) / .55) 50%, transparent); width: 15px; margin-left: -7.5px; }
+html[data-dyn2].appen main.fb-ror > .fb-kopia { border-radius: 30px; }
+
+@media (prefers-reduced-motion: reduce) { html[data-dyn2] * { animation-duration: .01ms; } }
