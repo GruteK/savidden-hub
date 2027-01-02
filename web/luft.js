@@ -25,7 +25,7 @@
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function kort() { var k = HubKort.visad('smart', 'luft'); return k && k.querySelector('.smh'); }
   /** Mätarna visas i sitt eget kort och bland enheterna. */
-  function behovs() { return !!(HubKort.visad('smart', 'luft') || HubKort.visad('smart', 'enheter')); }
+  function behovs() { return !!(HubKort.visad('smart', 'luft') || HubKort.visad('smart', 'enheter') || HubKort.visad('smart', 'sensorer') || HubKort.visad('smart', 'favoriter')); }
   function vald(h) { var k = h && h.closest('.kort'); return (k && k.dataset.vald || '').toLowerCase(); }
   function tal(v, dec) { return v.toLocaleString('sv-SE', { maximumFractionDigits: dec, minimumFractionDigits: dec }); }
   function betyg(m, v) {

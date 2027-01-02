@@ -120,6 +120,8 @@ var OWNER_ACTIONS_ = Object.freeze({
   airthingsHistorik: function (params) { return apiAirthingsHistorik_(params); },
   // Google Home-högtalarna (Hogtalare.js, Niklas 2027-01-01). Alla inloggade ser dem, bara ägaren ändrar volym och pausar.
   hogtalare: function (params, session) { return apiHogtalare_(params, session); },
+  // Kortet Favoriter i Smarta hem (Favoriter.js, Niklas 2027-01-02): vilka enheter var och en valt. Bara den egna listan, styr ingenting.
+  smartFavoriter: function (params, session) { return apiSmartFavoriter_(params, session); },
   // Telefonappen Samtals inställningar (Samtalval.js, Niklas 2027-01-01). Bara ägaren.
   samtalval: function (params, session) { return apiSamtalval_(params, session); },
   // Nyhetskortet (Nyheter.js, Niklas 2026-12-20): SVT Nyheter och Norrtelje Tidning. Bara läsning, alla inloggade.

@@ -32,7 +32,7 @@
     clearTimeout(snart);
     (function nasta() {
       if (i >= nar.length) { rita(); return; }
-      snart = setTimeout(function () { if (!kort() || document.hidden || klar()) return; hamta(); nasta(); }, nar[i++]);
+      snart = setTimeout(function () { if (!behovs() || document.hidden || klar()) return; hamta(); nasta(); }, nar[i++]);
     })();
   }
   function titta() { var t = Date.now(); sedan = t; hamta(); folj(function () { return farsk() && data.t > t - 40000; }); }
@@ -83,18 +83,17 @@
     t.append(el('span', 'smh-namn', d.namn), el('span', 'smh-under', !d.uppe ? 'Svarar inte' : under(d) || 'Inget spelas'));
     r.append(ik, t);
     if (kan(d)) {
-      var s = el('input', 'smh-reglage'), b = el('button', 'knapp', API.gor(d));
-      s.type = 'range'; s.min = 1; s.max = 100; s.value = d.volym; s.setAttribute('aria-label', 'Volym för ' + d.namn);
-      s.style.setProperty('--p', s.value + '%');
-      s.addEventListener('input', function () { s.style.setProperty('--p', s.value + '%'); });
-      s.addEventListener('change', function () { s.blur(); volym(d, Number(s.value)); });
+      var s = reglage(d), b = el('button', 'knapp', API.gor(d));
       b.type = 'button'; b.addEventListener('click', function () { klick(d); });
       r.append(s, b);
     }
     r.append(el('b', 'hgt-v', d.uppe ? d.tyst ? 'Tyst' : d.volym + ' %' : '–'));
     return r;
   }
-  function rita() {
+  /** Högtalarna ligger också i Enheter och Favoriter (smart.js). */
+  function rita() { ritaKort(); if (window.HubSmart && HubSmart.visarHogtalare()) HubSmart.ritaOm(); }
+  function behovs() { return !!(kort() || window.HubSmart && HubSmart.visarHogtalare()); }
+  function ritaKort() {
     var h = kort(), l, barn = [], bo;
     if (!h) return;
     if (h.contains(document.activeElement) && document.activeElement.type === 'range' && document.activeElement.classList.contains('smh-reglage')) return;
@@ -103,7 +102,7 @@
       if ((h.closest('.kort').dataset.vald || '').toLowerCase() === 'lista') { bo = el('div', 'hgt-lista'); l.forEach(function (d) { bo.append(rad(d)); }); }
       else {
         // Samma ruta ligger kvar mellan uppdateringarna, annars avbryts drag och rörelse
-        bo = window.HubBollar.rita(h.querySelector(':scope > .bo'), l.map(function (d) { return Object.assign(Object.create(d), { name: d.namn, online: d.uppe, egen: d }); }), BO);
+        bo = window.HubBollar.rita(h.querySelector(':scope > .bo'), l.map(som), BO);
       }
       barn.push(bo);
     }
@@ -117,6 +116,33 @@
     window.HubBollar.byt(h, barn);
     HubKort.layout(h.closest('[data-view]').dataset.view);
   }
+  function som(d) { return Object.assign(Object.create(d), { id: 'hogtalare:' + d.id, name: d.namn, online: d.uppe, egen: d, hogtalare: true }); }
+  /** En högtalare som ruta bland enheterna, samma form som i smart.js. */
+  function ruta(x) {
+    var d = x.egen, r = el('div', 'smh-ruta typ-hogtalare' + (d.uppe ? '' : ' offline') + (vantar[d.id] ? ' vantar' : '') + (API.spelar(d) ? ' pa' : ''));
+    r.dataset.id = x.id; r.dataset.grupp = 'hogtalare';
+    var topp = el('div', 'smh-ruta-topp'), ik = el('span', 'smh-ik'), n = el('div', 'smh-ruta-namn'), v = el('div', 'smh-ruta-tal', !d.uppe ? '–' : d.tyst ? 'Tyst' : String(d.volym));
+    ik.innerHTML = HubKort.ikon('hogtalare');
+    n.append(el('span', 'smh-namn', d.namn), el('span', 'smh-under', d.uppe ? under(d) || 'Inget spelas' : 'Svarar inte'));
+    topp.append(ik, n); r.append(topp, v);
+    if (d.uppe && !d.tyst) v.append(el('small', null, ' %'));
+    if (kan(d)) {
+      var b = el('button', 'smh-kamera-knapp', API.gor(d)); b.type = 'button';
+      b.addEventListener('click', function (e) { e.stopPropagation(); klick(d); });
+      r.append(reglage(d, function (p) { v._utanHojd = true; v.textContent = p; v.append(el('small', null, ' %')); }), b);
+    }
+    return r;
+  }
+  function reglage(d, visa) {
+    var s = el('input', 'smh-reglage');
+    s.type = 'range'; s.min = 1; s.max = 100; s.value = d.volym; s.setAttribute('aria-label', 'Volym för ' + d.namn);
+    s.style.setProperty('--p', s.value + '%');
+    s.addEventListener('input', function () { s.style.setProperty('--p', s.value + '%'); if (visa) visa(s.value); });
+    s.addEventListener('change', function () { s.blur(); volym(d, Number(s.value)); });
+    return s;
+  }
+  function kalla() { return HubKortInfo.kalla('Plattan (Google Cast)', data && data.t, fel); }
+
   /* Bollarna får en kopia med de namn bollar.js väntar sig. Alla frågor går till den riktiga. */
   var BO = {};
   Object.keys(API).forEach(function (k) { BO[k] = k === 'procent' ? API[k] : function (d, x) { return API[k](d.egen, x); }; });
@@ -127,17 +153,20 @@
     return {
       tal: l.length ? [[uppe.length + ' av ' + l.length, 'svarar', uppe.length < l.length ? 'obs' : 'bra'], [String(sp.length), 'spelar']] : [],
       rader: l.map(function (d) { return [d.namn, d.uppe ? (d.tyst ? 'Tyst' : 'Volym ' + d.volym + ' %') + (d.modell ? ', ' + d.modell : '') : 'Svarar inte', d.uppe ? '' : 'obs']; }),
-      kallor: [HubKortInfo.kalla('Plattan (Google Cast)', data && data.t, fel)]
+      kallor: [kalla()]
     };
   });
 
   window.HubHogtalare = {
+    /* Till Enheter och Favoriter (smart.js) */
+    enheter: function () { return lista().map(som); }, ruta: ruta, api: BO, kalla: kalla, styrbar: function (x) { return kan(x.egen); },
+    lage: function (x) { var d = x.egen; return (d.tyst ? 'Tyst' : 'Volym ' + d.volym + ' %') + (d.lage ? ', ' + under(d) : ''); },
     render: function (core, ar) {
       C = core; agare = !!ar;
-      if (!kort()) { clearInterval(timer); clearTimeout(snart); timer = null; sedan = 0; return; }
+      if (!behovs()) { clearInterval(timer); clearTimeout(snart); timer = null; sedan = 0; return; }
       if (!sedan || Date.now() - sedan > 60000) titta();
-      rita();
-      if (!timer) timer = setInterval(function () { if (!document.hidden && kort()) titta(); }, 90000);
+      ritaKort();
+      if (!timer) timer = setInterval(function () { if (!document.hidden && behovs()) titta(); }, 90000);
     }
   };
 })();
