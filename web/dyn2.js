@@ -43,9 +43,9 @@
     'void main(){',
     ' float m=min(R.x,R.y);vec2 u=(gl_FragCoord.xy-.5*R)/m,o=u;',
     ' float gl=0.;',
-    ' for(int i=0;i<4;i++){vec2 d=u-P[i].xy;float l=length(d)+1e-4,a=P[i].z;float w=exp(-pow((l-a*.95)*8.,2.))*exp(-a*2.2)*step(.001,a);u+=d/l*w*.09;gl+=w;}',
-    // färgvågen: en ring från O, innanför är de nya färgerna
-    ' float dv=length(o-O),rv=V*2.9,band=exp(-pow((dv-rv)*7.,2.))*step(.0001,V)*(1.-smoothstep(.82,1.,V));',
+    ' for(int i=0;i<4;i++){vec2 d=u-P[i].xy;float l=length(d)+1e-4,a=P[i].z;float w=exp(-64.*(l-a*.95)*(l-a*.95))*exp(-a*2.2)*step(.001,a);u+=d/l*w*.09;gl+=w;}',
+    // färgvågen: en ring (kvadraten skrivs ut: pow av ett negativt tal är odefinierat och blir svart på en del grafikkretsar) från O, innanför är de nya färgerna
+    ' float dv=length(o-O),rv=V*2.9,band=exp(-49.*(dv-rv)*(dv-rv))*step(.0001,V)*(1.-smoothstep(.82,1.,V));',
     ' float ny=V>0.?smoothstep(.05,-.05,dv-rv):0.;u+=normalize(o-O+1e-4)*band*.12;',
     ' vec3 c1=mix(A,B,ny),c2=mix(B,C,ny),c3=mix(C,N,ny);',
     ' u+=K*.05;u.x+=D*.35;',
