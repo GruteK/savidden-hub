@@ -815,6 +815,8 @@
     var langd = m(t) - m(f); if (!(langd > 0)) return null;
     var rast = langd > 420 ? 60 : langd >= 300 ? 30 : 0; return { tid: langd - rast, rast: rast };
   }
+  /** Klockslaget så kort det går, 08:00 blir 8 och 08:30 blir 8:30 (Niklas 2027-01-02): det ska finnas plats att stryka och skriva en ny tid bredvid. */
+  function kort(t) { return t.replace(/^0/, '').replace(':00', ''); }
   function timmar(x) { return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); }
   function spalter(ar, forsta, antal, x, o, S) {
     var smal = antal > 3, y0 = 30, h = (Y1 - 1 - y0) / (S.tider ? 32 : 31), gl = smal ? 1 : 1.5, w = (LB - gl * (antal + 1)) / antal, s = '', tunn = '', tjock = '', ton = '';
@@ -828,7 +830,7 @@
         s += text(a + (smal ? 3.6 : 4.4), y - 1.3, i, smal ? 2.9 : 3.5, { a: 'end', f: f }) + text(a + (smal ? 4 : 4.8), y - 1.3, DAGAR[v].slice(0, 2).toUpperCase(), smal ? 1.5 : 1.8, { f: f });
         s += dagyta(dag(ar, man, i), a, y - h, w, h, [a + (smal ? 7 : 8.6), y - 1.1, w - (smal ? 7.4 : 9.2) - (S.tider ? 10 : 0), h, 1, smal ? 3 : 3.9]);
         var P = S.tider && o.tider && o.tider[iso(dag(ar, man, i))], A = P && arbetstid(P[0], P[1]);   // modifierad årsöversikt: tiderna är ifyllda
-        if (A) { sum += A.tid; s += text(a + 9.2, y - 1.4, P[0] + '–' + P[1], 2.9) + text(a + w - .9, y - 1.4, timmar(A.tid), 2.6, { a: 'end', w: 650 }); }
+        if (A) { sum += A.tid; s += text(a + 9.2, y - 1.4, kort(P[0]) + '-' + kort(P[1]), 2.9) + text(a + w - .9, y - 1.4, timmar(A.tid), 2.6, { a: 'end', w: 650 }); }
         if (v === 6) tjock += rad(a, y, w); else tunn += rad(a, y, w);
       }
       if (S.tider) { tunn += 'M' + n(a + w - 9.5) + ' ' + y0 + 'V' + n(Y1 - 1); tjock += rad(a, y0 + 31 * h, w); s += text(a + .8, Y1 - 2.4, 'Summa', 2.4, { w: 600 }) + (sum ? text(a + w - .9, Y1 - 2.4, timmar(sum), 2.5, { a: 'end', w: 650 }) : ''); }
