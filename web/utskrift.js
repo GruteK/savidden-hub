@@ -12,6 +12,7 @@
     o.fest = q.getAll('fest').slice(0, 60).map(function (f) { var a = /^(\d{1,2})-(\d{1,2})-(\d{4})?-(.{1,30})$/.exec(f); return a && { man: +a[1], d: +a[2], ar: +a[3] || null, namn: a[4], m: 'fest' }; }).concat(
       q.getAll('hogtid').slice(0, 60).map(function (f) { var a = /^([a-z]+)-(\d{1,2})-(\d{1,2})-(\d{4})?-(.{1,30})$/.exec(f); return a && Bujo.MOTIV.hasOwnProperty(a[1]) && { man: +a[2], d: +a[3], ar: +a[4] || null, namn: a[5], m: a[1] }; })).filter(Boolean);
     o.los = q.get('los') || ''; o.blad = Math.max(1, Math.min(20, +q.get('blad') || 1));   // lösa sidor
+    if (q.has('arbetstid')) { o.tider = {}; q.get('arbetstid').split('.').slice(0, 366).forEach(function (t) { var a = /^(\d\d)(\d\d)-(\d\d)(\d\d)-(\d\d)(\d\d)$/.exec(t); if (a) o.tider[q.get('fran').slice(0, 4) + '-' + a[1] + '-' + a[2]] = [a[3] + ':' + a[4], a[5] + ':' + a[6]]; }); }   // modifierad årsöversikt, bara efter # i adressen
     o.sidor = {}; q.forEach(function (v, k) { if (/^([lmev]s(1[0-2]|[1-9])?|t(1[0-2]|[1-9])|as|ta|tl|fs)$/.test(k)) o.sidor[k] = v; });
     var egna = Object.keys(o.sidor).filter(function (k) { return k[0] === 't' && o.sidor[k] === 'egen'; });   // t1 till t12: eget tema för en månad
     if (o.sidor.ta === 'egen' && egna.indexOf('ta') < 0) egna.push('ta');
@@ -65,7 +66,7 @@
   S.steg.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; lista.appendChild(li); });
   document.getElementById('hur').textContent = S.info;
   if (S.halad) { document.getElementById('halad').hidden = false; document.getElementById('halrubrik').textContent = S.halrubrik; S.halad.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; document.getElementById('hallista').appendChild(li); }); }
-  document.title = losa ? Bujo.lossort(o).namn.split(',')[0] : bara ? 'Årsöversikt ' + Bujo.del(o.fran).ar : 'Bujosidor ' + q.get('fran') + ' till ' + q.get('till');
+  document.title = o.tider ? 'Tider ' + Bujo.del(o.fran).ar : losa ? Bujo.lossort(o).namn.split(',')[0] : bara ? 'Årsöversikt ' + Bujo.del(o.fran).ar : 'Bujosidor ' + q.get('fran') + ' till ' + q.get('till');
   document.getElementById('skriv').addEventListener('click', function () {
     if (app) location.href = 'savidden://skriv-ut?papper=' + o.papper + '&namn=' + encodeURIComponent(document.title); else window.print();
   });
