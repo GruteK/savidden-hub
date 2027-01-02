@@ -208,8 +208,8 @@
     delar.halvar.hidden = !egen();
     if (visa === 'losa') { ritaLosa(); ritaTemaval(); ritaNummer(); return; }
     // Årsöversikten: ett uppslag i taget, och en egen utskrift
-    var L = Bujo.arlag(val), st = 24 / L.sidor, delval = el('div', 'seg'), bitar = val.forsatt ? [[-1, 'Försättssida']] : [];
-    for (var i = 0; i < L.sidor / 2; i++) bitar.push([i, L.sidor > 2 ? Bujo.MAN[i * st] + ' till ' + Bujo.MAN[(i + 1) * st - 1].toLowerCase() : 'Hela året']);
+    var L = Bujo.arlag(val), st = 24 / L.sidor, delval = el('div', 'seg' + (L.sidor > 6 ? ' jg-manga' : '')), bitar = val.forsatt ? [[-1, 'Försättssida']] : [];
+    for (var i = 0; i < L.sidor / 2; i++) bitar.push([i, L.sidor > 6 ? Bujo.MAN[i * st].slice(0, 3) + ' och ' + Bujo.MAN[i * st + 1].slice(0, 3).toLowerCase() : L.sidor > 2 ? Bujo.MAN[i * st] + ' till ' + Bujo.MAN[(i + 1) * st - 1].toLowerCase() : 'Hela året']);
     if (del_ >= L.sidor / 2 || del_ < 0 && !val.forsatt) del_ = 0;
     bitar.forEach(function (x) { var b = knapp(x[1], del_ === x[0] ? 'active aktiv' : '', function () { del_ = x[0]; vald = ''; ritaVisa(); andrad(); }); b.setAttribute('aria-pressed', String(del_ === x[0])); delval.appendChild(b); });
     delar.halvar.replaceChildren.apply(delar.halvar, (bitar.length > 1 ? [delval] : []).concat(knapp('Skriv ut årsöversikten', 'rc-knapp rc-prim jg-arsknapp', function () { skriv('ar'); })));

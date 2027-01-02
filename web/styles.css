@@ -2298,3 +2298,5 @@ html.fb-dator::view-transition-new(fb-ljus) { animation: none; }
 @keyframes fb-upp { from { clip-path: inset(calc(100% - var(--fb-meny)) 0 0 0); } to { clip-path: inset(0); } }
 @keyframes fb-drar-ner { from { transform: translateY(calc(var(--fb-meny) - 150px)); opacity: 0; } 12%, 80% { opacity: 1; } to { transform: translateY(calc(100vh - 150px)); opacity: 0; } }
 @keyframes fb-drar-upp { from { transform: translateY(calc(100vh - var(--fb-meny) - 150px)); opacity: 0; } 12%, 80% { opacity: 1; } to { transform: translateY(-150px); opacity: 0; } }
+html[data-mode="mobile"] .jg-halvar:has(> .jg-manga) { display: block; } html[data-mode="mobile"] .jg-halvar .jg-manga { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 16px; } html[data-mode="mobile"] .jg-halvar .jg-manga button { white-space: nowrap; padding-inline: 4px; }
+@media (max-width: 340px) { html[data-mode="mobile"] .jg-halvar .jg-manga { grid-template-columns: 1fr 1fr; } }
