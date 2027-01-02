@@ -11,7 +11,7 @@
   'use strict';
   var DYGN = 864e5, B = 148, H = 210, NS = 'http://www.w3.org/2000/svg', N = 8;   // N = remsor per blad, så att pappret böjer sig
   var C = null, rot = null, bok = null, delar = {}, matt = { w: 0, h: 0, mm: 1, enkel: false }, varv = 0;
-  var data = {}, ko = [], pagar = false, hamtas = {}, fel = '', kal = null, delade = [], kalTid = 0, fest = [], kanDagar = false, timer = null, sparTimer = null, lyssnare = [];
+  var data = {}, ko = [], pagar = false, hamtas = {}, fel = '', kal = null, delade = [], kalTid = 0, dagTid = {}, fest = [], kanDagar = false, timer = null, sparTimer = null, lyssnare = [];
   var delaMed = '';   // namnet på den man kan dela med, tomt för andra än Niklas och Jessi
   var drar = null;   // det som just nu dras: { id: pekaren, om: sidorna ska ritas om när det är släppt }
   var ar = 0, sidor = [], i = 0, oppen = false, oppnar = false, bladdrar = null, hel = false, lada = '', bytSida = 'h', loggman = '', nyss = {}, elev = {}, skriver = null;
@@ -1320,9 +1320,22 @@
     nyaDagar: function () { if (C && rot) hamtaDagar(); },
     /** Dagens poster till kortet Dagen (dagen.js): [text], bara det som inte är klart. */
     dagen: function (d) { return dagensPoster(d).concat(delade.filter(function (h) { return h.d === d; })).filter(function (p) { return !p.k; }).map(postText); },
-    /** Bara de egna, med klockslagen: [{ t, kl, sl }], till Din dag (dindag.js). */
-    poster: function (d) { return dagensPoster(d).filter(function (p) { return !p.k && p.t; }); },
-    hamtaDag: function (core, d) { C = core; var f = d.slice(0, 7); if (!data[f] && !hamtas[f]) { hamtas[f] = 1; var mitt = varv, q = {}; q[f] = -1; C.api('hubbBujo', { filer: q }).then(function (r) { if (mitt !== varv) return; if (!data[f]) data[f] = (r.filer || {})[f] || { v: 0, p: {} }; if (r.delade) { delade = r.delade; delaMed = r.jag === 'jessi' ? 'Niklas' : 'Jessi'; } delete hamtas[f]; sag(); }, function () { if (mitt === varv) setTimeout(function () { delete hamtas[f]; }, 300000); }); } },
+    /** De egna och det den andra delat, med klockslagen: [{ t, kl, sl, vem }], till Din dag (dindag.js). vem är null på de egna. Bara det som inte är klart. */
+    poster: function (d) { return dagensPoster(d).concat(delade.filter(function (h) { return h.d === d; })).filter(function (p) { return !p.k && p.t; }).map(function (p) { return { t: p.t, kl: p.kl, sl: p.sl, vem: p.av ? p.av.charAt(0).toUpperCase() + p.av.slice(1) : null }; }); },
+    /** Dagens månad till korten på Översikt, som inte öppnar boken. Hämtas om var tionde minut: det kan vara skrivet på en annan enhet. Hubben skickar bara det som ändrats. */
+    hamtaDag: function (core, d) {
+      C = core; var f = d.slice(0, 7), har = data[f], mitt = varv, q = {};
+      if (hamtas[f] || har && (pagar || ko.length || Date.now() - (dagTid[f] || 0) < 600000)) return;
+      hamtas[f] = 1; dagTid[f] = Date.now(); q[f] = har ? har.v : -1;
+      C.api('hubbBujo', { filer: q }).then(function (r) {
+        if (mitt !== varv) return;
+        delete hamtas[f]; var ny = (r.filer || {})[f];
+        // Har man hunnit skriva något själv under tiden gäller det som står här, och nästa hämtning får resten
+        if (!data[f] || ny && !ko.length && !pagar) { data[f] = ny ? { v: ny.v, p: ny.p || {} } : { v: 0, p: {} }; if (har && rot) ritaOm(); }
+        if (r.delade) { delade = r.delade; delaMed = r.jag === 'jessi' ? 'Niklas' : 'Jessi'; }
+        sag();
+      }, function () { if (mitt === varv) setTimeout(function () { delete hamtas[f]; }, 300000); });
+    },
     andrad: function (fn) { lyssnare.push(fn); },
     render: function (core) {
       C = core; var h = kortet(); if (!h) return;
@@ -1331,6 +1344,6 @@
       if (!timer) timer = setInterval(function () { if (!kortet()) { clearInterval(timer); timer = null; } else if (!document.hidden && !skriver && !bladdrar) hamta(null, true); }, 60000);
     },
     /** Utloggad: nästa som loggar in får inte se något av det som stod här. */
-    glom: function () { helskarm(false); varv++; if (bladdrar) bladdrar.slut(false); skriver = null; stangLapp(); data = {}; ko = []; pagar = false; hamtas = {}; fel = ''; kal = null; delaMed = ''; delade = []; kalTid = 0; fest = []; kanDagar = false; mark = null; oppen = oppnar = false; lada = ''; clearTimeout(sparTimer); if (rot) rot.replaceChildren(); rot = bok = null; delar = {}; }
+    glom: function () { helskarm(false); varv++; if (bladdrar) bladdrar.slut(false); skriver = null; stangLapp(); data = {}; ko = []; pagar = false; hamtas = {}; fel = ''; kal = null; delaMed = ''; delade = []; kalTid = 0; dagTid = {}; fest = []; kanDagar = false; mark = null; oppen = oppnar = false; lada = ''; clearTimeout(sparTimer); if (rot) rot.replaceChildren(); rot = bok = null; delar = {}; }
   };
 })();

@@ -6,7 +6,7 @@
  * REGEL: inga eviga rörelser. Fyrverkeriet och de andra skenen spelar en stund när kortet kommer fram och när rutan öppnas, sedan är det stilla. */
 (function () {
   'use strict';
-  var MIN = 60000, H = 36e5, DYGN = 864e5, C = null, timer = null, varv = 0, sist = '', data = null, tid = 0, hamtar = false, fel = '', popup = null, spelat = '';
+  var MIN = 60000, H = 36e5, DYGN = 864e5, C = null, timer = null, varv = 0, sist = '', data = null, tid = 0, hamtar = false, fel = '', popup = null, spelat = '', inlagda = [], festTid = 0;
   var lugn = matchMedia('(prefers-reduced-motion: reduce)');
   var IK = {
     bil: '<path d="M4 16v-4l2-5h12l2 5v4zM4 12h16M7 16v2.5M17 16v2.5"/>', sno: '<path d="M12 2v20M4 6l16 12M20 6 4 18"/>', varning: '<path d="M12 4 2.5 20h19zM12 10v4.5M12 17v.5"/>',
@@ -47,7 +47,11 @@
   /* ---------- Hämtningen ---------- */
   function hamta(nu) {
     ['varningar', 'vader'].forEach(function (k) { HubOppnaData.hamta(C, k, rita); });
-    if (window.HubBujobok) HubBujobok.hamtaDag(C, dagnyckel(Date.now()));
+    if (window.HubBujobok) { HubBujobok.hamtaDag(C, dagnyckel(Date.now())); HubBujobok.hamtaDag(C, dagnyckel(midnatt(1) + 12 * H)); }
+    if (nu || Date.now() - festTid > H) {
+      var mitt = varv; festTid = Date.now();
+      C.api('hubbDagar', { gor: 'las' }).then(function (d) { if (mitt === varv) { inlagda = d.dagar || []; rita(); } }, function () { if (mitt === varv) festTid = Date.now() - H + 5 * MIN; });
+    }
     if (hamtar || !nu && Date.now() - tid < (data ? 10 * MIN : MIN)) return;
     fraga({});
   }
@@ -94,11 +98,24 @@
   /** Första raden utan postnummer och land, så att den ryms. */
   function kortPlats(s) { var d = s.split(/[,\n]/).map(function (x) { return x.trim(); }).filter(Boolean); return d.filter(function (x) { return /[a-zåäö]/i.test(x); })[0] || d[0] || s; }
 
-  /** Det som är skrivet i den egna Bujjo i dag och inte är klart: [{ titel, b, e }], b = null utan klockslag. */
-  function attGora() {
-    if (!window.HubBujobok || !HubBujobok.poster) return [];
-    function ms(k) { var a = k.split('.'), d = new Date(); d.setHours(+a[0], +a[1], 0, 0); return d.getTime(); }
-    return HubBujobok.poster(dagnyckel(Date.now())).map(function (p) { var b = p.kl ? ms(p.kl) : null, e = p.sl ? ms(p.sl) : null; return { titel: p.t, b: b, e: b && e > b ? e : null }; });
+  /**
+   * Det som står i Bujjo i dag (0) eller i morgon (1) och inte är klart, även det den andra delat (Niklas 2027-01-02). Det med klockslag räknas som en tid,
+   * precis som i kalendern. Resten är att göra. Svar: { tider: [som punkterna], gor: [{ titel }] }.
+   */
+  function bujjo(n) {
+    var ut = { tider: [], gor: [] }, dag = dagnyckel(midnatt(n) + 12 * H); if (!window.HubBujobok || !HubBujobok.poster) return ut;
+    function ms(k) { var a = k.split('.'), d = new Date(midnatt(n)); d.setHours(+a[0], +a[1], 0, 0); return d.getTime(); }
+    HubBujobok.poster(dag).forEach(function (p) {
+      if (!p.kl) { ut.gor.push({ titel: p.t }); return; }
+      var b = ms(p.kl), e = p.sl ? ms(p.sl) : b;
+      ut.tider.push({ b: b, e: Math.max(b, e), h: false, titel: p.t, plats: '', under: p.vem ? p.vem + ' i Bujjo' : 'Bujjo', annans: false, jobb: false, dagar: [n === 0, n === 1] });
+    });
+    return ut;
+  }
+  /** Kalendern och Bujjo ihop. Det som står likadant på båda ställena räknas en gång. */
+  function ihop(l, t) {
+    return l.concat(t.filter(function (x) { return !l.some(function (p) { return !p.h && p.b === x.b && p.titel.trim().toLowerCase() === x.titel.trim().toLowerCase(); }); }))
+      .sort(function (a, b) { return (b.h ? 1 : 0) - (a.h ? 1 : 0) || a.b - b.b; });
   }
 
   var ELPLAN = /(^|[^a-zåäöé])(storkok|kok|koka|kokar|lagar? (mat|middag|lunch)|matlagning|matlåd[a-zåäö]*|storbak|julbak|bak|baka|bakar|bakning|grytkok|ugn[a-zåäö]*|bastu|tvätt|tvätta|tvättar|tvättdag|torktumla[a-zåäö]*|diska|diskmaskin[a-zåäö]*|ladda (el)?bilen)(?![a-zåäöé])/i;
@@ -116,10 +133,9 @@
    * Planer som drar mycket el, med priset då och en billigare start upp till två timmar åt vardera hållet. Under en krona är elen alltid billig och då
    * föreslås inget. En timmes flytt går före två när det nästan är lika bra. Aldrig före 7, efter 22 eller ovanpå något annat.
    */
-  function elplaner(alla, res, gor, L, nu) {
+  function elplaner(alla, res, L, nu) {
     var tider = alla.filter(function (p) { return !p.h && !p.annans; });
-    var l = tider.filter(function (p) { return !p.jobb && p.b > nu && ELPLAN.test(p.titel) && !p.res; }).map(function (p) { return { titel: p.titel, b: p.b, langd: Math.min(5 * H, p.e > p.b ? p.e - p.b : 2 * H), p: p }; })
-      .concat(gor.filter(function (p) { return p.b > nu && ELPLAN.test(p.titel); }).map(function (p) { return { titel: p.titel, b: p.b, langd: Math.min(5 * H, p.e ? p.e - p.b : 2 * H), p: p }; }));
+    var l = tider.filter(function (p) { return !p.jobb && p.b > nu && ELPLAN.test(p.titel) && !p.res; }).map(function (p) { return { titel: p.titel, b: p.b, langd: Math.min(5 * H, p.e > p.b ? p.e - p.b : 2 * H), p: p }; });
     var sedda = {};
     return l.sort(function (a, b) { return a.b - b.b; }).filter(function (x) { var n = x.titel.toLowerCase() + x.b; return sedda[n] ? false : (sedda[n] = true); }).map(function (x) {
       x.pris = snitt(L, x.b, x.b + x.langd); if (x.pris == null) return null;
@@ -156,14 +172,15 @@
     var t = l.map(function (x) { return x.temp; }), lo = grad(Math.min.apply(null, t)), hi = grad(Math.max.apply(null, t));
     return vaderOrd(kod) + ', ' + (lo === hi ? 'omkring ' + lo : 'mellan ' + lo + ' och ' + hi) + '.';
   }
+  function upprakna(l) { return l.slice(0, 3).map(function (p) { return p.titel.trim().replace(/\.$/, ''); }).join(', ') + (l.length > 3 ? ' och ' + (l.length - 3) + ' till' : ''); }
   function iText(p) { return p.jobb && p.titel === 'Jobbet' ? 'jobbet' : p.titel; }
   function text(l, gor, nu) {
     var tider = l.filter(function (p) { return !p.h; }), kvar = tider.filter(function (p) { return p.b > nu; }), pagar = tider.filter(function (p) { return p.b <= nu && p.e > nu && !p.annans; })[0], hel = l.filter(function (p) { return p.h; });
     return [
       pagar && versal(iText(pagar)) + ' pågår till ' + kl(pagar.e) + '.',
-      kvar.length ? (kvar.length > 1 ? antal(kvar.length) + ' tider kvar i dag, närmast ' : 'En tid kvar i dag, ') + iText(kvar[0]) + ' klockan ' + kl(kvar[0].b) + '.' : pagar ? 'Sedan är kalendern tom.' : tider.length ? 'Inga fler tider i dag.' : 'En lugn dag utan tider i kalendern.',
+      kvar.length ? (kvar.length > 1 ? antal(kvar.length) + ' tider kvar i dag, närmast ' : 'En tid kvar i dag, ') + iText(kvar[0]) + ' klockan ' + kl(kvar[0].b) + '.' : pagar ? 'Sedan är det inget mer på klockslag.' : tider.length ? 'Inga fler tider i dag.' : 'En lugn dag utan tider.',
       hel.length && hel.slice(0, 3).map(function (p) { return p.titel.trim().replace(/\.$/, ''); }).join(', ') + '.',
-      vaderText(nu), gor.length && (gor.length === 1 ? 'En sak' : antal(gor.length) + ' saker') + ' i Bujjo.'
+      vaderText(nu), gor.length && 'I Bujjo: ' + upprakna(gor) + '.'
     ].filter(Boolean).join(' ');
   }
   /** Den längsta stunden utan tider mellan 8 och 20, minst en timme. Resorna räknas som upptagna. */
@@ -198,8 +215,8 @@
     var regn = T.filter(function (x) { return x.t >= nu - H && x.t < slut && x.regn >= 0.3 && x.temp > 0; });
     if (regn.length && (res.length || tider.length)) ut.push({ ikon: 'paraply', rubrik: 'Ta med paraply', text: regn[0].t <= nu ? 'Det väntas regn nu.' : 'Det väntas regn från ungefär ' + kl(regn[0].t) + '.' });
     l.filter(function (p) { return p.h && /fyller (år|\d+)|födelsedag|namnsdag/i.test(p.titel); }).forEach(function (p) { ut.push({ ikon: 'present', rubrik: p.titel, text: 'Ring eller skicka en hälsning.' }); });
-    var kvar = gor.filter(function (p) { return !p.b; }), lu = lucka(l, res, nu);
-    if (lu && kvar.length) ut.push({ ikon: 'lista', rubrik: 'Ledigt ' + kl(lu[0]) + '–' + kl(lu[1]), text: 'Passar för ' + kvar.slice(0, 3).map(function (p) { return p.titel; }).join(', ') + (kvar.length > 3 ? ' och ' + (kvar.length - 3) + ' till' : '') + '.' });
+    var lu = lucka(l, res, nu);
+    if (lu && gor.length) ut.push({ ikon: 'lista', rubrik: 'Ledigt ' + kl(lu[0]) + '–' + kl(lu[1]), text: 'Passar för ' + upprakna(gor) + '.' });
     return ut;
   }
   var JOBBORD = /möte|meeting|(^|\s)apt(\s|$)|avstämning|planering|konferens|workshop|utbildning|skyddsrond|jobb|arbet|teams|zoom/i;
@@ -212,15 +229,22 @@
   }
   function hogtid(n) { var d = Bujo.dagen(Bujo.tid(dagnyckel(midnatt(n) + 12 * H))), h = d.helg.concat(d.tema).filter(function (x) { return FEST[x]; })[0]; return h ? Object.assign({ rod: d.rod }, FEST[h]) : null; }
   function fodda(n) {
-    return (data.fodda || []).filter(function (f) { return f.om === n; }).sort(function (a, b) { return b.jag - a.jag; }).map(function (f) {
+    var l = (data.fodda || []).filter(function (f) { return f.om === n; }).sort(function (a, b) { return b.jag - a.jag; }).map(function (f) {
       var rad = (f.jag ? 'Du' : f.namn) + ' fyller ' + (f.ar ? f.ar + ' år' : 'år');
       return { ikon: 'present', rad: rad, namn: f.jag ? 'Grattis på födelsedagen!' : rad, text: f.jag ? (f.ar ? f.ar + ' år i dag. ' : '') + 'Ha en riktigt fin dag!' : 'Ring och gratta' + (f.ar && f.ar % 10 === 0 ? ', det är ett jämnt år.' : '.') };
     });
+    // Födelsedagarna och högtidsdagarna som är inlagda i Bujjo. Den som redan firas står inte en gång till
+    var d = new Date(midnatt(n) + 12 * H), har = (data.fodda || []).filter(function (f) { return f.om === n; }).map(function (f) { return ord1(f.namn); });
+    return l.concat(inlagda.filter(function (f) { return f.man === d.getMonth() + 1 && f.d === d.getDate() && !(f.ar > d.getFullYear()) && (f.motiv || har.indexOf(ord1(f.namn)) < 0); }).map(function (f) {
+      var ar = f.ar ? d.getFullYear() - f.ar : 0, rad = f.motiv ? f.namn + (ar ? ' ' + ar + ' år' : '') : f.namn + ' fyller ' + (ar ? ar + ' år' : 'år');
+      return { ikon: f.motiv ? 'hjarta' : 'present', rad: rad, namn: rad, text: f.motiv ? 'En dag att fira.' : 'Ring och gratta' + (ar && ar % 10 === 0 ? ', det är ett jämnt år.' : '.') };
+    }));
   }
+  function ord1(s) { return String(s || '').trim().split(' ')[0].toLowerCase(); }
 
   /** Allt som visas, uträknat för den här minuten. */
   function rakna() {
-    var nu = Date.now(), i = punkter(0), m = punkter(1).filter(function (p) { return !p.dagar[0] || p.h || p.b >= midnatt(1); }), gor = attGora(), L = priser(), res = resor(i, nu), resM = resor(m, nu), fd = fodda(0), fdM = fodda(1);
+    var nu = Date.now(), bi0 = bujjo(0), bi1 = bujjo(1), i = ihop(punkter(0), bi0.tider), m = ihop(punkter(1).filter(function (p) { return !p.dagar[0] || p.h || p.b >= midnatt(1); }), bi1.tider), gor = bi0.gor, L = priser(), res = resor(i, nu), resM = resor(m, nu), fd = fodda(0), fdM = fodda(1);
     // Den som redan firas står inte en gång till
     var firas = fd.map(function (f) { return f.rad.split(' ')[0].toLowerCase(); }), utan = i.filter(function (p) { return !(p.h && /fyller (år|\d+)|födelsedag/i.test(p.titel) && firas.indexOf(p.titel.trim().split(' ')[0].toLowerCase()) >= 0); });
     var h = hogtid(0), hM = hogtid(1), mm = morgondagen(i, m), nyar = h && h.namn === 'Nyårsafton';
@@ -231,19 +255,18 @@
       topp = { tal: kl(r1.ak), efter: 'åk', under: r1.till + ', börjar ' + kl(r1.p.b), chip: kv <= -MIN ? 'Åk nu, ' + om(-kv) + ' sent' : kv < 5 * MIN ? 'Åk nu' : 'Om ' + om(kv), varnar: kv < 30 * MIN };
     } else if (nasta) topp = { tal: kl(nasta.b), under: nasta.titel, chip: 'Om ' + om(nasta.b - nu) };
     else if (pagar) topp = { tal: kl(pagar.e), efter: 'slut', under: pagar.titel, chip: 'Pågår' };
-    else topp = { tal: 'Ledigt', under: 'Inget mer på klockslag i dag' };
+    else topp = { tal: 'Ledigt', under: 'Inget mer på klockslag i dag' + (gor.length ? ', ' + (gor.length === 1 ? 'en sak' : antal(gor.length).toLowerCase() + ' saker') + ' i Bujjo' : '') };
     var v = timmarna().filter(function (x) { return x.t <= nu && x.t > nu - H; })[0], bi = billigast(L, nu);
     return {
       nu: nu, topp: topp, gatt: Math.round((nu - midnatt()) / DYGN * 200) / 200, kvar: i.filter(function (p) { return !p.h && p.e > nu; }).length, hogtid: h, fodda: fd, text: text(utan, gor, nu), resor: res,
-      planer: elplaner(i.concat(m), res.concat(resM), gor, L, nu).slice(0, 3), tips: tips(utan, res, gor, nu), ute: v && { t: grad(v.temp), o: vaderOrd(v.kod) }, billigast: bi && kl(bi.b) + '–' + kl(bi.e), billigastPris: bi && 'snitt ' + pris(bi.p),
-      gang: gangen(i, res, gor, nu), imorgon: { h: hM, fodda: fdM, l: mm.filter(function (p) { return !p.h || !hM || p.titel.trim().toLowerCase() !== hM.namn.toLowerCase(); }).slice(0, 5), res: resM.filter(function (r) { return r.ak && mm.indexOf(r.p) >= 0; })[0] },
-      sken: h && h.sken === 'fyrverkeri' ? 'fyrverkeri' : fd.length ? 'konfetti' : h ? h.sken : ''
+      planer: elplaner(i.concat(m), res.concat(resM), L, nu).slice(0, 3), tips: tips(utan, res, gor, nu), ute: v && { t: grad(v.temp), o: vaderOrd(v.kod) }, billigast: bi && kl(bi.b) + '–' + kl(bi.e), billigastPris: bi && 'snitt ' + pris(bi.p),
+      gang: gangen(i, res, nu), gor: gor, imorgon: { gor: bi1.gor.slice(0, 5), h: hM, fodda: fdM, l: mm.filter(function (p) { return !p.h || !hM || p.titel.trim().toLowerCase() !== hM.namn.toLowerCase(); }).slice(0, 5), res: resM.filter(function (r) { return r.ak && mm.indexOf(r.p) >= 0; })[0] },
+      sken: h && h.sken === 'fyrverkeri' ? 'fyrverkeri' : fd.length ? (fd.some(function (f) { return f.ikon === 'present'; }) ? 'konfetti' : 'hjartan') : h ? h.sken : ''
     };
   }
-  function gangen(l, res, gor, nu) {
+  function gangen(l, res, nu) {
     return l.filter(function (p) { return !p.h; }).map(function (p) { return { t: p.b, e: p.e, titel: p.titel, under: [p.e > p.b ? 'till ' + kl(p.e) : '', p.under].filter(Boolean).join(' · ') }; })
       .concat(res.filter(function (r) { return r.ak; }).map(function (r) { return { t: r.ak, e: r.p.b, titel: 'Åk till ' + r.mal, under: r.p.res.min + ' min', resa: true }; }))
-      .concat(gor.filter(function (p) { return p.b; }).map(function (p) { return { t: p.b, e: p.e || p.b, titel: p.titel, under: 'Bujjo' }; }))
       .sort(function (a, b) { return a.t - b.t || (b.resa ? 1 : 0) - (a.resa ? 1 : 0); }).map(function (r) { r.varit = r.e <= nu && r.t < nu; return r; });
   }
 
@@ -295,10 +318,12 @@
     if (d.tips.length) ut.push(sektion('Tips för dagen', d.tips.map(tipsrad)));
     if (d.ute || d.billigast) ut.push(el('div', 'dd-fakta', [d.ute && fakta('Ute nu', d.ute.t, d.ute.o), d.billigast && fakta('Billigast el', d.billigast, d.billigastPris)]));
     if (d.gang.length) ut.push(sektion('Dagens gång', el('ol', 'dd-gang', d.gang.map(function (r) { return el('li', (r.varit ? 'varit' : r.t <= d.nu ? 'nu' : '') + (r.resa ? ' resa' : ''), [el('span', 'dd-kl', kl(r.t)), el('span', 'dd-txt', [el('b', null, r.titel), r.under && el('small', null, r.under)])]); }))));
+    if (d.gor.length) ut.push(sektion('I Bujjo utan klockslag', d.gor.map(function (p) { return el('div', 'dd-mrad', el('span', null, p.titel)); })));
     var m = d.imorgon, rader = [];
     if (m.h) rader.push([m.h.namn, m.h.rod ? 'Röd dag' : 'Högtid']);
-    m.fodda.forEach(function (f) { rader.push([f.rad, 'Födelsedag']); });
+    m.fodda.forEach(function (f) { rader.push([f.rad, f.ikon === 'present' ? 'Födelsedag' : 'Högtidsdag']); });
     m.l.forEach(function (p) { rader.push([p.titel, p.h ? 'Hela dagen' : kl(p.b)]); });
+    m.gor.forEach(function (p) { rader.push([p.titel, 'Bujjo']); });
     if (rader.length) ut.push(sektion('I morgon', rader.map(function (r) { return el('div', 'dd-mrad', [el('span', null, r[0]), el('b', null, r[1])]); }).concat(m.res ? el('p', 'dov small', 'Åk ' + kl(m.res.ak) + ' för att vara framme ' + kl(m.res.p.b) + '.') : []), new Date(midnatt(1)).toLocaleDateString('sv-SE', { weekday: 'long' })));
     if (!data.kalenderpass) ut.push(arbetet());
     ut.push(el('p', 'dov small', (d.resor.some(function (r) { return !r.p.res.egen && r.p.res.min; }) ? 'Restiden är uppskattad efter avståndet, utan trafik. Ändra den med minus och plus, så minns hubben den för platsen. ' : '') + 'Väder: Open-Meteo eller SMHI. Elpris: Tibber, med skatt och moms, utan nätavgift.'));
@@ -326,7 +351,7 @@
     if (dold !== 'dold' in art.dataset) { if (dold) art.dataset.dold = ''; else { plats(); delete art.dataset.dold; } if (art.hubVy) HubKort.layout(art.hubVy.vy); }
     var k = kortet(), h = k && k.querySelector('.dd'); if (!h || dold) return;
     if (!data) { if (!h.firstChild || fel) h.replaceChildren(el('p', 'dov', fel ? 'Kunde inte hämta dagen: ' + fel : 'Läser kalendern …')); return; }
-    var d = rakna(), nytt = JSON.stringify([d.topp, d.gatt, d.kvar, d.hogtid, d.fodda, d.text, d.planer, d.tips, d.ute, d.billigast, d.gang, d.imorgon, d.resor, data.marginal, data.arbete, data.arbeteEget]);
+    var d = rakna(), nytt = JSON.stringify([d.topp, d.gatt, d.kvar, d.hogtid, d.fodda, d.text, d.planer, d.tips, d.ute, d.billigast, d.gang, d.gor, d.imorgon, d.resor, data.marginal, data.arbete, data.arbeteEget]);
     if (nytt !== sist || !h.firstChild) {
       sist = nytt;
       var b = el('button', 'knapp dd-hela', 'Hela dagen'); b.type = 'button'; b.dataset.k = 'hela'; b.addEventListener('click', oppna);
@@ -420,7 +445,7 @@
       if (!timer) timer = setInterval(function () { if (!kortet() && !popup) { clearInterval(timer); timer = null; } else if (!document.hidden) { rita(); hamta(); } }, MIN);
     },
     /** Utloggad: nästa som loggar in får inte se något av det som stod här. */
-    glom: function () { varv++; clearTimeout(sparTimer); vantar = {}; data = null; tid = 0; hamtar = false; sist = fel = spelat = ''; if (popup) popup.stang(); var h = document.querySelector('.kort .dd'); if (h) h.replaceChildren(); }
+    glom: function () { varv++; clearTimeout(sparTimer); vantar = {}; data = null; tid = 0; hamtar = false; sist = fel = spelat = ''; inlagda = []; festTid = 0; if (popup) popup.stang(); var h = document.querySelector('.kort .dd'); if (h) h.replaceChildren(); }
   };
   if (window.HubBujobok) HubBujobok.andrad(function () { rita(); });
 })();
