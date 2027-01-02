@@ -8,7 +8,7 @@
   var TYSTA = /^(launcherBygge|launcherBuildStatus|hubbTema|logout|kameraBild|nedisKameraStream|webbkameror|datorAv)$/;
   var FONSTER = 1500, FOLJER = 300, DROJ = 350, MINST = 600, LANGST = 45000;
   var oppet = Date.now() + 5000, borjan = Date.now(), totalt = 0, klara = 0, varv = 0;
-  var ruta = null, syns = 0, visaT = null, slutT = null, stoppT = null;
+  var ruta = null, syns = 0, visaT = null, slutT = null, stoppT = null, boll = false;
 
   function skapa() {
     ruta = document.createElement('div'); ruta.className = 'laddar'; ruta.hidden = true;
@@ -22,6 +22,7 @@
   function visa() {
     visaT = null;
     if (klara >= totalt) return;   // allt har redan kommit, folj() försöker igen om det hämtas mer
+    if (window.HubLogga && HubLogga.jobbar()) { boll = true; syns = Date.now(); return; }   // S:et i loggan rullar ihop sig i stället
     if (!ruta) skapa();
     var meny = document.querySelector('.menyrad'), plats = meny && meny.offsetWidth ? meny : document.body;
     if (ruta.parentNode !== plats) plats.appendChild(ruta);
@@ -35,7 +36,9 @@
     clearTimeout(visaT); visaT = null; clearTimeout(stoppT); stoppT = null;
     totalt = klara = 0; varv++;
     if (!syns) return;
-    syns = 0; ruta.classList.add('klar');
+    syns = 0;
+    if (boll) { boll = false; HubLogga.klar(); return; }
+    ruta.classList.add('klar');
     var nu = varv;
     setTimeout(function () { if (varv === nu && !syns) ruta.hidden = true; }, 1000);
   }

@@ -88,7 +88,8 @@
       var l = document.createElement('link'), s = document.createElement('script'), v = new URL(bas).search;
       l.id = 'dyn2-mall'; l.rel = 'stylesheet'; l.setAttribute('blocking', 'render'); l.href = new URL('dyn2.css', bas).href + v;
       s.src = new URL('dyn2.js', bas).href + v;
-      document.head.append(l, s);
+      var b = document.createElement('script'); b.src = new URL('loggaboll.js', bas).href + v;   // S:et i loggan medan sidan jobbar
+      document.head.append(l, s, b);
     }
     if (window.HubDyn2) HubDyn2.pa();
   }

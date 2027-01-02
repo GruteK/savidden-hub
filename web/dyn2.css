@@ -85,3 +85,13 @@ html[data-dyn2] .fb-linje { background: linear-gradient(var(--d2-1), var(--d2-2)
 html[data-dyn2].appen main.fb-ror > .fb-kopia { border-radius: 30px; }
 
 @media (prefers-reduced-motion: reduce) { html[data-dyn2] * { animation-duration: .01ms; } }
+
+/* ---------- S:et i loggan som boll medan sidan jobbar, loggaboll.js (Niklas 2027-01-02) ---------- */
+.logga-liv { --b1: rgb(var(--kb)); --b2: rgb(var(--ka)); --b3: #fff; --bs: rgb(var(--ka)); }
+.sboll { position: absolute; aspect-ratio: 1; pointer-events: none; }
+.sboll[hidden] { display: none; }
+.sboll b { position: absolute; inset: 0; will-change: transform; }
+.logga-liv .sboll canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.sboll > i { position: absolute; inset: 8%; border-radius: 50%; opacity: 0; background: radial-gradient(closest-side, color-mix(in srgb, var(--bs) 50%, transparent), color-mix(in srgb, var(--bs) 20%, transparent) 55%, transparent); }
+.sboll u { display: none; position: absolute; width: 34%; aspect-ratio: 1; transform: translate(-50%, -50%); background: url(icons/hdr-ljus.png) center / contain no-repeat; }
+@media (dynamic-range: high) { .sboll b { dynamic-range-limit: no-limit; } .sboll u { display: block; } }
