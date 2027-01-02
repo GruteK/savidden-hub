@@ -53,16 +53,16 @@
     ' vec2 r=vec2(fb(u*1.05+2.1*q+vec2(1.7,9.2)+t*1.3),fb(u*1.05+2.1*q+vec2(8.3,2.8)-t));',
     ' float g=fb(u*.95+2.3*r);',
     ' vec3 col=c1*.05+vec3(.008,.008,.02);',
-    ' col+=c1*pow(smoothstep(.22,.85,g),1.5)*.95;',
-    ' col+=c2*pow(smoothstep(.45,.85,q.x),1.3)*.62;',
-    ' col+=c3*pow(smoothstep(.5,.85,r.y),1.6)*.5;',
+    ' float m2=pow(smoothstep(.45,.85,q.x),1.3),m3=pow(smoothstep(.5,.85,r.y),1.6);',
+    // färgerna tränger undan varandra, annars blir orange och turkos en grumlig beige
+    ' col+=c1*pow(smoothstep(.22,.85,g),1.5)*.95*(1.-.85*m2)*(1.-.8*m3)+c2*m2*.8*(1.-.7*m3)+c3*m3*.7;',
     // ljusa trådar som följer strömmen
     ' float s1=abs(sin((g*5.+q.y*2.6+t*.9)*3.1416)),s2=abs(sin((r.x*6.-q.x*2.+t*.7)*3.1416));',
     ' float l1=pow(1.-s1,13.),l2=pow(1.-s2,18.);',
     ' col+=mix(c1,vec3(1.),.35)*l1*smoothstep(.3,.7,g)*.55+mix(c2,vec3(1.),.3)*l2*smoothstep(.35,.7,r.y)*.42;',
     ' col+=mix(c1,vec3(1.),.55)*band*1.15+mix(c1,vec3(1.),.4)*gl*.75;',
     ' col*=1.-.42*dot(o,o)*min(R.x,R.y)/max(R.x,R.y);',
-    ' col=1.-exp(-col*1.35);col+=(h(gl_FragCoord.xy+fract(T)*61.)-.5)*.014;',
+    ' col=max(mix(vec3(dot(col,vec3(.21,.72,.07))),col,1.28),0.);col=1.-exp(-col*1.35);col+=(h(gl_FragCoord.xy+fract(T)*61.)-.5)*.014;',
     ' gl_FragColor=vec4(col,1.);}'].join('\n');
 
   function byggGl() {
