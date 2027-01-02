@@ -691,7 +691,7 @@
   function kanter(lagda, start, langd) {
     return [0].concat(lagda.map(function (q) { return q[start] + q[langd]; })).sort(function (a, b) { return a - b; });
   }
-  /** Kort som följer innehållet tar hela rader, annars skulle korten under flytta sig för varje ny textrad. */
+  /** Kort som följer innehållet tar hela rader, så att sparade platser gäller även när texten ändras. Luften som blir över dras av när raderna ritas, se radkanter. */
   function hojdRutor(v, p) {
     if (p.h !== 'a') return p.h;
     var px = (v.auto || {})[p.id] || 200;
@@ -728,6 +728,30 @@
     });
     delete s._packa;
     spara(v.vy, v.kol, s);
+  }
+
+  /**
+   * Överkanten för varje steg nedåt, mellanrummet inräknat. Ett steg blir lägre när alla kort som ligger på det har luft över:
+   * kort som följer innehållet sluter då tätt (Niklas 2027-01-02: "varför så mycket döyta"), och kort bredvid varandra har kvar samma nederkant.
+   * Räknas nerifrån, så att luften tas från kortens nederkant. Medan ett kort dras behåller raderna det lämnat sin höjd (v.kanter0),
+   * annars skulle de andra korten glida undan från muspekaren.
+   */
+  function radkanter(v, lista) {
+    var steg = STEG * (rutH() + GAP), antal = 0, hojder = [], toppar = [0], r;
+    var kort = lista.map(function (p) {
+      var slut = p.ey + p.eh, px = p.min ? HDR : p.h === 'a' ? (v.auto || {})[p.id] : 0;
+      antal = Math.max(antal, Math.round(slut / STEG));
+      return { fran: p.ey, till: slut, luft: px ? Math.max(0, p.eh * (rutH() + GAP) - GAP - px) : 0 };
+    });
+    for (r = antal - 1; r >= 0; r--) {
+      var har = kort.filter(function (k) { return k.fran <= r * STEG && k.till > r * STEG; });
+      var bort = har.reduce(function (m, k) { return Math.min(m, k.luft); }, steg);
+      if (!har.length) bort = v.kanter0 && r + 1 < v.kanter0.length ? steg - v.kanter0[r + 1] + v.kanter0[r] : 0;
+      har.forEach(function (k) { k.luft -= bort; });
+      hojder[r] = steg - bort;
+    }
+    hojder.forEach(function (h) { toppar.push(toppar[toppar.length - 1] + h); });
+    return toppar;
   }
 
   /* ---------- Rita ut ---------- */
@@ -825,14 +849,7 @@
       p.ey = p.y - upp;
       p.eh = p.min ? 1 : hojdRutor(v, p);
     });
-    var maxRad = 0;
-    lista.forEach(function (p) { maxRad = Math.max(maxRad, p.ey + p.eh); });
-    // Överkanten för varje steg nedåt, mellanrummet inräknat
-    var toppar = [0];
-    for (var r = 0; r < maxRad; r += STEG) {
-      var tackt = lista.filter(function (p) { return p.ey <= r && p.ey + p.eh > r; });
-      toppar.push(toppar[toppar.length - 1] + STEG * (GAP + (tackt.length && tackt.every(function (p) { return p.min; }) ? HDR : rutH())));
-    }
+    var toppar = radkanter(v, lista);
     function topp(rad) { return toppar[rad / STEG]; }
     var botten = 0;
     lista.forEach(function (p) {
@@ -841,7 +858,7 @@
       if (dras && !RAM) return;
       var t = topp(p.ey), h;
       if (p.min) h = HDR;
-      else h = topp(p.ey + p.eh) - GAP - t; // följ innehållet: fyll ut till hela rader så att inga hål uppstår
+      else h = topp(p.ey + p.eh) - GAP - t; // följ innehållet: fylls bara ut när ett högre kort ligger bredvid
       if (dras) {
         // Kortet sitter vid fingret, men platsen där det hamnar hålls ledig och ritas streckad
         v.landa = { l: p.x * (colW + GAP), t: t, w: colW * p.w + GAP * (p.w - 1), h: h };
@@ -912,10 +929,10 @@
     var akt = null, hall = null;
     function cell(px, py) {
       // närmaste steg nedåt utifrån radernas lägen, och upp till sex rader under det sista kortet
-      var sist = v.toppar.length - 1, y = 0, bast = Infinity;
+      var toppar = v.kanter0 || v.toppar, sist = toppar.length - 1, y = 0, bast = Infinity;
       for (var r = 0; r <= sist + 6 / STEG; r++) {
-        var t = v.toppar[Math.min(r, sist)] + Math.max(0, r - sist) * STEG * (rutH() + GAP);
-        if (Math.abs(t - py) < bast) { bast = Math.abs(t - py); y = r * STEG; }
+        var t = toppar[Math.min(r, sist)] + Math.max(0, r - sist) * STEG * (rutH() + GAP);
+        if (Math.abs(t - py) <= bast) { bast = Math.abs(t - py); y = r * STEG; }   // ihoptryckta steg ligger på samma höjd: det sista är det under kortet
       }
       return { x: steg(px / (v.colW + GAP)), y: y };
     }
@@ -957,7 +974,7 @@
       akt = { e0: e, k: k, id: id, horn: horn, start: start, p0: JSON.parse(JSON.stringify(p)),
         dx: e.clientX - rect.left, dy: e.clientY - rect.top, rot: rot, l0: rect.left - rot.left, t0: rect.top - rot.top,
         w0: rect.width, h0: rect.height, sist: null, mal: horn ? [] : malRutor(id) };
-      v.drar = true;
+      v.drar = true; v.kanter0 = v.toppar;
       // I appen följer ramen fingret, och kortet lägger sig i närmaste steg innanför
       if (!RAM || !horn) k.classList.add(horn ? 'andras' : 'flyttas');
       document.body.classList.add('kort-drar');
@@ -1043,7 +1060,7 @@
         });
         spara(v.vy, v.kol, s);
       }
-      akt = null; v.drar = false; v.tatMinne = null;
+      akt = null; v.drar = false; v.kanter0 = null; v.tatMinne = null;
       if (m && !avbrutet) { if (RAM) RAM.stang(); stapla(v, id, m.id); return; }
       layout(v.vy);
       if (RAM) RAM.klart();
