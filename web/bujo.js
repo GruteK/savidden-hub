@@ -786,6 +786,13 @@
     { id: 'linjer', namn: 'Liten kalender och linjer, hela året på ett uppslag', g: 'Rutor', sidor: 2, rita: function (ar, i, x) {
       return [0, 1, 2, 3, 4, 5].map(function (k) { var y = INNER + k * 30.5; return (k ? linjer(rad(x, y, LB), .25) : '') + manadsrut(ar, i * 6 + k + 1, x, y + 1.2, 43, 29, false, { tom: true }) + rader(x + 48, y + 6.6, LB - 52, 4); }).join('');
     } },
+    { id: 'manad', namn: 'En månad per sida, stora rutor för varje dag', g: 'Rutor', sidor: 12, rita: function (ar, i, x) { return rubrik(x + 5, 29.6, MAN[i], 40) + manadsrut(ar, i + 1, x - 3, 33, LB + 1, Y1 - 35, true, { tom: true }, true); } },
+    { id: 'tolvrutor', namn: 'Tolv rutor utan datum, hela året på ett uppslag', g: 'Utan datum', sidor: 2, rita: function (ar, i, x) {
+      return [0, 1, 2, 3, 4, 5].map(function (k) { var a = x + k % 2 * 64, y = INNER + (k >> 1) * 61; return rubrik(a + 4, y + 8, MAN[i * 6 + k]) + rader(a + 4, y + 15.6, 56, 8); }).join('') + linjer('M' + (x + 64) + ' ' + INNER + 'V' + Y1 + rad(x, INNER + 61, LB) + rad(x, INNER + 122, LB), .25);
+    } },
+    { id: 'listor', namn: 'Tolv listor med bockrutor, tre per sida', g: 'Utan datum', sidor: 4, rita: function (ar, i, x) {
+      var w = LB / 3; return [0, 1, 2].map(function (k) { var a = x + k * w; return rubrik(a + 3, 29.6, MAN[i * 3 + k]) + bockar(a + 2.5, 38, w - 5, 29) + (k ? linjer('M' + n(a) + ' ' + INNER + 'V' + Y1, .25) : ''); }).join('') + linjer(rad(x, 32.6, LB), .25);
+    } },
     { id: 'farg', namn: 'Färglägg året, en ruta om dagen', g: 'Rutor', sidor: 2, rita: function (ar, i, x) {
       var s = '', d = '', a = x + 11, w = 9.4, h = 5.5, y0 = 32, m, k;
       if (i) return rubrik(x + 5, 29.6, 'Färgerna betyder', 44) + [0, 1, 2, 3, 4, 5, 6, 7].map(function (q) { var yy = 40 + q * 9; return '<rect x="' + (x + 5) + '" y="' + n(yy - 5) + '" width="9" height="6" rx="1" fill="none" stroke="' + SVART + '" stroke-width=".25"/>' + prickat(rad(x + 18, yy, LB - 23)); }).join('') + linjer(rad(x, 110, LB), .25) + rubrik(x + 5, 118.5, 'Så blev året', 40) + rader(x + 4, 128, LB - 8, 14);
