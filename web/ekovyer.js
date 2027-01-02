@@ -52,14 +52,14 @@
   function staplar(lista, max) {
     var h = el('div', 'ev-staplar'), mx = max || Math.max.apply(null, lista.map(function (x) { return x.v; }).concat([1]));
     lista.forEach(function (x) {
-      var r = el('div', 'ev-stapel'), b = el('div', 'ev-bana'), i = el('i');
-      i.style.width = Math.max(0, Math.min(100, x.v / mx * 100)) + '%'; if (x.farg) i.style.background = x.farg;
+      var r = el('div', 'ev-stapel'), b = el('div', 'ev-bana'), i = el('i'), u = el('u', 'lj lj-spets');
+      i.style.width = u.style.left = Math.max(0, Math.min(100, x.v / mx * 100)) + '%'; u.hidden = !(x.v > 0); if (x.farg) { i.style.background = x.farg; b.style.setProperty('--c', x.farg); }
       var n = el('span', 'ev-namn', x.n); if (x.under) n.appendChild(el('em', null, ' ' + x.under));
-      b.appendChild(i); r.append(n, b, el('b', null, x.text)); if (x.klick) klick(r, x.klick, 'Visa raderna'); h.appendChild(r);
+      b.append(i, u); r.append(n, b, el('b', null, x.text)); if (x.klick) klick(r, x.klick, 'Visa raderna'); h.appendChild(r);
     });
     return h;
   }
-  function forklaring(lista) { var h = el('div', 'ev-forkl small dov'); lista.forEach(function (x) { var s = el('span'); if (x[1]) { var i = el('i'); i.style.background = x[1]; s.appendChild(i); } s.appendChild(document.createTextNode(x[0])); h.appendChild(s); }); return h; }
+  function forklaring(lista) { var h = el('div', 'ev-forkl small dov'); lista.forEach(function (x) { var s = el('span'); if (x[1]) { var i = el('i'); i.style.background = i.style.color = x[1]; s.appendChild(i); } s.appendChild(document.createTextNode(x[0])); h.appendChild(s); }); return h; }
 
   /* ---------- diagram ---------- */
   function s(tag, a, text) { var e = document.createElementNS('http://www.w3.org/2000/svg', tag); Object.keys(a || {}).forEach(function (k) { e.setAttribute(k, a[k]); }); if (text != null) e.textContent = text; return e; }
@@ -71,49 +71,84 @@
     for (var g = 0; g <= 4; g++) { var y = m.y(m.topp * g / 4); m.svg.append(s('line', { x1: m.L, x2: W - m.R, y1: y, y2: y, class: 'grid' }), s('text', { x: m.L - 6, y: y + 4, 'text-anchor': 'end', class: 'axis' }, nf(0).format(m.topp * g / 4))); }
     return m;
   }
+  /* Staplarna ligger i en grupp per färg, så att skenet räknas en gång för alla månader. Ljuset på kanterna (ekoljus.css) syns bara i de nya korten. */
+  function skikt(m, serier) { return serier.map(function (q) { var g = s('g', { class: 'ek-serie' }); g.style.setProperty('--c', q.farg); m.svg.appendChild(g); return g; }); }
+  function stapel(m, lag, farg, x, y, w, h, svag) {
+    var r = s('rect', { x: x, y: y, width: w, height: h, rx: 1.5, class: 'ek-st' });
+    r.style.setProperty('--ton', window.HubDiagram.ton(farg)); r.style.setProperty('--y0', m.T + m.ph + 'px'); if (svag) r.style.opacity = .5;
+    lag.appendChild(r);
+  }
+  /** Lägger in diagrammet. kanter: [{ x, y, w, farg, g }], g = månadens grupp, som tänder ljuset när man pekar på den. Staplarna växer bara upp när innehållet är nytt. */
+  function visaDiagram(host, m, kanter) {
+    var sig = m.W + ':' + kanter.map(function (k) { return k.x.toFixed(0) + ',' + k.y.toFixed(0); }).join(' '), nytt = host.dataset.ljsig !== sig && !window.HubDiagram.lugn();
+    host.dataset.ljsig = sig;
+    host.replaceChildren(m.svg); m.svg.classList.toggle('ek-nytt', nytt);
+    window.HubDiagram.ljus(host, m.W, m.H, kanter.map(function (k) { return { x: k.x, y: k.y, w: k.w, h: k.h || 10, farg: k.farg }; })).forEach(function (e, i) {
+      var g = kanter[i].g; if (!g) { e.classList.add('vald'); return; }
+      function pa() { e.classList.add('vald'); } function av() { e.classList.remove('vald'); }
+      g.addEventListener('pointerenter', pa); g.addEventListener('pointerleave', av); g.addEventListener('focus', pa); g.addEventListener('blur', av);
+    });
+    host.lastChild.classList.toggle('tands', nytt);
+  }
   /** Staplar i lager. perioder: { l, tip, delar: { namn: v }, svag, klick }, serier: [{ n, farg }]. */
   function lager(id, perioder, serier, fmt, titel) {
     var host = $(id); if (!host) return; fmt = fmt || kr;
     if (!perioder.length) { host.replaceChildren(not('Ingen data ännu.')); return; }
     function tot(p) { return serier.reduce(function (a, x) { return a + (p.delar[x.n] || 0); }, 0); }
-    var m = yta(host, Math.max.apply(null, perioder.map(tot)), titel), gw = m.pw / perioder.length, bw = Math.min(30, gw * 0.7), var_ = Math.ceil(perioder.length * 46 / m.pw);
+    var m = yta(host, Math.max.apply(null, perioder.map(tot)), titel), gw = m.pw / perioder.length, bw = Math.min(30, gw * 0.7), var_ = Math.ceil(perioder.length * 46 / m.pw), lag = skikt(m, serier), kanter = [];
     perioder.forEach(function (p, i) {
-      var g = s('g', { opacity: p.svag ? 0.5 : 1 }), y = m.T + m.ph, x = m.L + gw * i + (gw - bw) / 2, rader = serier.filter(function (q) { return p.delar[q.n] > 0; });
+      var g = s('g', {}), y = m.T + m.ph, x = m.L + gw * i + (gw - bw) / 2, rader = serier.filter(function (q) { return p.delar[q.n] > 0; });
       g.appendChild(s('title', {}, p.tip + (p.svag ? ' (pågår)' : '') + ': ' + fmt(tot(p)) + (serier.length > 1 ? '\n' + rader.map(function (q) { return q.n + ': ' + fmt(p.delar[q.n]); }).join('\n') : '')));
-      rader.forEach(function (q) { var h = m.ph * p.delar[q.n] / m.topp, r = s('rect', { x: x, y: y - h, width: bw, height: Math.max(0.5, h - 1), rx: 1.5 }); r.style.fill = q.farg; y -= h; g.appendChild(r); });
+      rader.forEach(function (q) { var h = m.ph * p.delar[q.n] / m.topp; stapel(m, lag[serier.indexOf(q)], q.farg, x, y - h, bw, Math.max(0.5, h - 1), p.svag); y -= h; });
+      if (m.T + m.ph - y > 3) kanter.push({ x: x + bw / 2, y: y + 1, w: bw * 1.2, farg: rader[rader.length - 1].farg, g: g });
       g.appendChild(s('rect', { x: m.L + gw * i, y: m.T, width: gw, height: m.ph, class: 'traff' }));
       if (p.klick && tot(p) > 0) { klick(g, p.klick); g.setAttribute('aria-label', 'Visa ' + p.tip); }
       m.svg.appendChild(g);
       if (i % var_ === 0) m.svg.appendChild(s('text', { x: m.L + gw * i + gw / 2, y: m.H - 7, 'text-anchor': 'middle', class: 'axis' }, p.l));
     });
-    host.replaceChildren(m.svg);
+    visaDiagram(host, m, kanter);
   }
   /** Inkomster bredvid utgifter per månad. */
   function parvis(id, perioder, titel) {
     var host = $(id), mx = 1; perioder.forEach(function (p) { mx = Math.max(mx, p.a, p.b); });
-    var m = yta(host, mx, titel), gw = m.pw / perioder.length, bw = Math.min(18, gw * 0.36), var_ = Math.ceil(perioder.length * 46 / m.pw);
+    var m = yta(host, mx, titel), gw = m.pw / perioder.length, bw = Math.min(18, gw * 0.36), var_ = Math.ceil(perioder.length * 46 / m.pw), lag = skikt(m, [{ farg: 'var(--battery)' }, { farg: 'var(--warn)' }]), kanter = [];
     perioder.forEach(function (p, i) {
       var mitt = m.L + gw * i + gw / 2, g = s('g', {});
       g.appendChild(s('title', {}, p.tip + '\nInkomster: ' + kr(p.a) + '\nUtgifter: ' + kr(p.b) + '\nKvar: ' + kr(p.a - p.b)));
-      [[p.a, mitt - bw - 1, 'var(--battery)'], [p.b, mitt + 1, 'var(--warn)']].forEach(function (q) { var h = m.ph * Math.max(0, q[0]) / m.topp, r = s('rect', { x: q[1], y: m.T + m.ph - h, width: bw, height: h, rx: 1.5 }); r.style.fill = q[2]; g.appendChild(r); });
+      [[p.a, mitt - bw - 1, 'var(--battery)'], [p.b, mitt + 1, 'var(--warn)']].forEach(function (q, n) {
+        var h = m.ph * Math.max(0, q[0]) / m.topp; stapel(m, lag[n], q[2], q[1], m.T + m.ph - h, bw, h);
+        if (h > 3) kanter.push({ x: q[1] + bw / 2, y: m.T + m.ph - h + 1, w: bw * 1.25, farg: q[2], g: g });
+      });
       g.appendChild(s('rect', { x: m.L + gw * i, y: m.T, width: gw, height: m.ph, class: 'traff' })); klick(g, p.klick); g.setAttribute('aria-label', 'Visa ' + p.tip); m.svg.appendChild(g);
       if (i % var_ === 0) m.svg.appendChild(s('text', { x: mitt, y: m.H - 7, 'text-anchor': 'middle', class: 'axis' }, p.l));
     });
-    host.replaceChildren(m.svg);
+    visaDiagram(host, m, kanter);
   }
   /** År mot år: en linje per år över månaderna. varde(k) = summan för månaden eller 0. */
   function arMotAr(id, ar, varde, titel) {
     var host = $(id), alla = []; ar.forEach(function (y) { for (var i = 1; i <= 12; i++) alla.push(varde(y + '-' + ('0' + i).slice(-2))); });
-    var m = yta(host, Math.max.apply(null, alla.concat([1])), titel), f = arFarg(ar);
+    var m = yta(host, Math.max.apply(null, alla.concat([1])), titel), f = arFarg(ar), kanter = [];
     E.MAN.forEach(function (n, i) { m.svg.appendChild(s('text', { x: m.L + 8 + (m.pw - 16) * i / 11, y: m.H - 7, 'text-anchor': 'middle', class: 'axis' }, n)); });
     ar.forEach(function (y, yi) {
       var d = '', ps = []; for (var i = 0; i < 12; i++) { var k = y + '-' + ('0' + (i + 1)).slice(-2), v = varde(k); if (v > 0) { var x = m.L + 8 + (m.pw - 16) * i / 11, yy = m.y(v); d += (d ? 'L' : 'M') + x.toFixed(1) + ' ' + yy.toFixed(1); ps.push([x, yy, k, v]); } }
-      var p = s('path', { d: d || 'M0 0', fill: 'none', 'stroke-width': yi === ar.length - 1 ? 2.6 : 1.7, 'stroke-linejoin': 'round' }); p.style.stroke = f[yi]; m.svg.appendChild(p);
+      var sist = yi === ar.length - 1, p;
+      if (sist && ps.length > 1) { p = s('path', { d: d + 'L' + ps[ps.length - 1][0].toFixed(1) + ' ' + (m.T + m.ph) + 'L' + ps[0][0].toFixed(1) + ' ' + (m.T + m.ph) + 'Z', class: 'ek-yta' }); p.style.setProperty('--ton', window.HubDiagram.ton(f[yi])); m.svg.appendChild(p); }
+      if (sist && ps.length) { var q0 = ps[ps.length - 1]; kanter.push({ x: q0[0], y: q0[1], w: 18, h: 18, farg: f[yi] }); }
+      p = s('path', { class: sist ? 'ek-linje' : 'ek-aldre', d: d || 'M0 0', fill: 'none', 'stroke-width': sist ? 2.6 : 1.7, 'stroke-linejoin': 'round' }); p.style.stroke = f[yi]; p.style.setProperty('--c', f[yi]); m.svg.appendChild(p);
       ps.forEach(function (q) { var c = s('circle', { cx: q[0], cy: q[1], r: 3.4 }); c.style.fill = f[yi]; c.appendChild(s('title', {}, K.lang(q[2]) + ': ' + kr(q[3]))); m.svg.appendChild(c); });
     });
-    host.replaceChildren(m.svg);
+    visaDiagram(host, m, kanter);
   }
   function arFarg(ar) { return [GRA, 'var(--grid)', 'var(--battery)', 'var(--solar)'].slice(4 - ar.length); }
+
+  /** Poängen i en ring av streck med ljus i spetsen. Utan de nya korten syns bara talet, som förut. */
+  function poang(p, ruta_) {
+    var h = talrad([ruta_]), r = el('div', 'ek-ring'), v = p / 100 * 2 * Math.PI, l = el('i', 'lj');
+    r.setAttribute('aria-hidden', 'true'); r.style.setProperty('--del', p / 100); r.style.setProperty('--c', p >= 60 ? 'var(--good)' : p < 40 ? 'var(--bad)' : 'var(--warn)');
+    l.style.left = 50 + 45 * Math.sin(v) + '%'; l.style.top = 50 - 45 * Math.cos(v) + '%';
+    r.append(el('u'), l, el('b', null, String(p))); h.classList.add('ek-poang'); h.prepend(r);
+    return h;
+  }
 
   /* ---------- rutor (dialog) ---------- */
   function stang() { $('eko-ruta').close(); }
@@ -294,7 +329,7 @@
     lagg('ea-kpi', [tal('Snittinkomst', kr(H.sInk), 'per månad'), tal('Snittutgifter', kr(H.sUtg), 'per månad'), tal('Över i snitt', kr(H.netto), 'per månad efter utgifter', H.netto < 0 ? 'bad' : 'good'), tal('Sparkvot', K.pct(H.kvot, 1), kr(H.sSpar) + ' sparat per månad', H.kvot >= 0.1 ? 'good' : ''),
       tal('Sparkapital', H.kapital != null ? kr(H.kapital) : '–', H.buffert != null ? 'räcker ' + nf(1).format(H.buffert) + ' månader' : '')]);
     var p = H.poang;
-    lagg('ea-halsa', [talrad([tal('Poäng av 100', String(p), p >= 80 ? 'Mycket stark' : p >= 60 ? 'Stabil' : p >= 40 ? 'Okej, men kan bli bättre' : 'Behöver ses över', p >= 60 ? 'good' : p < 40 ? 'bad' : '')]),
+    lagg('ea-halsa', [poang(p, tal('Poäng av 100', String(p), p >= 80 ? 'Mycket stark' : p >= 60 ? 'Stabil' : p >= 40 ? 'Okej, men kan bli bättre' : 'Behöver ses över', p >= 60 ? 'good' : p < 40 ? 'bad' : '')),
       staplar(H.delar.map(function (x) { return { n: x.n, v: x.p, text: K.pct(x.p), farg: x.p >= 0.75 ? 'var(--good)' : x.p >= 0.4 ? 'var(--warn)' : 'var(--bad)' }; }), 1), not(H.delar.map(function (x) { return x.n + ': ' + x.t; }).join('. ') + '.')]);
     var tr = r.trender(H); lagg('ea-trend', [tr.length ? tipsLista(tr) : not('Det behövs minst 4 avslutade månader för att se trender.')]);
     parvis('ea-diagram', H.man.map(function (k, i) { return { l: K.kort(k), tip: K.lang(k), a: H.ink[i], b: H.utg[i], klick: function () { visaRader('Utgifter ' + K.lang(k), r.utg().filter(function (x) { return K.mk(x.d) === k; })); } }; }), 'Inkomster och utgifter');

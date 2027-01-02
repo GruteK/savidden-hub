@@ -75,6 +75,33 @@
     svg.appendChild(defs); document.body.appendChild(svg);
   }
   if (document.body) toningar(); else document.addEventListener('DOMContentLoaded', toningar);
+  /* ---------- Ljus och sken i ekonomins diagram (ekoljus.css, bara i de nya korten) ---------- */
+  var toner = {}, tonSvg = null, antalToner = 0;
+  /** Toningen till en stapel i valfri färg (även var(--…)). Varje färg görs en gång och delas av alla diagram. */
+  function ton(farg) {
+    if (toner[farg]) return toner[farg];
+    if (!tonSvg) { tonSvg = s('svg', { width: 0, height: 0, 'aria-hidden': 'true' }); tonSvg.style.position = 'absolute'; document.body.appendChild(tonSvg); }
+    var id = 'lj-ton-' + (++antalToner), g = s('linearGradient', { id: id, x1: 0, y1: 0, x2: 0, y2: 1 });
+    [[0, 'color-mix(in srgb, ' + farg + ' 72%, #fff)', 1], [.16, farg, 1], [1, farg, .3]].forEach(function (x) { var e = s('stop', { offset: x[0] }); e.style.stopColor = x[1]; e.style.stopOpacity = x[2]; g.appendChild(e); });
+    tonSvg.appendChild(g);
+    return (toner[farg] = 'url(#' + id + ')');
+  }
+  /** Ljuset på staplarnas kanter: vitt i HDR på skärmar som klarar det, annars ett vanligt sken. punkter: { x, y, w, h, farg } i diagrammets mått.
+   *  Ger elementen i samma ordning, så att den som ritar kan tända ett av dem (klassen vald). */
+  function ljus(host, W, H, punkter) {
+    var lager = el('div', 'lj-lager');
+    lager.style.aspectRatio = W + ' / ' + H;
+    var ut = punkter.map(function (p) {
+      var g = el('i', 'lj');
+      g.style.left = p.x / W * 100 + '%'; g.style.top = p.y / H * 100 + '%'; g.style.width = p.w / W * 100 + '%'; g.style.height = p.h / H * 100 + '%';
+      g.style.setProperty('--c', p.farg);
+      lager.appendChild(g);
+      return g;
+    });
+    host.classList.add('har-ljus'); host.appendChild(lager);
+    return ut;
+  }
+
   /** Staplarna före nu tonas ner i de nya korten. Inte när nu är sist, då är allt historik. */
   function gatt(items) {
     var nu = items.findIndex(function (it) { return /\bcur\b/.test(it.cls || ''); });
@@ -230,7 +257,7 @@
     }
     var px = function (i) { return L + i * bw + bw / 2; };
     var py = function (v) { return T + plotH - Math.max(0, (v || 0)) / nice * plotH; };
-    var fore = gatt(items);
+    var fore = gatt(items), kanter = [];
     items.forEach(function (it, i) {
       var x = L + i * bw;
       if (it.sep) svg.appendChild(s('line', { x1: x, x2: x, y1: T, y2: T + plotH, class: 'day-sep' }));
@@ -241,6 +268,7 @@
         r.appendChild(s('title', {}, it.title || ''));
         sken(svg, r, it);
         svg.appendChild(r);
+        if (opts.ljus && h > 3) kanter.push({ x: px(i), y: T + plotH - h + 1, w: bw * .92, h: 10, farg: opts.ljus });
       }
     });
     if (form !== 'staplar') {
@@ -269,8 +297,10 @@
         svg.appendChild(hit);
       });
     }
-    if (nyttInnehall(host, items, form, matt)) animera(svg);
+    var nytt = nyttInnehall(host, items, form, matt);
+    if (nytt) animera(svg);
     host.replaceChildren(svg);
+    if (kanter.length) { ljus(host, W, H, kanter); host.lastChild.classList.toggle('tands', nytt); }
     if (opts.sikte && form !== 'staplar') sikte(host, svg, items, { L: L, T: T, bw: bw, W: W, H: H, plotH: plotH, px: px, py: py });
   }
 
@@ -465,5 +495,5 @@
     else diagram(host, items, opts, t === 'linje' || t === 'yta' ? t : 'staplar', kort);
   }
 
-  window.HubDiagram = { vaxla: vaxla, stoppaVaxla: stoppaVaxla, insikt: insikt, topplista: topplista, rita: rita, samla: samla, sena: ritaSena, spark: spark, typ: typ, niceMax: niceMax, rakna: rakna, tal: tal, animera: animera, lugn: function () { return lugn.matches; } };
+  window.HubDiagram = { vaxla: vaxla, stoppaVaxla: stoppaVaxla, insikt: insikt, topplista: topplista, ton: ton, ljus: ljus, rita: rita, samla: samla, sena: ritaSena, spark: spark, typ: typ, niceMax: niceMax, rakna: rakna, tal: tal, animera: animera, lugn: function () { return lugn.matches; } };
 })();
