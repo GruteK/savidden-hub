@@ -28,6 +28,8 @@ function missadeKvar_(lista, sett) {
  */
 function feedMissade_(params, enhet) {
   params = params && typeof params === 'object' ? params : {};
+  // En annan persons telefon med Samtal: hennes samtal ska inte hit, och det hon sett ska inte släcka Niklas (2027-01-02).
+  if ((params.sett || params.lista) && niklasEnhet_(delatEnhetId_(params, enhet)) === false) return { v: Number(delatLas_(MISSADE_AMNE_).v) || 0, sett: 0, lista: [] };
   var sett = Number(params.sett) || 0, ny = Array.isArray(params.lista) ? params.lista.slice(0, MISSADE_MAX_).map(missadeRad_).filter(Boolean) : null, o;
   // En tid långt fram skulle dölja alla kommande samtal.
   if (sett < 0 || sett % 1 || sett > Date.now() + 600000) throw httpError_(400, 'Ogiltig tid');

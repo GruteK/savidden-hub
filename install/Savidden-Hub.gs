@@ -13897,7 +13897,24 @@ function feedKontaktListor_(params, enhet) {
   params = params && typeof params === 'object' ? params : {};
   var id = delatEnhetId_(params, enhet);
   if (appomVila_(id)) throw httpError_(409, 'Samtal är nyss inlagd utan inställningar på telefonen, så listorna väntar');
+  var niklas = niklasEnhet_(id);
+  if (niklas === null) throw httpError_(503, 'Hubben vet inte än vems telefonen är, så listorna väntar');
+  // Någon annans telefon: inget läses eller skrivs, och Samtal tar bort det som kommit härifrån (Niklas 2027-01-02: "hon ska naturligtvis ha sina egna").
+  if (!niklas) return { v: Number(delatLas_('listorNiklas').v) || 0, egna: true };
   return kontaktListorAndra_(id, params.andrat);
+}
+
+/**
+ * Hör enheten till Niklas? Namnet i Mobilkontroll avgör, inte vad launchern själv tror. false bara när en annan telefon säkert är Niklas,
+ * eftersom svaret gör att Samtal tömmer det som kommit härifrån. null = går inte att avgöra just nu.
+ */
+function niklasEnhet_(id) {
+  var alla;
+  try { alla = hjalpByggen_().enheter; } catch (e) { return null; }
+  var e = alla.filter(function (x) { return x.id === id; })[0];
+  if (!e) return null;
+  if (/niklas/i.test(e.namn)) return true;
+  return alla.some(function (x) { return x.id !== id && niklasMobil_({ name: x.namn }); }) ? false : null;
 }
 
 /**
@@ -15348,6 +15365,8 @@ function missadeKvar_(lista, sett) {
  */
 function feedMissade_(params, enhet) {
   params = params && typeof params === 'object' ? params : {};
+  // En annan persons telefon med Samtal: hennes samtal ska inte hit, och det hon sett ska inte släcka Niklas (2027-01-02).
+  if ((params.sett || params.lista) && niklasEnhet_(delatEnhetId_(params, enhet)) === false) return { v: Number(delatLas_(MISSADE_AMNE_).v) || 0, sett: 0, lista: [] };
   var sett = Number(params.sett) || 0, ny = Array.isArray(params.lista) ? params.lista.slice(0, MISSADE_MAX_).map(missadeRad_).filter(Boolean) : null, o;
   // En tid långt fram skulle dölja alla kommande samtal.
   if (sett < 0 || sett % 1 || sett > Date.now() + 600000) throw httpError_(400, 'Ogiltig tid');
@@ -16293,6 +16312,7 @@ function feedSamtalval_(params, enhet) {
       o.kom = samvKom_(o).filter(function (k) { return k.e !== id || k.nr > ny.klar; });
     }, true);
   } else d = delatLas_('samtalval');
-  return { v: Number(d.v) || 0, kom: samvKom_(d).filter(function (k) { return k.e === id; }).map(function (k) { return { nr: k.nr, id: k.id, v: k.v }; }) };
+  // egna: någon annans telefon, den ska inte ha Niklas kontaktlistor (niklasEnhet_ i Kontakter.js)
+  return { v: Number(d.v) || 0, egna: niklasEnhet_(id) === false, kom: samvKom_(d).filter(function (k) { return k.e === id; }).map(function (k) { return { nr: k.nr, id: k.id, v: k.v }; }) };
 }
 

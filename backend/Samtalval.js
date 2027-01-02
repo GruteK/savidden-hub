@@ -84,5 +84,6 @@ function feedSamtalval_(params, enhet) {
       o.kom = samvKom_(o).filter(function (k) { return k.e !== id || k.nr > ny.klar; });
     }, true);
   } else d = delatLas_('samtalval');
-  return { v: Number(d.v) || 0, kom: samvKom_(d).filter(function (k) { return k.e === id; }).map(function (k) { return { nr: k.nr, id: k.id, v: k.v }; }) };
+  // egna: någon annans telefon, den ska inte ha Niklas kontaktlistor (niklasEnhet_ i Kontakter.js)
+  return { v: Number(d.v) || 0, egna: niklasEnhet_(id) === false, kom: samvKom_(d).filter(function (k) { return k.e === id; }).map(function (k) { return { nr: k.nr, id: k.id, v: k.v }; }) };
 }
