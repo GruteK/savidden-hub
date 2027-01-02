@@ -189,6 +189,7 @@ Styrning av växelriktaren (MQTT) följer [docs/STYRNING-SAKERHET.md](docs/STYRN
      Då försvinner de ur filerna direkt, men Drive behåller äldre versioner av filerna och slängda bilder i upp till ungefär 30 dagar. Koppla från tar inte bort kopian.
    - Listorna (Privat, Jobb med flera) är desamma som i telefonappen Samtal. Den har ingen INTERNET, så launchern bär över dem med feednyckeln (action `kontaktListor`).
      Där finns bara listornas namn och Googles id på kontakterna, aldrig namn, nummer eller samtal. Familjens launchernyckel kan alltså ändra listorna men inte läsa kontakterna.
+     Listorna och de missade samtalen tas bara emot från enheter som heter Niklas i Mobilkontroll (`niklasEnhet_`). Andra telefoner får inget och kan inte ändra något.
    - Niklas missade samtal går från telefonen till Niklas konto på plattan genom action `missade` (Missade.js): namn, kategori och tid, aldrig numret. De slängs när de är sedda och senast efter sju dagar. Alla med feednyckeln och delen lappar (familjens egna enheter) kan tekniskt läsa dem.
    - En misslyckad, tom eller ovanligt kort lista från Google tolkas aldrig som att kontakter är borttagna. Varje saknad kontakt kontrolleras för sig.
 17. **Samtals inställningar** (`backend/Samtalval.js`, `web/samtalsida.js`, Mobilkontroll > Samtal-appen). Bara ägaren ser och ändrar. Launchern når dem med familjens feednyckel (delen lappar).

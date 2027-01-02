@@ -536,7 +536,24 @@ function feedKontaktListor_(params, enhet) {
   params = params && typeof params === 'object' ? params : {};
   var id = delatEnhetId_(params, enhet);
   if (appomVila_(id)) throw httpError_(409, 'Samtal är nyss inlagd utan inställningar på telefonen, så listorna väntar');
+  var niklas = niklasEnhet_(id);
+  if (niklas === null) throw httpError_(503, 'Hubben vet inte än vems telefonen är, så listorna väntar');
+  // Någon annans telefon: inget läses eller skrivs, och Samtal tar bort det som kommit härifrån (Niklas 2027-01-02: "hon ska naturligtvis ha sina egna").
+  if (!niklas) return { v: Number(delatLas_('listorNiklas').v) || 0, egna: true };
   return kontaktListorAndra_(id, params.andrat);
+}
+
+/**
+ * Hör enheten till Niklas? Namnet i Mobilkontroll avgör, inte vad launchern själv tror. false bara när en annan telefon säkert är Niklas,
+ * eftersom svaret gör att Samtal tömmer det som kommit härifrån. null = går inte att avgöra just nu.
+ */
+function niklasEnhet_(id) {
+  var alla;
+  try { alla = hjalpByggen_().enheter; } catch (e) { return null; }
+  var e = alla.filter(function (x) { return x.id === id; })[0];
+  if (!e) return null;
+  if (/niklas/i.test(e.namn)) return true;
+  return alla.some(function (x) { return x.id !== id && niklasMobil_({ name: x.namn }); }) ? false : null;
 }
 
 /**
