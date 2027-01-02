@@ -250,9 +250,10 @@
     } catch (e) { return; /* fullt: försök igen nästa gång */ }
     kallor.forEach(function (q) { if (!q.kvar) rensaVal(q.vy); });
   }
+  var FORE = 'hub:kortfore:';   // flikens layout innan alla kort togs bort, till Ångra (tom)
   function rensaVal(vy) {
     Object.keys(localStorage).forEach(function (k) {
-      if (k.indexOf('hub:kort:' + vy + ':') === 0 || k.indexOf('hub:kort2:' + vy + ':') === 0 || k === 'hub:kortval:' + vy) localStorage.removeItem(k);
+      if (k.indexOf('hub:kort:' + vy + ':') === 0 || k.indexOf('hub:kort2:' + vy + ':') === 0 || k === 'hub:kortval:' + vy || k === FORE + vy) localStorage.removeItem(k);
     });
   }
   function sparaGem(vy, g) { try { localStorage.setItem('hub:kortval:' + vy, JSON.stringify(g)); } catch (e) { /* fullt */ } }
@@ -1282,6 +1283,69 @@
     lista.firstChild.focus();
   }
 
+  /* ---------- Ta bort alla kort på fliken (Niklas 2027-01-02: "så man kan börja om från början") ---------- */
+  function synliga(v) { var g = gemensamt(v.vy); return v.ordning.filter(function (id) { return !borta(v, id, g) && !appDold(v, id); }); }
+  /** Tömmer fliken. Korten och deras innehåll finns kvar under Lägg till kort, och rubrik, visning och textstorlek följer med. Platser,
+      storlekar och staplar börjar om. Det som fanns sparas i FORE. false: det fick inte plats, då är inget ändrat. */
+  function tom(vy) {
+    var v = vyer[vy], g = gemensamt(vy), fore = {};
+    Object.keys(localStorage).forEach(function (k) {
+      if (k.indexOf('hub:kort:' + vy + ':') === 0 || k.indexOf('hub:kort2:' + vy + ':') === 0 || k === 'hub:kortval:' + vy) fore[k] = localStorage.getItem(k);
+    });
+    v.ordning.forEach(function (id) { if (arGast(id)) delete g[id]; else (g[id] = g[id] || {}).bort = true; });
+    g._gaster = []; g._staplar = []; delete g._ordning;
+    rensaVal(vy);
+    try {
+      localStorage.setItem(FORE + vy, JSON.stringify(fore));
+      localStorage.setItem('hub:kortval:' + vy, JSON.stringify(g));
+    } catch (e) { tillbaka(vy, fore); return false; }
+    layout(vy); onAndrad(vy);
+    return true;
+  }
+  function tillbaka(vy, fore) {
+    rensaVal(vy);
+    Object.keys(fore).forEach(function (k) { localStorage.setItem(k, fore[k]); });
+    layout(vy); onAndrad(vy);
+  }
+  /** Knapparna Ta bort alla kort och Ångra till rutorna Layout och Välj kort (appen.js). efter() körs när fliken har ändrats. */
+  function tomKnappar(vy, efter) {
+    var ut = document.createElement('div');
+    ut.className = 'kp-tom';
+    function knapp(text, cls, fn) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'knapp' + cls; b.textContent = text;
+      b.addEventListener('click', fn);
+      ut.appendChild(b);
+      return b;
+    }
+    /** Bekräftelsen står i själva knappen. Ett dubbelklick räknas inte som ett ja. */
+    function fraga(b, text, fn) {
+      var start = Date.now(), ja = knapp(text, ' fara', function () { if (Date.now() - start > 500) { clearTimeout(t); fn(); } });
+      var t = setTimeout(function () { if (ja.isConnected) { var f = document.activeElement === ja; ja.remove(); b.hidden = false; if (f) b.focus({ preventScroll: true }); } }, 10000);
+      b.before(ja); b.hidden = true; ja.focus({ preventScroll: true });
+    }
+    function klar() { rita(); efter(); }
+    function rita(fel) {
+      var n = synliga(vyer[vy]).length, fore = localStorage.getItem(FORE + vy);
+      ut.replaceChildren();
+      if (n) var bort = knapp('Ta bort alla kort på sidan', ' fara', function () {
+        fraga(bort, n === 1 ? 'Ja, ta bort kortet' : 'Ja, ta bort alla ' + n + ' kort', function () { if (tom(vy)) klar(); else rita(true); });
+      });
+      if (fore) var angra = knapp('Ångra, ta tillbaka korten', '', function () {
+        function gor() { tillbaka(vy, JSON.parse(fore)); klar(); }
+        if (synliga(vyer[vy]).length) fraga(angra, 'Ja, byt mot korten som låg här innan', gor); else gor();
+      });
+      if (!n || fel) {
+        var p = document.createElement('p');
+        p.className = 'small ' + (fel ? 'error' : 'dov'); p.setAttribute('role', 'status');
+        p.textContent = fel ? 'Det gick inte att spara, inget är ändrat.' : 'Sidan är tom. Välj vilka kort som ska ligga här.';
+        ut.appendChild(p);
+      }
+    }
+    rita();
+    return { nod: ut, rita: rita };
+  }
+
   /* ---------- Lägg till kort ---------- */
   /** topp (valfri): { rubrik, nod } visas överst i rutan (layout.js). */
   function laggTill(vy, topp) {
@@ -1297,26 +1361,35 @@
       del.className = 'kp-del'; del.textContent = 'Lägg till kort';
       ruta.append(topp.nod, del);
     }
-    var borta = v.ordning.filter(function (id) { return (g[id] || {}).bort; });
     var lista = document.createElement('div');
     lista.className = 'kp-lista';
-    var gaster = 'gaster' in v.rot.dataset;
+    var gaster = 'gaster' in v.rot.dataset, bygger = !synliga(v).length;   // bygger: fliken är tom, låt rutan vara öppen så att flera kort går att välja
     if (gaster) ruta.classList.add('kp-valj');
-    if (!borta.length && !gaster) lista.innerHTML = '<p class="dov">Alla kort på fliken visas redan.</p>';
-    borta.forEach(function (id) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'kp-post';
-      b.innerHTML = svg(v.kort[id].dataset.ikon) + '<span></span>';
-      b.querySelector('span').textContent = (g[id] || {}).rub || v.kort[id].dataset.rubrik;
-      b.addEventListener('click', function () {
-        delete g[id].bort; sparaGem(vy, g);
-        var s = lasEgen(v); if (s[id]) { delete s[id].x; delete s[id].y; } spara(vy, v.kol, s);
-        stang(); layout(vy); onAndrad(vy);
+    function rita() {
+      g = gemensamt(vy);
+      var borttagna = v.ordning.filter(function (id) { return !arGast(id) && (g[id] || {}).bort; });
+      lista.replaceChildren();
+      if (!borttagna.length && !gaster) lista.innerHTML = '<p class="dov">Alla kort på fliken visas redan.</p>';
+      borttagna.forEach(function (id) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'kp-post';
+        b.innerHTML = svg(v.kort[id].dataset.ikon) + '<span></span>';
+        b.querySelector('span').textContent = (g[id] || {}).rub || v.kort[id].dataset.rubrik;
+        b.addEventListener('click', function () {
+          visa(vy, id, true);
+          if (!bygger) { stang(); return; }
+          var i = Array.prototype.indexOf.call(lista.children, b);
+          b.remove(); tomma.rita();
+          (lista.children[i] || ruta.querySelector('.kp-stang')).focus({ preventScroll: true });
+          if (!lista.children.length) rita();
+        });
+        lista.appendChild(b);
       });
-      lista.appendChild(b);
-    });
-    if (gaster) gastLista(v, lista);
+      if (gaster) gastLista(v, lista, function () { tomma.rita(); });
+    }
+    var tomma = tomKnappar(vy, function () { bygger = !synliga(v).length; rita(); });
+    rita();
     var aterst = document.createElement('button');
     aterst.type = 'button';
     aterst.className = 'knapp';
@@ -1324,7 +1397,7 @@
     aterst.addEventListener('click', function () { aterstall(vy); stang(); });
     var fot = document.createElement('div');
     fot.className = 'kp-fot';
-    fot.appendChild(aterst);
+    fot.append(aterst, tomma.nod);
     ruta.append(lista, fot);
     bg.appendChild(ruta);
     function stang() { bg.remove(); }
@@ -1334,7 +1407,7 @@
   }
 
   /** Alla andra flikars kort, en utfällbar grupp per flik. Ett tryck visar kortet på fliken, ett till tar bort det. */
-  function gastLista(v, lista) {
+  function gastLista(v, lista, efter) {
     Object.keys(vyer).forEach(function (hem) {
       if (hem === v.vy || !flikar.far(hem)) return;
       var h = vyer[hem], d = document.createElement('details'), rub = document.createElement('summary'), antal = document.createElement('small'), post = document.createElement('div');
@@ -1355,7 +1428,7 @@
         b.innerHTML = svg(h.kort[id].dataset.ikon) + '<span></span>' + svg('bock');
         b.querySelector('span').textContent = (gh[id] || {}).rub || h.kort[id].dataset.rubrik;
         function visa() { b.setAttribute('aria-pressed', String(valda().indexOf(gid) >= 0)); }
-        b.addEventListener('click', function () { valjGast(v, gid, valda().indexOf(gid) < 0); visa(); rakna(); });
+        b.addEventListener('click', function () { valjGast(v, gid, valda().indexOf(gid) < 0); visa(); rakna(); efter(); });
         visa();
         post.appendChild(b);
       });
@@ -1467,7 +1540,7 @@
   });
 
   window.HubKort = {
-    init: init, korten: korten, visa: visa, flyttaVal: flyttaVal, lagg: lagg, layout: layout, aterstall: aterstall, laggTill: laggTill, textSida: textSida, textSidaNu: textSidaNu,
+    init: init, korten: korten, visa: visa, flyttaVal: flyttaVal, lagg: lagg, layout: layout, aterstall: aterstall, laggTill: laggTill, tomKnappar: tomKnappar, textSida: textSida, textSidaNu: textSidaNu,
     layoutVal: layoutVal, uppdatera: uppdatera, ikon: svg, syns: syns, visad: visad, framfor: framfor,
     flikar: function (o) { flikar = o; }, vila: function (pa) { vilar = pa; },
     onAndrad: function (fn) { onAndrad = fn; },
