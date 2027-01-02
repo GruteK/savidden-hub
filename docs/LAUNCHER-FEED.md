@@ -338,6 +338,9 @@ Hubben använder `hubbTema` med inloggningen, och får valet i `tema` i svaren f
 redan har, `andra` = enhetens ändringar i ordning, högst 100. `id` hittar enheten på (8–40 tecken, helst en UUID). Samma ändring får skickas igen.
 Svar: `{notModified:true, v}` eller `{v, lista:[{id,t}], klara:[{id,t}], vanliga:[text]}`, där `klara` är avbockat senaste dygnet och `vanliga`
 det som köps oftast. Högst 300 saker i listan. Ämnet `inkop` ingår i `delat`.
+`lista` är sorterad i den valda butikens ordning och varje vara har `a`, avdelningens id (InkopOrdning.js, 2027-01-02). `avd: [{id, n}]` är avdelningarna i
+samma ordning, till rubriker. `butiker: [{id, n, o}]` och `butik` (vald). Enheten ska alltså behålla ordningen som den kommer. `{gor:"valj", id}` byter butik och
+`{gor:"avd", t, a}` flyttar en vara till en annan avdelning för gott.
 
 ## Enheternas status: action `enheter` (2026-12-27)
 
