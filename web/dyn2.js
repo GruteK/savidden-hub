@@ -6,15 +6,48 @@
  * Korten: ljus som alltid går runt kanten på korten som syns, och de lutar mot musen.
  * Gnistor: vid tryck och flikbyten, i en egen duk som bara finns medan de lever.
  *
- * Räcker inte grafiken till sänks upplösningen i steg. Utan WebGL gäller Dynamisks vanliga bakgrund. Med minskad rörelse, eller Rörligt ljus av i
+ * Hinner enheten inte med (Niklas: "min bärbara ... tvekade en del") tas det tyngsta bort i steg, se KRAFT. Steget minns enheten. Utan WebGL gäller Dynamisks vanliga bakgrund. Med minskad rörelse, eller Rörligt ljus av i
  * appen, ritas en stilla bild. Inget rör sig när sidan är dold. */
 (function () {
   'use strict';
   var rot = document.documentElement, app = !!window.HubAppen;
   var VARV = 20000, VAG = 2200, KORT = '.kort';
   var igang = false, ror = false, f = [], steg = 0, klocka = null, raf = 0;
-  var duk = null, gl = null, prog = null, U = {}, skala = app ? .3 : .42, trasig = false;
+  var duk = null, gl = null, prog = null, U = {}, trasig = false;
   var start = performance.now(), vag = null, ringar = [], mus = [0, 0], musMal = [0, 0], drag = 0, dragMal = 0;
+
+  /* ---------- KRAFT: hur mycket enheten orkar ----------
+   * 0 allt. 1 grövre bakgrund. 2 dessutom står ljuset runt korten still utom under musen, korten lutar inte, färre gnistor, enklare flikbyte.
+   * 3 dessutom grövst bakgrund som ritas mer sällan. Färgvågen, ringarna och färgskiftet finns alltid kvar. */
+  var NYCKEL = 'hubb-dyn2-kraft', DAGAR = 3, SKALA = app ? [.3, .24, .18, .14] : [.42, .3, .2, .14];
+  var kraft = (function () {
+    try {
+      var s = JSON.parse(localStorage.getItem(NYCKEL) || 'null');
+      // efter några dagar provas ett steg upp igen, ifall det bara var något annat som tog kraften just då
+      if (s && s.k >= 0 && s.k <= 3) {
+        if (s.k && Date.now() - s.t > DAGAR * 864e5) localStorage.setItem(NYCKEL, JSON.stringify(s = { k: s.k - 1, t: Date.now() }));
+        return s.k;
+      }
+    } catch (e) { /* utan lager börjar den om varje gång */ }
+    return (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 ? 1 : 0;
+  })(), skala = SKALA[kraft];
+  function sattKraft(k) {
+    kraft = k; skala = SKALA[k]; rot.setAttribute('data-d2kraft', k);
+    if (k > 1) slapp();
+    try { localStorage.setItem(NYCKEL, JSON.stringify({ k: k, t: Date.now() })); } catch (e) { /* gäller sidan ut */ }
+    matt();
+  }
+  /* Nittio bilder i taget. Två hackiga omgångar i rad, eller en riktigt hackig, sänker ett steg. De första sekunderna räknas inte, då hämtar sidan sitt innehåll. */
+  var forra = 0, sega = 0, raknade = 0, hackiga = 0, matFran = 0;
+  function mat(nu) {
+    var dt = nu - forra; forra = nu;
+    if (kraft > 2 || nu < matFran || dt <= 0 || dt > 400) return;
+    raknade++; if (dt > 30) sega++;
+    if (raknade < 90) return;
+    var del = sega / raknade; raknade = sega = 0;
+    hackiga = del > .22 ? hackiga + (del > .6 ? 2 : 1) : 0;
+    if (hackiga > 1) { hackiga = 0; matFran = nu + 1500; sattKraft(kraft + 1); }
+  }
 
   /* ---------- Färgerna ---------- */
   function rgb(h) { return [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16) / 255; }); }
@@ -110,25 +143,21 @@
   }
   function vagDel(nu) { var x = Math.min(1, Math.max(0, (nu - vag.t) / VAG)); return 1 - Math.pow(1 - x, 1.7); }
 
-  /* Trettio bilder i sekunden när bakgrunden bara strömmar, alla när något händer. Hackar det sänks upplösningen. */
-  var senast = 0, forra = 0, sega = 0, raknade = 0;
+  /* Trettio bilder i sekunden när bakgrunden bara strömmar (femton på det lägsta steget), alla när något händer. */
+  var senast = 0;
   function bild(nu) {
     raf = 0;
     if (!igang || !ror || document.hidden) return;
     raf = requestAnimationFrame(bild);
-    var dt = nu - forra; forra = nu;
-    if (dt > 0 && dt < 250) {
-      raknade++; if (dt > 30) sega++;
-      if (raknade >= 90) { if (sega > 45 && skala > .14) { skala *= .72; matt(); } raknade = sega = 0; }
-    }
+    mat(nu);
     var livligt = vag || ringar.length || Math.abs(drag - dragMal) > .002;
-    if (!livligt && nu - senast < 31) return;
+    if (!livligt && nu - senast < (kraft > 2 ? 64 : 31)) return;
     senast = nu;
     mus[0] += (musMal[0] - mus[0]) * .07; mus[1] += (musMal[1] - mus[1]) * .07; drag += (dragMal - drag) * .09;
     if (vag && nu - vag.t >= VAG) klarVag();
     rita(nu);
   }
-  function vakna() { if (igang && ror && !raf && !document.hidden) { forra = performance.now(); raf = requestAnimationFrame(bild); } }
+  function vakna() { if (igang && ror && !raf && !document.hidden) { forra = performance.now(); raknade = sega = 0; matFran = Math.max(matFran, forra + 1000); raf = requestAnimationFrame(bild); } }
 
   /* ---------- Färgvågen ---------- */
   function startaVag(x, y) {
@@ -208,13 +237,14 @@
     var k = h.target.closest && h.target.closest('.view.rut > .kort:not(.flyttas, .andras)');
     if (h.buttons || document.body.classList.contains('kort-drar')) { slapp(); return; }
     if (k !== lutat) { slapp(); lutat = k; }
-    if (k) luta(k, h.clientX, h.clientY);
+    if (k && kraft < 2) luta(k, h.clientX, h.clientY);
   }
 
   /* ---------- Gnistor ---------- */
   var gd = null, gc = null, gnistor = [], cirklar = [], graf = 0, gtid = 0;
   function gnista(x, y, antal, kraft, rikt) {
     if (!igang || !ror) return;
+    if (kraft > 1) antal = Math.ceil(antal * .45);
     for (var i = 0; i < antal && gnistor.length < 420; i++) {
       var v = rikt == null ? Math.random() * 6.283 : rikt + (Math.random() - .5) * 1.5, s = kraft * (.25 + Math.random());
       gnistor.push({ x: x, y: y, vx: Math.cos(v) * s, vy: Math.sin(v) * s, l: 1, d: .9 + Math.random() * 1.3, b: 1 + Math.random() * 2.2, f: i % 5 });
@@ -262,7 +292,8 @@
     var nyRor = window.HubTema.ror();
     if (igang && nyRor === ror) { if (!ror) rita(performance.now()); return; }
     if (igang) av(true);
-    igang = true; ror = nyRor;
+    igang = true; ror = nyRor; matFran = performance.now() + 5000;
+    rot.setAttribute('data-d2kraft', kraft);
     rot.toggleAttribute('data-d2ror', ror);
     if (byggGl()) { document.body.prepend(duk); rot.setAttribute('data-d2gl', ''); matt(); }
     if (ror) startaKanter();
@@ -278,7 +309,7 @@
     slapp(); stoppaKanter();
     removeEventListener('resize', matt); document.removeEventListener('visibilitychange', synlig);
     removeEventListener('pointermove', musen); removeEventListener('pointerdown', tryck); document.removeEventListener('pointerleave', slapp);
-    rot.removeAttribute('data-d2gl'); rot.removeAttribute('data-d2ror');
+    rot.removeAttribute('data-d2gl'); rot.removeAttribute('data-d2ror'); rot.removeAttribute('data-d2kraft');
     if (duk) duk.remove();
     if (kort === true) return;
     ['--ka', '--kb', '--d2-1', '--d2-2', '--d2-3', '--d2-4', '--d2-5'].forEach(function (p) { rot.style.removeProperty(p); });

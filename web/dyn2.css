@@ -84,6 +84,10 @@ html[data-dyn2].fb-dator .fb-ljus > * { display: none; }
 html[data-dyn2] .fb-linje { background: linear-gradient(var(--d2-1), var(--d2-2), #fff 45%, var(--d2-4), var(--d2-5)) 50% 0 / 3px 100% no-repeat, linear-gradient(90deg, transparent, rgb(var(--ka) / .55) 50%, transparent); width: 15px; margin-left: -7.5px; }
 html[data-dyn2].appen main.fb-ror > .fb-kopia { border-radius: 30px; }
 
+/* Enheter som inte hinner med, se KRAFT i dyn2.js: ljuset runt korten står still utom under musen, och flikbytet slipper filtret */
+html:is([data-d2kraft="2"], [data-d2kraft="3"]) .kort:not(:hover) > .d2-kant b { animation-play-state: paused; will-change: auto; }
+html:is([data-d2kraft="2"], [data-d2kraft="3"])[data-dyn2].fb-dator::view-transition-old(root) { animation-name: d2-sjunk-latt; }
+@keyframes d2-sjunk-latt { to { transform: scale(.88); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { html[data-dyn2] * { animation-duration: .01ms; } }
 
 /* ---------- S:et i loggan som boll medan sidan jobbar, loggaboll.js (Niklas 2027-01-02) ---------- */
