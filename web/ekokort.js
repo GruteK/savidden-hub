@@ -30,7 +30,7 @@
   function barChart(hostId, items, fmt, titel, nyckel, typ) {
     window.HubDiagram.rita($(hostId), items.map(function (it) {
       return { v: it.v, label: it.kort, cls: it.cls || 'buy', title: it.namn + ': ' + fmt(it.v) };
-    }), { fmt: function (v) { return nf(0).format(v); }, stor: fmt, nyckel: nyckel || 'summa', title: titel, typ: typ || 'staplar' });
+    }), { fmt: function (v) { return nf(0).format(v); }, stor: fmt, nyckel: nyckel || 'summa', title: titel, typ: typ || 'staplar', ljus: 'var(--grid)' });
   }
   /* Nyckeltal som räknar upp när värdet ändras, med en liten kurva när kortet är större än 1×1. */
   function kpiSerie(id, value, sub, cls, serie) {
@@ -142,8 +142,9 @@
       if (forra !== bredd) requestAnimationFrame(function () { requestAnimationFrame(function () { fyll.style.width = bredd; }); });
       else fyll.style.width = bredd;
       mat.dataset.bredd = bredd;
+      var ljus = el('i', 'lj lj-spets' + (andel > 1 ? ' over' : andel > b.dagarGatt / b.dagar ? ' varm' : '')); ljus.style.left = bredd; ljus.hidden = !(andel > 0);
       var takt = el('div', 'eko-matare-takt'); takt.style.left = (b.dagarGatt / b.dagar * 100).toFixed(1) + '%'; takt.title = 'Takt idag';
-      mat.replaceChildren(fyll, takt);
+      mat.replaceChildren(fyll, takt, ljus);
       $('eo-budget-text').textContent = kr(r.utfall) + ' av ' + kr(r.budget) + ' i rörliga utgifter. Fasta räkningar: ' + kr(b.fasta.utfall) + ' av ' + kr(b.fasta.budget) + '.' +
         (b.extra.length ? ' Extra denna månad: ' + b.extra.map(function (x) { return x.n + ' ' + kr(x.v); }).join(', ') + '.' : '');
     }

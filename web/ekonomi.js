@@ -674,7 +674,7 @@
       inp.inputMode = 'decimal'; inp.placeholder = 'ingen'; inp.value = x.lim ? nf(0).format(x.lim) : ''; inp.dataset.k = x.k;
       inp.dataset.spent = x.spent; inp.dataset.snitt = x.snitt; inp.setAttribute('aria-label', 'Budget ' + x.k);
       var namn = el('td', null, x.k); if (fasta[x.k]) namn.appendChild(el('span', 'dov small', ' fast'));
-      var bar = el('td', 'eb-bar-td'), stapel = el('div', 'eb-bar'); stapel.appendChild(el('i')); bar.appendChild(stapel);
+      var bar = el('td', 'eb-bar-td'), stapel = el('div', 'eb-bar'); stapel.append(el('i'), el('u', 'lj lj-spets')); bar.appendChild(stapel);
       var tdIn = el('td', 'num'); tdIn.appendChild(inp);
       tr.append(namn, el('td', 'num', kr(x.spent)), bar, el('td', 'num eb-pct'), tdIn, el('td', 'num eb-kvar'), el('td', 'num', x.snitt ? kr(x.snitt) : '–'));
       rows.push(tr);
@@ -692,6 +692,7 @@
       if (inp.value.trim()) ifyllt = true;
       if (l) { lim += l; n++; }
       var i = tr.querySelector('.eb-bar i'); i.style.width = Math.min(100, p) + '%'; i.className = p > 100 ? 'over' : p >= 80 ? 'nara' : '';
+      var ls = i.nextElementSibling; ls.style.left = i.style.width; ls.hidden = !(p > 0); ls.className = 'lj lj-spets ' + i.className;
       tr.querySelector('.eb-pct').textContent = l ? Math.round(p) + ' %' : '–';
       var k = tr.querySelector('.eb-kvar'); k.textContent = l ? kr(l - s) : '–'; k.className = 'num eb-kvar' + (l && l - s < 0 ? ' bad' : '');
     });

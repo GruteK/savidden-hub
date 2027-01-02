@@ -1,0 +1,58 @@
+/* Ljus och sken i ekonomin (Niklas 2027-01-02: "Skapa lite HDR och effekter även i ekonomihubben"). Samma formspråk som Solceller (.so-glans i solceller.css).
+   .lj är ljuset på en kant eller i en spets: ett vanligt sken, och vitt på 1000 cd/m2 (hdr-ljus.png) på skärmar som klarar HDR.
+   REGEL: allt ljus står under html[data-kort], alltså Skiffer och Jessis tema+ med nya kort. Övriga teman ser ut som förut.
+   REGEL: inga eviga rörelser. Staplarna växer upp en gång, när innehållet är nytt. */
+.lj, .lj-lager, .ek-ring, .ek-yta { display: none; }
+.har-ljus { position: relative; }
+.ek-st { fill: var(--c); }
+
+html[data-kort] .lj-lager { display: block; position: absolute; inset: 0 0 auto; pointer-events: none; }
+html[data-kort] .lj:not([hidden]) { display: block; position: absolute; transform: translate(-50%, -50%); pointer-events: none; opacity: .6; transition: opacity .2s;
+  background: radial-gradient(closest-side, #fff, color-mix(in srgb, var(--c) 70%, #fff) 30%, color-mix(in srgb, var(--c) 45%, transparent) 60%, transparent); }
+html[data-kort] .lj.vald { opacity: 1; }
+
+/* Diagrammen */
+html[data-kort] .ek-st { fill: var(--ton) var(--c); }
+html[data-kort] .ek-serie { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 60%, transparent)); }
+html[data-kort] .ek-linje { filter: drop-shadow(0 0 3px var(--c)) drop-shadow(0 0 9px var(--c)); }
+html[data-kort] .ek-aldre { opacity: .75; }
+html[data-kort] .ek-yta { display: inline; fill: var(--ton); opacity: .14; }
+html[data-kort] .ev-forkl i { border-radius: 50%; box-shadow: 0 0 9px currentColor; }
+
+/* Mätarna: streck, och ljuset längst fram */
+html[data-kort] .ev-bana { --c: var(--grid); position: relative; height: 9px; border-radius: 0; overflow: visible; background: repeating-linear-gradient(90deg, rgb(var(--ka) / .17) 0 3px, transparent 3px 6px); }
+html[data-kort] .ev-bana i { border-radius: 0; -webkit-mask: linear-gradient(90deg, rgb(0 0 0 / .5), #000 70%), repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 6px); -webkit-mask-composite: source-in;
+  mask: linear-gradient(90deg, rgb(0 0 0 / .5), #000 70%) intersect, repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 6px); }
+html[data-kort] .eb-bar { position: relative; overflow: visible; }
+html[data-kort] .lj-spets:not([hidden]) { top: 50%; width: 12px; height: 24px; opacity: .85; }
+html[data-kort] :is(.eb-bar, .eko-matare) .lj-spets { --c: var(--good); transition: left 1s cubic-bezier(.2,.8,.2,1); }
+html[data-kort] .eb-bar .lj-spets { transition-duration: .6s; }
+html[data-kort] .eb-bar .lj-spets.nara { --c: var(--gul); } html[data-kort] .eko-matare .lj-spets.varm { --c: var(--warn); } html[data-kort] :is(.eb-bar, .eko-matare) .lj-spets.over { --c: var(--bad); }
+html[data-kort] .eko-matare .lj-spets { width: 16px; height: 32px; }
+
+/* Poängen i Ekonomins hälsa */
+html[data-kort] .ek-poang { display: flex; align-items: center; gap: 16px; }
+html[data-kort] .ek-poang .card { background: none; padding-left: 0; } html[data-kort] .ek-poang .card .value { display: none; } html[data-kort] .ek-poang .card .sub { font: 500 1.5em/1.15 var(--smal); color: var(--stark); }
+html[data-kort] .ek-ring { display: grid; place-items: center; position: relative; flex: none; width: 92px; height: 92px; background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 20%, transparent), transparent 88%); }
+html[data-kort] .ek-ring u { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(color-mix(in srgb, var(--c) 45%, transparent), var(--c) calc(var(--del) * 360deg), rgb(var(--ka) / .2) 0);
+  -webkit-mask: repeating-conic-gradient(#000 0 3deg, transparent 3.5deg 5.5deg, #000 6deg), radial-gradient(closest-side, transparent 79%, #000 82%); -webkit-mask-composite: source-in;
+  mask: repeating-conic-gradient(#000 0 3deg, transparent 3.5deg 5.5deg, #000 6deg) intersect, radial-gradient(closest-side, transparent 79%, #000 82%); }
+html[data-kort] .ek-ring .lj { width: 24px; height: 24px; opacity: 1; }
+html[data-kort] .ek-ring b { font: 500 36px/1 var(--smal); color: #fff; text-shadow: 0 0 14px var(--c); }
+
+/* Siffror och rader som säger något får ett svagt sken i sin färg */
+html[data-kort] body.eko :is(.value, .kpi-v):is(.good, .bad) { text-shadow: 0 0 16px color-mix(in srgb, currentColor 55%, transparent); }
+html[data-kort] body.eko .insikt-lista .ins-bra::before { box-shadow: 0 0 10px var(--cheap); }
+html[data-kort] body.eko .insikt-lista .ins-varning::before { box-shadow: 0 0 10px var(--exp); }
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-kort] .ek-nytt .ek-st { transform-box: view-box; transform-origin: 0 var(--y0); animation: ek-upp .7s cubic-bezier(.2,.8,.2,1) both; }
+  html[data-kort] .lj-lager.tands { animation: ek-tand .6s ease-out .6s both; }
+}
+@keyframes ek-upp { from { transform: scaleY(0); } }
+@keyframes ek-tand { from { opacity: 0; } }
+@media (dynamic-range: high) {
+  html[data-kort] .lj:not([hidden]) { dynamic-range-limit: no-limit; background: url(icons/hdr-ljus.png) center / 100% 100% no-repeat; }
+}
+/* Appen: inget filter på det som ritas, skenet på kanterna räcker */
+html[data-kort].appen :is(.ek-serie, .ek-linje) { filter: none; }
